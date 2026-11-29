@@ -53,7 +53,7 @@
       el('div', { class: 'tool' }, el('button', { type: 'button', class: 'yes', onclick: async () => { for (let i = 0; i < recs.length; i++) { await ST().exportPng(recs[i].svg, `karusel-${i + 1}`); await new Promise(r => setTimeout(r, 400)); } } }, '⬇ Tümünü PNG indir')));
     return { d, slides: checked.map(r => r.svg), avg };
   }
-  Object.assign(TOOLS, { karusel: { d: 'karusel|konu ya da “Başlık | madde: açıklama | …” — Instagram çoklu slayt seti (kapak + maddeler + kapanış), kalite kontrollü', run: async ([t]) => { const r = await make(t); return `Karusel hazır: ${r.slides.length} slayt, kalite ${r.avg}/100.`; } } });
+  Object.assign(TOOLS, { karusel: { d: 'karusel|konu ya da “Başlık | madde: açıklama | …” — Instagram çoklu slayt seti (kapak + maddeler + kapanış), kalite kontrollü', run: async ([t = '']) => { if (!String(t).trim()) return 'Karusel için bir konu söyle (ör. “bel ağrısı için 5 ipucu”).'; const r = await make(t); return `Karusel hazır: ${r.slides.length} slayt, kalite ${r.avg}/100.`; } } });
   TOOL_GROUPS.push([/karusel|carousel|kaydırmalı|çoklu slayt/i, /^karusel$/]);
   const _lc = localCommand;
   localCommand = t0 => { const m = String(t0 || '').trim().match(/^(?:karusel|carousel|kaydırmalı gönderi|kaydirmali gonderi)\s*[:\s]\s*(.{4,})$/i); if (m) { make(m[1]).catch(e => note('Karusel: ' + e.message)); return '🎠 Karusel hazırlanıyor…'; } return _lc(t0); };

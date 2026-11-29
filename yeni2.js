@@ -65,7 +65,7 @@
       res.style.whiteSpace = 'pre-wrap';
     }, (ctx, pts) => { if (pts.length >= 2) { ctx.beginPath(); ctx.moveTo(...pts[0]); ctx.lineTo(...pts[1]); if (pts[2]) ctx.lineTo(...pts[2]); ctx.stroke(); } if (pts.length === 3) { ctx.fillStyle = '#ffe066'; ctx.font = '700 20px system-ui'; ctx.fillText(Math.round(motion(jSel.value, angAt(...pts))) + '°', pts[1][0] + 12, pts[1][1] + 24); } })));
     const save = el('button', { type: 'button', class: 'btn', onclick: () => { if (last == null) return note('Önce 3 noktayı işaretle.'); const p = findP(pIn.value.trim()); if (!p) return note('Hasta bulunamadı — adı kontrol et.'); addMeasure(p, { tur: 'gonyometre', eklem: jSel.value, taraf: side.value, aci: last }); note(`Kaydedildi: ${nm(p)} · ${jSel.value} ${side.value} ${last}°`); } }, '💾 Hastaya kaydet');
-    overlay('📐 Fotoğraftan gonyometre', el('div', { class: 'row' }, jSel, side), pIn, el('div', { class: 'row' }, el('button', { type: 'button', class: 'btn', onclick: () => pick.click() }, '📷 Fotoğraf çek / seç'), save), pick, area, res);
+    overlay('📐 Fotoğraftan gonyometre', el('div', { class: 'row' }, jSel, side), pIn, el('div', { class: 'row' }, el('button', { type: 'button', class: 'btn', onclick: () => pick.click() }, '📷 Fotoğraf çek / seç'), save, ...(window.jarvisE27?.openGonio ? [el('button', { type: 'button', class: 'btn ghost', onclick: () => { document.querySelector('.satov')?.remove(); window.jarvisE27.openGonio(); } }, '📱 Telefon eğimiyle canlı ölç')] : [])), pick, area, res);
     return 'Gonyometre açıldı: fotoğraf seç ve 3 noktaya dokun.';
   }
 
@@ -104,7 +104,7 @@
     const pick = photoPicker(img => { mode = mSel.value; area.replaceChildren(tapCanvas(img, mode === 'yan' ? SIDE_L : FRONT_L, pts => { if (!pts) { rep = ''; res.textContent = '…'; return; } rep = postureReport(mode, pts); res.textContent = '🧍 POSTÜR (' + mode + ')\n' + rep + '\n\nFotoğraf temelli tarama ölçümüdür; klinik muayenenin yerini tutmaz.'; },
       (ctx, pts, c) => { if (mode === 'yan' && pts.length === 6) { ctx.setLineDash([8, 6]); ctx.strokeStyle = '#ffe066'; ctx.beginPath(); ctx.moveTo(pts[5][0], 0); ctx.lineTo(pts[5][0], c.height); ctx.stroke(); ctx.setLineDash([]); } if (mode === 'ön') for (const [a, b] of [[0, 1], [2, 3], [4, 5]]) if (pts[b]) { ctx.beginPath(); ctx.moveTo(...pts[a]); ctx.lineTo(...pts[b]); ctx.stroke(); } })); });
     const save = el('button', { type: 'button', class: 'btn', onclick: () => { if (!rep) return note('Önce tüm noktaları işaretle.'); const p = findP(pIn.value.trim()); if (!p) return note('Hasta bulunamadı.'); addMeasure(p, { tur: 'postur', gorunum: mode, rapor: rep }); note('Postür raporu ' + nm(p) + ' dosyasına kaydedildi.'); } }, '💾 Hastaya kaydet');
-    overlay('🧍 Postür analizi', el('div', { class: 'row' }, mSel, el('button', { type: 'button', class: 'btn', onclick: () => pick.click() }, '📷 Fotoğraf çek / seç'), save), pIn, pick, area, res);
+    overlay('🧍 Postür analizi', el('div', { class: 'row' }, mSel, el('button', { type: 'button', class: 'btn', onclick: () => pick.click() }, '📷 Fotoğraf çek / seç'), save, ...(window.jarvisE27?.openGonio ? [el('button', { type: 'button', class: 'btn ghost', onclick: () => { document.querySelector('.satov')?.remove(); window.jarvisE27.openGonio(); } }, '📱 Telefon eğimiyle canlı ölç')] : [])), pIn, pick, area, res);
     return 'Postür analizi açıldı.';
   }
 

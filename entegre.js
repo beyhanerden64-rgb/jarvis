@@ -161,6 +161,7 @@ const FORM = '<!doctype html><html lang="tr"><head><meta charset="utf-8"><style>
       status('Binance piyasa listesi…');
       const [info, tick] = await Promise.all([getJ(BN + '/exchangeInfo?permissions=SPOT', 20000), getJ(BN + '/ticker/24hr?type=MINI', 20000)]);
       const elig = {}; for (const s of info.symbols || []) if (s.quoteAsset === 'USDT' && s.status === 'TRADING') elig[s.baseAsset] = s.symbol;
+      if (!Array.isArray(tick) || !Array.isArray(info?.symbols)) throw Error('Binance verisi alınamadı (bağlantı ya da bölge kısıtı) — biraz sonra tekrar dene');
       const liq = Object.fromEntries(tick.map(t => [t.symbol, +t.quoteVolume]));
       status('CoinGecko ilk 200 + meme…');
       const base = '/coins/markets?vs_currency=usd&order=market_cap_desc&page=1';
@@ -224,7 +225,7 @@ const FORM = '<!doctype html><html lang="tr"><head><meta charset="utf-8"><style>
       fld('waPhoneId', 'Phone number ID', inp('waPhoneId', '1234567890…')), fld('waToken', 'Erişim anahtarı', inp('waToken', 'EAAG…', 'password')),
       el('p', { class: 'muted' }, 'C) INSTAGRAM: SOSYAL sekmesindeki erişim anahtarı yorumları okumak/yanıtlamak için instagram_business_manage_comments iznini içermeli.'),
       el('p', { class: 'muted' }, 'D) HOME ASSISTANT: adres https olmalı; configuration.yaml → http: cors_allowed_origins: - https://beyhanerden64-rgb.github.io'),
-      fld('haUrl', 'Home Assistant adresi', inp('haUrl', 'https://evim.duckdns.org:8123')), fld('haToken', 'Uzun ömürlü erişim anahtarı', inp('haToken', 'eyJ…', 'password')),
+      el('p', { class: 'muted' }, 'Adres ve anahtar: KURULUM → Bağlantı bölümündeki “Home Assistant” alanları (tek yerde tutulur).'),
       el('div', { class: 'row' }, btn('🔌 Akıllı evi test et', async () => note(await haTest())), el('label', { class: 'muted' }, (() => { const c = el('input', { type: 'checkbox' }); c.checked = store.get('set.radarAuto', '1') === '1'; c.onchange = () => store.set('set.radarAuto', c.checked ? '1' : '0'); return c; })(), ' Kripto Radar pazartesi/perşembe 09:00 otomatik'))));
   p.hidden = true; $id('p-settings').before(p);
   tb.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', String(x === tb))); document.querySelectorAll('.pane').forEach(x => x.hidden = x.id !== 'p-hub'); renderHub(); };
@@ -255,6 +256,7 @@ const FORM = '<!doctype html><html lang="tr"><head><meta charset="utf-8"><style>
     kripto_radar: { d: 'kripto_radar|tara veya son — KRİPTO RADAR: CoinGecko ilk 200 + kalıcı meme, Binance saatlik mum, 20 kurallı puan (≥14/20 adaylar)', run: async ([a]) => /tara|yeni|simdi|şimdi/.test(fold(a || '')) || !store.get('radarLast', null) ? radarText(await radarScan(t => setPhase('thinking', t))) : radarText(store.get('radarLast', null)) },
     akilli_ev_test: { d: 'akilli_ev_test — Home Assistant bağlantısını test eder ve sorunu açıklar', run: () => haTest() }
   });
+  if (!opt('igToken')) { delete TOOLS.instagram_yorumlar; delete TOOLS.instagram_yanitla; } // Instagram API kullanılmıyor: anahtar yoksa yapay zekânın listesinde de yok (boşuna denemesin)
   TOOL_GROUPS.push([/whatsapp|mesaj gel|gelen kutu|randevu talep|online randevu|instagram yorum|yorumlar|kripto radar|radar|akıllı ev|akilli ev|home assistant/i, /^(whatsapp_gonder|gelen_kutusu|instagram_yorumlar|instagram_yanitla|kripto_radar|akilli_ev_test)$/]);
   const _tp = toolsPrompt;
   toolsPrompt = () => _tp() + `\nMERKEZ: gelen WhatsApp/online randevu → gelen_kutusu; WhatsApp gönderme → whatsapp_gonder (onaylı; Cloud API ${waReady() ? 'AYARLI' : 'ayarlı değil → wa.me'}); Instagram yorumları → instagram_yorumlar / instagram_yanitla; Kripto Radar → kripto_radar; akıllı ev bağlantısı → akilli_ev_test.`;

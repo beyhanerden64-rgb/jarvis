@@ -13,7 +13,7 @@
  * 18) youtube_studyo   — video konusu → 5 başlık, SEO açıklama, etiketler, bölümler, küçük resim yazısı, 45 sn Shorts senaryosu
  * 19) indirilenler_duzenle — bilgisayarın İndirilenler klasörünü analiz eder: kopyalar, eski kurulum dosyaları, büyük dosyalar → onayla düzenler (silmez, taşır) */
 (() => {
-  const DAY = 86400000, show = t => { const b = bubble('ai', t); try { answerTools(b.el, t); } catch {} return b; };
+  const DAY = 86400000, show = t => { const b = bubble('ai', t); try { answerTools(b.el, t); } catch {} try { if (pendingLinks.length) addLinks(b.el, pendingLinks.splice(0)); } catch {} return b; }; // geç gelen sonuçta (rota) harita bağlantısı kendi mesajına
   const ask = (s, u, tier = 'default', image) => { if (!window.jarvisResearch?.ask) throw Error('Yapay zekâ bağlı değil'); return window.jarvisResearch.ask(s, u, tier, false, image); };
   const getJ = async (u, ms = 12000, o) => { const r = await withTimeout(fetch(u, o), ms, 'zaman aşımı'); if (!r.ok) throw Error('HTTP ' + r.status); return r.json(); };
   const tl = v => Math.round(v).toLocaleString('tr-TR') + ' TL';
@@ -143,7 +143,7 @@
   const geo = async q => { if (/^(burasi|buradan|konumum|bulundugum yer)$/.test(fold(q))) { const p = await new Promise((r, j) => navigator.geolocation.getCurrentPosition(x => r(x.coords), j, { timeout: 8000 })); return { lat: p.latitude, lon: p.longitude, name: 'bulunduğun yer' }; }
     const d = await getJ(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q + (/turkiye|türkiye|irak|iraq|syria|suriye/i.test(q) ? '' : ', Türkiye'))}&format=json&limit=1&accept-language=tr`, 10000);
     if (!d[0]) throw Error(`“${q}” bulunamadı`); return { lat: +d[0].lat, lon: +d[0].lon, name: d[0].display_name.split(',').slice(0, 2).join(',') }; };
-  function consumption() { const F = store.get('fuel', []).filter(x => x.litre > 0 && x.km > 0).sort((a, b) => a.km - b.km); let l100 = Number(opt('carL100')) || 0; if (!l100 && F.length >= 2) { const dist = F.at(-1).km - F[0].km, lit = F.slice(1).reduce((a, x) => a + x.litre, 0); if (dist > 100) l100 = lit / dist * 100; } const last = store.get('fuel', []).filter(x => x.litre > 0).at(-1); return { l100: l100 || 7, price: Number(opt('fuelPrice')) || (last ? last.tutar / last.litre : 0), measured: !!l100 }; }
+  function consumption() { const F = store.get('fuel', []).filter(x => x.litre > 0 && x.km > 0).sort((a, b) => a.km - b.km); let l100 = Number(opt('carL100')) || Number(store.get('set.fuelL100', 0)) || 0; if (!l100 && F.length >= 2) { const dist = F.at(-1).km - F[0].km, lit = F.slice(1).reduce((a, x) => a + x.litre, 0); if (dist > 100) l100 = lit / dist * 100; } const last = store.get('fuel', []).filter(x => x.litre > 0).at(-1); return { l100: l100 || 7, price: Number(opt('fuelPrice')) || Number(store.get('set.fuelTL', 0)) || (last ? last.tutar / last.litre : 0), measured: !!l100 }; }
   async function route(fromQ, toQ, back) {
     if (!toQ) throw Error('Biçim: rota|nereden|nereye (ör. rota|Cizre|Mardin)');
     const [a, b] = await Promise.all([geo(fromQ || 'Cizre'), geo(toQ)]);
@@ -244,7 +244,8 @@
     const c = store.get('wxAlarm', { on: false }); if (!c.on && !manual) return '';
     const [lat, lon] = [37.33, 42.19];
     const [f, aq] = await Promise.all([getJ(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=precipitation_probability,precipitation,wind_gusts_10m,temperature_2m,weather_code&forecast_hours=12&timezone=Europe%2FIstanbul`, 12000), getJ(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&hourly=dust,pm10&forecast_hours=12&timezone=Europe%2FIstanbul`, 12000).catch(() => null)]);
-    const H = f.hourly, out = [], at = i => H.time[i].slice(11, 16);
+    const H = f?.hourly; if (!H?.time || !H.precipitation) throw Error('Hava durumu verisi alınamadı');
+    const out = [], at = i => H.time[i].slice(11, 16);
     const rainI = H.precipitation.findIndex((p, i) => p >= 2 || (H.precipitation_probability[i] >= 70 && p >= 0.5)); if (rainI >= 0) out.push(['yagis', `🌧 Yağış bekleniyor: ${at(rainI)} civarı (${H.precipitation[rainI]} mm, olasılık %${H.precipitation_probability[rainI]}) — şemsiye al.`]);
     if (H.weather_code.some(w => w >= 95)) out.push(['firtina', `⛈ Gök gürültülü fırtına olasılığı (${at(H.weather_code.findIndex(w => w >= 95))}).`]);
     const g = Math.max(...H.wind_gusts_10m); if (g >= 50) out.push(['ruzgar', `💨 Kuvvetli rüzgâr: ${Math.round(g)} km/s’ye varan hamleler.`]);

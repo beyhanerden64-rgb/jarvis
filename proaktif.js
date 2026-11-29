@@ -139,6 +139,8 @@
   /* ---------- SABAH / AKŞAM / HAFTA kartları ---------- */
   async function morning(force) {
     const d = todayK(); if (!force && (store.get('proMorning', '') === d || hour() < 6 || hour() >= 12 || LEVEL() === 'kapali')) return;
+    // Beyhan: açılışta klinik/randevu dökümü istemiyor → sohbet selamı açıksa (varsayılan) sabah kartı yalnız istenince (“günaydın”, “sabah kartı”)
+    if (!force && (opt('openGreet') !== '0' || opt('clinicNudges') !== '1')) return;
     store.set('proMorning', d);
     const parts = [], say = [];
     const G = window.jarvisGunluk27, Y = window.jarvisYeni;
@@ -159,12 +161,14 @@
   }
   async function evening() {
     const d = todayK(); if (store.get('proEvening', '') === d || hour() < 19 || hour() >= 22 || LEVEL() === 'kapali') return;
+    if (opt('eodOn') !== '0' || opt('clinicNudges') !== '1') return; // gün sonu özeti (ek26) zaten var; klinik dürtmeleri kapalıyken kart yok
     const any = P().some(p => (p.seanslar || []).some(s => isoLocal(new Date(s.t)).slice(0, 10) === d)) || store.get('ledger', []).some(x => x.d === d) || IT().some(i => i.done && isoLocal(new Date(i.doneAt || 0)).slice(0, 10) === d);
     if (!any) return; store.set('proEvening', d);
     try { const j = window.jarvisYeni?.journal('bugün'); if (j) { const b = bubble('ai', '🌙 Gün kapanışı\n' + j); b.el.append(el('div', { class: 'tool' }, el('button', { type: 'button', class: 'yes', onclick: () => run('gun_sonu', []) }, '📋 Ayrıntılı gün sonu'), el('button', { type: 'button', onclick: () => go('yarın için günü planla') }, '🗓 Yarını planla'))); } } catch {}
   }
   async function weekOpen() {
     const d = todayK(); if (new Date().getDay() !== 1 || store.get('proWeek', '') === d || hour() < 8 || hour() >= 13 || LEVEL() === 'kapali') return;
+    if (opt('clinicNudges') !== '1') return; // klinik iş analizi yalnız klinik hatırlatmaları açıkken
     store.set('proWeek', d);
     try { const a = window.jarvisKlinik27?.bizAnalysis(); const b = bubble('ai', '📆 Haftaya başlarken\n' + (a || '') ); b.el.append(el('div', { class: 'tool' }, el('button', { type: 'button', class: 'yes', onclick: () => go('kahin taraması') }, '🔮 Haftalık piyasa'), el('button', { type: 'button', onclick: () => run('haftalik_ozet', []) }, '📊 Geçen hafta'))); } catch {}
   }
@@ -176,7 +180,8 @@
     try {
       await morning(); await evening(); await weekOpen();
       const s = S(); const later = s.later || {}; for (const k of Object.keys(later)) if (later[k] < Date.now()) delete later[k];
-      const rules = RULES.filter(r => !s.mute[r.id] && (!r.when || force || r.when())).sort((a, b) => weight(b.id) - weight(a.id));
+      const CLINIC = new Set(['kasa_eksik', 'program_yok', 'kayip_hasta', 'paket_bitiyor', 'yorum']); // klinik dürtmeleri: yalnız “klinik hatırlatmaları” açıkken (varsayılan kapalı)
+      const rules = RULES.filter(r => !s.mute[r.id] && (opt('clinicNudges') === '1' || !CLINIC.has(r.id)) && (!r.when || force || r.when())).sort((a, b) => weight(b.id) - weight(a.id));
       for (const r of rules) {
         let list = []; try { list = await r.check(); } catch {}
         for (const o of list || []) { if (later[o.key]) continue; if (card({ ...o, rule: r.id, force })) n++; if (S().shown >= CAP[LEVEL()] && !force) break; }

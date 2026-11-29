@@ -37,7 +37,7 @@
 
   /* ---------- Gemini (doğrudan) ---------- */
   const gemKey = () => { try { return JSON.parse(localStorage.getItem('jarvisapp.key') || '""'); } catch { return ''; } };
-  async function gemini(parts, { json = false, ms = 120000, models = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-flash-lite-latest'], gen = {} } = {}) {
+  async function gemini(parts, { json = false, ms = 120000, models = (window.jarvisGeminiModels?.('complex') || ['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-flash-lite-latest']).filter(m => !/^gemma/.test(m)).slice(0, 5), gen = {} } = {}) {
     const key = gemKey(); if (!key) throw Error('Gemini anahtarı gerekli (Bağlantı sekmesi)');
     if (navigator.onLine === false) throw Error('İnternet yok');
     let last = '';
@@ -182,7 +182,7 @@ YALNIZ HTML KODUNU VER (açıklama ve \`\`\` işareti yok).`;
   const withShim = h0 => { const h = String(h0).replace(/\b(?:window\.)?localStorage\b/g, '__satLS').replace(/\b(?:window\.)?sessionStorage\b/g, '__satSS'); return /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, m => m + SHIM) : /<html[^>]*>/i.test(h) ? h.replace(/<html[^>]*>/i, m => m + '<head>' + SHIM + '</head>') : SHIM + h; };
   async function buildApp(req, prev = '') {
     const parts = [{ text: APP_SYS + (prev ? `\n\nMEVCUT UYGULAMA (bunu değiştir, çalışan kısımları bozma):\n${prev.slice(0, 60000)}\n\nİSTENEN DEĞİŞİKLİK: ${req}` : `\n\nİSTEK: ${req}`) }];
-    return htmlOf(await gemini(parts, { ms: 180000, models: ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest'] }));
+    return htmlOf(await gemini(parts, { ms: 180000, models: (window.jarvisGeminiModels?.('complex') || ['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-flash-lite-latest']).filter(m => !/^gemma/.test(m)).slice(0, 5) }));
   }
   function openApp(app) {
     const A = app || { id: 'a' + Date.now().toString(36), ad: '', html: '', t: Date.now(), hist: [] };

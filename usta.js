@@ -258,7 +258,7 @@ ${fv.s}${sv.s}${rows}${tb}</svg>`;
 
   /* ================= araçlar + komutlar ================= */
   Object.assign(TOOLS, {
-    sablon_tasarim: { d: 'sablon_tasarim|konu veya “başlık | madde | madde”|format (gonderi/hikaye/afis) — kusursuz ölçülü hazır şablon tasarım (bilgi, egzersiz, kampanya, söz, istatistik, duyuru)', run: async ([t, f]) => { await smartTemplate(t, ST().FORMATS[fold(f || '')] ? fold(f) : 'gonderi'); return 'Şablon tasarım ana ekranda.'; } },
+    sablon_tasarim: { d: 'sablon_tasarim|konu veya “başlık | madde | madde”|format (gonderi/hikaye/afis) — kusursuz ölçülü hazır şablon tasarım (bilgi, egzersiz, kampanya, söz, istatistik, duyuru)', run: async ([t = '', f]) => { if (!String(t).trim()) return 'Şablon için bir konu söyle (ör. “boyun egzersizleri”).'; await smartTemplate(t, ST().FORMATS[fold(f || '')] ? fold(f) : 'gonderi'); return 'Şablon tasarım ana ekranda.'; } },
     urun_tasarla: { d: 'urun_tasarla|ne tasarlanacak — makine/cihaz/aparat/mobilya için mühendislik tasarımı: teknik çizim, parça listesi, hesaplar, üretim adımları, maliyet, konsept görsel', run: ([r]) => product(r) },
     tasarim_kontrol: { d: 'tasarim_kontrol — son tasarımı yeniden kalite kontrolünden geçirir ve düzeltir', run: async () => { const d0 = ST().designs()[0]; if (!d0) return 'Henüz tasarım yok.'; const [, W, H] = ST().FORMATS[d0.format] || [0, 1080, 1350]; const r = await window.jarvisDesignQA(d0.svg, { W, H, fmt: ST().FORMATS[d0.format]?.[0], brand: { renk: brand().renk.join(',') } }); d0.svg = r.svg; d0.qa = r.report; store.set('designs', ST().designs().slice(0, 12)); ST().showDesign(d0); return r.report; } }
   });

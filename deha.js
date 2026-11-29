@@ -124,7 +124,7 @@
   /* ---------- araçlar + komutlar ---------- */
   Object.assign(TOOLS, {
     icgoruler: { d: 'icgoruler — verinden çıkan desenler: yoğun gün/saat, tanıya göre iyileşme, tahsilat oranı, bırakma oranı', run: () => insights() },
-    veri_sor: { d: 'veri_sor|soru — kayıtlı veriye doğrudan soru (“bu ay kaç seans”, “geçen ay gelir”, “Ayşe ne kadar ödedi”, “en çok gelen hastalar”)', run: ([q]) => ask(q) || 'Bu soruyu kayıtlardan doğrudan cevaplayamadım.' }
+    veri_sor: { d: 'veri_sor|soru — kayıtlı veriye doğrudan soru (“bu ay kaç seans”, “geçen ay gelir”, “Ayşe ne kadar ödedi”, “en çok gelen hastalar”)', run: ([q = '']) => ask(String(q)) || 'Bu soruyu kayıtlardan doğrudan cevaplayamadım.' }
   });
   TOOL_GROUPS.push([/içgörü|icgoru|desen|yoğun|yogun|kaç seans|kac seans|ne kadar kazan|kaç hasta|kac hasta|ne kadar ödedi|ne kadar odedi/i, /^(icgoruler|veri_sor)$/]);
   const _tp = toolsPrompt;

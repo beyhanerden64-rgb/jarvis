@@ -180,15 +180,7 @@
   /* ================= 4) YETKİ KURALLARI ================= */
   let policy = store.get('policy', {});
   const pol = k => policy[k] || 'varsayilan';
-  for (const [k, tool] of Object.entries(TOOLS)) {
-    if (k === 'pc' || typeof tool.run !== 'function') continue;
-    const run = tool.run;
-    tool.run = (args, ctx) => { // varsayılan kuralda eskisi gibi (eşzamanlı araçlar eşzamanlı kalır)
-      if (pol(k) === 'engelle') throw Error(`“${k}” aracı Beyhan tarafından engellendi (Yetki kuralları).`);
-      if (pol(k) === 'sor') return confirmAction(`${k} ${short((args || []).join(' | '), 120)}`, ctx?.say).then(y => { if (!y) throw Error('Beyhan onaylamadı.'); return run(args, ctx); });
-      return run(args, ctx);
-    };
-  }
+  window.jarvisPolicy = k => pol(k); // denetim merkezî: plus.js jarvisRunTools her araçta bakar (sonradan eklenen/üzerine yazılan araçlar dahil)
   const _pcCall = pcCall;
   pcCall = async (sub, args, onay) => {
     const k = 'pc:' + sub;

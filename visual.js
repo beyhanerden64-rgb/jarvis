@@ -156,7 +156,7 @@ ${b ? `- Marka: ${b.ad} — ${b.alt}. Renkler: ${b.renk}. ${b.iletisim ? 'İleti
 - Tasarım ilkeleri: 8 pt ızgara, kenar boşluğu ≥ genişliğin %6’sı, gövde metni en az ${Math.round(W / 40)} px, metin/arka plan kontrastı WCAG AA (≥ 4,5:1), görsel denge ve tek bir odak noktası.
 - Sağlık içeriğinde doğru ve abartısız bilgi; tıbbi iddia uydurma. Gerçek kişi/hasta adı yazma.
 - Akış şeması/diyagramda kutular ve oklar (marker ile) düzgün hizalı, kesişmeyen.
-- Fotoğraf gerçekten yararlıysa en fazla bir tane <image href="{{FOTO}}" x=".." y=".." width=".." height=".." preserveAspectRatio="xMidYMid slice"/> kullan ve SVG'nin EN BAŞINA <!-- FOTO: kısa İngilizce görsel istemi --> yorumu ekle; değilse hiç kullanma.`;
+- Fotoğraf gerçekten yararlıysa en fazla bir tane <image href="{{FOTO}}" x=".." y=".." width=".." height=".." preserveAspectRatio="xMidYMid slice"/> kullan ve SVG'nin EN BAŞINA <!-- FOTO: kısa İngilizce görsel istemi --> yorumu ekle; değilse hiç kullanma.` + (window.jarvisDesignRules?.(fmt, W, H, b) || '');
   let designs = store.get('designs', []);
   const saveD = () => { try { store.set('designs', designs.slice(0, 12)); } catch { designs = designs.slice(0, 6); try { store.set('designs', designs); } catch {} } renderD(); };
   async function design(request, { format = '', revise = null } = {}) {
@@ -179,7 +179,9 @@ ${b ? `- Marka: ${b.ad} — ${b.alt}. Renkler: ${b.renk}. ${b.iletisim ? 'İleti
       svg = data ? svg.split('{{FOTO}}').join(data) : svg.replace(/<image[^>]*\{\{FOTO\}\}[^>]*\/?>(<\/image>)?/g, '');
       photo = data;
     }
-    const rec = { id: uid('ds'), t: Date.now(), request: revise ? revise.request + ' → ' + request : request, format: key, svg, photo: photo || revise?.photo || '' };
+    let qa = null;
+    if (window.jarvisDesignQA) { setPhase('thinking', 'Tasarımı kalite kontrolünden geçiriyorum…'); try { const r = await window.jarvisDesignQA(svg, { W, H, request, key, fmt, brand: b }); svg = r.svg; qa = r.report; } catch (e) { console.warn('QA', e); } }
+    const rec = { id: uid('ds'), t: Date.now(), request: revise ? revise.request + ' → ' + request : request, format: key, svg, photo: photo || revise?.photo || '', qa };
     designs.unshift(rec); saveD();
     logOp('tasarım', [fmt, short(request, 60)], 'başarılı');
     setPhase('idle', 'Hazır.');
@@ -187,7 +189,7 @@ ${b ? `- Marka: ${b.ad} — ${b.alt}. Renkler: ${b.renk}. ${b.iletisim ? 'İleti
   }
   function showDesign(d) {
     show({ src: svgSrc(d.svg), svg: d.svg, title: FORMATS[d.format]?.[0] || 'Tasarım', text: d.request, source: 'SATÜRN tasarım' });
-    const n = bubble('ai', `🎨 ${FORMATS[d.format]?.[0] || 'Tasarım'} hazır — ana ekranda (SAHNE) gösteriyorum.\nDüzeltmek için: “tasarımı değiştir: başlığı büyüt, rengi maviye çevir”.`);
+    const n = bubble('ai', `🎨 ${FORMATS[d.format]?.[0] || 'Tasarım'} hazır — ana ekranda (SAHNE) gösteriyorum.${d.qa ? '\n' + d.qa : ''}\nDüzeltmek için: “tasarımı değiştir: başlığı büyüt, rengi maviye çevir”.`);
     n.el.append(el('img', { src: svgSrc(d.svg), alt: d.request, class: 'genimg' }), el('div', { class: 'tool' },
       el('button', { type: 'button', onclick: () => exportPng(d.svg, 'saturn-tasarim', 2) }, '⬇ PNG (2×)'),
       el('button', { type: 'button', onclick: () => exportPng(d.svg, 'saturn-tasarim-baski', 'a4') }, '🖨 Baskı (300 dpi)'),
@@ -251,5 +253,5 @@ ${b ? `- Marka: ${b.ad} — ${b.alt}. Renkler: ${b.renk}. ${b.iletisim ? 'İleti
   ($('p-img') || $('p-settings'))?.prepend(box);
   function renderD() { dg.replaceChildren(...(designs.length ? designs.map(d => el('button', { type: 'button', class: 'imgthumb', title: d.request, onclick: () => { $('drawer').classList.remove('open'); showDesign(d); } }, el('img', { src: svgSrc(d.svg), alt: d.request, loading: 'lazy' }))) : [el('p', { class: 'muted' }, 'Henüz tasarım yok.')])); }
   renderD();
-  window.jarvisStage = { show, close, mini, go, chart, chartSvg, findImages, showSearch, topicOf, design, runDesign, showDesign, sanitize, exportPng, items: () => items, designs: () => designs };
+  window.jarvisStage = { FORMATS, svgSrc, dl, show, close, mini, go, chart, chartSvg, findImages, showSearch, topicOf, design, runDesign, showDesign, sanitize, exportPng, items: () => items, designs: () => designs };
 })();

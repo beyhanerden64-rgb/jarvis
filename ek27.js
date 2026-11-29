@@ -244,7 +244,7 @@
   async function gemini(parts, { json = false, ms = 120000 } = {}) {
     const key = gemKey(); if (!key) throw Error('Gemini anahtarı gerekli (Bağlantı sekmesi)');
     let last = '';
-    for (const m of ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-flash-lite-latest']) {
+    for (const m of (window.jarvisGeminiModels?.('complex') || ['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-flash-lite-latest']).filter(m => !/^gemma/.test(m)).slice(0, 5)) {
       try {
         const r = await withTimeout(fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: [{ role: 'user', parts }], ...(json ? { generationConfig: { responseMimeType: 'application/json' } } : {}) }) }), ms, 'zaman aşımı');
         if (r.status === 429) { last = 'Gemini ücretsiz kotası doldu'; continue; }

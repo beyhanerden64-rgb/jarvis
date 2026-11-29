@@ -327,7 +327,7 @@ YALNIZ JSON: {"ad":"kısa başlık","odalar":[{"ad":"Salon","tur":"salon","m2":2
   /* ======================= bağlama ======================= */
   Object.assign(TOOLS, {
     kat_plani: { d: 'kat_plani|istek (ör. “3+1 daire 120 m² 2 banyo balkon”, “80 m² ofis: 3 çalışma odası, toplantı, bekleme”) — ölçülü mimari kat planı çizer (SVG/PNG/DXF)', run: async ([q]) => { const R = await makePlan(q || '2+1 daire 90 m²'); showPlan(R); return R.text; } },
-    plan_degistir: { d: 'plan_degistir|değişiklik — son kat planını değiştirir (ör. “salonu büyüt, çalışma odası ekle”)', run: async ([q]) => { if (!lastPlan) throw Error('Önce bir plan çizelim'); const R = await makePlan(q, { edit: true }); showPlan(R); return R.text; } },
+    plan_degistir: { d: 'plan_degistir|değişiklik — son kat planını değiştirir (ör. “salonu büyüt, çalışma odası ekle”)', run: async ([q = '']) => { if (!lastPlan) throw Error('Önce bir plan çizelim'); const R = await makePlan(q, { edit: true }); showPlan(R); return R.text; } },
     renk_paleti: { d: 'renk_paleti|ruh hali veya #hex (ör. “lüks kahve markası”, “#0e7c86 tamamlayıcı”) — renk teorisiyle palet + kontrast denetimi', run: ([q]) => { const Pl = palette(q || ''); show(`🎨 PALET — ${Pl.ad}\n${Pl.roles.map(([n, c]) => `• ${n}: ${c.toUpperCase()}`).join('\n')}`, paletteSvg(Pl)); return Pl.roles.map(([n, c]) => n + ' ' + c).join(', '); } },
     marka_kiti: { d: 'marka_kiti|marka adı|kısa tanım — palet + yazı tipi eşleşmesi + CSS + 3 logo taslağı düğmesi', run: async ([a, b]) => brandKit(a || 'Marka', b || '') },
     mimari_gorsel: { d: 'mimari_gorsel|tarif — fotogerçekçi mimari/iç mekân render görseli', run: async ([q]) => { await archRender(q || 'modern villa'); return 'Mimari görsel üretiliyor.'; } }

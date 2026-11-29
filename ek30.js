@@ -243,5 +243,5 @@
     return _lc(text0);
   };
   const box = $('e28Box') || $('e26Box'); box?.querySelector('.row')?.prepend(el('button', { type: 'button', class: 'btn', onclick: () => openLab() }, '🔬 Bilim laboratuvarı'));
-  window.jarvisBilim = { run, openLab, plotFns, plotScatter, plotHist, EXAMPLES };
+  window.jarvisBilimLab = { run, openLab, plotFns, plotScatter, plotHist, EXAMPLES };
 })();

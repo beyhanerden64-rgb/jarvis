@@ -73,7 +73,7 @@
   /* ================= 5) OTOMATİK GÜNLÜK YEDEK (IndexedDB) ================= */
   const SECRET = /^jarvisapp\.(?:key|set\.(?:ghToken|syncPass|elevenKey|haToken|pcToken|igToken|tgToken|tgBot))$/, SKIP = /^jarvisapp\.(?:askCache|emb|bozuk\.)/;
   const db = () => new Promise((res, rej) => { const r = indexedDB.open('saturn-yedek', 1); r.onupgradeneeded = () => r.result.createObjectStore('g', { keyPath: 'day' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-  const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('g', mode), s = t.objectStore('g'), out = fn(s); t.oncomplete = () => res(out?.result ?? out); t.onerror = () => rej(t.error); }); };
+  const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('g', mode), s = t.objectStore('g'), out = fn(s); t.oncomplete = () => { res(out?.result ?? out); d.close(); }; t.onerror = () => { rej(t.error); d.close(); }; }); };
   async function dailyBackup(force) {
     const day = ymd(now()); if (!force && store.get('autoBackupDay') === day) return null;
     const data = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('jarvisapp.') && !SECRET.test(k) && !SKIP.test(k)) data[k] = localStorage.getItem(k); }
@@ -83,6 +83,7 @@
   }
   async function listBackups() { const all = await tx('readonly', s => s.getAll()); return all.sort((a, b) => b.t - a.t).map(b => ({ day: b.day, t: b.t, n: Object.keys(b.data).length, pats: (JSON.parse(b.data['jarvisapp.patients'] || '[]')).length })); }
   async function restoreDay(day) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return 'Tarihi YYYY-AA-GG biçiminde söyle (ör. 2026-11-28). “yedekler” ile mevcut günleri görebilirsin.';
     const b = await tx('readonly', s => s.get(day)); if (!b) return `${day} tarihli otomatik yedek yok. “yedekler” ile listeyi gör.`;
     if (!(await confirmAction(`${day} tarihli otomatik yedeğe dönülsün mü? Bu cihazdaki şimdiki veriler o günkü hâline döner (önce bugünkü hâl ayrıca yedeklenir). Anahtarların korunur.`))) return 'Vazgeçildi.';
     await dailyBackup(true); // bugünü koru
