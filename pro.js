@@ -226,7 +226,7 @@
       if (t > nowT && t - nowT <= 15 * MIN && !pulseSeen[k]) { pulseSeen[k] = nowT; msgs.push(`${Math.max(1, Math.round((t - nowT) / MIN))} dakika sonra: ${i.text}`); }
     }
     const lateN = items.filter(isLate).length, day = local(nowT).toISOString().slice(0, 10);
-    if (lateN && pulseSeen['late:' + day] !== lateN && local(nowT).getUTCHours() >= 9) { pulseSeen['late:' + day] = lateN; msgs.push(`${lateN} geciken görevin var`); }
+    if (lateN && opt('clinicNudges') === '1' && pulseSeen['late:' + day] !== lateN && local(nowT).getUTCHours() >= 9) { pulseSeen['late:' + day] = lateN; msgs.push(`${lateN} geciken görevin var`); }
     const nb = window.jarvisNobet?.sorun || 0;
     if (nb && (pulseSeen.nb || 0) < nb) msgs.push(`bilgisayar nöbetçileri ${nb} sorun buldu (NÖBET sekmesi)`);
     pulseSeen.nb = nb;
