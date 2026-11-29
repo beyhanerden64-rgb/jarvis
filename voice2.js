@@ -64,6 +64,7 @@
   document.addEventListener('click', e => {
     if (!e.target?.closest?.('#mic') || !useLive()) return;
     e.stopImmediatePropagation(); e.preventDefault();
+    try { window.speechSynthesis?.cancel(); } catch {} // açılış selamı okunuyorsa sustur, CANLI’yı aç
     userClosing = !!window.jarvisLive.active();
     $('liveBtn').click(); // aynı dokunuş içinde: iPhone ses kuralı korunur
     if (!userClosing) watch();

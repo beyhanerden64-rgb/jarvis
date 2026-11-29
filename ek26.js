@@ -430,7 +430,7 @@ YALNIZ JSON: {"duyulan":"...","ceviri":"..."}. Anlaşılır konuşma yoksa ikisi
   const tl = n => Math.round(n).toLocaleString('tr-TR') + ' TL';
   function eodText() {
     const L = [];
-    let k = ''; try { k = window.jarvisKlinik?.dayEnd?.() || ''; } catch {}
+    let k = ''; if (opt('clinicNudges') === '1') { try { k = window.jarvisKlinik?.dayEnd?.() || ''; } catch {} }
     if (k) L.push(k.replace(/^GÜN SONU · /, '🌙 GÜN SONU · '));
     else L.push('🌙 GÜN SONU · ' + new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', timeZone: 'Europe/Istanbul' }));
     try {
@@ -453,9 +453,10 @@ YALNIZ JSON: {"duyulan":"...","ceviri":"..."}. Anlaşılır konuşma yoksa ikisi
       if (mk.length) L.push('• Piyasa: ' + mk.join(' · '));
     } catch {}
     try { if (Q.list.length) L.push(`• İnternetsiz sırada bekleyen ${Q.list.length} istek var.`); } catch {}
+    L.push('Bugün nasıl geçti? Anlatmak istersen dinliyorum.');
     return L.join('\n');
   }
-  const forSpeech = t => 'Beyhan, gün sonu özetin. ' + t.replace(/^🌙 GÜN SONU · [^\n]*\n?/, '').replace(/[•🌙📲]/g, '').replace(/\n+/g, '. ').replace(/\s+/g, ' ').replace(/\$/g, ' dolar').replace(/%/g, ' yüzde ').slice(0, 900);
+  const forSpeech = t => 'Beyhan, akşam özetin. ' + t.replace(/^🌙 GÜN SONU · [^\n]*\n?/, '').replace(/[•🌙📲]/g, '').replace(/\n+/g, '. ').replace(/\s+/g, ' ').replace(/\$/g, ' dolar').replace(/%/g, ' yüzde ').slice(0, 900);
   function eod(speak = true, display = true) {
     const t = eodText(); if (display) show(t);
     if (speak && setting('speakOn') === '1' && !answering) { try { voiceSession.read(forSpeech(t)); } catch {} }

@@ -58,7 +58,7 @@
     if (st && window.jarvisKahin && days <= 90) { try { const K = await window.jarvisKahin.forecast(subject, days); quant += `\nKAHİN ÖLÇÜLMÜŞ MODEL (${K.H} gün): yükseliş olasılığı %${Math.round(K.p * 100)} (${K.M.skilled ? 'örneklem dışı testte ANLAMLI avantaj' : 'yön için avantaj YOK — yönü %50 kabul et'}; Brier beceri ${(K.M.bss * 100).toFixed(1)}%, p=${K.M.pval.toFixed(2)}); medyan ${nf(K.q[50])}; %80 aralık ${nf(K.q[10])}–${nf(K.q[90])}; %95 aralık ${nf(K.q[2.5])}–${nf(K.q[97.5])}. Senaryo olasılıklarını ve aralıkları BUNA göre ver.`; } catch {} }
     setPhase('thinking', 'Senaryoları hesaplıyorum…');
     let raw; try { raw = await window.jarvisResearch.ask(`Sen deneyimli bir tahminci ve analistsin (süper-tahminci yaklaşımı: temel oranlar, güncel veri, belirsizlik). Bugün ${ymd(Date.now())}. Vade: ${days} gün (${until}).
-Verilen nicel veriyi ÇAPA olarak kullan; aralıkları bu oynaklıkla tutarlı tut. Haber bağlamını hesaba kat. Olasılıklar toplamı 100 olsun. Kesinlik/garanti ifadesi kullanma; “al/sat” deme.
+Verilen nicel veriyi ÇAPA olarak kullan; aralıkları bu oynaklıkla tutarlı tut. Haber bağlamını hesaba kat. Olasılıklar toplamı 100 olsun. Net ol: en olası senaryoyu ve yönü açıkça söyle, kaçamak konuşma; uygunsa giriş/hedef/zarar-kes seviyesi ver. Kesinlik iddia etme, olasılıkla konuş.
 YALNIZ JSON:
 {"ozet":"2 cümle, doğrudan cevap (en olası sonuç ve olasılığı)","senaryolar":[{"ad":"İyimser","olasilik":25,"aralik":"sayısal aralık ya da sonuç","aciklama":"neden, hangi koşulda"},{"ad":"Temel",...},{"ad":"Kötümser",...}],"gostergeler":["tahmini destekleyen/zayıflatan veriler"],"izlenecek":["bu tahmini değiştirecek olaylar/tarihler"],"guven":"düşük|orta|yüksek","olculebilir":{"metin":"vade sonunda doğrulanabilir TEK cümle (temel senaryo)","olasilik":55,"alt":sayı ya da null,"ust":sayı ya da null}}`,
       `KONU: ${subject}\n${quant}\nGÜNCEL BAĞLAM: ${ctx.text || '(alınamadı)'}`, 'complex'); }
@@ -96,7 +96,7 @@ YALNIZ JSON:
       (st?.b68 ? `\n\n📐 Oynaklığa göre aralık: %68 → ${nf(st.b68[0])}–${nf(st.b68[1])} ${st.unit} · %95 → ${nf(st.b95[0])}–${nf(st.b95[1])} ${st.unit} (son ${nf(st.last)}; RSI ${st.rsi ? nf(st.rsi, 0) : '—'})` : '') +
       (j.gostergeler?.length ? '\n\nGÖSTERGELER: ' + j.gostergeler.slice(0, 5).join(' · ') : '') +
       (j.izlenecek?.length ? '\nİZLENECEK: ' + j.izlenecek.slice(0, 5).join(' · ') : '') +
-      `\nGÜVEN: ${j.guven || '—'}${r.zoi ? '\n' + r.zoi : ''}\nBu bir olasılık tahminidir, garanti değildir; yatırım kararı senindir.`;
+      `\nGÜVEN: ${j.guven || '—'}${r.zoi ? '\n' + r.zoi : ''}\n⚠️ Olasılık tahminidir; risk yönetimini unutma.`;
   }
   function show(r) {
     const t = text(r); const n = bubble('ai', t);
@@ -146,7 +146,7 @@ YALNIZ JSON:
     senaryo_tahmin: { d: 'senaryo_tahmin|konu (ör. gram altın, bitcoin, dolar, BIST 100, enflasyon, maç, seçim, hava)|vade (ör. 1 hafta, 1 ay, yıl sonu) — gerekçeli olasılıklı tahmin: iyimser/temel/kötümser senaryo, oynaklık aralığı, göstergeler; isabet ZOİ ile ölçülür', run: async ([s, v]) => { const r = await forecast(s, horizon(v || s)); setTimeout(() => show(r), 30); return text(r); } }
   });
   const _tp = toolsPrompt;
-  toolsPrompt = () => _tp() + '\nTAHMİN: Beyhan “ne olur, yükselir mi, düşer mi, tahmin et, kim kazanır” gibi bir gelecek sorusu sorarsa reddetme; senaryo_tahmin ile olasılıklı, gerekçeli tahmin ver. Garanti verme, “kesin al/sat” deme; olasılık ve belirsizliği açıkça söyle.';
+  toolsPrompt = () => _tp() + '\nTAHMİN: Beyhan “ne olur, yükselir mi, düşer mi, tahmin et, kim kazanır” gibi bir gelecek sorusu sorarsa reddetme; senaryo_tahmin ile olasılıklı, gerekçeli tahmin ver. Kaçamak konuşma, “tahmin yapamam / tavsiye veremem” deme; net yön ve olasılık söyle. Token/hisse ÖNERİSİ istenirse serbest_analiz kullan.';
   TOOL_GROUPS.push([/hava|yağmur|kar yağ|sıcaklık|derece|rüzgar|rüzgâr|şemsiye|güneşli/i, /^hava_tahmini$/]);
   TOOL_GROUPS.push([/tahmin|ne olur|ne olacak|nasıl olacak|kaç olacak|olur mu|olacak mı|yükselir mi|yükselecek|düşer mi|düşecek|artar mı|artacak|azalacak|nereye gider|kim kazanır|kazanır mı|kazanacak|olasılık|ihtimal|şans|senaryo|beklenti|öngörü|gelecek|ileride/i, /^(senaryo_tahmin|tahmin|tahmin_durum)$/]);
   /* ---------- tahmin niyeti: yapay zekânın kararına bırakmadan, cümlenin herhangi bir yerinde yakala ---------- */

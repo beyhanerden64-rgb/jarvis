@@ -184,7 +184,7 @@
     if (speak) try { voiceSession.read(t); } catch {}
     return t;
   }
-  function morningAuto() { if (guest() || opt('morningAuto') === '0') return; const h = hourNow(); if (h >= 5 && h < 12) once('morning', () => showMorning(false)); }
+  function morningAuto() { if (guest() || opt('morningAuto') === '0' || opt('clinicNudges') !== '1') return; const h = hourNow(); if (h >= 5 && h < 12) once('morning', () => showMorning(false)); }
 
   /* ===== 10) BELGE OKUMA → HASTA DOSYASI ===== */
   async function readDoc(file, p) {
@@ -314,11 +314,12 @@
   const _rp = renderPatients; renderPatients = (...a) => { const r = _rp(...a); try { refreshSel(); } catch {} return r; };
 
   /* ===== zamanlayıcılar ===== */
-  setTimeout(() => { morningAuto(); stockCheck(); eveningRemind(); }, 6000);
+  const clinicOn = () => opt('clinicNudges') === '1'; // klinik hatırlatmaları varsayılan kapalı (Ayarlar → SOHBET & AÇILIŞ)
+  setTimeout(() => { if (clinicOn()) { morningAuto(); stockCheck(); eveningRemind(); } }, 6000);
   const nudge = () => { if (chatting()) return setTimeout(nudge, 120000); backupGuard(); lockHint(); }; // konuşma sürüyorsa 2 dk sonra yeniden dene
   setTimeout(nudge, 20000);
-  setInterval(() => { if (!document.hidden) { eveningRemind(); stockCheck(); backupGuard(); } }, 30 * 60000);
-  setTimeout(() => { if (new Date(Date.now() + OFF).getUTCDay() === 1 && stalled().length) once('stalled', () => note(stalledText())); }, 9000);
+  setInterval(() => { if (!document.hidden) { if (clinicOn()) { eveningRemind(); stockCheck(); } backupGuard(); } }, 30 * 60000);
+  setTimeout(() => { if (clinicOn() && new Date(Date.now() + OFF).getUTCDay() === 1 && stalled().length) once('stalled', () => note(stalledText())); }, 9000);
 
   window.jarvisKlinik2 = { sessionNote, progress, stalled, stalledText, exerciseCard, surveySend, surveySave, surveySummary, monthReport, stockCheck, socialPlan, showPlan, morning, showMorning, readDoc, interpreter, interpreterOff, backupGuard, lockHint, yedekDurum, interp: () => interp };
 })();

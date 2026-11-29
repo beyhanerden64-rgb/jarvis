@@ -73,7 +73,9 @@
   /* ================= 2) FATURA & ABONELİK ================= */
   const bills = () => store.get('bills', []);
   const saveBills = b => store.set('bills', b);
-  const nextBill = b => { const base = localMid(); let t = new Date(base.getFullYear(), base.getMonth(), Math.min(b.gun, 28)); if (t < base) t = new Date(base.getFullYear(), base.getMonth() + 1, Math.min(b.gun, 28)); return t; };
+  // ayın 29-31’i: o ayda o gün yoksa ayın son günü (ör. 31 → Şubat’ta 28/29, Kasım’da 30)
+  const dueIn = (y, m, g) => new Date(y, m, Math.min(g, new Date(y, m + 1, 0).getDate()));
+  const nextBill = b => { const base = localMid(); let t = dueIn(base.getFullYear(), base.getMonth(), b.gun); if (t < base) t = dueIn(base.getFullYear(), base.getMonth() + 1, b.gun); return t; };
   function bill(op, ad = '', gun = '', tutar = '') {
     const B = bills(), nm = String(ad).trim();
     if (op === 'ekle') { const g = parseInt(gun, 10); if (!nm || !(g >= 1 && g <= 31)) throw Error('Biçim: fatura|ekle|ad|ayın kaçı|tutar (ör. elektrik|15|900)'); const x = B.find(b => fold(b.ad) === fold(nm)); if (x) { x.gun = g; x.tutar = num(tutar) || x.tutar; } else B.push({ id: 'b' + Date.now().toString(36), ad: nm, gun: g, tutar: num(tutar) || 0, odendi: '' }); saveBills(B); const nb = nextBill({ gun: g }); return `🧾 ${nm}: her ayın ${g}. günü${num(tutar) ? ' · ~' + tl(num(tutar)) : ''}. Ödeme gününden 2 gün önce ve günü hatırlatırım (sıradaki: ${dayTR(nb)}).`; }

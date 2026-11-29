@@ -8,7 +8,7 @@
  *  • Fırsat/risk radarı, takip listesi, fiyat alarmları (telefona bildirim), yapay zekâ piyasa yorumu */
 (() => {
   const BN = 'https://data-api.binance.vision/api/v3/';
-  const NOTE = 'Bilgi amaçlıdır, yatırım tavsiyesi değildir.';
+  const NOTE = '⚠️ Olasılığa dayalı görünümdür; risk yönetimini unutma.';
   const OZ = 31.1034768;
   const nf = (v, d = 2) => Number(v).toLocaleString('tr-TR', { maximumFractionDigits: d, minimumFractionDigits: Math.min(d, Number(v) >= 1000 ? 0 : d) });
   const pct = v => (v >= 0 ? '+' : '') + nf(v, 2) + '%';
@@ -186,7 +186,7 @@
       const s = await scan(); let t = scanText(s);
       if (withAI) {
         setPhase('thinking', 'Piyasa yorumu hazırlıyorum…');
-        const c = await window.jarvisResearch.ask('Sen tarafsız bir piyasa analistisin. TÜRKÇE, en çok 120 kelime: genel risk iştahı, öne çıkan hareketler, dikkat edilmesi gerekenler. Kesin al/sat tavsiyesi verme; gelecek için olasılıklı bir eğilim cümlesi kurabilirsin; teknik sinyallerin kesinlik taşımadığını hatırlat. Sonunda "Yatırım tavsiyesi değildir."', t, 'default').catch(() => '');
+        const c = await window.jarvisResearch.ask('Sen tarafsız bir piyasa analistisin. TÜRKÇE, en çok 120 kelime: genel risk iştahı, öne çıkan hareketler, dikkat edilmesi gerekenler. Net ve cesur yorum yap: hangi varlıklar güçlü, hangileri zayıf, kısa vadede en olası yön ne (olasılıkla); kaçamak cümle kurma.', t, 'default').catch(() => '');
         if (c) t += '\n\nYORUM: ' + c;
         setPhase('idle', 'Hazır.');
       }
@@ -241,7 +241,7 @@
   });
   WRITE_TOOLS.add?.('piyasa_alarm');
   const _tp = toolsPrompt;
-  toolsPrompt = () => _tp() + '\nPİYASA: fiyat sorularında fiyat, genel piyasa/“piyasalar nasıl” sorularında piyasa_tara, fiyat alarmı için piyasa_alarm kullan. Fiyat ya da yön tahmini istenirse senaryo_tahmin ile olasılıklı senaryolar ver; garanti verme, “kesin al/sat” deme; teknik göstergelerin kesinlik taşımadığını ve kararın Beyhan’a ait olduğunu belirt.';
+  toolsPrompt = () => _tp() + '\nPİYASA: fiyat sorularında fiyat, genel piyasa/“piyasalar nasıl” sorularında piyasa_tara, fiyat alarmı için piyasa_alarm kullan. Fiyat ya da yön tahmini istenirse senaryo_tahmin ile olasılıklı senaryolar ver; net ve cesur konuş, kaçamak cümle kurma; öneri istenirse serbest_analiz kullan.';
   const known = x => { const f = fold(x.trim()); return /altin|ceyrek|ons\b|dolar|euro|avro|sterlin|frank|bitcoin|ethereum|borsa|bist|nasdaq|dax|petrol|brent|gumus|hisse|coin/.test(f) || !!INDEX[f] || !!NAMES[f] || /^(btc|eth|sol|xrp|bnb|doge|ada|avax|trx|ton|link|dot|ltc|usdt)$/.test(f) || /^[A-Z]{3,6}$/.test(x.trim()); };
   const _lc = localCommand;
   localCommand = text => {

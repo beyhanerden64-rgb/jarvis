@@ -1004,17 +1004,17 @@ function boot(info) {
   if (chat.summary) $('summary').textContent = chat.summary;
   pullSync().then(checkReminders);
   const late = items.filter(isLate).length;
-  setPhase('idle', late ? `${late} gecikmiş görevin var. “Brifing”e dokunabilirsin.` : 'Mikrofona dokun ve konuş, ya da yaz.');
+  setPhase('idle', late && store.get('set.clinicNudges', '0') === '1' ? `${late} gecikmiş görevin var. “Brifing”e dokunabilirsin.` : 'Mikrofona dokun ve konuş, ya da yaz.');
   setTimeout(() => wake.start(), 800);
   const today = isoLocal(now()).slice(0, 10), hour = Number(isoLocal(now()).slice(11, 13));
-  if (store.get('lastBrief', '') !== today && hour >= 5) {
+  if (store.get('lastBrief', '') !== today && hour >= 5 && store.get('set.openBrief', '0') === '1') { // eski otomatik görev brifingi: artık yalnız istenirse (açılışı SATÜRN 29 selamı yapar)
     store.set('lastBrief', today);
     setTimeout(() => { if (!answering) think('Günaydın brifingi: bugünün tarihi, Cizre hava durumu, bugünkü ve gecikmiş görevlerim, yaklaşan hatırlatmalar. Kısa tut.', { voiceTurn: false }).catch(() => {}); }, 2500);
   }
   setInterval(() => { $('hWake').textContent = wake.rec ? 'dinliyor' : wake.enabled() ? 'beklemede' : 'kapalı'; }, 1500);
   if (!chat.messages.length || !$('caption').textContent) {
     const open = items.filter(i => i.kind === 'task' && !i.done).length;
-    $('caption').textContent = `${greeting()} Beyhan. ${open ? open + ' açık görevin var. ' : ''}“Jarvis” diye seslen ya da yaz.`;
+    $('caption').textContent = `${greeting()} Beyhan. ${open && store.get('set.clinicNudges', '0') === '1' ? open + ' açık görevin var. ' : 'Bugün nasılsın? '}“Satürn” diye seslen ya da yaz.`;
   }
   if (new URLSearchParams(location.search).has('brifing')) { history.replaceState(null, '', location.pathname); $('brief').click(); }
 }

@@ -15,7 +15,7 @@
   const BN = 'https://data-api.binance.vision/api/v3/';
   const WS = ['wss://data-stream.binance.vision/stream?streams=', 'wss://stream.binance.com:9443/stream?streams='];
   const DAY = 86400000;
-  const NOTE = 'Bilgi amaçlıdır, yatırım tavsiyesi değildir. Olasılıklar geçmiş veriden ölçülür; gelecek garanti edilmez.';
+  const NOTE = '⚠️ Olasılıklar geçmiş veriden ölçülür; zarar-kes kullan.';
   const STABLE = /^(USDC|FDUSD|TUSD|BUSD|DAI|USDP|USDD|PYUSD|USD1|EUR|EURI|AEUR|XUSD|USDE|BFUSD|RLUSD|PAXG|XAUT|WBTC|WBETH|BETH|STETH|TRY|BRL|GBP)$/;
   const BIST30 = 'THYAO ASELS GARAN AKBNK BIMAS EREGL KCHOL SAHOL SISE TUPRS YKBNK ISCTR FROTO TOASO PGSUS KOZAL SASA HEKTS PETKM TCELL TTKOM ARCLK ENKAI EKGYO KRDMD VESTL ALARK ASTOR GUBRF MGROS'.split(' ').map(s => s + '.IS');
   const US = 'AAPL MSFT NVDA AMZN GOOGL META TSLA AVGO AMD NFLX JPM V MA LLY COST WMT XOM UNH ORCL CRM PLTR'.split(' ');
@@ -321,7 +321,7 @@
     if (R.kripto) parts.push('Kripto adayları: ' + R.kripto.picks.map(p => `${p.sym} yüzde ${Math.round(p.prob * 100)}`).join(', '));
     for (const k of ['bist', 'abd']) if (R[k]) parts.push((k === 'bist' ? 'Borsa İstanbul: ' : 'Amerika: ') + R[k].picks.map(p => p.sym.replace('.IS', '')).join(', '));
     if (R.altin) parts.push(`Gram altın için yükseliş olasılığı yüzde ${Math.round(R.altin.prob * 100)}`);
-    return parts.join('. ') + '. Olasılıklar geçmiş veriden ölçüldü, garanti değildir.';
+    return parts.join('. ') + '. Olasılıklar geçmiş veriden ölçüldü.';
   };
   function show(R) {
     const t = text(R); const n = bubble('ai', t); answerTools?.(n.el, t);
@@ -519,7 +519,7 @@ function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setM
   TOOL_GROUPS.push([/köprü|kopru|bridge/i, /^kopru_kur$/]);
   TOOL_GROUPS.push([/haftal|öner|tavsiye|seçim|aday|token|coin|altcoin|hisse|canlı fiyat|anlık fiyat/i, /^(haftalik_secim|canli_fiyat)$/]);
   const _tp = toolsPrompt;
-  toolsPrompt = () => _tp() + '\nHAFTALIK SEÇİM: “token/coin/hisse öner, haftanın adayları, hangi coin yükselir” → haftalik_secim. Aracın verdiği olasılık ve sayıları DEĞİŞTİRME; %80 gibi bir isabet garanti edilemez, ölçülen olasılığı ve gerçek sicili söyle. Anlık fiyat → canli_fiyat. HİSSE KÖPRÜSÜ bilgisayar GEREKTİRMEZ (bilgisayar yardımcısıyla karıştırma): “köprü kur/aç” → kopru_kur.';
+  toolsPrompt = () => _tp() + '\nHAFTALIK SEÇİM: “token/coin/hisse öner, haftanın adayları, hangi coin yükselir” → haftalik_secim. “haftalık nicel seçim” özel istenirse bu aracı kullan; genel “token/hisse öner, ne alayım, piyasa analizi” isteklerinde serbest_analiz kullan (reddetme, kaçamak konuşma). Aracın verdiği olasılıkları değiştirme. Anlık fiyat → canli_fiyat. HİSSE KÖPRÜSÜ bilgisayar GEREKTİRMEZ (bilgisayar yardımcısıyla karıştırma): “köprü kur/aç” → kopru_kur.';
   const PICK = /(haftanın|haftalık|bu haftaki|bu hafta(?:nın)?)\s+(?:\S+\s+){0,2}(token|coin|kripto|altcoin|hisse|seçim|öneri|aday|sinyal)|\b(\d+\s+)?(token|coin|kripto|altcoin|hisse)(ler)?(ini|ı|i|u|ü)?\s+(öner|tavsiye|seç|bul)|hangi\s+(coin|token|kripto|altcoin|hisse)(ler)?(i|ı|e|a)?\s+(al|alınır|alayım|alsam|yatırım|yükselir|yükselecek|öne çıkıyor|iyi|almalı|mantıklı|girilir)|nicel (tarama|seçim)|haftalık (tarama|seçim|sinyal)/i;
   const isPick = t => { t = String(t || ''); return t.length >= 8 && t.length <= 200 && PICK.test(t) && !/(hasta|seans|randevu|sicil|isabet)/i.test(t); };
   const _think = think;
