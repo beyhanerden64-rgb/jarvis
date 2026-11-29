@@ -117,9 +117,10 @@
   /* ================= TASARIM STÜDYOSU ================= */
   const FORMATS = {
     gonderi: ['Instagram gönderisi', 1080, 1080], hikaye: ['Instagram hikâyesi', 1080, 1920], afis: ['Afiş', 1240, 1754], infografik: ['İnfografik', 1080, 1620],
-    slayt: ['Sunum slaytı', 1920, 1080], sema: ['Akış şeması / diyagram', 1600, 1000], kart: ['Egzersiz kartı', 1080, 1350], logo: ['Logo taslağı', 1000, 1000], kapak: ['YouTube kapak', 1280, 720]
+    slayt: ['Sunum slaytı', 1920, 1080], sema: ['Akış şeması / diyagram', 1600, 1000], kart: ['Egzersiz kartı', 1080, 1350], logo: ['Logo taslağı', 1000, 1000], kapak: ['YouTube kapak', 1280, 720],
+    kartvizit: ['Kartvizit', 1050, 600], davetiye: ['Davetiye', 1200, 1680], linkedin: ['LinkedIn gönderisi', 1200, 627], genis: ['Geniş banner (X/Twitter)', 1600, 900], menu: ['Menü / fiyat listesi', 1240, 1754], sertifika: ['Sertifika', 1754, 1240]
   };
-  const formatOf = s => { const f = fold(s); return /hikaye|story|reels/.test(f) ? 'hikaye' : /afis|poster|brosur/.test(f) ? 'afis' : /infografi/.test(f) ? 'infografik' : /slayt|sunum/.test(f) ? 'slayt' : /sema|diyagram|akis|harita|surec|organizasyon/.test(f) ? 'sema' : /egzersiz kart|kart/.test(f) ? 'kart' : /logo/.test(f) ? 'logo' : /kapak|youtube|thumbnail/.test(f) ? 'kapak' : 'gonderi'; };
+  const formatOf = s => { const f = fold(s); return /kartvizit|is karti/.test(f) ? 'kartvizit' : /davetiye|davet/.test(f) ? 'davetiye' : /linkedin/.test(f) ? 'linkedin' : /twitter|banner|kapak gorseli/.test(f) ? 'genis' : /menu|fiyat listesi/.test(f) ? 'menu' : /sertifika|katilim belgesi/.test(f) ? 'sertifika' : /hikaye|story|reels/.test(f) ? 'hikaye' : /afis|poster|brosur/.test(f) ? 'afis' : /infografi/.test(f) ? 'infografik' : /slayt|sunum/.test(f) ? 'slayt' : /sema|diyagram|akis|harita|surec|organizasyon/.test(f) ? 'sema' : /egzersiz kart|kart/.test(f) ? 'kart' : /logo/.test(f) ? 'logo' : /kapak|youtube|thumbnail/.test(f) ? 'kapak' : 'gonderi'; };
   const brand = () => ({ ad: opt('brandName') || 'FİZYOVİTA', alt: opt('brandSub') || 'Fizik Tedavi ve Rehabilitasyon Merkezi · Cizre', renk: opt('brandColors') || '#0e7c86, #0b2530, #f5a623, #ffffff', iletisim: opt('brandContact') || '' });
   function sanitize(raw) {
     let body = String(raw || '');
@@ -151,16 +152,19 @@ KESİN KURALLAR:
 - Betik, foreignObject, dış bağlantı, dış font, dış resim YOK. Yazı tipi: font-family="Inter, 'Segoe UI', Roboto, Arial, sans-serif".
 - Tüm metinler TÜRKÇE ve yazım hatasız; metin kutuları taşmasın (uzun satırları <tspan> ile böl, satır başına ~${Math.round(W / 34)} karakter).
 - Profesyonel düzen: güçlü hiyerarşi (büyük başlık, alt başlık, gövde), hizalı ızgara, bol boşluk, en fazla 3-4 renk, yüksek kontrast, yuvarlatılmış kartlar, basit vektör ikonlar (path/circle/rect ile).
-- Marka: ${b.ad} — ${b.alt}. Renkler: ${b.renk}. ${b.iletisim ? 'İletişim: ' + b.iletisim + ' (altta küçük).' : ''} Logo yerine şık bir yazı-logo kullan.
+${b ? `- Marka: ${b.ad} — ${b.alt}. Renkler: ${b.renk}. ${b.iletisim ? 'İletişim: ' + b.iletisim + ' (altta küçük).' : ''} Logo yerine şık bir yazı-logo kullan.` : '- Marka/klinik adı EKLEME (istenmedikçe). Konuya ve hedef kitleye uygun ÖZGÜN, uyumlu bir renk paleti (60-30-10 kuralı) ve tipografik hiyerarşi seç.'}
+- Tasarım ilkeleri: 8 pt ızgara, kenar boşluğu ≥ genişliğin %6’sı, gövde metni en az ${Math.round(W / 40)} px, metin/arka plan kontrastı WCAG AA (≥ 4,5:1), görsel denge ve tek bir odak noktası.
 - Sağlık içeriğinde doğru ve abartısız bilgi; tıbbi iddia uydurma. Gerçek kişi/hasta adı yazma.
 - Akış şeması/diyagramda kutular ve oklar (marker ile) düzgün hizalı, kesişmeyen.
-- Fotoğraf gerçekten yararlıysa en fazla bir tane <image href="{{FOTO}}" x=".." y=".." width=".." height=".." preserveAspectRatio="xMidYMid slice"/> kullan ve SVG'nin EN BAŞINA <!-- FOTO: kısa İngilizce görsel istemi --> yorumu ekle; değilse hiç kullanma.` + (window.jarvisDesignRules?.(fmt, W, H, b) || '');
+- Fotoğraf gerçekten yararlıysa en fazla bir tane <image href="{{FOTO}}" x=".." y=".." width=".." height=".." preserveAspectRatio="xMidYMid slice"/> kullan ve SVG'nin EN BAŞINA <!-- FOTO: kısa İngilizce görsel istemi --> yorumu ekle; değilse hiç kullanma.`;
   let designs = store.get('designs', []);
   const saveD = () => { try { store.set('designs', designs.slice(0, 12)); } catch { designs = designs.slice(0, 6); try { store.set('designs', designs); } catch {} } renderD(); };
   async function design(request, { format = '', revise = null } = {}) {
     request = String(request || '').trim(); if (request.length < 3) throw Error('Ne tasarlayayım? Ör: “tasarım yap: bel ağrısı için 5 egzersiz infografiği”');
     if (guest()) throw Error('Misafir modunda kapalı.');
-    const key = revise?.format || format || formatOf(request), [fmt, W, H] = FORMATS[key] || FORMATS.gonderi, b = brand();
+    const key = revise?.format || format || formatOf(request), [fmt, W, H] = FORMATS[key] || FORMATS.gonderi;
+    // marka yalnız klinik/sağlık içeriğinde ya da açıkça istenince (her tasarım klinik olmasın)
+    const b = opt('brandAlways') === '1' || /fizyo|klinik|hasta|egzersiz|ağrı|tedavi|rehabilitasyon|sağlık|postür|marka|logo|fizyovita|merkezimiz|kliniğim/i.test(request + ' ' + (revise?.request || '')) || key === 'kart' ? brand() : null;
     setPhase('thinking', revise ? 'Tasarımı düzeltiyorum…' : `${fmt} tasarlıyorum…`);
     let raw;
     try {
@@ -175,9 +179,7 @@ KESİN KURALLAR:
       svg = data ? svg.split('{{FOTO}}').join(data) : svg.replace(/<image[^>]*\{\{FOTO\}\}[^>]*\/?>(<\/image>)?/g, '');
       photo = data;
     }
-    let qa = null;
-    if (window.jarvisDesignQA) { setPhase('thinking', 'Tasarımı kalite kontrolünden geçiriyorum…'); try { const r = await window.jarvisDesignQA(svg, { W, H, request, key, fmt, brand: b }); svg = r.svg; qa = r.report; } catch (e) { console.warn('QA', e); } }
-    const rec = { id: uid('ds'), t: Date.now(), request: revise ? revise.request + ' → ' + request : request, format: key, svg, photo: photo || revise?.photo || '', qa };
+    const rec = { id: uid('ds'), t: Date.now(), request: revise ? revise.request + ' → ' + request : request, format: key, svg, photo: photo || revise?.photo || '' };
     designs.unshift(rec); saveD();
     logOp('tasarım', [fmt, short(request, 60)], 'başarılı');
     setPhase('idle', 'Hazır.');
@@ -185,30 +187,31 @@ KESİN KURALLAR:
   }
   function showDesign(d) {
     show({ src: svgSrc(d.svg), svg: d.svg, title: FORMATS[d.format]?.[0] || 'Tasarım', text: d.request, source: 'SATÜRN tasarım' });
-    const n = bubble('ai', `🎨 ${FORMATS[d.format]?.[0] || 'Tasarım'} hazır — ana ekranda (SAHNE) gösteriyorum.${d.qa ? '\n' + d.qa : ''}\nDüzeltmek için: “tasarımı değiştir: başlığı büyüt, rengi maviye çevir”.`);
+    const n = bubble('ai', `🎨 ${FORMATS[d.format]?.[0] || 'Tasarım'} hazır — ana ekranda (SAHNE) gösteriyorum.\nDüzeltmek için: “tasarımı değiştir: başlığı büyüt, rengi maviye çevir”.`);
     n.el.append(el('img', { src: svgSrc(d.svg), alt: d.request, class: 'genimg' }), el('div', { class: 'tool' },
-      el('button', { type: 'button', onclick: () => exportPng(d.svg, 'saturn-tasarim') }, '⬇ PNG'),
+      el('button', { type: 'button', onclick: () => exportPng(d.svg, 'saturn-tasarim', 2) }, '⬇ PNG (2×)'),
+      el('button', { type: 'button', onclick: () => exportPng(d.svg, 'saturn-tasarim-baski', 'a4') }, '🖨 Baskı (300 dpi)'),
       el('button', { type: 'button', onclick: () => dl(new Blob([d.svg], { type: 'image/svg+xml' }), 'saturn-tasarim.svg') }, '⬇ SVG'),
       el('button', { type: 'button', onclick: () => showDesign(d) }, 'Sahnede aç')));
   }
-  async function exportPng(svg, name) {
+  async function exportPng(svg, name, scale = 2) { // varsayılan 2× (keskin); A4 baskı için genişlik 2480 px (300 dpi)
     try {
       const vb = (svg.match(/viewBox="0 0 (\d+) (\d+)"/) || [0, 1080, 1080]), W = +vb[1], H = +vb[2];
       const im = new Image(); im.decoding = 'sync';
       await new Promise((res, rej) => { im.onload = res; im.onerror = () => rej(Error('çizilemedi')); im.src = svgSrc(svg); });
-      const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(im, 0, 0, W, H);
+      const k = scale === 'a4' ? 2480 / Math.min(W, H) : Math.max(1, Math.min(4, +scale || 2)), c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k); const cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(im, 0, 0, c.width, c.height);
       c.toBlob(b => b ? dl(b, name + '.png') : dl(new Blob([svg], { type: 'image/svg+xml' }), name + '.svg'), 'image/png');
     } catch { dl(new Blob([svg], { type: 'image/svg+xml' }), name + '.svg'); }
   }
   async function runDesign(request, o = {}) {
-    try { const d = await design(request, o); showDesign(d); return d; }
+    try { const d = await (window.jarvisStage?.design || design)(request, o); showDesign(d); return d; } // kalite denetimi (SATÜRN 31) bu kapıdan geçer
     catch (e) { setPhase('idle', 'Hazır.'); note('Tasarım yapılamadı: ' + e.message); }
   }
 
   /* ================= araçlar + komutlar ================= */
   Object.assign(TOOLS, {
     tasarim_yap: { d: 'tasarim_yap|ne tasarlanacak (içerik ve metinlerle)|format (gonderi/hikaye/afis/infografik/slayt/sema/kart/logo/kapak) — profesyonel vektör tasarım üretir, ana ekranda gösterir (PNG/SVG indirilebilir)', run: async ([r, f]) => { const d = await design(r, { format: FORMATS[fold(f || '')] ? fold(f) : '' }); setTimeout(() => showDesign(d), 30); return 'Tasarım ana ekranda gösteriliyor. Kısaca ne yaptığını söyle.'; } },
-    tasarim_duzelt: { d: 'tasarim_duzelt|değişiklik — son tasarımı istenen değişiklikle revize eder', run: async ([r]) => { if (!designs[0]) return 'Düzeltilecek tasarım yok.'; const d = await design(r, { revise: designs[0] }); setTimeout(() => showDesign(d), 30); return 'Düzeltilmiş tasarım ana ekranda.'; } },
+    tasarim_duzelt: { d: 'tasarim_duzelt|değişiklik — son tasarımı istenen değişiklikle revize eder', run: async ([r]) => { if (!designs[0]) return 'Düzeltilecek tasarım yok.'; const d = await (window.jarvisStage?.design || design)(r, { revise: designs[0] }); setTimeout(() => showDesign(d), 30); return 'Düzeltilmiş tasarım ana ekranda.'; } },
     goster: { d: 'goster|konu — konu hakkında gerçek fotoğraf/görselleri (Vikipedi, Openverse) ANA EKRANDA gösterir; bir yer, kişi, nesne, hayvan, anatomi, cihaz anlatırken kullan', run: async ([q]) => { const n = await showSearch(q, { quiet: true }); return n ? `${n} görsel ana ekranda gösteriliyor.` : 'Görsel bulunamadı.'; } },
     sahne: { d: 'sahne|kapat veya aç — ana ekrandaki görsel alanı', run: ([o]) => { /kapat/i.test(o || '') ? close() : mini(false); return 'tamam'; } }
   });
@@ -248,5 +251,5 @@ KESİN KURALLAR:
   ($('p-img') || $('p-settings'))?.prepend(box);
   function renderD() { dg.replaceChildren(...(designs.length ? designs.map(d => el('button', { type: 'button', class: 'imgthumb', title: d.request, onclick: () => { $('drawer').classList.remove('open'); showDesign(d); } }, el('img', { src: svgSrc(d.svg), alt: d.request, loading: 'lazy' }))) : [el('p', { class: 'muted' }, 'Henüz tasarım yok.')])); }
   renderD();
-  window.jarvisStage = { FORMATS, svgSrc, dl, show, close, mini, go, chart, chartSvg, findImages, showSearch, topicOf, design, runDesign, showDesign, sanitize, exportPng, items: () => items, designs: () => designs };
+  window.jarvisStage = { show, close, mini, go, chart, chartSvg, findImages, showSearch, topicOf, design, runDesign, showDesign, sanitize, exportPng, items: () => items, designs: () => designs };
 })();

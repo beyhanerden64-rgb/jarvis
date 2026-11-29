@@ -71,13 +71,14 @@
     else if (i === 2) hook = weekHook();
     else if (i === 4) hook = wxHook() || 'Gündemde neler olduğunu kısaca anlatayım mı?';
     else hook = pick(IDEA);
+    const mk = window.jarvisMerak?.today?.(); if (mk && store.get('merakTold', '') !== mk.gun && (i === 1 || i === 5 || i === 2)) { hook = `🔭 Bugün kendi merakımla bir şey araştırdım: “${mk.baslik}” (${mk.alan}). Anlatayım mı?`; store.set('merakTold', mk.gun); }
     return { text: `${hello} ${pick(HOW)}\n${hook}`, short: `${hello} ${pick(HOW).replace(/ Seni görmek güzel\./, '')}`, h };
   }
   const CHIPS = [
     ['😊 İyiyim', 'İyiyim, sen nasılsın?'], ['😕 Pek iyi değilim', 'Bugün pek iyi hissetmiyorum.'],
     ['📈 Piyasaları anlat', 'piyasa analizi yap'], ['🎯 3 aday öner', 'piyasa analizi yap ve 3 token ya da hisse öner'],
     ['📰 Gündem', 'Bugün gündemde neler var? Kısaca anlat.'], ['💡 İlginç bir şey anlat', 'Bana bugün ilginç ve şaşırtıcı bir şey anlat.'],
-    ['🎧 Podcast', 'günün öne çıkan teknoloji haberleri hakkında podcast yap']
+    ['🔭 Ne keşfettin?', 'bugün ne öğrendin'], ['🎧 Podcast', 'günün öne çıkan teknoloji haberleri hakkında podcast yap']
   ];
   async function greet({ speak = true } = {}) {
     if (guest()) return null;
