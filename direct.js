@@ -215,7 +215,15 @@
       const timer = setTimeout(stop, 20000);
       let r;
       try {
-        r = await fetch(GEMINI + model + ':streamGenerateContent?alt=sse', { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getKey() }, body: JSON.stringify(geminiBody(body)) });
+        // DERİN DÜŞÜNME: karmaşık sorularda model cevaptan önce düşünür (Gemini 3: thinkingLevel, 2.5: thinkingBudget); reddederse düşünmesiz tekrar
+        const gb = geminiBody(body), deep = (body.tier === 'complex' || body.think) && setv('deepThink') !== '0';
+        let thinking = null;
+        if (deep && /gemini-3|flash-latest|pro-latest/.test(model) && !/lite/.test(model)) thinking = { thinkingLevel: 'high' };
+        else if (deep && /gemini-2\.5-(pro|flash)(?!-lite)/.test(model)) thinking = { thinkingBudget: Number(setv('thinkBudget')) || 8192 };
+        if (thinking) gb.generationConfig.thinkingConfig = thinking;
+        r = await fetch(GEMINI + model + ':streamGenerateContent?alt=sse', { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getKey() }, body: JSON.stringify(gb) });
+        if (thinking && r.status === 400) { delete gb.generationConfig.thinkingConfig; thinking = null; r = await fetch(GEMINI + model + ':streamGenerateContent?alt=sse', { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getKey() }, body: JSON.stringify(gb) }); }
+        window.jarvisLastThinking = !!thinking;
       } catch (e) {
         clearTimeout(timer); signal?.removeEventListener('abort', stop);
         if (signal?.aborted) throw e;
