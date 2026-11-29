@@ -20,7 +20,21 @@
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d) { try { const v = localStorage.getItem('jarvisapp.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('jarvisapp.' + k, JSON.stringify(v)); } catch {} }
+  // Hafıza dolarsa kayıt SESSİZCE kaybolmasın: önce yeniden üretilebilen önbellekleri boşalt, tekrar dene; yine olmazsa kullanıcıyı uyar.
+  set(k, v) {
+    const key = 'jarvisapp.' + k, val = JSON.stringify(v);
+    try { localStorage.setItem(key, val); return true; } catch (e) {
+      try {
+        const CACHE = /^jarvisapp\.(newsTr|newsFeed|ytCache|ytHist|webResHist|pkLast|mktLast|metrics|voiceLog|usageLog|oplog|ultronHist|ultronFaults|pulse)$/;
+        Object.keys(localStorage).filter(x => x !== key && CACHE.test(x)).forEach(x => localStorage.removeItem(x));
+        localStorage.setItem(key, val); console.warn('[store] hafıza doluydu; önbellekler temizlendi'); return true;
+      } catch {
+        window.__storeFull = Date.now();
+        try { if (!store._warned || Date.now() - store._warned > 6e5) { store._warned = Date.now(); setTimeout(() => { try { note('⚠️ Telefon hafızası dolu: “' + k + '” kaydedilemedi. Ayarlar → Yedek al, sonra eski görsel/arşivi sil.'); } catch {} }, 0); } } catch {}
+        return false;
+      }
+    }
+  }
 };
 const TZ = { timeZone: 'Europe/Istanbul' };
 const now = () => new Date();
@@ -280,7 +294,7 @@ function startTimer(ms, label) {
   timers.push(tm); renderTimers();
 }
 function cancelTimer(id, done) { const i = timers.findIndex(t => t.id === id); if (i >= 0) { if (!done) clearTimeout(timers[i].handle); timers.splice(i, 1); } renderTimers(); }
-setInterval(() => { if (timers.length) renderTimers(); }, 1000);
+setInterval(() => { if (timers.length && !document.hidden) renderTimers(); }, 1000);
 const NUM = { bir: 1, iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10, onbeş: 15, yirmi: 20, otuz: 30, kırk: 40, kırkbeş: 45, elli: 50, altmış: 60, yarım: 0.5 };
 function parseTimer(t) {
   const m = t.match(/(\d+(?:[.,]\d+)?|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on beş|on|yirmi|otuz|kırk beş|kırk|elli|altmış|yarım)\s*(saniye|sn|dakika|dk|saat)(?:lık|lik)?\s*(?:sonra\s+)?(?:bir\s+)?(sayaç|zamanlayıcı|alarm|geri sayım|hatırlat|haber ver|uyar|söyle)/i);
@@ -473,7 +487,7 @@ GEÇMİŞ SOHBETLERİN ÖZETİ:
 ${chat.summary || '(yok)'}
 
 BEYHAN HAKKINDA BİLDİKLERİN:
-${fmt(items.filter(i => i.kind === 'memory' && !i.private))}${items.some(i => i.kind === 'memory' && i.private) ? '\n(Beyhan bazı bilgileri gizli işaretledi; sana gönderilmedi.)' : ''}
+${fmt((window.jarvisMemSelect || (x => x.filter(i => !i.arsiv)))(items.filter(i => i.kind === 'memory' && !i.private)))}${items.some(i => i.kind === 'memory' && i.private) ? '\n(Beyhan bazı bilgileri gizli işaretledi; sana gönderilmedi.)' : ''}
 
 BEYHAN'IN DÜZELTMELERİ VE GERİ BİLDİRİMLERİ (bunlara uy):
 ${items.filter(i => i.kind === 'lesson').slice(-12).map(i => '- ' + i.text).join('\n') || '(yok)'}

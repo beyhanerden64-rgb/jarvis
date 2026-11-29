@@ -126,7 +126,8 @@
     for (const k of bad) {
       if (CACHE.test(k)) { try { const q = JSON.parse(localStorage.getItem('jarvisapp.grdQuar') || '{}'); q[k] = String(localStorage.getItem(k)).slice(0, 2000); localStorage.setItem('jarvisapp.grdQuar', JSON.stringify(q)); localStorage.removeItem(k); healed.push(k.replace('jarvisapp.', '')); } catch {} }
     }
-    return { bad: bad.map(k => k.replace('jarvisapp.', '')), healed };
+    let kb = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); kb += (k.length + (localStorage.getItem(k) || '').length) * 2 / 1024; } } catch {}
+    return { bad: bad.map(k => k.replace('jarvisapp.', '')), healed, kb: Math.round(kb), full: !!window.__storeFull };
   }
 
   /* ---------- tam tarama ---------- */
@@ -189,7 +190,7 @@
     try { const VL = store.get('voiceLog', []).slice(-6); if (VL.length) L.push('SON SES OLAYLARI: ' + VL.map(x => new Date(x.at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) + ' ' + x.t).join(' · ')); } catch {}
     const mOk = R.mods.filter(m => m[1]).length; L.push(`\nMODÜLLER: ${mOk}/${R.mods.length} yüklü${mOk < R.mods.length ? ' — eksik: ' + R.mods.filter(m => !m[1]).map(m => m[0]).join(', ') : ''}`);
     const tOk = R.tests.filter(x => x[1]).length; L.push(`İÇ TESTLER: ${tOk}/${R.tests.length} geçti${tOk < R.tests.length ? ' — başarısız: ' + R.tests.filter(x => !x[1]).map(x => x[0] + (x[2] ? ' (' + x[2] + ')' : '')).join('; ') : ''}`);
-    L.push(`DEPOLAMA: ${R.store.bad.length ? 'bozuk kayıt: ' + R.store.bad.join(', ') + (R.store.healed.length ? ' (önbellek olanlar karantinaya alındı)' : ' (asıl veri — silinmedi, yedekten geri yüklenebilir)') : 'sağlam'}`);
+    L.push(`DEPOLAMA: ${R.store.bad.length ? 'bozuk kayıt: ' + R.store.bad.join(', ') + (R.store.healed.length ? ' (önbellek olanlar karantinaya alındı)' : ' (asıl veri — silinmedi, yedekten geri yüklenebilir)') : 'sağlam'}${R.store.kb ? ` · ${R.store.kb} KB kullanılıyor` : ''}${R.store.full ? ' · ⚠️ HAFIZA DOLU: bazı kayıtlar yazılamadı — yedek al, eski görselleri sil' : ''}`);
     L.push(`ÇALIŞMA HATALARI (24 saat): ${R.errs.length ? R.errs.slice(0, 6).map(e => `${e.mod}: ${short(e.msg, 70)} ×${e.n}`).join(' · ') : 'yok'}`);
     if (R.fixes?.length) L.push(`\nOTOMATİK ONARIM:\n• ` + R.fixes.join('\n• '));
     const dead = R.res.filter(r => !r.ok);
