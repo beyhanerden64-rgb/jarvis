@@ -99,6 +99,7 @@
     // yanıtsız kalan önerileri hafif olumsuz say
     const pend = S.get('pending', []), now0 = Date.now(), stale = pend.filter(p => now0 - p.t > 2 * DAY); if (stale.length) { S.set('pending', pend.filter(p => now0 - p.t <= 2 * DAY)); stale.forEach(p => reward(p.id, 0.4, 'tepki vermedi (nötr-düşük)')); }
     const lv = level(); if (!force && (lv === 0 || document.hidden)) return;
+    if (!force && window.jarvisIrade && !window.jarvisIrade.hourOk()) return;
     const h = new Date().getHours(); if (!force && (h < 9 || h >= 21)) return;
     if (!force && (todayCount() >= budget() || now0 - lastInput < 3 * 60000 || now0 - S.get('lastAct', 0) < 90 * 60000)) return;
     if (window.jarvisUltron?.running?.() || (typeof answering !== 'undefined' && answering)) return;

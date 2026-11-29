@@ -73,7 +73,7 @@
       for (const b of measure(root, W, H)) {
         const over = b.x < -1 || b.x + b.w > W + 1 || b.y < -1 || b.y + b.h > H + 1;
         if (over) {
-          if (fix) { const k = Math.max(0.45, Math.min((W - 2 * M) / b.w, b.x < 0 || b.x + b.w > W ? (W - 2 * M) / b.w : 1, b.y + b.h > H || b.y < 0 ? (H - 2 * M) / b.h : 1) * 0.97); if (k < 1) { scaleFont(b.t, k); fixed.push(`taşan yazı küçültüldü: “${short(b.t.textContent.trim(), 30)}”`); } }
+          if (fix) { const k = Math.max(0.3, Math.min((W - 2 * M) / b.w, b.x < 0 || b.x + b.w > W ? (W - 2 * M) / b.w : 1, b.y + b.h > H || b.y < 0 ? (H - 2 * M) / b.h : 1) * 0.97); if (k < 1) { scaleFont(b.t, k); fixed.push(`taşan yazı küçültüldü: “${short(b.t.textContent.trim(), 30)}”`); } }
           else issues.push({ k: 'taşma', s: 15, m: `“${short(b.t.textContent.trim(), 30)}” kenvastan taşıyor` });
         }
       }
