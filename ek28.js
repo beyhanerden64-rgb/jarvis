@@ -172,12 +172,12 @@ KONU: ${topic}${src ? '\n\nKAYNAK METİN:\n' + src.slice(0, 30000) : ''}` }], { 
   const IDB = (() => { let db = null; const open = () => db ? Promise.resolve(db) : new Promise((res, rej) => { const r = indexedDB.open('saturn-apps', 1); r.onupgradeneeded = () => r.result.createObjectStore('apps', { keyPath: 'id' }); r.onsuccess = () => res(db = r.result); r.onerror = () => rej(r.error); });
     const tx = async (mode, fn) => { const d = await open(); return new Promise((res, rej) => { const t = d.transaction('apps', mode), s = t.objectStore('apps'), q = fn(s); t.oncomplete = () => res(q?.result); t.onerror = () => rej(t.error); }); };
     return { put: a => tx('readwrite', s => s.put(a)), all: () => tx('readonly', s => s.getAll()), del: id => tx('readwrite', s => s.delete(id)) }; })();
-  const APP_SYS = `Sen dünya çapında bir ön yüz geliştiricisisin. İstenen şeyi TEK DOSYALIK, eksiksiz, çalışan bir HTML uygulaması olarak yaz.
+  const APP_SYS = `Sen dünya çapında kıdemli bir yazılım mühendisi ve ürün tasarımcısısın. Önce kafanda kısa bir plan yap (veri modeli, ekranlar, etkileşimler, kenar durumları), sonra temiz, modüler, yorumlu ve hatasız kod yaz; erişilebilirlik (aria, odak, kontrast), boş/hata durumları ve girdi doğrulaması olsun. İstenen şeyi TEK DOSYALIK, eksiksiz, çalışan bir HTML uygulaması olarak yaz.
 Kurallar: <!doctype html> ile başla; tüm CSS ve JS dosyanın içinde; dış kütüphane gerekiyorsa yalnız https://cdn.jsdelivr.net veya https://cdnjs.cloudflare.com; telefon ekranına göre (mobil öncelikli), büyük dokunma alanları, modern ve şık tasarım, Türkçe arayüz; localStorage/sessionStorage/cookie KULLANMA (korumalı alanda çalışır), veriyi değişkende tut; alert/prompt yerine sayfa içi öğeler kullan; hata yapma, eksik bırakma.
 YALNIZ HTML KODUNU VER (açıklama ve \`\`\` işareti yok).`;
   const htmlOf = t => { let s = String(t).replace(/^[\s\S]*?```(?:html)?\s*/i, m => (/```/.test(m) ? '' : m)).replace(/```[\s\S]*$/, '').trim(); const i = s.search(/<!doctype html|<html/i); if (i > 0) s = s.slice(i); if (!/<html|<!doctype/i.test(s)) throw Error('Uygulama kodu üretilemedi'); return s; };
   // korumalı önizlemede localStorage yoktur: üretilen uygulama yine de kullanırsa çökmesin diye bellek içi yedek
-  const SHIM = '<script>(()=>{const mk=()=>{const m=new Map;return{getItem:k=>m.has(String(k))?m.get(String(k)):null,setItem:(k,v)=>{m.set(String(k),String(v))},removeItem:k=>{m.delete(String(k))},clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}}};window.__satLS=mk();window.__satSS=mk();})()<\/script>';
+  const SHIM = '<script>(()=>{const mk=()=>{const m=new Map;return{getItem:k=>m.has(String(k))?m.get(String(k)):null,setItem:(k,v)=>{m.set(String(k),String(v))},removeItem:k=>{m.delete(String(k))},clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}}};window.__satLS=mk();window.__satSS=mk();const send=m=>{try{parent.postMessage({t:"saturn-app-error",msg:String(m).slice(0,300)},"*")}catch(e){}};addEventListener("error",e=>send((e.message||"hata")+(e.lineno?" (satır "+e.lineno+")":"")));addEventListener("unhandledrejection",e=>send("Promise: "+((e.reason&&e.reason.message)||e.reason)));const ce=console.error;console.error=function(){send([].map.call(arguments,String).join(" "));return ce.apply(console,arguments)};})()<\/script>';
   // tarayıcı korumalı alanda localStorage’ı değiştirmeye izin vermez → üretilen koddaki kullanımları bellek içi yedeğe yönlendir
   const withShim = h0 => { const h = String(h0).replace(/\b(?:window\.)?localStorage\b/g, '__satLS').replace(/\b(?:window\.)?sessionStorage\b/g, '__satSS'); return /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, m => m + SHIM) : /<html[^>]*>/i.test(h) ? h.replace(/<html[^>]*>/i, m => m + '<head>' + SHIM + '</head>') : SHIM + h; };
   async function buildApp(req, prev = '') {
@@ -188,9 +188,10 @@ YALNIZ HTML KODUNU VER (açıklama ve \`\`\` işareti yok).`;
     const A = app || { id: 'a' + Date.now().toString(36), ad: '', html: '', t: Date.now(), hist: [] };
     const frame = el('iframe', { class: 'app28', sandbox: 'allow-scripts allow-forms allow-modals allow-popups allow-downloads', title: 'Uygulama önizleme', referrerpolicy: 'no-referrer' });
     // Satürn’ün güvenlik politikası (CSP) srcdoc’a da geçer ve satır içi betikleri engeller → uygulama ayrı, CSP’siz ve korumalı run28.html’de çalışır
-    let pendingHtml = '', gen = 0;
-    const onMsg = e => { if (e.source === frame.contentWindow && e.data?.t === 'saturn-app-ready' && pendingHtml) { frame.contentWindow.postMessage({ t: 'saturn-app', html: pendingHtml }, '*'); } };
-    const load = html => { pendingHtml = html; frame.removeAttribute('srcdoc'); frame.src = 'run28.html#' + (++gen); };
+    let pendingHtml = '', gen = 0, errs = [];
+    const onMsg = e => { if (e.source === frame.contentWindow && e.data?.t === 'saturn-app-error') { if (errs.length < 8 && !errs.includes(e.data.msg)) errs.push(String(e.data.msg)); return; } if (e.source === frame.contentWindow && e.data?.t === 'saturn-app-ready' && pendingHtml) { frame.contentWindow.postMessage({ t: 'saturn-app', html: pendingHtml }, '*'); } };
+    // yalnız “#n” değiştirmek sayfayı YENİDEN YÜKLEMEZ (aynı belge içi gezinme) → önce boşalt, sonra yükle: her değişiklik önizlemeye gerçekten yansır
+    const load = html => { errs = []; pendingHtml = html; frame.removeAttribute('srcdoc'); const n = ++gen; frame.src = 'about:blank'; setTimeout(() => { if (n === gen) frame.src = 'run28.html#' + n; }, 40); };
     const inp = el('input', { placeholder: A.html ? 'Değişiklik iste (ör. “koyu tema yap”, “toplam satırı ekle”)…' : 'Ne yapan bir uygulama? (ör. “kira–aidat takip tablosu”)', 'aria-label': 'Uygulama isteği' });
     const go = el('button', { type: 'button' }, A.html ? '✎ Değiştir' : '✨ Oluştur'), undo = el('button', { type: 'button', disabled: !A.hist?.length }, '↶ Geri al'), stat = el('span', { class: 'small' }, '');
     const dl = el('button', { type: 'button', disabled: !A.html }, '⬇ İndir'), lib = el('button', { type: 'button' }, '📚 Uygulamalarım');
@@ -199,7 +200,19 @@ YALNIZ HTML KODUNU VER (açıklama ve \`\`\` işareti yok).`;
     const paint = () => { if (A.html) load(withShim(A.html)); else frame.srcdoc = '<!doctype html><meta charset=utf-8><body style="font:16px system-ui;padding:24px;color:#345;background:#f5f8fb"><h2>🧩 Uygulama üretici</h2><p>Üstteki kutuya ne istediğini yaz: hesap makinesi, oyun, takip tablosu, sayaç, quiz, dönüştürücü, kişisel web sayfası…</p><p>Sonra “koyu yap”, “şu butonu ekle” gibi sözlerle değiştir. Uygulamalar telefonda saklanır.</p>'; dl.disabled = !A.html; undo.disabled = !A.hist?.length; go.textContent = A.html ? '✎ Değiştir' : '✨ Oluştur'; };
     const run = async () => {
       const q = inp.value.trim(); if (!q) return inp.focus(); go.disabled = true; stat.textContent = A.html ? '✎ Değiştiriliyor…' : '✨ Uygulama yazılıyor… (20–60 sn)';
-      try { const h = await buildApp(q, A.html); if (A.html) (A.hist ||= []).push(A.html); A.hist = (A.hist || []).slice(-5); A.html = h; A.ad ||= q.slice(0, 50); A.t = Date.now(); await IDB.put(A).catch(() => {}); inp.value = ''; inp.placeholder = 'Değişiklik iste…'; stat.textContent = '✓ Hazır · kaydedildi'; logOp('uygulama üretici', [A.ad], 'başarılı'); paint(); }
+      try {
+        const h = await buildApp(q, A.html); if (A.html) (A.hist ||= []).push(A.html); A.hist = (A.hist || []).slice(-5); A.html = h; A.ad ||= q.slice(0, 50); A.t = Date.now(); inp.value = ''; inp.placeholder = 'Değişiklik iste…'; paint();
+        // KOD İNCELEME: korumalı alanda çalıştır, çalışma zamanı hatalarını topla, en çok 2 kez kendi kendine düzelt
+        for (let k = 1; k <= 2; k++) {
+          stat.textContent = `🔍 Çalıştırılıp test ediliyor${k > 1 ? ' (tekrar)' : ''}…`; await new Promise(r => setTimeout(r, Number(store.get('set.appTestMs', 2500))));
+          if (!errs.length) break;
+          const found = [...errs]; stat.textContent = `🔧 ${found.length} hata bulundu, düzeltiyorum (${k}/2)…`;
+          try { A.html = await buildApp(`Uygulama çalışırken şu hatalar oluştu; KÖK NEDENİ düzelt, başka hiçbir davranışı bozma:\n- ${found.join('\n- ')}`, A.html); A.fixed = (A.fixed || 0) + found.length; paint(); } catch { break; }
+        }
+        await IDB.put(A).catch(() => {});
+        stat.textContent = errs.length ? `⚠️ Hazır ama ${errs.length} hata kaldı: ${errs[0].slice(0, 80)}` : `✓ Hazır · test edildi${A.fixed ? ` · ${A.fixed} hata otomatik düzeltildi` : ''} · kaydedildi`;
+        logOp('uygulama üretici', [A.ad], errs.length ? 'hata' : 'başarılı', A.fixed ? A.fixed + ' düzeltme' : '');
+      }
       catch (e) { stat.textContent = '⚠️ ' + e.message; }
       go.disabled = false;
     };
@@ -208,7 +221,7 @@ YALNIZ HTML KODUNU VER (açıklama ve \`\`\` işareti yok).`;
     dl.onclick = async () => { const f = new File([A.html], (A.ad || 'uygulama').replace(/[^\p{L}\p{N} -]/gu, '').slice(0, 40) + '.html', { type: 'text/html' }); try { if (navigator.canShare?.({ files: [f] })) return await navigator.share({ files: [f], title: A.ad }); } catch (e) { if (e.name === 'AbortError') return; } const a = el('a', { href: URL.createObjectURL(f), download: f.name }); document.body.append(a); a.click(); a.remove(); };
     lib.onclick = () => openLibrary();
     paint(); setTimeout(() => inp.focus(), 50);
-    window.__app28 = A; window.__app28html = () => pendingHtml;
+    window.__app28 = A; window.__app28html = () => pendingHtml; window.__app28errs = () => errs;
     return v;
   }
   async function openLibrary() {
@@ -243,8 +256,8 @@ YALNIZ HTML KODUNU VER (açıklama ve \`\`\` işareti yok).`;
     const c = parseCode(raw, format), n = bubble('ai', c.text), bar = el('div', { class: 'tool' });
     if (c.kind === 'product') { n.body.textContent = '🔎 Ürün aranıyor… ' + c.code; try { const t = await product(c.code); n.body.textContent = t || `Barkod ${c.code} — ürün veritabanında bulunamadı${/^869/.test(c.code) ? ' (Türk ürünü)' : ''}.`; } catch (e) { n.body.textContent = `Barkod ${c.code} — ${e.message}`; } bar.append(el('button', { type: 'button', onclick: () => window.open('https://www.google.com/search?q=' + c.code, '_blank', 'noopener') }, '🔎 Google’da ara'), el('button', { type: 'button', onclick: () => window.open('https://www.akakce.com/arama/?q=' + c.code, '_blank', 'noopener') }, '💸 Fiyat karşılaştır')); }
     if (c.kind === 'url') bar.append(el('button', { type: 'button', onclick: () => window.open(c.url, '_blank', 'noopener,noreferrer') }, '↗ Bağlantıyı aç'), el('button', { type: 'button', onclick: () => think('Bu bağlantı güvenli mi ve ne anlatıyor? Kısaca: ' + c.url) }, '🛡 İncele/özetle'));
-    if (c.kind === 'wifi') bar.append(el('button', { type: 'button', onclick: () => navigator.clipboard?.writeText(c.pass).then(() => note('Şifre kopyalandı.')) }, '📋 Şifreyi kopyala'));
-    if (c.kind === 'text') bar.append(el('button', { type: 'button', onclick: () => navigator.clipboard?.writeText(String(raw)).then(() => note('Kopyalandı.')) }, '📋 Kopyala'));
+    if (c.kind === 'wifi') bar.append(el('button', { type: 'button', onclick: () => navigator.clipboard?.writeText(c.pass).then(() => note('Şifre kopyalandı.')).catch(() => note('Kopyalanamadı (tarayıcı izni yok); metni uzun basıp seçebilirsin.')) }, '📋 Şifreyi kopyala'));
+    if (c.kind === 'text') bar.append(el('button', { type: 'button', onclick: () => navigator.clipboard?.writeText(String(raw)).then(() => note('Kopyalandı.')).catch(() => note('Kopyalanamadı (tarayıcı izni yok); metni uzun basıp seçebilirsin.')) }, '📋 Kopyala'));
     n.el.append(bar); logOp('barkod/QR', [c.kind], 'başarılı');
     return n;
   }
