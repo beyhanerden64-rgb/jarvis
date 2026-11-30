@@ -19,9 +19,9 @@
   const stopped = () => !!window.jarvisOmega?.stopped?.();
   const ST = { bekliyor: '⏳', calisiyor: '⚙️', onay: '✋', tamam: '✓', basarisiz: '✗', engellendi: '⛔', iptal: '⊘' };
   const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) show(t); } catch (e) { show('⚠ ' + e.message); } }, 10); return msg; };
-  async function llm(system, user, { tier = 'default', ms = 60000 } = {}) {
+  async function llm(system, user, { tier = 'default', ms = 60000, alt = false } = {}) {
     if (guest()) throw Error('Misafir modunda kapalı');
-    const r = await withTimeout(api('/api/chat', { method: 'POST', body: JSON.stringify({ tier, system, messages: [{ role: 'user', content: String(user).slice(0, 24000) }] }) }), ms, 'model geç kaldı');
+    const r = await withTimeout(api('/api/chat', { method: 'POST', body: JSON.stringify({ tier, system, alt, messages: [{ role: 'user', content: String(user).slice(0, 24000) }] }) }), ms, 'model geç kaldı');
     if (!r.ok) throw Error('model HTTP ' + r.status);
     const t = (await r.text()).split('\u0000ERR:')[0].trim(); if (!t) throw Error('model boş yanıt verdi'); return t;
   }
@@ -128,7 +128,7 @@ Uydurma araç adı yazma. Silme/gönderme/para işleri sistem tarafından Beyhan
     const done = g.nodes.filter(n => n.durum === 'tamam');
     const refused = g.nodes.filter(n => n.durum === 'iptal' && /onaylamadı|engellendi/i.test((n.hata || '') + (n.not || '')));
     if (refused.length) return close(g, 'takildi', `Beyhan onay vermediği için yapılmadı: ${refused.map(n => '“' + n.ad + '”').join(', ')}. Hedef bu adımlar olmadan tamamlanamaz; istersen “görev durumu” ile bakıp yeniden başlatırım.`); // reddedilen adım varken “tamam” denmez
-    let V = null; try { V = jsonOf(await llm(VER, `HEDEF: ${g.hedef}\nBİTİŞ ÖLÇÜTÜ: ${g.bitis || '(yok — hedefin kendisi)'}\nSONUÇLAR:\n${g.nodes.map(n => `${n.id} [${n.durum}] ${n.ad}: ${short(clean(n.sonuc || n.hata || ''), 500)}`).join('\n')}`, { ms: 90000 })); } catch {}
+    let V = null; try { V = jsonOf(await llm(VER, `HEDEF: ${g.hedef}\nBİTİŞ ÖLÇÜTÜ: ${g.bitis || '(yok — hedefin kendisi)'}\nSONUÇLAR:\n${g.nodes.map(n => `${n.id} [${n.durum}] ${n.ad}: ${short(clean(n.sonuc || n.hata || ''), 500)}`).join('\n')}`, { ms: 90000, alt: true })); } catch {}
     if (V && V.tamam === false && (g.tur || 0) < 3) {
       g.tur = (g.tur || 0) + 1; let add = [];
       try { add = validate((V.yeni_gorevler || []).map(x => ({ ...x, id: 'r' + g.tur + '_' + String(x.id || '').replace(/[^a-z0-9]/gi, '') })), g.nodes); } catch (e) { log(g, 'denetçinin önerdiği plan reddedildi: ' + e.message); }

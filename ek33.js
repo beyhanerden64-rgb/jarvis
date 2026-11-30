@@ -27,7 +27,7 @@ Küçük üslup farklarını, zevk meselelerini ve emin olmadığın şeyleri so
     if (!ans || ans.length < 220 || /^(📈|🔮|📐|🔬|∫|∂|🧮|📊|⚗️|🧬|🏗|🎨)/.test(ans)) return null; // kesin hesap/araç çıktıları zaten doğrulanmış
     checking++;
     try {
-      const r = await withTimeout(api('/api/chat', { method: 'POST', body: JSON.stringify({ tier: 'default', system: VERIFY_SYS, messages: [{ role: 'user', content: `SORU:\n${String(q).slice(0, 4000)}\n\nCEVAP:\n${String(ans).slice(0, 12000)}` }] }) }), 60000, 'denetim geç kaldı');
+      const r = await withTimeout(api('/api/chat', { method: 'POST', body: JSON.stringify({ tier: 'default', alt: true, system: VERIFY_SYS, messages: [{ role: 'user', content: `SORU:\n${String(q).slice(0, 4000)}\n\nCEVAP:\n${String(ans).slice(0, 12000)}` }] }) }), 60000, 'denetim geç kaldı');
       const t = r.ok ? (await r.text()).split('\u0000ERR:')[0].trim() : '';
       if (!t || /^TAMAM\b/i.test(t) || !/DÜZELTME/i.test(t)) { logOp('öz-denetim', [short(q, 60)], 'başarılı', 'sorun yok'); return 'ok'; }
       const fix = t.replace(/^[\s\S]*?DÜZELTME\s*:?\s*/i, '').trim().slice(0, 1500);

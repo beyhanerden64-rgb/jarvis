@@ -302,6 +302,101 @@
       cancel() { return reader.cancel().catch(() => {}); }
     });
   }
+  /* ======================= ÇOKLU MODEL — tek sağlayıcıya bağımlı olmayan beyin =======================
+   * Ücretsiz ek sağlayıcılar (anahtarı Beyhan alır, yalnız bu cihazda saklanır, yedeğe/senkrona girmez):
+   *   Groq (console.groq.com/keys) — çok hızlı açık modeller: Llama 3.3 70B, GPT-OSS 120B (muhakeme), Qwen3
+   *   OpenRouter (openrouter.ai/keys) — “:free” modeller canlı listeden keşfedilir (DeepSeek, Qwen, Llama…)
+   * YÖNLENDİRME: görsel/arama/belge → yalnız Gemini · kısa/sesli → en hızlı (Groq) · zor muhakeme → Gemini derin düşünme, sonra GPT-OSS/DeepSeek
+   * Bir sağlayıcı kota/arıza verirse sıradakine geçilir; sağlık istatistiği tutulur, son 10 dakikada sürekli hata veren sona alınır.
+   * body.alt = true → son cevabı veren sağlayıcıdan FARKLI bir model ailesi (bağımsız denetçi); body.prov → belirli sağlayıcı (ajan çeşitliliği) */
+  const xKey = k => { try { return JSON.parse(localStorage.getItem('jarvisapp.set.' + k) || '""') || ''; } catch { return ''; } };
+  const PROV = {
+    groq: { url: 'https://api.groq.com/openai/v1', key: () => xKey('groqKey'), sysMax: 14000, ad: 'Groq',
+      list: tier => tier === 'complex' ? ['openai/gpt-oss-120b', 'qwen/qwen3-32b', 'llama-3.3-70b-versatile'] : tier === 'quick' ? ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-20b'] : ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'qwen/qwen3-32b'] },
+    openrouter: { url: 'https://openrouter.ai/api/v1', key: () => xKey('orKey'), sysMax: 30000, ad: 'OpenRouter',
+      list: tier => { const F = orFree(); const pref = tier === 'complex' ? [/deepseek.*r1/, /qwen3.*(235|coder)/, /gpt-oss/, /llama-3\.3-70b/] : tier === 'quick' ? [/llama-3\.3-70b/, /mistral/, /qwen3-(8|14|30)b/, /gemma/] : [/llama-3\.3-70b/, /deepseek.*(chat|v3)/, /qwen3/, /gpt-oss/]; const out = []; pref.forEach(re => F.filter(m => re.test(m) && !out.includes(m)).slice(0, 2).forEach(m => out.push(m))); return out.length ? out.slice(0, 4) : F.slice(0, 3); } }
+  };
+  function orFree() { try { const c = JSON.parse(localStorage.getItem('jarvisapp.orFree') || 'null'); if (c?.t && Date.now() - c.t < 86400000) return c.ids; } catch {} return ['meta-llama/llama-3.3-70b-instruct:free', 'deepseek/deepseek-r1:free', 'qwen/qwen3-235b-a22b:free']; }
+  async function orDiscover() { try { const r = await fetch('https://openrouter.ai/api/v1/models'); if (!r.ok) return; const d = await r.json(); const ids = (d.data || []).map(m => m.id).filter(id => /:free$/.test(id)); if (ids.length) localStorage.setItem('jarvisapp.orFree', JSON.stringify({ t: Date.now(), ids })); } catch {} }
+  const PSTAT = () => { try { return JSON.parse(localStorage.getItem('jarvisapp.provStats') || '{}'); } catch { return {}; } };
+  function pstat(p, ok, ms, model) { const S = PSTAT(); const x = S[p] ||= { ok: 0, fail: 0, ms: 0, recent: [] }; ok ? x.ok++ : x.fail++; if (ok) x.ms = Math.round(x.ms ? x.ms * 0.8 + ms * 0.2 : ms); x.recent = [...(x.recent || []), { t: Date.now(), ok, model }].slice(-12); localStorage.setItem('jarvisapp.provStats', JSON.stringify(S)); }
+  const unhealthy = p => { const r = (PSTAT()[p]?.recent || []).filter(x => Date.now() - x.t < 600000); return r.length >= 3 && r.filter(x => !x.ok).length / r.length >= 0.6; };
+  const hasMedia = body => !!body.image || (body.messages || []).some(m => Array.isArray(m.content) && m.content.some(c => c && c.type && c.type !== 'text'));
+  function plan(body) {
+    const avail = ['gemini', ...Object.keys(PROV).filter(p => PROV[p].key())];
+    if (setv('modelRouter') === 'gemini' || hasMedia(body) || body.search || avail.length === 1) return ['gemini'];
+    const tier = ['quick', 'default', 'complex'].includes(body.tier) ? body.tier : 'default';
+    let order = tier === 'quick' ? ['groq', 'gemini', 'openrouter'] : tier === 'complex' ? ['gemini', 'openrouter', 'groq'] : ['gemini', 'groq', 'openrouter'];
+    order = order.filter(p => avail.includes(p));
+    order = [...order.filter(p => !unhealthy(p)), ...order.filter(p => unhealthy(p))]; // son 10 dk sürekli hata verenler sona
+    if (body.prov && order.includes(body.prov)) order = [body.prov, ...order.filter(p => p !== body.prov)];
+    else if (body.alt && window.jarvisLastProvider) order = [...order.filter(p => p !== window.jarvisLastProvider), ...order.filter(p => p === window.jarvisLastProvider)];
+    return order;
+  }
+  async function openai(p, body, signal) {
+    const P = PROV[p], tier = ['quick', 'default', 'complex'].includes(body.tier) ? body.tier : 'default';
+    const msgs = normalizeMessages(body.messages, null).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: typeof m.content === 'string' ? m.content : m.content.map(c => c.text || '').join('\n') }));
+    const messages = [{ role: 'system', content: String(body.system || '').slice(0, P.sysMax) }, ...msgs];
+    let last = null;
+    for (const model of P.list(tier).filter(m => !GONE().has(p + ':' + m))) {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      const ac = new AbortController(), stop = () => ac.abort(); signal?.addEventListener('abort', stop, { once: true });
+      const timer = setTimeout(stop, tier === 'complex' ? 30000 : 12000), t0 = performance.now();
+      const req = { model, messages, stream: true, max_tokens: Math.min(8000, Number(body.maxTokens) || MAX_TOKENS[tier] * 2), temperature: 0.6 };
+      if (p === 'groq' && /gpt-oss/.test(model)) req.reasoning_effort = tier === 'complex' && setv('deepThink') !== '0' ? 'high' : 'medium';
+      if (p === 'groq' && /qwen3|deepseek/.test(model)) req.reasoning_format = 'hidden';
+      if (p === 'openrouter') req.reasoning = { exclude: true };
+      let r;
+      try { r = await fetch(P.url + '/chat/completions', { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + P.key(), ...(p === 'openrouter' ? { 'HTTP-Referer': location.origin, 'X-Title': 'SATURN' } : {}) }, body: JSON.stringify(req) }); }
+      catch (e) { clearTimeout(timer); signal?.removeEventListener('abort', stop); if (signal?.aborted) throw e; pstat(p, false, 0, model); last = json(504, { error: { message: 'timeout' } }); continue; }
+      clearTimeout(timer); signal?.removeEventListener('abort', stop);
+      if (r.status === 404 || (r.status === 400 && /model/i.test(await r.clone().text()))) { markGone(p + ':' + model); last = r; continue; }
+      if (r.status === 401 || r.status === 403) { pstat(p, false, 0, model); return r; } // anahtar sorunu: bu sağlayıcıyı bırak
+      if (!r.ok) { pstat(p, false, 0, model); last = r; continue; } // 413 (bağlam büyük), 429 (kota), 5xx → sıradaki model
+      pstat(p, true, performance.now() - t0, model); window.jarvisLastModel = p + ':' + model;
+      return r;
+    }
+    return last;
+  }
+  function openaiStream(upstream) {
+    const reader = upstream.body.getReader(), dec = new TextDecoder(), enc = new TextEncoder(); let buffer = '', think = false;
+    // <think>…</think> (DeepSeek/Qwen akıl yürütmesi) kullanıcıya sızmasın — etiket parçalara bölünse bile (“<thi” + “nk>”)
+    let pend = '';
+    const partial = (t, tag) => { for (let k = Math.min(tag.length - 1, t.length); k > 0; k--) if (tag.startsWith(t.slice(-k))) return k; return 0; };
+    const strip = c => { let t = pend + c, out = ''; pend = ''; for (;;) { if (think) { const e = t.indexOf('</think>'); if (e < 0) { const k = partial(t, '</think>'); pend = k ? t.slice(-k) : ''; return out; } t = t.slice(e + 8); think = false; } const b = t.indexOf('<think>'); if (b < 0) { const k = partial(t, '<think>'); if (k) { pend = t.slice(-k); t = t.slice(0, -k); } return out + t; } out += t.slice(0, b); t = t.slice(b + 7); think = true; } };
+    return new ReadableStream({
+      async pull(ctrl) {
+        try {
+          while (true) {
+            const { value, done } = await reader.read(); if (done) { if (pend && !think) ctrl.enqueue(enc.encode(pend)); pend = ''; ctrl.close(); return; }
+            buffer += dec.decode(value, { stream: true }); let at, out = '';
+            while ((at = buffer.indexOf('\n')) >= 0) {
+              const line = buffer.slice(0, at).trim(); buffer = buffer.slice(at + 1);
+              if (!line.startsWith('data:')) continue; const d = line.slice(5).trim(); if (d === '[DONE]') continue;
+              let ev; try { ev = JSON.parse(d); } catch { continue; }
+              if (ev.error) out += '\u0000ERR:' + (ev.error.code === 429 ? 'Ücretsiz kota doldu; biraz sonra dene.' : 'Yanıt yarıda kesildi.');
+              const c = ev.choices?.[0]?.delta?.content; if (typeof c === 'string') out += strip(c);
+            }
+            if (out) { ctrl.enqueue(enc.encode(out)); return; }
+          }
+        } catch { ctrl.enqueue(enc.encode('\u0000ERR:Bağlantı kesildi.')); ctrl.close(); }
+      },
+      cancel() { return reader.cancel().catch(() => {}); }
+    });
+  }
+  async function multiChat(body, signal) {
+    const order = plan(body); let last = null;
+    if (order.includes('openrouter') && !localStorage.getItem('jarvisapp.orFree')) orDiscover();
+    for (const p of order) {
+      const t0 = performance.now();
+      if (p === 'gemini') { const r = await gemini(body, signal); if (r?.ok) { pstat('gemini', true, performance.now() - t0, window.jarvisLastModel); window.jarvisLastProvider = 'gemini'; window.jarvisLastRoute = order; return { r, kind: 'gemini' }; } pstat('gemini', false, 0); last = { r, kind: 'gemini' }; continue; }
+      const r = await openai(p, body, signal);
+      if (r?.ok) { window.jarvisLastProvider = p; window.jarvisLastRoute = order; return { r, kind: 'openai' }; }
+      last = last || { r, kind: p };
+    }
+    return last || { r: json(503, { error: { message: 'hiçbir model yanıt vermedi' } }), kind: 'gemini' };
+  }
+  window.jarvisModels = { plan, PROV, stats: PSTAT, unhealthy, orFree, orDiscover, available: () => ['gemini', ...Object.keys(PROV).filter(p => PROV[p].key())] };
   async function explainGemini(r) {
     let d = {}; try { d = await r.json(); } catch {}
     const m = d?.error?.message || '';
@@ -347,9 +442,9 @@
         if (route === '/api/speech') return speechRoute(options);
         if (route === '/api/stt') return geminiStt(options);
         if (route === '/api/chat') {
-          const r = await gemini(JSON.parse(options.body || '{}'), options.signal);
-          if (!r.ok) return explainGemini(r);
-          return new Response(geminiStream(r), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+          const { r, kind } = await multiChat(JSON.parse(options.body || '{}'), options.signal);
+          if (!r?.ok) return explainGemini(r || json(503, {}));
+          return new Response(kind === 'openai' ? openaiStream(r) : geminiStream(r), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
         }
       }
       try {

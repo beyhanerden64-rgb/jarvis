@@ -451,7 +451,7 @@ function toolList() {
   const all = Object.entries(TOOLS);
   if (opt('toolRouting') === '0' || !q) { // tüm liste (CANLI ses): çok uzunsa açıklamalar kısaltılır ki istem kesilip son araçlar kaybolmasın
     const L = all.map(([, v]) => '- ' + v.d); if (L.join('\n').length < 22000) return L.join('\n');
-    return all.map(([, v]) => { const d = String(v.d); const i = d.indexOf(' — '); return '- ' + (i > 0 ? d.slice(0, Math.min(i, 70)) + ' — ' + d.slice(i + 3, i + 3 + 60).replace(/\s+\S*$/, '') : d.slice(0, 110)); }).join('\n');
+    return all.map(([, v]) => { const d = String(v.d); const i = d.indexOf(' — '); return '- ' + (i > 0 ? d.slice(0, Math.min(i, 64)) + ' — ' + d.slice(i + 3, i + 3 + 42).replace(/\s+\S*$/, '') : d.slice(0, 96)); }).join('\n'); // ad + kullanım tam, açıklama kısa
   }
   const hit = TOOL_GROUPS.filter(([re]) => re.test(q)).map(([, tre]) => tre);
   const full = all.filter(([k]) => TOOL_CORE.test(k) || hit.some(tre => tre.test(k)));
