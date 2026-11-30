@@ -116,11 +116,17 @@
   ];
   const ROLES = [['uzman', 'Uzman', 'alanının en iyi uzmanısın; doğrudan, derin ve teknik analiz yap'], ['supheci', 'Şüpheci', 'eleştirmensin; zayıf noktaları, riskleri, karşı kanıtları ve yanlış varsayımları bul'],
     ['uygulayici', 'Uygulayıcı', 'pratisyensin; uygulanabilir somut adımlar, maliyet ve süre ver'], ['arastirmaci', 'Araştırmacı', 'kanıt avcısısın; hangi verinin/kaynağın gerektiğini ve bilinenle bilinmeyeni ayır'], ['denetci', 'Denetçi', 'kalite denetçisisin; mantık hatası, çelişki ve doğrulanmamış iddia ara']];
-  const CATALOG = DOMAINS.flatMap(([d, dn]) => ROLES.map(([r, rn, rt]) => ({ id: d + '_' + r, ad: `${dn} · ${rn}`, alan: dn, dom: d, rol: r, tanim: rt, yetki: [] })));
+  // UZMAN ARAÇ KUTULARI — yalnız OKUMA/HESAP araçları (yazma, gönderme, riskli araç YOK; yüklenince ayrıca denetlenir)
+  const TOOLSET = { arastirma: ['pubmed', 'europepmc', 'web_arastir', 'vikipedi'], yazilim: ['kod_calistir', 'web_arastir'], matematik: ['hesapla', 'turev', 'integral', 'coz', 'limit'], istatistik: ['istatistik', 'ileri_istatistik', 'monte_carlo', 'bayes'],
+    ekonomi: ['doviz', 'haber', 'web_arastir'], finans: ['fiyat', 'kripto', 'kripto_risk', 'doviz', 'piyasa_ozet'], guvenlik: ['link_kontrol', 'guvenlik_denetimi', 'ag_testi'], dogrulama: ['web_arastir', 'vikipedi', 'haber', 'sayfa_oku'],
+    yaratici: ['web_arastir'], onarim: ['sistem_durumu', 'performans_analizi', 'denetim_kaydi', 'model_durumu'], saglik: ['pubmed', 'ilac_bilgi', 'klinik_calisma'], hukuk: ['web_arastir'], pazarlama: ['web_arastir', 'gundem_brifing'],
+    egitim: ['vikipedi', 'web_arastir'], muhendislik: ['hesapla', 'birim', 'coz'], mimari: ['hesapla', 'birim'], veri: ['istatistik', 'ileri_istatistik'], strateji: ['web_arastir', 'risk_tara'], psikoloji: ['pubmed'], tarih: ['vikipedi', 'web_arastir'] };
+  const safeTool = k => !!TOOLS[k] && !TOOLS[k].risky && !WRITE_TOOLS.has(k) && window.jarvisPolicy?.(k) !== 'engelle';
+  const CATALOG = DOMAINS.flatMap(([d, dn]) => ROLES.map(([r, rn, rt]) => ({ id: d + '_' + r, ad: `${dn} · ${rn}`, alan: dn, dom: d, rol: r, tanim: rt, yetki: r === 'uygulayici' ? [] : TOOLSET[d] || [] })));
   const custom = () => S.get('agents', []);
   const allAgents = () => [...CATALOG, ...custom()];
   const perf = () => S.get('perf', {});
-  const VERIFY = `Sen BAĞIMSIZ DENETÇİ ajansın. Sana bir GÖREV ve birden çok ajanın cevabı verilecek. Yapacakların: (1) her ajana 0–10 doğruluk/fayda puanı ver, (2) ajanlar arasındaki ÇELİŞKİLERİ tek tek yaz ve kanıta göre hangisinin daha olası doğru olduğunu söyle, (3) en iyi kısımlardan doğrulanmış bir SENTEZ yaz (Türkçe, maddeli, en çok 250 kelime), (4) sentezin güvenilirliğine 0–100 GÜVEN puanı ver, (5) eksik bilgileri listele. YALNIZ JSON döndür: {"puanlar":{"ajan_id":7},"celiskiler":["..."],"sentez":"...","guven":70,"eksik":["..."]}`;
+  const VERIFY = `Sen BAĞIMSIZ DENETÇİ ajansın. Sana bir GÖREV ve birden çok ajanın cevabı verilecek; bazı ajanlar araç çalıştırmıştır ve KANIT (araç çıktısı) eklidir — sayısal/olgusal iddiaları kanıtla karşılaştır, kanıtla çelişeni ya da kanıtsız kesin iddiayı düşük puanla ve çelişkiye yaz. Yapacakların: (1) her ajana 0–10 doğruluk/fayda puanı ver, (2) ajanlar arasındaki ÇELİŞKİLERİ tek tek yaz ve kanıta göre hangisinin daha olası doğru olduğunu söyle, (3) en iyi kısımlardan doğrulanmış bir SENTEZ yaz (Türkçe, maddeli, en çok 250 kelime), (4) sentezin güvenilirliğine 0–100 GÜVEN puanı ver, (5) eksik bilgileri listele. YALNIZ JSON döndür: {"puanlar":{"ajan_id":7},"celiskiler":["..."],"sentez":"...","guven":70,"eksik":["..."]}`;
   function pick(task, n = 3) {
     const f = String(task).toLocaleLowerCase('tr'), P = perf();
     const score = d => (d[2].test(f) ? 2 : 0);
@@ -143,30 +149,58 @@
     let k = 3; try { if (typeof pickTier === 'function' && pickTier(task, false, false) === 'complex') k = 4; } catch {} if (String(task).length > 400) k = 5; if (quota >= 2) k = 2;
     return k;
   }
+  // ANA YÖNETİCİ AJAN: görevi alt sorulara böler, alanları seçer, her uzmana AYRI iş verir (yapay zekâ); başarısızsa kurallı seçime döner
+  const MANAGER = () => `Sen SATÜRN’ün ANA YÖNETİCİ AJANISIN. Görevi en çok {N} uzmana böl: her birine FARKLI ve somut bir alt görev ver; birbirinin işini tekrar etmesinler. Bir uzmanı mutlaka “supheci” (karşı görüş/risk) rolünde kullan.
+ALANLAR: ${DOMAINS.map(d => d[0] + ' (' + d[1] + ')').join(', ')}. ROLLER: ${ROLES.map(r => r[0]).join(', ')}.${custom().length ? ' ÖZEL AJANLAR (id ile seçilebilir): ' + custom().map(a => a.id + ' — ' + a.alan).join(', ') : ''}
+YALNIZ JSON: {"ekip":[{"alan":"finans","rol":"uzman","alt_gorev":"..."}],"gerekce":"kısa"}  (özel ajan için "id":"ozel_…")`;
+  async function manage(task, n) {
+    try {
+      const J = jsonOf(await llm(MANAGER().replace('{N}', n), 'GÖREV: ' + task, { tier: 'quick', ms: 30000 }));
+      const team = []; for (const x of (J?.ekip || []).slice(0, n)) { const a = x.id ? custom().find(c => c.id === x.id) : CATALOG.find(c => c.dom === x.alan && c.rol === x.rol) || CATALOG.find(c => c.dom === x.alan && c.rol === 'uzman'); if (a && !team.some(t => t.id === a.id) && x.alt_gorev) team.push({ ...a, alt: short(String(x.alt_gorev), 300) }); }
+      if (team.length >= 2) return { team, gerekce: short(String(J.gerekce || ''), 200), yonetici: true };
+    } catch {}
+    return { team: pick(task, n).map(a => ({ ...a })), gerekce: 'kurallı seçim (yönetici yanıt vermedi)', yonetici: false };
+  }
+  // UZMAN: önce kendi alanının yalnız-okuma araçlarından en çok 2’sini çalıştırır, sonra KANITA dayanarak yazar
+  async function runAgent(a, task, ctxL) {
+    const tools = (a.yetki || []).filter(safeTool), base = `Sen SATÜRN’ün ${a.ad} ajanısın (${a.alan}). Rolün: ${a.tanim}. ${a.ozel ? 'Uzmanlık: ' + a.ozel + '. ' : ''}Türkçe, maddeli, en çok 180 kelime. Bilmediğini uydurma; emin olmadığın yere “(belirsiz)” yaz. Mesaj gönderemez, kayıt değiştiremezsin.`;
+    const q = (ctxL.length ? 'ORTAK BAĞLAM (hafıza + önceki doğrulanmış ekip sonuçları; çelişirse belirt):\n' + ctxL.join('\n') + '\n\n' : '') + 'ANA GÖREV: ' + task + (a.alt ? '\nSENİN ALT GÖREVİN (yönetici verdi): ' + a.alt : '');
+    let kanit = '', used = [];
+    if (tools.length) {
+      const J = jsonOf(await llm(base + `\nKULLANABİLECEĞİN ARAÇLAR (yalnız okuma/hesap):\n${tools.map(k => '- ' + TOOLS[k].d).join('\n')}\nGerçek veri ya da kesin hesap gerekiyorsa en çok 2 araç çağır; gerekmiyorsa doğrudan cevapla. YALNIZ JSON: {"araclar":["ad|arg"]} ya da {"cevap":"..."}`, q, { ms: 45000, prov: a.model }));
+      if (J?.cevap && !(J.araclar || []).length) return { o: String(J.cevap), used, kanit };
+      const calls = (J?.araclar || []).map(String).filter(c => tools.includes(fold(c.split('|')[0].trim()))).slice(0, 2);
+      if (calls.length) { const r = await window.jarvisRunTools(calls, { voiceTurn: false, say: () => {} }); kanit = short(r.text, 2500); used = calls.map(c => c.split('|')[0].trim()); }
+    }
+    const o = await llm(base, q + (kanit ? '\n\nARAÇ KANITI (bunlara dayan, sayıları buradan al):\n' + kanit : ''), { ms: 45000, prov: a.model });
+    return { o, used, kanit };
+  }
   async function hive(task, n = 0) {
     if (stopped()) throw Error('Acil durdurma açık — “acil durdurmayı kaldır” de.');
     if (!String(task).trim()) throw Error('Ajan ekibine bir görev ver (ör. “ajan ekibi: kliniğim için büyüme stratejisi”)');
-    const team = pick(task, teamSize(task, n)), t0 = performance.now(), ctxL = context(task);
+    const size = teamSize(task, n), t0 = performance.now(), ctxL = context(task);
+    const MG = await manage(task, size), team = MG.team;
     const AV = window.jarvisModels?.available?.() || ['gemini'];
-    const res = await Promise.all(team.map(async (a, ai) => { const s = performance.now(); a.model = AV[ai % AV.length]; try { const o = await llm(`Sen SATÜRN’ün ${a.ad} ajanısın (${a.alan}). Rolün: ${a.tanim}. ${a.ozel ? 'Uzmanlık: ' + a.ozel + '. ' : ''}Türkçe, maddeli, en çok 180 kelime. Bilmediğini uydurma; emin olmadığın yere “(belirsiz)” yaz. Yetkin: yalnız metin — araç çalıştıramaz, mesaj gönderemez, kayıt değiştiremezsin.`, (ctxL.length ? 'ORTAK BAĞLAM (hafıza + önceki doğrulanmış ekip sonuçları; çelişirse belirt):\n' + ctxL.join('\n') + '\n\n' : '') + 'GÖREV: ' + task, { ms: 45000, prov: a.model }); return { a, o, ms: performance.now() - s }; } catch (e) { return { a, o: '', err: e.message, ms: performance.now() - s }; } }));
+    const res = await Promise.all(team.map(async (a, ai) => { const s = performance.now(); a.model = AV[ai % AV.length]; try { const r = await runAgent(a, task, ctxL); return { a, ...r, ms: performance.now() - s }; } catch (e) { return { a, o: '', err: e.message, ms: performance.now() - s }; } }));
     const ok = res.filter(r => r.o);
     if (!ok.length) throw Error('Ajanların hiçbiri cevap veremedi: ' + (res[0]?.err || 'bilinmeyen'));
-    let V = null; try { V = jsonOf(await llm(VERIFY, `GÖREV: ${task}\n\n` + ok.map(r => `### ${r.a.id} (${r.a.ad})\n${r.o}`).join('\n\n'), { ms: 60000, alt: true })); } catch {}
-    const P = perf(); ok.forEach(r => { const p = P[r.a.id] ||= { n: 0, s: 0, ms: 0 }; p.n++; p.ms += r.ms; p.s += Number(V?.puanlar?.[r.a.id] ?? 5); }); res.filter(r => !r.o).forEach(r => { const p = P[r.a.id] ||= { n: 0, s: 0, ms: 0 }; p.n++; p.ms += r.ms; }); S.set('perf', P);
+    let V = null; try { V = jsonOf(await llm(VERIFY, `GÖREV: ${task}\n\n` + ok.map(r => `### ${r.a.id} (${r.a.ad})${r.a.alt ? ' — alt görev: ' + r.a.alt : ''}\n${r.o}${r.kanit ? '\nKANIT (' + r.used.join(', ') + '):\n' + short(r.kanit, 1200) : ''}`).join('\n\n'), { ms: 60000, alt: true })); } catch {}
+    const P = perf(); ok.forEach(r => { const p = P[r.a.id] ||= { n: 0, s: 0, ms: 0, arac: 0 }; p.n++; p.ms += r.ms; p.s += Number(V?.puanlar?.[r.a.id] ?? 5); p.arac = (p.arac || 0) + (r.used?.length || 0); }); res.filter(r => !r.o).forEach(r => { const p = P[r.a.id] ||= { n: 0, s: 0, ms: 0 }; p.n++; p.ms += r.ms; }); S.set('perf', P);
     const conf = Math.max(0, Math.min(100, Number(V?.guven ?? 50)));
-    if (V?.sentez && conf >= 50) { const net = S.get('net', []); net.push({ t: Date.now(), task: short(task, 120), sentez: String(V.sentez).slice(0, 600), guven: conf }); S.set('net', net.slice(-30)); } // ortak bilgi ağı: yalnız doğrulanmış ve güveni yeterli sonuçlar
-    const hist = S.get('hiveHist', []); hist.push({ t: Date.now(), task: short(task, 80), team: team.map(a => a.id), guven: conf, ms: Math.round(performance.now() - t0) }); S.set('hiveHist', hist.slice(-40));
-    const b = show(`🐝 AJAN EKİBİ (${ok.length}/${team.length} ajan paralel · ${Math.round((performance.now() - t0) / 1000)} sn · bağımsız denetçi${V ? '' : ' yanıt vermedi'})\n` +
+    if (V?.sentez && conf >= 50) { const net = S.get('net', []); net.push({ t: Date.now(), task: short(task, 120), sentez: String(V.sentez).slice(0, 600), guven: conf }); S.set('net', net.slice(-30)); }
+    const hist = S.get('hiveHist', []); hist.push({ t: Date.now(), task: short(task, 80), team: team.map(a => a.id), guven: conf, ms: Math.round(performance.now() - t0), yonetici: MG.yonetici, arac: ok.reduce((x, r) => x + (r.used?.length || 0), 0) }); S.set('hiveHist', hist.slice(-40));
+    const toolN = ok.reduce((x, r) => x + (r.used?.length || 0), 0);
+    const b = show(`🐝 AJAN EKİBİ (${ok.length}/${team.length} ajan paralel · ${Math.round((performance.now() - t0) / 1000)} sn · ${MG.yonetici ? 'yönetici ajan görevi böldü' : MG.gerekce} · ${toolN ? toolN + ' araçla kanıt toplandı · ' : ''}bağımsız denetçi${V ? '' : ' yanıt vermedi'})\n` +
       `${ctxL.length ? `Ortak bağlamdan ${ctxL.length} kayıt kullanıldı · ` : ''}${AV.length > 1 ? `Model çeşitliliği: ${[...new Set(team.map(a => window.jarvisModels?.PROV?.[a.model]?.ad || 'Gemini'))].join(' + ')} · ` : ''}Ekip: ${team.map(a => a.ad + (V?.puanlar?.[a.id] != null ? ` (${V.puanlar[a.id]}/10)` : '')).join(' · ')}\n\n` +
       (V?.sentez ? '🧩 DOĞRULANMIŞ SENTEZ\n' + V.sentez : '🧩 ' + ok[0].o) +
       (V?.celiskiler?.length ? '\n\n⚖ ÇELİŞKİLER\n' + V.celiskiler.map(x => '• ' + x).join('\n') : '') +
       (V?.eksik?.length ? '\n\n❔ EKSİK BİLGİ\n' + V.eksik.map(x => '• ' + x).join('\n') : '') + `\n\nGüven: ${conf}/100`);
-    try { b.el.append(el('details', {}, el('summary', {}, 'Ajanların ayrı cevapları'), ...ok.map(r => el('div', { style: 'margin:6px 0;white-space:pre-wrap' }, el('b', {}, r.a.ad + ': '), r.o)))); } catch {}
+    try { b.el.append(el('details', {}, el('summary', {}, 'Ajanların ayrı cevapları ve kanıtları'), ...ok.map(r => el('div', { style: 'margin:6px 0;white-space:pre-wrap' }, el('b', {}, r.a.ad + (r.a.alt ? ' — ' + r.a.alt : '') + ': '), r.o, r.used?.length ? el('div', { class: 'muted', style: 'font-size:.85em' }, '🔧 ' + r.used.join(', ')) : '')))); } catch {}
     return `Ajan ekibi tamamladı (güven ${conf}/100).`;
   }
   function agentsText() {
     const P = perf(), rows = Object.entries(P).filter(([, p]) => p.n).map(([id, p]) => ({ id, ad: allAgents().find(a => a.id === id)?.ad || id, ort: p.s / p.n, n: p.n, ms: p.ms / p.n })).sort((a, b) => b.ort - a.ort);
-    return `🐝 HIVE MIND — ${CATALOG.length} katalog ajanı (${DOMAINS.length} alan × ${ROLES.length} rol) + ${custom().length} özel ajan\nAlanlar: ${DOMAINS.map(d => d[1]).join(', ')}\nRoller: ${ROLES.map(r => r[1]).join(', ')}\nYetki: ajanlar yalnız metin üretir; araç çalıştıramaz, gönderemez, kayıt değiştiremez. Çalıştıkları ana kadar kaynak tüketmezler.\n` +
+    return `🐝 HIVE MIND — ${CATALOG.length} katalog ajanı (${DOMAINS.length} alan × ${ROLES.length} rol) + ${custom().length} özel ajan\nAlanlar: ${DOMAINS.map(d => d[1]).join(', ')}\nRoller: ${ROLES.map(r => r[1]).join(', ')}\nYetki: her uzman yalnız kendi alanının OKUMA/HESAP araçlarını kullanır (ör. araştırma: ${TOOLSET.arastirma.join(', ')} · matematik: ${TOOLSET.matematik.join(', ')} · finans: ${TOOLSET.finans.join(', ')} · güvenlik: ${TOOLSET.guvenlik.join(', ')} · onarım: ${TOOLSET.onarim.join(', ')}); mesaj gönderemez, kayıt değiştiremez. Ana yönetici ajan görevi böler; bağımsız denetçi iddiaları kanıtla karşılaştırır. Çağrılana dek kaynak tüketmezler.\n` +
       (rows.length ? 'ÖLÇÜLEN PERFORMANS (bağımsız denetçi puanı):\n' + rows.slice(0, 12).map(r => `• ${r.ad}: ${nf(r.ort, 1)}/10 · ${r.n} görev · ort. ${nf(r.ms / 1000, 1)} sn`).join('\n') : 'Henüz ölçüm yok — “ajan ekibi: …” ile ilk görevi ver.');
   }
   function agentAdd(ad, ozel) { if (!ad || !ozel) throw Error('Biçim: yeni ajan: Ad | uzmanlık'); const L = custom().filter(a => fold(a.ad) !== fold(ad)); if (L.length >= 30) throw Error('En çok 30 özel ajan'); L.push({ id: 'ozel_' + fold(ad).replace(/[^a-z0-9]+/g, '_').slice(0, 24), ad, alan: ozel, ozel, rol: 'uzman', tanim: 'özel uzman ajansın; derin ve doğru analiz yap', yetki: [] }); S.set('agents', L); return `🐝 Yeni ajan: ${ad} (${ozel}). Görevde adı ya da alanı geçince ekibe katılır.`; }
@@ -305,7 +339,7 @@ for(var i=0;i<T.length;i++){var s=performance.now(),o,ok=true;try{for(var k=0;k<
     add(!/[?&#](key|token|sifre|password)=/i.test(location.href), 'Adres çubuğunda anahtar/şifre yok');
     add(opt('autonomy') !== '2', 'Otonomi: ' + (opt('autonomy') === '2' ? 'TAM YETKİ — bilgisayar soruları onaysız; gerekmiyorsa dengeliye al' : 'dengeli/sor (kritik işler onaylı)'));
     add(['entegrasyon', 'entegrasyon_ekle', 'acil_durdur'].every(k => !TOOLS[k] || TOOLS[k].risky), 'Dış tetikleyici ve acil durdurma araçları her modda onay istiyor');
-    add(CATALOG.every(a => !a.yetki.length) && custom().every(a => !(a.yetki || []).length), `Ajan yetkileri: ${CATALOG.length + custom().length} ajanın hiçbiri araç çalıştıramıyor`);
+    add(CATALOG.every(a => a.yetki.every(k => !TOOLS[k] || safeTool(k))) && custom().every(a => !(a.yetki || []).length), `Ajan yetkileri: ${CATALOG.length + custom().length} ajanın hiçbiri yazma/gönderme/riskli araç kullanamıyor (yalnız okuma/hesap)`);
     add(!!window.jarvisZihin?.BLOCK, 'Otonom görevlerde yazma/gönderme engeli (güvenlik sözleşmesi) etkin');
     add(typeof lock !== 'undefined' && lock.on?.(), 'Uygulama kilidi (Face ID / parmak izi): ' + (typeof lock !== 'undefined' && lock.on?.() ? 'açık' : 'kapalı — Kurulum’dan açman önerilir'));
     const lastB = Math.max(store.get('autoBackupDay', 0) ? Date.parse(store.get('autoBackupDay')) : 0, store.get('lastBackup', 0)); add(Date.now() - lastB < 3 * DAY, 'Yedek: ' + (lastB ? Math.round((Date.now() - lastB) / DAY) + ' gün önce' : 'yok'));
@@ -554,7 +588,7 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
   }
 
   /* ======================= OMEGA PANOSU — 150 maddenin gerçek durumu ======================= */
-  const F = { chat: () => typeof chat !== 'undefined', lock: () => typeof lock !== 'undefined' && typeof lock.reauth === 'function', confirm: () => typeof confirmAction === 'function', hive: () => CATALOG.length === 100 && CATALOG.every(a => Array.isArray(a.yetki) && !a.yetki.length), sandbox: () => typeof sandbox === 'function', context: () => typeof context === 'function', auto: () => typeof afterAnswer === 'function' };
+  const F = { chat: () => typeof chat !== 'undefined', lock: () => typeof lock !== 'undefined' && typeof lock.reauth === 'function', confirm: () => typeof confirmAction === 'function', hive: () => CATALOG.length === 100 && CATALOG.every(a => Array.isArray(a.yetki) && a.yetki.every(k => !TOOLS[k] || safeTool(k))), sandbox: () => typeof sandbox === 'function', context: () => typeof context === 'function', auto: () => typeof afterAnswer === 'function' };
   // [no, başlık, durum (ok/kismi/yok), denetim (T:araç, W:global, F:fonksiyon), not]
   const ITEMS = [
     ['1. MERKEZİ ZEKÂ VE MUHAKEME', [[1, 'Çoklu model', 'ok', 'W:jarvisModels,W:jarvisGeminiModels'], [2, 'Göreve göre model seçimi', 'ok', 'W:jarvisModels'], [3, 'Derin muhakeme', 'ok', 'W:jarvisE33'], [4, 'Matematiksel düşünme', 'ok', 'T:bilim,W:jarvisBilim'], [5, 'Neden-sonuç', 'ok', 'T:derin_analiz'], [6, 'Soyut düşünme', 'kismi', 'T:derin_analiz,T:soyutla', 'ilke çıkarma + alanlar arası benzetme aracı var ve farklı model denetler; ama soyut düşünmenin kalitesi modelin kendisine bağlı ve nesnel olarak ölçülemiyor'], [7, 'Eleştirel düşünme', 'ok', 'T:oz_denetim,T:konsey'], [8, 'Kendi cevabını sorgulama', 'ok', 'W:jarvisE33'], [9, 'Çelişki tespiti', 'ok', 'T:ajan_ekibi,T:celiskili_bilgiler'], [10, 'Belirsizlik ölçümü', 'ok', 'T:guven_olc']]],
@@ -594,7 +628,8 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
     await T('Karşı-olgusal: A(10/20/30) B(0/5/10)’dan iyi > %99', () => { const r = simulate([{ ad: 'A', min: 10, ol: 20, max: 30 }, { ad: 'B', min: 0, ol: 5, max: 10 }]); return pairWin(r[0], r[1]) > 0.99; });
     await T('Uzun ufuk: 12 dönem toplamı ≈ 12×ortalama', () => Math.abs(simulate([{ ad: 'x', min: 1, ol: 2, max: 3 }], { ufuk: 12, n: 4000 })[0].mean - 24) < 0.3);
     await T('Bilgi grafiği çelişki tespiti', () => conflicts([{ o: 'Ali', i: 'yaşı', n: '30' }, { o: 'Ali', i: 'yaşı', n: '31' }, { o: 'Ali', i: 'sever', n: 'çay' }, { o: 'Ali', i: 'sever', n: 'kahve' }]).length === 1);
-    await T('Hive Mind: 100 ajan, hiçbirinin araç yetkisi yok', () => F.hive());
+    await T('Hive Mind: 100 ajan, araç yetkileri yalnız okuma/hesap', () => F.hive());
+    await T('Her uzman alanının araç kutusu yüklü ve güvenli', () => Object.entries(TOOLSET).every(([d, L]) => L.filter(safeTool).length >= 1 || d === 'yaratici'));
     await T('Ajan seçimi alana göre (finans görevi → finans ajanları)', () => pick('portföyüm için yatırım stratejisi').some(a => a.dom === 'finans'));
     await T('Genesis güvenlik: yasak erişim reddedilir', async () => { try { await sandbox('function arac(g){return fetch(g)}', [{ girdi: 'x' }]); return false; } catch (e) { return /yasak/.test(e.message); } });
     await T('Genesis korumalı çalıştırma (gerçek çerçeve)', async () => { const r = await sandbox('function arac(g){return g.split("").reverse().join("")}', [{ girdi: 'abc' }], { reps: 1 }); return r[0]?.ok && r[0].out === 'cba'; });

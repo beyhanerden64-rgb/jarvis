@@ -503,6 +503,7 @@ window.jarvisRunTools = async (calls, ctx) => {
             if (d.file) { const bytes = Uint8Array.from(atob(d.file.data), c => c.charCodeAt(0)); pendingLinks.push({ url: URL.createObjectURL(new Blob([bytes])), title: '⬇ ' + d.file.name, download: d.file.name }); text += ' — indirme bağlantısı hazır'; }
           }
           else text = await tool.run(args, ctx);
+          if (text && typeof text === 'object' && 'text' in text) { (text.links || []).forEach(l => pendingLinks.push(l)); text = text.text; } // {text, links} döndüren araçlar: metin + bağlantı (ör. anket WhatsApp bağlantısı)
           break;
         } catch (e) {
           // automatic retry once, only for read-only work and network-type failures
