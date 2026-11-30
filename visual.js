@@ -34,9 +34,22 @@
     stage.querySelectorAll('.st-btns button')[0].hidden = stage.querySelectorAll('.st-btns button')[1].hidden = items.length < 2;
     pip.querySelector('img').src = it.src;
   }
+  // SAHNE YÜKSEKLİĞİ: yazı alanının (dock) gerçek konumuna göre — uzun tasarım (afiş, infografik) telefonda yazı alanını örtmesin; klavye açılınca da uyar
+  function fitStage() {
+    try {
+      const d = document.querySelector('.dock'); if (!d) return;
+      const top = stage.hidden ? parseFloat(getComputedStyle(stage).top) || 90 : stage.getBoundingClientRect().top;
+      const vv = window.visualViewport?.height || innerHeight, dockTop = Math.min(d.getBoundingClientRect().top, vv);
+      const max = Math.max(160, Math.floor(dockTop - top - 8));
+      document.documentElement.style.setProperty('--stage-max', max + 'px');
+    } catch {}
+  }
+  addEventListener('resize', fitStage); window.visualViewport?.addEventListener('resize', fitStage);
+  try { new ResizeObserver(fitStage).observe(document.querySelector('.dock')); } catch {}
+  setTimeout(fitStage, 300);
   function show(list, { slide = false } = {}) {
     list = (Array.isArray(list) ? list : [list]).filter(x => x?.src); if (!list.length) return false;
-    items = list.slice(0, 12); idx = 0; stage.hidden = false; pip.hidden = true; stage.classList.remove('full');
+    items = list.slice(0, 12); idx = 0; stage.hidden = false; pip.hidden = true; stage.classList.remove('full'); fitStage();
     render(); clearInterval(auto);
     if (slide && items.length > 1) auto = setInterval(() => { if (!stage.matches(':hover')) go(1); }, 6000);
     return true;
