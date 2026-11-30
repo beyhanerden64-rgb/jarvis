@@ -454,7 +454,9 @@ function toolList() {
   const all = Object.entries(TOOLS);
   if (opt('toolRouting') === '0' || !q) { // tüm liste (CANLI ses): çok uzunsa açıklamalar kısaltılır ki istem kesilip son araçlar kaybolmasın
     const L = all.map(([, v]) => '- ' + v.d); if (L.join('\n').length < 22000) return L.join('\n');
-    return all.map(([, v]) => { const d = String(v.d); const i = d.indexOf(' — '); return '- ' + (i > 0 ? d.slice(0, Math.min(i, 64)) + ' — ' + d.slice(i + 3, i + 3 + 42).replace(/\s+\S*$/, '') : d.slice(0, 96)); }).join('\n'); // ad + kullanım tam, açıklama kısa
+    const fit = (sig, desc) => all.map(([, v]) => { const d = String(v.d); const i = d.indexOf(' — '); return '- ' + (i > 0 ? d.slice(0, Math.min(i, sig)) + (desc ? ' — ' + d.slice(i + 3, i + 3 + desc).replace(/\s+\S*$/, '') : '') : d.slice(0, sig + desc)); }).join('\n');
+    for (const [sg, ds] of [[64, 42], [56, 34], [50, 26], [44, 18]]) { const t = fit(sg, ds); if (t.length < 22500) return t; } // araç sayısı arttıkça açıklama kademeli kısalır; hiçbir araç düşmez
+    return fit(40, 0);
   }
   const hit = TOOL_GROUPS.filter(([re]) => re.test(q)).map(([, tre]) => tre);
   const full = all.filter(([k]) => TOOL_CORE.test(k) || hit.some(tre => tre.test(k)));
