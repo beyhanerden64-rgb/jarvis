@@ -56,6 +56,7 @@ Küçük üslup farklarını, zevk meselelerini ve emin olmadığın şeyleri so
     ['rüya motoru', 'dreamOn', [['1', 'açık'], ['0', 'kapalı']], '1'],
     ['omega otopilot', 'omegaAuto', [['1', 'açık'], ['0', 'kapalı']], '1'],
     ['görev ağı', 'gorevOn', [['1', 'açık'], ['0', 'kapalı']], '1'],
+    ['yetki alanları', 'otonomYetki', [['kayit', 'geri alınabilir iç kayıtları kendim yaparım'], ['genis', 'iç kayıtlar + akıllı ev kontrolü'], ['sor', 'her yazma işini hedef başında sor']], 'kayit'],
     ['açılış selamı', 'openGreet', [['1', 'açık'], ['0', 'kapalı']], '1'],
     ['selamı sesli söyle', 'greetVoice', [['1', 'açık'], ['0', 'kapalı']], '1'],
     ['klinik hatırlatmaları', 'clinicNudges', [['1', 'açık'], ['0', 'kapalı']], '0'],
@@ -76,7 +77,8 @@ Küçük üslup farklarını, zevk meselelerini ve emin olmadığın şeyleri so
     const [ad, k, opts] = s, f = fold(t);
     let v = /kapat|kapa\b|devre disi|durdur|istemiyorum|sustur/.test(f) ? '0' : /\bac\b|aç|etkinlestir|baslat|calistir/.test(f) ? '1' : null;
     if (k === 'talkMode') v = /klasik/.test(f) ? 'klasik' : /canli/.test(f) ? 'canli' : null;
-    if (k === 'autonomy') { if (!byUser) throw Error('Otonomi seviyesini yalnız Beyhan değiştirebilir (ben kendime yetki veremem).'); v = /tam yetki|tam otonom|en yuksek/.test(f) ? '2' : /temkinli|en dusuk/.test(f) ? '0' : /dengeli|normal/.test(f) ? '1' : null; }
+    if (k === 'otonomYetki') { if (!byUser) throw Error('Yetki alanlarını yalnız Beyhan değiştirebilir (ben kendime yetki veremem).'); v = /genis|akilli ev|ev ve/.test(f) ? 'genis' : /sor|her sey|herşey|her islem/.test(f) ? 'sor' : 'kayit'; }
+    else if (k === 'autonomy') { if (!byUser) throw Error('Otonomi seviyesini yalnız Beyhan değiştirebilir (ben kendime yetki veremem).'); v = /tam yetki|tam otonom|en yuksek/.test(f) ? '2' : /temkinli|en dusuk/.test(f) ? '0' : /dengeli|normal/.test(f) ? '1' : null; }
     if (v == null || !opts.some(o => o[0] === v)) return `“${ad}” için ne yapayım? Seçenekler: ${opts.map(o => o[1]).join(' / ')}`;
     setS(k, v); logOp('ayar', [ad, nameOf(k, v)], 'başarılı', byUser ? 'Beyhan' : 'Satürn');
     return `⚙️ ${ad}: ${nameOf(k, v)}.${k === 'autonomy' && v === '2' ? ' Artık geri alınabilir işleri onaysız yaparım; geri alınamayanlar (silme, para, başkasına mesaj, bilgisayarı kapatma) yine onayını ister.' : ''}`;

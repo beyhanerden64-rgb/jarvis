@@ -68,6 +68,32 @@ Uydurma araç adı yazma. Silme/gönderme/para işleri sistem tarafından Beyhan
   const resOf = (g, id) => clean(g.nodes.find(x => x.id === id)?.sonuc);
   const fill = (s, g) => String(s).replace(/\{([a-z0-9_]+)\}/gi, (m, id) => g.nodes.some(x => x.id === id) ? short(resOf(g, id).replace(/\|/g, '/'), 400) : m);
   const isWrite = c => { const n = fold(String(c).split('|')[0]); return !!TOOLS[n]?.risky || WRITE_TOOLS.has(n) || window.jarvisPolicy?.(n) === 'sor'; };
+  /* 14 YETKİ ALANLARI — bürokrasi yok, güvenlik var:
+   *  · geri alınabilir İÇ kayıtlar (kasa, envanter, hasta/seans, program, portföy, izleme listesi…) → verilen hedef için SORMADAN, kayda geçer, “geri al” ile döner
+   *  · dışa dönük / geri alınamaz (mesaj gönderme, silme, para, bilgisayarda değiştiren komut, dış tetikleyici) → hedef başında TEK, toplu onay
+   *  · Yetki kuralında “sor” dediğin araç → toplu onaya girer; “engelle” → hiç yapılmaz
+   *  Bilgisayarda yalnız OKUMA komutları her seviyede sormadan; değiştiren komutlar toplu onaya.
+   *  Ayar (yalnız Beyhan): kayit (varsayılan) · genis (+ akıllı ev kontrolü) · sor (her yazma işi toplu onaya) */
+  const keyOf = c => { const [n0, a1] = String(c).split('|'); const n = fold(n0.trim()); return n === 'pc' ? 'pc:' + fold(String(a1 || '').trim()).replace(/\s+/g, '_') : n; };
+  function needsApproval(c) {
+    const k = keyOf(c), n = k.startsWith('pc:') ? 'pc' : k, sub = k.slice(3), lvl = opt('otonomYetki') || 'kayit';
+    if (window.jarvisPolicy?.(n) === 'sor') return true;
+    if (n === 'pc') return lvl === 'genis' && PC_READONLY.has(sub) ? false : !PC_READONLY.has(sub) || lvl === 'sor';
+    if (TOOLS[n]?.risky) return true;
+    if (WRITE_TOOLS.has(n)) return lvl === 'sor' || (n === 'ev' && lvl !== 'genis');
+    return false;
+  }
+  function requestApproval(g) {
+    const W = g.nodes.filter(n => n.durum === 'onay' && !n.karar); if (!W.length) return;
+    const sig = W.map(n => n.id).join(','); if (g.kart === sig) return; g.kart = sig; persist(g);
+    const b = show(`✋ “${short(g.hedef, 70)}” — dışa dönük ya da geri alınamaz ${W.length} adım için TEK onayın gerekiyor (iç kayıtları zaten kendim yapıyorum):\n${W.map(n => `• ${n.ad}: ${short(fill(n.arac, g), 110)}`).join('\n')}\nDiğer kollar beklemeden ilerliyor.`);
+    const decide = async yes => { if (yes && lock.on() && W.some(n => TOOLS[keyOf(n.arac).replace(/^pc:.*/, 'pc')]?.risky || keyOf(n.arac).startsWith('pc:')) && !(await lock.reauth())) { note('Kimlik doğrulanmadı.'); return; }
+      g.onayli = [...new Set([...(g.onayli || []), ...W.map(n => keyOf(n.arac))])];
+      W.forEach(n => { n.karar = yes ? 'evet' : 'hayir'; if (yes) { n.durum = 'bekliyor'; n.not = 'toplu onaylandı'; } else { n.durum = 'iptal'; n.hata = 'Beyhan onaylamadı'; n.not = 'onaylanmadı — bu yol kapalı'; blockDown(g, n.id); } });
+      log(g, yes ? `✅ toplu onay: ${W.length} adım` : `⊘ onay verilmedi: ${W.length} adım`); delete g.kart; persist(g); setTimeout(() => tick().catch(() => {}), 10); };
+    try { b.el.append(el('div', { class: 'tool' }, el('button', { type: 'button', class: 'yes', onclick: e => { e.target.parentElement.remove(); decide(true); } }, `✅ ${W.length} adımı onayla`), el('button', { type: 'button', class: 'btn ghost', onclick: e => { e.target.parentElement.remove(); decide(false); } }, '⊘ Bunlar olmadan devam'))); } catch {}
+    g._decide = decide;
+  }
   const CAUSE = [[/429|kota|quota|limit/i, 'gecici', 120000], [/zaman aşımı|timeout|failed to fetch|network|bağlantı|yanıt vermedi/i, 'gecici', 30000], [/5\d\d|servis/i, 'gecici', 60000]];
   const ALT = `Sen SATÜRN görev ağının ONARICISISIN. Bir görev başarısız oldu. Aynı amaca BAŞKA bir yoldan ulaş: farklı bir araç, farklı argüman ya da araçsız sentez. Başarısız yolu tekrar etme. YALNIZ JSON: {"tur":"arac|dusun","arac":"araç|arg (tur=arac ise)","neden":"kısa"}`;
   const SPLIT = `Sen SATÜRN görev ağının BÖLÜCÜSÜSÜN. Büyük bir görevi 2–5 alt göreve böl. Alt görevler birbirine bağlı olabilir; dış görevlere bağımlılık yazma. YALNIZ JSON: {"gorevler":[{"id":"a1","ad":"...","tur":"arac|dusun","arac":"...","bagimli":[],"oncelik":1-5}]}`;
@@ -84,12 +110,10 @@ Uydurma araç adı yazma. Silme/gönderme/para işleri sistem tarafından Beyhan
       }
       if (n.tur === 'arac') {
         const call = fill(n.arac, g); n.son = call;
-        if (isWrite(call)) { // 14: otonom motor yazma/gönderme işini HER ZAMAN Beyhan'a sorar (dengeli modda sohbetteki doğrudan komut onaysız olabilir, arka plan görevi olamaz)
-          n.durum = 'onay'; persist(g);
-          const nm = fold(call.split('|')[0]), willAsk = !!TOOLS[nm]?.risky || window.jarvisPolicy?.(nm) === 'sor' || opt('autonomy') === '0' || nm === 'pc';
-          if (!willAsk && !(await confirmAction(`Görev ağı (“${short(g.hedef, 50)}”) şunu yapmak istiyor: ${short(call, 120)}`, t => note('Görev ağı: ' + t)))) throw Object.assign(Error('İPTAL: Beyhan onaylamadı'), { kesin: true });
-        }
-        const r = await window.jarvisRunTools([call], { voiceTurn: false, say: t => note('Görev ağı: ' + t) });
+        const need = needsApproval(call), k = keyOf(call);
+        if (need && !(g.onayli || []).includes(k)) { n.durum = 'onay'; delete n.karar; persist(g); requestApproval(g); return; } // tek, toplu onay bekler; diğer kollar sürer
+        const r = await window.jarvisRunTools([call], { voiceTurn: false, say: t => note('Görev ağı: ' + t), onayli: new Set(g.onayli || []) });
+        if (!need && isWrite(call) && /: BAŞARILI — /.test(r.text)) { (g.auto ||= []).push(short(call, 80)); log(g, `✍ kendi yetkimle: ${short(call, 80)} (geri alınabilir)`); }
         if (/: (BAŞARISIZ|İPTAL|ENGELLENDİ) — /.test(r.text)) throw Object.assign(Error(clean(r.text.replace(/^[^:]+: (BAŞARISIZ|İPTAL|ENGELLENDİ) — /, '$1: '))), { kesin: /İPTAL|ENGELLENDİ/.test(r.text) });
         n.sonuc = r.text;
       } else if (n.tur === 'karar') {
@@ -147,7 +171,7 @@ Uydurma araç adı yazma. Silme/gönderme/para işleri sistem tarafından Beyhan
     logOp('görev ağı', [short(g.hedef, 60)], durum === 'tamam' ? 'başarılı' : 'beklemede', `${g.nodes.filter(n => n.durum === 'tamam').length}/${g.nodes.length} görev`);
     const fails = g.nodes.filter(n => n.alternatif || n.durum === 'basarisiz');
     if (durum === 'tamam' && fails.length) saveItem({ kind: 'lesson', text: `Görev ağı dersi: “${short(g.hedef, 60)}” hedefinde ${fails.map(n => `“${n.ad}” ilk yolla olmadı, ${n.durum === 'tamam' ? 'başka yolla (' + short(n.arac || 'sentez', 50) + ') çözüldü' : 'çözülemedi'}`).join('; ')}.`, src: 'gorev' });
-    const b = show(`${durum === 'tamam' ? '🎯 HEDEF TAMAMLANDI' : '⏸ HEDEF TAKILDI — takipteyim'}: ${g.hedef}\n${g.rapor}\n\n${view(g)}`); try { b.el.append(graph(g)); } catch {}
+    const b = show(`${durum === 'tamam' ? '🎯 HEDEF TAMAMLANDI' : '⏸ HEDEF TAKILDI — takipteyim'}: ${g.hedef}\n${g.rapor}${g.auto?.length ? `\n\n✍ Sormadan yaptığım iç kayıtlar (geri alınabilir — “geri al”): ${g.auto.join(' · ')}` : ''}\n\n${view(g)}`); try { b.el.append(graph(g)); } catch {}
     if (document.hidden && opt('ntfyOn') === '1') window.jarvisPushPhone?.(short(`${g.hedef}: ${g.rapor}`, 300), { title: durum === 'tamam' ? 'Hedef tamamlandı' : 'Hedef takıldı', tags: 'dart' }).catch(() => {});
   }
 
@@ -168,7 +192,7 @@ Uydurma araç adı yazma. Silme/gönderme/para işleri sistem tarafından Beyhan
   // dinamik öncelik değişince ya da yeni düğüm hazır olunca hemen; yoksa 15 sn’de bir (arka sekmede tarayıcı yavaşlatabilir)
   setInterval(() => tick().catch(() => {}), 15000);
   // 16: açılışta kaldığı yerden — “çalışıyor/onay” kalan düğümler yeniden sıraya
-  function recover() { const L = load(); let n = 0; for (const g of L) for (const x of g.nodes) if (['calisiyor', 'onay'].includes(x.durum)) { x.durum = 'bekliyor'; x.not = 'kesintiden sonra kaldığı yerden'; n++; } if (n) { save(L); note(`↻ Görev ağı: kesintiye uğrayan ${n} görev kaldığı yerden sürüyor.`); } setTimeout(() => tick().catch(() => {}), 2000); return n; }
+  function recover() { const L = load(); let n = 0; for (const g of L) for (const x of g.nodes) if (x.durum === 'calisiyor') { x.durum = 'bekliyor'; x.not = 'kesintiden sonra kaldığı yerden'; n++; } for (const g2 of L) if (g2.nodes.some(x => x.durum === 'onay')) { delete g2.kart; setTimeout(() => requestApproval(g2), 1500); } if (n) { save(L); note(`↻ Görev ağı: kesintiye uğrayan ${n} görev kaldığı yerden sürüyor.`); } setTimeout(() => tick().catch(() => {}), 2000); return n; }
   // 20: takılan hedefleri günde bir yeniden dene; 7 gün ilerleme yoksa kapat
   setInterval(() => { const L = load(); let ch = 0; for (const g of L) if (g.durum === 'takildi' && !g.vazgec && !g.nodes.some(n => n.durum === 'iptal')) { /* Beyhan’ın reddettiği adımı olan hedef her gün yeniden sorulmaz */ if (Date.now() - (g.bit || 0) > 7 * DAY) { g.vazgec = true; log(g, '7 gün ilerleme yok — takip bırakıldı'); ch++; } else if (Date.now() - (g.retry || g.bit || 0) > DAY) { g.retry = Date.now(); g.durum = 'calisiyor'; g.nodes.filter(n => ['basarisiz', 'engellendi'].includes(n.durum)).forEach(n => { n.durum = 'bekliyor'; n.deneme = 0; }); log(g, 'günlük takip: takılan görevler yeniden deneniyor'); ch++; } } if (ch) { save(L); tick().catch(() => {}); } }, 30 * 60000);
 
@@ -178,8 +202,10 @@ Uydurma araç adı yazma. Silme/gönderme/para işleri sistem tarafından Beyhan
     hedef = String(hedef || '').trim(); if (hedef.length < 6) throw Error('Hedefi biraz daha açık yaz.');
     const P = await plan(hedef);
     const g = { id: 'h' + Date.now().toString(36), hedef, oncelik: Math.max(1, Math.min(5, oncelik)), sonTarih, bitis: P.bitis, nodes: P.nodes, durum: 'calisiyor', t: Date.now(), upd: Date.now(), log: [] };
-    log(g, `plan: ${g.nodes.length} görev, ${g.nodes.filter(n => !n.bagimli.length).length} tanesi hemen paralel başlayabilir`); persist(g);
+    log(g, `plan: ${g.nodes.length} görev, ${g.nodes.filter(n => !n.bagimli.length).length} tanesi hemen paralel başlayabilir`);
+    g.nodes.filter(n => n.tur === 'arac' && needsApproval(n.arac)).forEach(n => { n.durum = 'onay'; }); persist(g); // dışa dönük adımlar için onay EN BAŞTA, bir kez
     const b = show(`🕸 GÖREV AĞI kuruldu: ${hedef}\n${view(g)}\nBitiş ölçütü: ${g.bitis || '—'}\nArka planda çalışıyorum; bağımsız işler paralel, bağımlılar sırayla. “görevlerim” ile izle.`); try { b.el.append(graph(g)); } catch {}
+    requestApproval(g);
     setTimeout(() => tick().catch(() => {}), 50);
     return `Görev ağı başladı (${g.nodes.length} görev).`;
   }
@@ -198,7 +224,7 @@ Uydurma araç adı yazma. Silme/gönderme/para işleri sistem tarafından Beyhan
   function list() {
     const L = load(); if (!L.length) return 'Görev ağı boş. “otonom görev: …” ile bir hedef ver.';
     const act = L.filter(g => ['calisiyor', 'denetim', 'takildi'].includes(g.durum) && !g.vazgec);
-    return `🕸 GÖREV AĞI — ${act.length} aktif hedef · paralel ${maxPar()} · motor ${stopped() ? 'ACİL DURDURMADA' : opt('gorevOn') === '0' ? 'kapalı' : 'çalışıyor'}\n` + L.slice(-8).reverse().map(g => { const d = g.nodes.filter(n => n.durum === 'tamam').length; return `${g.durum === 'tamam' ? '✓' : g.durum === 'takildi' ? '⏸' : '⚙️'} [ö${g.oncelik}] ${short(g.hedef, 70)} — ${d}/${g.nodes.length}${g.sonTarih ? ' · son ' + new Date(g.sonTarih).toLocaleDateString('tr-TR') : ''}${g.durum === 'takildi' ? ' · ' + short(g.rapor, 60) : ''}`; }).join('\n');
+    return `🕸 GÖREV AĞI — ${act.length} aktif hedef · paralel ${maxPar()} · motor ${stopped() ? 'ACİL DURDURMADA' : opt('gorevOn') === '0' ? 'kapalı' : 'çalışıyor'}\n` + [...L.filter(g => ['calisiyor', 'denetim', 'takildi'].includes(g.durum) && !g.vazgec).reverse(), ...L.filter(g => !(['calisiyor', 'denetim', 'takildi'].includes(g.durum) && !g.vazgec)).reverse()].slice(0, 10).map(g => { const d = g.nodes.filter(n => n.durum === 'tamam').length; return `${g.durum === 'tamam' ? '✓' : g.durum === 'takildi' ? '⏸' : '⚙️'} [ö${g.oncelik}] ${short(g.hedef, 70)} — ${d}/${g.nodes.length}${g.sonTarih ? ' · son ' + new Date(g.sonTarih).toLocaleDateString('tr-TR') : ''}${g.durum === 'takildi' ? ' · ' + short(g.rapor, 60) : ''}`; }).join('\n');
   }
   const find = q => { const f = fold(q), L = load(); return L.slice().reverse().find(g => fold(g.hedef).includes(f) || g.id === q) || (f === 'son' || !f ? L.at(-1) : null); };
   function setPrio(q, p) { const L = load(), g = L.slice().reverse().find(x => fold(x.hedef).includes(fold(q))); if (!g) throw Error('Böyle bir hedef yok'); g.oncelik = Math.max(1, Math.min(5, p)); log(g, 'öncelik → ' + g.oncelik); save(L); setTimeout(() => tick().catch(() => {}), 10); return `⇅ “${short(g.hedef, 60)}” önceliği ${g.oncelik}/5 — sıradaki adımlar buna göre seçilecek.`; }
@@ -226,7 +252,8 @@ Uydurma araç adı yazma. Silme/gönderme/para işleri sistem tarafından Beyhan
     return _lc(t0);
   };
   const box = $id('e29Box');
-  if (box) { const s = el('select', { id: 'gorevParalel' }, ...[1, 2, 3, 4, 5].map(n => new Option(n + ' görev aynı anda' + (n === 3 ? ' (önerilen)' : ''), String(n)))); s.value = store.get('set.gorevParalel', '3'); s.onchange = () => store.set('set.gorevParalel', s.value); box.append(el('div', { class: 'field' }, el('label', { for: 'gorevParalel' }, 'Görev ağı paralelliği'), s)); }
+  if (box) { const s = el('select', { id: 'gorevParalel' }, ...[1, 2, 3, 4, 5].map(n => new Option(n + ' görev aynı anda' + (n === 3 ? ' (önerilen)' : ''), String(n)))); s.value = store.get('set.gorevParalel', '3'); s.onchange = () => store.set('set.gorevParalel', s.value); box.append(el('div', { class: 'field' }, el('label', { for: 'gorevParalel' }, 'Görev ağı paralelliği'), s));
+    const y = el('select', { id: 'otonomYetki' }, new Option('İç kayıtları kendim yaparım; dışa dönük işe hedef başında tek onay (önerilen)', 'kayit'), new Option('+ akıllı ev kontrolü de sormadan', 'genis'), new Option('Her yazma işini hedef başında sor', 'sor')); y.value = store.get('set.otonomYetki', 'kayit'); y.onchange = () => store.set('set.otonomYetki', y.value); box.append(el('div', { class: 'field' }, el('label', { for: 'otonomYetki' }, 'Görev ağı yetki alanları'), y)); }
   recover();
-  window.jarvisGorev = { validate, plan, start, tick, score, ready, recover, list, view, setPrio, cancel, load, runNode, finish, maxPar, fill };
+  window.jarvisGorev = { needsApproval, requestApproval, keyOf, validate, plan, start, tick, score, ready, recover, list, view, setPrio, cancel, load, runNode, finish, maxPar, fill };
 })();

@@ -486,9 +486,11 @@ window.jarvisRunTools = async (calls, ctx) => {
       const ask = risky || pv === 'sor' || (opt('autonomy') === '0' && writes);
       let onay = false;
       if (ask) {
-        onay = await confirmAction(name === 'pc' ? `Bilgisayarda “${sub}” ${short(args.slice(1).join(' '), 120)}` : `${name0} ${short(args.join(' | '), 140)}`, ctx.say);
+        // önceden toplu onaylanmış (görev ağı: hedef başında bir kez) → tekrar sorulmaz
+        if (ctx?.onayli?.has?.(name === 'pc' ? 'pc:' + sub : name)) onay = 'toplu';
+        else onay = await confirmAction(name === 'pc' ? `Bilgisayarda “${sub}” ${short(args.slice(1).join(' '), 120)}` : `${name0} ${short(args.join(' | '), 140)}`, ctx.say);
         if (!onay) { updateOp(op, 'iptal', 'Beyhan onaylamadı'); return { text: `${name0}: İPTAL — Beyhan onaylamadı, işlem yapılmadı.` }; }
-        if (risky && lock.on() && !(await lock.reauth())) { updateOp(op, 'iptal', 'kimlik doğrulanmadı'); return { text: `${name0}: İPTAL — kimlik doğrulaması yapılmadı.` }; }
+        if (risky && onay !== 'toplu' && lock.on() && !(await lock.reauth())) { updateOp(op, 'iptal', 'kimlik doğrulanmadı'); return { text: `${name0}: İPTAL — kimlik doğrulaması yapılmadı.` }; }
       }
       if (opt('dryRun') === '1' && (writes || risky)) { updateOp(op, 'iptal', 'deneme modu'); return { text: `${name0}: DENEME MODU — gerçekte yapılmadı (Bağlantı → Deneme modu kapalıyken yapılır).` }; }
       let text, image;
