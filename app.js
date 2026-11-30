@@ -1019,6 +1019,7 @@ function boot(info) {
   if (new URLSearchParams(location.search).has('brifing')) { history.replaceState(null, '', location.pathname); $('brief').click(); }
 }
 (async () => {
+  try { await window.jarvisKasaReady; } catch {} // şifreli anahtar kasası çözülmeden “anahtar yok” sanma
   if (!key()) { showGate(); return; }
   try {
     const r = await net('/api/status', { headers: { 'x-jarvis-key': key() } });
