@@ -366,7 +366,7 @@
   });
   TOOL_GROUPS.push([/kamera|gör|bak|nesne|ne var|ses|dinle|duy|alarm|bebek|ton|duygu|sensör|sensor|pusula|eğim|oda|ortam|nerede|nerde|yüz|algıla/i, /^(kamerayla_bak|fotograf_nesne|ortam_sesi|ses_bekcisi|ses_tonu|sensorler|oda_tara|ortam_modeli|nesne_nerede|yuz_dogrula|algilama_testi)$/]);
   const _tp = toolsPrompt;
-  toolsPrompt = () => _tp() + '\nALGILAMA: canlı nesne tanıma → kamerayla_bak; çevredeki sesler → ortam_sesi; sesinden duygu sinyali → ses_tonu (teşhis değil); telefon sensörleri → sensorler; “X nerede” → nesne_nerede; oda modeli → oda_tara / ortam_modeli. Görüntü ve ses cihazda işlenir.';
+  toolsPrompt = () => _tp() + '\nALGILAMA: kamera→kamerayla_bak, sesler→ortam_sesi, X nerede→nesne_nerede.';
 
   const _lc = localCommand;
   localCommand = t0 => {

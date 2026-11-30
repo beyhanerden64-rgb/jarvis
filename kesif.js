@@ -201,7 +201,7 @@
   });
   TOOL_GROUPS.push([/literatür|yayın|makale|araştırma alan|yükselen|disiplin|kaynak|güvenilir|pmid|doi|sanal deney|monte carlo|güç analizi|örneklem|hipotez|kanıt|bilim/i, /^(literatur_analizi|yeni_alan|disiplin_kopru|kaynak_guven|sanal_deney|hipotez_sina|kanit_raporu|bilim_testi)$/]);
   const _tp = toolsPrompt;
-  toolsPrompt = () => _tp() + '\nBİLİM: konu literatürü/eğilim → literatur_analizi; yükselen alt alan → yeni_alan; bilim dalları kesişimi → disiplin_kopru; makale/site güvenilir mi → kaynak_guven; deney/örneklem planı → sanal_deney; iki grup verisiyle hipotez → hipotez_sina; puanlı kanıt raporu → kanit_raporu.';
+  toolsPrompt = () => _tp() + '\nBİLİM: eğilim→literatur_analizi, güvenilirlik→kaynak_guven, deney→sanal_deney.';
 
   const _lc = localCommand;
   localCommand = t0 => {

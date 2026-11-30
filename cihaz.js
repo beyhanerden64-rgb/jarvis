@@ -91,7 +91,7 @@
   WRITE_TOOLS.add('tarayici');
   TOOL_GROUPS.push([/tarayıcı|sekme|sayfayı|google|çal|oynat|film|dizi|şarkı|müzik|klip|izle|eşitle|senkron|cihaz/i, /^(tarayici|medya_ac|esitleme_durumu|cihaz_testi)$/]);
   const _tp = toolsPrompt;
-  toolsPrompt = () => _tp() + '\nCİHAZ: tarayıcıda site açma/arama/sekme → tarayici; şarkı/film/video aç → medya_ac (bilgisayar bağlıysa orada açar); cihazlar arası eşitleme → esitleme_durumu.';
+  toolsPrompt = () => _tp() + '\nCİHAZ: site/sekme→tarayici, şarkı/film→medya_ac.';
 
   const _lc = localCommand;
   localCommand = t0 => {
