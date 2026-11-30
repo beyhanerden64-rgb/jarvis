@@ -474,7 +474,7 @@ window.jarvisRunTools = async (calls, ctx) => {
     const [name0, ...args] = raw.split('|').map(s => s.trim());
     const name = fold(name0);
     const tool = TOOLS[name];
-    if (!tool) return { text: `${name0}: BAŞARISIZ — böyle bir araç yok.` };
+    if (!tool) { try { window.jarvisGap?.('araç yok: ' + name0, raw); } catch {} return { text: `${name0}: BAŞARISIZ — böyle bir araç yok.` }; }
     if (!args.length) args.push(''); // argümansız çağrıda araçlar çökmesin
     const sub = name === 'pc' ? fold(args[0] || '').replace(/\s+/g, '_') : '';
     const op = logOp(name === 'pc' ? 'pc · ' + sub : name, name === 'pc' ? args.slice(1) : args, 'beklemede');
