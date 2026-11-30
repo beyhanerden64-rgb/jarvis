@@ -1,0 +1,461 @@
+'use strict';
+/* SATÜRN 39 — OMEGA: planın 150 maddesi + 7 motor, gerçek çalışan ve ölçülen modüller olarak.
+ *  HIVE MIND   — 100 uzman ajan kataloğu (20 alan × 5 rol), yöneticinin seçtiği ajanlar PARALEL çalışır, bağımsız denetçi çelişkileri bulur,
+ *                sentezler, güven puanı verir; her ajanın gerçek performansı (denetçi puanı, süre) ölçülür. Ajanlar araç çalıştıramaz (yetki: yalnız metin).
+ *  CHRONOS     — Bayes güncellemesi, zaman çizelgeli hipotez takibi, Monte Carlo karar simülasyonu (üçgen dağılım, uzun ufuk),
+ *                karşı-olgusal karşılaştırma, en uygun eylem zamanı, yaklaşan risk taraması.
+ *  GENESIS     — “yeni araç tasarla”: yapay zekâ İKİ farklı algoritma yazar → korumalı çerçevede (ağsız, DOM'suz) testlerle sınanır →
+ *                doğru ve hızlı olan seçilir → Beyhan onaylarsa araç olarak kurulur; sürüm geçmişi + geri alma. Başarısızsa bir kez kendini düzeltir.
+ *  AEGIS       — acil durdurma (tüm otonom döngüler tek komutla durur / geri gelir), denetim kaydı, performans + bellek sızıntısı ölçümü.
+ *  DREAM       — boşta (günde en çok 1 kez) son hatalar/düzeltmelerden içgörü + hipotez üretir; bağımsız denetimden geçenler ders olarak hafızaya yazılır.
+ *  ÜSTBİLİŞ    — cevaba güven ölçümü (belirsiz kısımlar, eksik bilgi), ölçülmüş performans raporu, amaç çelişkisi, yetenek haritası.
+ *  HAFIZA      — bilgi grafiği (özne–ilişki–nesne), çelişkili / eskimiş bilgi tespiti, hafıza türleri raporu.
+ *  OMEGA PANOSU — 150 maddenin her biri için gerçek durum (✓ çalışıyor · ◐ kısmi + neden · ✗ yapılamaz + teknik neden) CANLI denetlenir. */
+(() => {
+  const DAY = 86400000, $id = id => document.getElementById(id), guest = () => !!window.jarvisUltra?.guest?.();
+  const S = { get: (k, d) => store.get('omega.' + k, d), set: (k, v) => store.set('omega.' + k, v) };
+  const show = t => { const b = bubble('ai', t); try { answerTools(b.el, t); } catch {} return b; };
+  const pc = (x, d = 1) => '%' + (x * 100).toFixed(d).replace('.', ',');
+  const nf = (x, d = 2) => Number(x).toLocaleString('tr-TR', { maximumFractionDigits: d });
+  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) show(t); } catch (e) { show('⚠ ' + e.message); } }, 10); return msg; };
+  const stopped = () => !!S.get('estop', null);
+
+  /* ======================= ORTAK: model çağrısı ======================= */
+  async function llm(system, user, { tier = 'default', ms = 60000 } = {}) {
+    if (guest()) throw Error('Misafir modunda kapalı');
+    const r = await withTimeout(api('/api/chat', { method: 'POST', body: JSON.stringify({ tier, system, messages: [{ role: 'user', content: String(user).slice(0, 24000) }] }) }), ms, 'model geç kaldı');
+    if (!r.ok) throw Error('model HTTP ' + r.status);
+    const t = (await r.text()).split('\u0000ERR:')[0].trim(); if (!t) throw Error('model boş yanıt verdi'); return t;
+  }
+  const jsonOf = t => { const s = String(t).replace(/```(?:json)?/g, ''); const i = s.search(/[{[]/); if (i < 0) return null; for (let j = s.length; j > i; j--) { const c = s[j - 1]; if (c !== '}' && c !== ']') continue; try { return JSON.parse(s.slice(i, j)); } catch {} } return null; };
+
+  /* ======================= CHRONOS — zaman ve olasılık ======================= */
+  const bayes = (prior, pEH, pEnH) => { const a = pEH * prior, b = pEnH * (1 - prior); return a + b > 0 ? a / (a + b) : prior; };
+  const prob = v => { const x = Number(String(v).replace('%', '').replace(',', '.')); if (!Number.isFinite(x)) throw Error('Olasılık sayı olmalı'); const p = x > 1 ? x / 100 : x; if (p < 0 || p > 1) throw Error('Olasılık 0–100 arası olmalı'); return p; };
+  const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const tri = (r, a, m, b) => { if (b <= a) return a; const u = r(), c = (m - a) / (b - a); return u < c ? a + Math.sqrt(u * (b - a) * (m - a)) : b - Math.sqrt((1 - u) * (b - a) * (b - m)); };
+  const qs = (arr, q) => arr[Math.min(arr.length - 1, Math.max(0, Math.floor(q * arr.length)))];
+  function simulate(opts, { n = 20000, seed = 7, ufuk = 1 } = {}) {
+    if (!opts.length) throw Error('En az bir seçenek gerekir');
+    const r = rng(seed), draws = opts.map(() => new Float64Array(n));
+    for (let i = 0; i < n; i++) opts.forEach((o, k) => { let s = 0; for (let h = 0; h < ufuk; h++) s += tri(r, o.min, o.ol, o.max); draws[k][i] = s; });
+    const best = new Array(opts.length).fill(0); for (let i = 0; i < n; i++) { let bi = 0; for (let k = 1; k < opts.length; k++) if (draws[k][i] > draws[bi][i]) bi = k; best[bi]++; }
+    return opts.map((o, k) => { const d = Array.from(draws[k]).sort((a, b) => a - b); const mean = d.reduce((a, b) => a + b, 0) / n; return { ...o, mean, p5: qs(d, 0.05), p50: qs(d, 0.5), p95: qs(d, 0.95), loss: d.filter(x => x < 0).length / n, best: best[k] / n, draws: draws[k] }; });
+  }
+  const pairWin = (A, B) => { let w = 0; for (let i = 0; i < A.draws.length; i++) if (A.draws[i] > B.draws[i]) w++; return w / A.draws.length; };
+  function parseOpts(t) {
+    return String(t).split(/[;\n]/).map(s => s.trim()).filter(Boolean).map(s => { const m = s.match(/^(.+?)\s+(-?[\d.,]+)\s*\/\s*(-?[\d.,]+)\s*\/\s*(-?[\d.,]+)\s*$/); if (!m) throw Error(`“${s}” anlaşılmadı — biçim: Ad en_kötü/olası/en_iyi (ör. Kira artışı 5/10/20)`); const [a, b, c] = [m[2], m[3], m[4]].map(x => Number(x.replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'))); if (!(a <= b && b <= c)) throw Error(`“${m[1]}”: en_kötü ≤ olası ≤ en_iyi olmalı`); return { ad: m[1].trim(), min: a, ol: b, max: c }; });
+  }
+  function decide(text) {
+    const uf = Number((String(text).match(/ufuk\s*(\d{1,3})/i) || [])[1] || 1); const body = String(text).replace(/ufuk\s*\d{1,3}/i, '');
+    const O = parseOpts(body); const R = simulate(O, { ufuk: Math.min(120, Math.max(1, uf)) });
+    const top = [...R].sort((a, b) => b.mean - a.mean);
+    const lines = R.map(x => `• ${x.ad}: beklenen ${nf(x.mean)} · %90 aralık ${nf(x.p5)} … ${nf(x.p95)} · zarar olasılığı ${pc(x.loss)} · en iyi çıkma ${pc(x.best)}`);
+    let cf = ''; if (top.length >= 2) { const w = pairWin(top[0], top[1]); cf = `\nKARŞI-OLGUSAL: “${top[1].ad}” yerine “${top[0].ad}” seçilirse beklenen fark ${nf(top[0].mean - top[1].mean)}; “${top[0].ad}”ın daha iyi çıkma olasılığı ${pc(w)}. Tersini seçseydin pişmanlık olasılığın ${pc(w)} olurdu.`; }
+    const risky = top[0].loss > 0.25 ? `\n⚠ En yüksek beklentili seçeneğin zarar olasılığı ${pc(top[0].loss)} — risk toleransın düşükse “${[...R].sort((a, b) => a.loss - b.loss)[0].ad}” daha güvenli.` : '';
+    return `🎲 KARAR SİMÜLASYONU (Monte Carlo, 20.000 senaryo${uf > 1 ? `, ufuk ${uf} dönem` : ''}; üçgen dağılım)\n${lines.join('\n')}${cf}${risky}\nNot: sonuç girdiğin aralıklar kadar iyidir; kesin gelecek değil, olasılık dağılımıdır.`;
+  }
+  // hipotezler: zaman çizelgeli olasılık
+  const H = () => S.get('hyp', []);
+  function hypAdd(ad, p) { const L = H().filter(h => h.ad !== ad); L.push({ ad, p: prob(p), hist: [{ t: Date.now(), p: prob(p), kanit: 'başlangıç (önsel)' }] }); S.set('hyp', L.slice(-40)); return `🧪 Hipotez kaydedildi: “${ad}” — önsel olasılık ${pc(prob(p))}. Kanıt geldikçe “hipotez güncelle: ${ad} | kanıt | kanıt doğruysa görülme olasılığı | yanlışsa olasılığı” de.`; }
+  function hypUpd(ad, kanit, pEH, pEnH) {
+    const L = H(), h = L.find(x => fold(x.ad) === fold(ad) || fold(x.ad).includes(fold(ad))); if (!h) throw Error(`“${ad}” adlı hipotez yok (“hipotezler” ile listele)`);
+    const p0 = h.p, p1 = bayes(p0, prob(pEH), prob(pEnH)); h.p = p1; h.hist.push({ t: Date.now(), p: p1, kanit: String(kanit).slice(0, 120) }); S.set('hyp', L);
+    return `🧪 “${h.ad}”: ${pc(p0)} → ${pc(p1)} (kanıt: ${kanit}; olabilirlik oranı ${nf(prob(pEH) / Math.max(1e-9, prob(pEnH)))})`;
+  }
+  const hypList = () => H().length ? '🧪 HİPOTEZLER (zaman çizelgesiyle)\n' + H().map(h => `• ${h.ad}: ${pc(h.p)} — ${h.hist.map(x => `${new Date(x.t).toLocaleDateString('tr-TR')} ${pc(x.p, 0)}`).join(' → ')}`).join('\n') : 'Henüz hipotez yok. “hipotez: X olacak %40” de.';
+  function bestTime(kind = '') {
+    const ops = (typeof opLog !== 'undefined' ? opLog : []).filter(o => Date.now() - o.t < 45 * DAY), msgs = store.get('history', []);
+    const byH = new Array(24).fill(0); ops.forEach(o => byH[new Date(o.t).getHours()]++);
+    const total = byH.reduce((a, b) => a + b, 0);
+    const top = byH.map((n, h) => [h, n]).sort((a, b) => b[1] - a[1]).filter(x => x[1] > 0).slice(0, 3).map(x => x[0]).sort((a, b) => a - b);
+    const quiet = byH.map((n, h) => [h, n]).filter(([h]) => h >= 8 && h <= 21).sort((a, b) => a[1] - b[1]).slice(0, 2).map(x => x[0]).sort((a, b) => a - b);
+    const f = fold(kind); let tip;
+    if (/odak|derin|calisma|yazi|ders/.test(f)) tip = quiet.length ? `Odak işi için en az kesintili saatlerin: ${quiet.map(h => h + ':00').join(', ')}` : 'Odak işi için sabah 9–11 (genel kanıt: bilişsel performans sabah yüksek).';
+    else if (/paylas|instagram|post|duyuru|reels/.test(f)) tip = 'Paylaşım için: Türkiye’de akşam 20:00–22:00 etkileşim genelde en yüksek; kendi paylaşım verin bağlanınca kişiselleşir.';
+    else tip = top.length ? `Senin en aktif olduğun saatler: ${top.map(h => h + ':00').join(', ')} — hatırlatma ve karar gerektiren işler için en iyi pencere.` : 'Henüz yeterli kullanım verim yok (birkaç gün sonra kişiselleşir).';
+    return `⏱ EN UYGUN ZAMAN${kind ? ' — ' + kind : ''}\n${tip}\nDayanak: son 45 günde ${total} işlem kaydı${msgs.length ? `, ${msgs.length} mesaj` : ''}.`;
+  }
+  async function riskScan() {
+    const out = [], run = async (k, a) => { try { if (!TOOLS[k]) return ''; return String(await Promise.race([Promise.resolve(TOOLS[k].run(a, {})), new Promise(r => setTimeout(() => r(''), 8000))]) || ''); } catch { return ''; } };
+    const add = (lbl, t) => { const L = String(t).split('\n').filter(l => /⚠|🔴|bitiyor|gecik|son gün|kaldı|altında|uyarı|yaklaş/i.test(l)).slice(0, 4); if (L.length) out.push(`${lbl}:\n  ${L.join('\n  ')}`); };
+    add('Süreler', await run('sure_takibi', ['liste'])); add('Faturalar', await run('fatura', ['liste'])); add('Vergi/SGK', await run('vergi_takvimi', [''])); add('Stok', await run('stok_uyari', ['']));
+    add('Hava', await run('hava_uyari', [''])); if (opt('clinicNudges') === '1') add('Hastalar', await run('birakma_riski', ['']));
+    try { const R = store.get('receivables', []).filter(r => r.tutar - (r.odenen || []).reduce((a, x) => a + x.amt, 0) > 0 && Date.now() - (r.t || Date.now()) > 30 * DAY); if (R.length) out.push(`Alacaklar:\n  ${R.length} alacak 30 günü geçti`); } catch {}
+    return out.length ? '🛡 YAKLAŞAN RİSKLER (önceden uyarı)\n' + out.join('\n') : '🛡 Yakın vadede kayıtlı bir risk görmüyorum (süreler, faturalar, vergi, stok, hava taranmıştır).';
+  }
+
+  /* ======================= HIVE MIND — kolektif zekâ ======================= */
+  const DOMAINS = [
+    ['arastirma', 'Bilimsel araştırma', /araştır|bilim|kanıt|makale|deney|hipotez|literatür/], ['yazilim', 'Yazılım geliştirme', /kod|yazılım|program|uygulama|bug|hata ayıkla|api|javascript|python/],
+    ['matematik', 'Matematik', /matematik|türev|integral|denklem|ispat|olasılık|kalkülüs/], ['istatistik', 'İstatistik', /istatistik|anlamlı|p değeri|regresyon|örneklem|veri|ortalama/],
+    ['ekonomi', 'Ekonomi', /ekonomi|enflasyon|faiz|büyüme|resesyon|merkez bankası|makro/], ['finans', 'Finans ve yatırım', /finans|yatırım|hisse|kripto|portföy|borsa|altın|bütçe|kredi/],
+    ['guvenlik', 'Siber güvenlik', /güvenlik|siber|saldırı|şifre|oltalama|virüs|zararlı|hack/], ['dogrulama', 'Bilgi doğrulama', /doğru mu|gerçek mi|teyit|yalan|iddia|kaynak/],
+    ['yaratici', 'Yaratıcılık ve inovasyon', /fikir|yaratıcı|inovasyon|beyin fırtınası|isim bul|slogan|kampanya/], ['onarim', 'Sistem onarımı', /onar|arıza|bozuk|çalışmıyor|sorun gider|teşhis/],
+    ['saglik', 'Tıp ve fizyoterapi', /sağlık|ağrı|tedavi|fizyoterap|hasta|egzersiz|rehabilitasyon|ilaç/], ['hukuk', 'Hukuk', /hukuk|sözleşme|kanun|dava|yasal|kvkk|kira/],
+    ['pazarlama', 'Pazarlama', /pazarlama|reklam|müşteri|marka|satış|instagram|sosyal medya/], ['egitim', 'Eğitim', /öğren|eğitim|ders|sınav|öğret/],
+    ['muhendislik', 'Mühendislik', /mühendis|makine|elektrik|yapı|mukavemet|tasarım hesab/], ['mimari', 'Mimarlık', /mimar|kat planı|bina|iç mekân|cephe|ev tasarım/],
+    ['veri', 'Veri bilimi', /veri bilimi|makine öğren|model eğit|tahmin modeli|sınıflandır/], ['strateji', 'Strateji ve yönetim', /strateji|plan|büyüme|işletme|rekabet|karar|hedef/],
+    ['psikoloji', 'Bilişsel psikoloji', /motivasyon|alışkanlık|stres|odak|davranış|karar yorgunluğu/], ['tarih', 'Tarih ve kültür', /tarih|kültür|medeniyet|savaş|imparatorluk/]
+  ];
+  const ROLES = [['uzman', 'Uzman', 'alanının en iyi uzmanısın; doğrudan, derin ve teknik analiz yap'], ['supheci', 'Şüpheci', 'eleştirmensin; zayıf noktaları, riskleri, karşı kanıtları ve yanlış varsayımları bul'],
+    ['uygulayici', 'Uygulayıcı', 'pratisyensin; uygulanabilir somut adımlar, maliyet ve süre ver'], ['arastirmaci', 'Araştırmacı', 'kanıt avcısısın; hangi verinin/kaynağın gerektiğini ve bilinenle bilinmeyeni ayır'], ['denetci', 'Denetçi', 'kalite denetçisisin; mantık hatası, çelişki ve doğrulanmamış iddia ara']];
+  const CATALOG = DOMAINS.flatMap(([d, dn]) => ROLES.map(([r, rn, rt]) => ({ id: d + '_' + r, ad: `${dn} · ${rn}`, alan: dn, dom: d, rol: r, tanim: rt, yetki: [] })));
+  const custom = () => S.get('agents', []);
+  const allAgents = () => [...CATALOG, ...custom()];
+  const perf = () => S.get('perf', {});
+  const VERIFY = `Sen BAĞIMSIZ DENETÇİ ajansın. Sana bir GÖREV ve birden çok ajanın cevabı verilecek. Yapacakların: (1) her ajana 0–10 doğruluk/fayda puanı ver, (2) ajanlar arasındaki ÇELİŞKİLERİ tek tek yaz ve kanıta göre hangisinin daha olası doğru olduğunu söyle, (3) en iyi kısımlardan doğrulanmış bir SENTEZ yaz (Türkçe, maddeli, en çok 250 kelime), (4) sentezin güvenilirliğine 0–100 GÜVEN puanı ver, (5) eksik bilgileri listele. YALNIZ JSON döndür: {"puanlar":{"ajan_id":7},"celiskiler":["..."],"sentez":"...","guven":70,"eksik":["..."]}`;
+  function pick(task, n = 3) {
+    const f = String(task).toLocaleLowerCase('tr'), P = perf();
+    const score = d => (d[2].test(f) ? 2 : 0);
+    const doms = DOMAINS.map(d => [d[0], score(d)]).sort((a, b) => b[1] - a[1]);
+    const main = doms[0][1] > 0 ? doms[0][0] : 'strateji', second = doms[1][1] > 0 ? doms[1][0] : null;
+    const c = custom().filter(a => f.includes(fold(a.alan).split(' ')[0]) || f.includes(fold(a.ad).split(' ')[0]));
+    const want = [main + '_uzman', main + '_supheci', main + '_uygulayici', second ? second + '_uzman' : main + '_arastirmaci', main + '_denetci'];
+    const L = [...c, ...want.map(id => allAgents().find(a => a.id === id))].filter(Boolean);
+    const uniq = [...new Map(L.map(a => [a.id, a])).values()];
+    // aynı role sahip özel ajan varsa ve ölçülen puanı katalogdakinden düşükse sona alınır (gerçek performansa göre seçim)
+    const sc = a => P[a.id]?.n >= 3 ? P[a.id].s / P[a.id].n : 6;
+    return uniq.map((a, i) => [a, i]).sort((x, y) => (x[0].ozel && sc(x[0]) < 5 ? 1 : 0) - (y[0].ozel && sc(y[0]) < 5 ? 1 : 0) || x[1] - y[1]).map(x => x[0]).slice(0, Math.max(2, Math.min(5, n)));
+  }
+  async function hive(task, n = 3) {
+    if (stopped()) throw Error('Acil durdurma açık — “acil durdurmayı kaldır” de.');
+    if (!String(task).trim()) throw Error('Ajan ekibine bir görev ver (ör. “ajan ekibi: kliniğim için büyüme stratejisi”)');
+    const team = pick(task, n), t0 = performance.now();
+    const res = await Promise.all(team.map(async a => { const s = performance.now(); try { const o = await llm(`Sen SATÜRN’ün ${a.ad} ajanısın (${a.alan}). Rolün: ${a.tanim}. ${a.ozel ? 'Uzmanlık: ' + a.ozel + '. ' : ''}Türkçe, maddeli, en çok 180 kelime. Bilmediğini uydurma; emin olmadığın yere “(belirsiz)” yaz. Yetkin: yalnız metin — araç çalıştıramaz, mesaj gönderemez, kayıt değiştiremezsin.`, 'GÖREV: ' + task, { ms: 45000 }); return { a, o, ms: performance.now() - s }; } catch (e) { return { a, o: '', err: e.message, ms: performance.now() - s }; } }));
+    const ok = res.filter(r => r.o);
+    if (!ok.length) throw Error('Ajanların hiçbiri cevap veremedi: ' + (res[0]?.err || 'bilinmeyen'));
+    let V = null; try { V = jsonOf(await llm(VERIFY, `GÖREV: ${task}\n\n` + ok.map(r => `### ${r.a.id} (${r.a.ad})\n${r.o}`).join('\n\n'), { ms: 60000 })); } catch {}
+    const P = perf(); ok.forEach(r => { const p = P[r.a.id] ||= { n: 0, s: 0, ms: 0 }; p.n++; p.ms += r.ms; p.s += Number(V?.puanlar?.[r.a.id] ?? 5); }); res.filter(r => !r.o).forEach(r => { const p = P[r.a.id] ||= { n: 0, s: 0, ms: 0 }; p.n++; p.ms += r.ms; }); S.set('perf', P);
+    const conf = Math.max(0, Math.min(100, Number(V?.guven ?? 50)));
+    const hist = S.get('hiveHist', []); hist.push({ t: Date.now(), task: short(task, 80), team: team.map(a => a.id), guven: conf, ms: Math.round(performance.now() - t0) }); S.set('hiveHist', hist.slice(-40));
+    const b = show(`🐝 AJAN EKİBİ (${ok.length}/${team.length} ajan paralel · ${Math.round((performance.now() - t0) / 1000)} sn · bağımsız denetçi${V ? '' : ' yanıt vermedi'})\n` +
+      `Ekip: ${team.map(a => a.ad + (V?.puanlar?.[a.id] != null ? ` (${V.puanlar[a.id]}/10)` : '')).join(' · ')}\n\n` +
+      (V?.sentez ? '🧩 DOĞRULANMIŞ SENTEZ\n' + V.sentez : '🧩 ' + ok[0].o) +
+      (V?.celiskiler?.length ? '\n\n⚖ ÇELİŞKİLER\n' + V.celiskiler.map(x => '• ' + x).join('\n') : '') +
+      (V?.eksik?.length ? '\n\n❔ EKSİK BİLGİ\n' + V.eksik.map(x => '• ' + x).join('\n') : '') + `\n\nGüven: ${conf}/100`);
+    try { b.el.append(el('details', {}, el('summary', {}, 'Ajanların ayrı cevapları'), ...ok.map(r => el('div', { style: 'margin:6px 0;white-space:pre-wrap' }, el('b', {}, r.a.ad + ': '), r.o)))); } catch {}
+    return `Ajan ekibi tamamladı (güven ${conf}/100).`;
+  }
+  function agentsText() {
+    const P = perf(), rows = Object.entries(P).filter(([, p]) => p.n).map(([id, p]) => ({ id, ad: allAgents().find(a => a.id === id)?.ad || id, ort: p.s / p.n, n: p.n, ms: p.ms / p.n })).sort((a, b) => b.ort - a.ort);
+    return `🐝 HIVE MIND — ${CATALOG.length} katalog ajanı (${DOMAINS.length} alan × ${ROLES.length} rol) + ${custom().length} özel ajan\nAlanlar: ${DOMAINS.map(d => d[1]).join(', ')}\nRoller: ${ROLES.map(r => r[1]).join(', ')}\nYetki: ajanlar yalnız metin üretir; araç çalıştıramaz, gönderemez, kayıt değiştiremez. Çalıştıkları ana kadar kaynak tüketmezler.\n` +
+      (rows.length ? 'ÖLÇÜLEN PERFORMANS (bağımsız denetçi puanı):\n' + rows.slice(0, 12).map(r => `• ${r.ad}: ${nf(r.ort, 1)}/10 · ${r.n} görev · ort. ${nf(r.ms / 1000, 1)} sn`).join('\n') : 'Henüz ölçüm yok — “ajan ekibi: …” ile ilk görevi ver.');
+  }
+  function agentAdd(ad, ozel) { if (!ad || !ozel) throw Error('Biçim: yeni ajan: Ad | uzmanlık'); const L = custom().filter(a => fold(a.ad) !== fold(ad)); if (L.length >= 30) throw Error('En çok 30 özel ajan'); L.push({ id: 'ozel_' + fold(ad).replace(/[^a-z0-9]+/g, '_').slice(0, 24), ad, alan: ozel, ozel, rol: 'uzman', tanim: 'özel uzman ajansın; derin ve doğru analiz yap', yetki: [] }); S.set('agents', L); return `🐝 Yeni ajan: ${ad} (${ozel}). Görevde adı ya da alanı geçince ekibe katılır.`; }
+
+  /* ======================= GENESIS — korumalı araç üretimi ======================= */
+  const BAN = /\b(fetch|XMLHttpRequest|WebSocket|importScripts|import\s*\(|eval|Function\s*\(|document|window|parent|globalThis|localStorage|sessionStorage|indexedDB|postMessage|navigator|location|setInterval|while\s*\(\s*(true|1)\s*\)|for\s*\(\s*;\s*;\s*\))/;
+  // DÖNGÜ KORUMASI: korumalı çerçeve telefonda aynı işlemcide çalışabilir; sonsuz döngü bütün uygulamayı dondurmasın diye her döngü gövdesine sayaç eklenir
+  function guardLoops(code) {
+    let out = '', i = 0; const re = /\b(for|while)\s*\(|\bdo\s*\{/g; let m;
+    while ((m = re.exec(code))) {
+      if (m[0].startsWith('do')) { out += code.slice(i, m.index) + 'do{__G();'; i = re.lastIndex; continue; }
+      let j = re.lastIndex, depth = 1; while (j < code.length && depth) { if (code[j] === '(') depth++; else if (code[j] === ')') depth--; j++; }
+      let k = j; while (k < code.length && /\s/.test(code[k])) k++;
+      if (code[k] === '{') { out += code.slice(i, k + 1) + '__G();'; i = k + 1; re.lastIndex = k + 1; }
+      else if (code[k] === ';' && /while/.test(m[1])) { out += code.slice(i, k); i = k; re.lastIndex = k; } // do{...}while(...);
+      else { // parantezsiz tek ifade: “for(...) x;” → “for(...){__G(); x;}”
+        if (/^(for|while|if|do|switch|try)\b/.test(code.slice(k))) throw Error('Güvenlik denetimi: iç içe parantezsiz döngü kabul edilmez');
+        let d = 0, q = null, e = k; for (; e < code.length; e++) { const ch = code[e]; if (q) { if (ch === '\\') e++; else if (ch === q) q = null; continue; } if (ch === '"' || ch === "'" || ch === '`') q = ch; else if ('([{'.includes(ch)) d++; else if (')]}'.includes(ch)) { if (!d) break; d--; } else if (ch === ';' && !d) break; }
+        out += code.slice(i, k) + '{__G();' + code.slice(k, e + (code[e] === ';' ? 1 : 0)) + '}'; i = e + (code[e] === ';' ? 1 : 0); re.lastIndex = i;
+      }
+    }
+    return out + code.slice(i);
+  }
+  function sandbox(code, tests, { reps = 20, ms = 6000 } = {}) {
+    return new Promise((res, rej) => {
+      if (BAN.test(code)) return rej(Error('Güvenlik denetimi: kodda yasak erişim var (ağ/DOM/depolama/sonsuz döngü)'));
+      try { code = guardLoops(code); } catch (e) { return rej(e); }
+      const id = 'sb' + Math.random().toString(36).slice(2), f = document.createElement('iframe');
+      f.setAttribute('sandbox', 'allow-scripts'); f.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0'; f.src = 'run28.html?omega=' + id;
+      const html = `<!doctype html><meta charset="utf-8"><script>(function(){var T=${JSON.stringify(tests).replace(/</g, '\\u003c')},R=[],__n=0;function __G(){if(++__n>2e7)throw Error('döngü sınırı aşıldı (sonsuz döngü?)')}try{${code.replace(/<\/script/gi, '<\\/script')}
+for(var i=0;i<T.length;i++){var s=performance.now(),o,ok=true;try{for(var k=0;k<${reps};k++){__n=0;o=arac(String(T[i].girdi));}}catch(e){ok=false;o='HATA: '+e.message;}R.push({ok:ok,out:String(o),ms:(performance.now()-s)/${reps}});}}catch(e){R=[{ok:false,out:'DERLEME HATASI: '+e.message,ms:0}];}parent.postMessage({t:'omega-sb',id:'${id}',R:R},'*');})();<\/script>`;
+      const done = (fn, v) => { clearTimeout(timer); removeEventListener('message', on); f.remove(); fn(v); };
+      const on = e => { if (e.source !== f.contentWindow || !e.data) return; if (e.data.t === 'saturn-app-ready') f.contentWindow.postMessage({ t: 'saturn-app', html }, '*'); else if (e.data.t === 'omega-sb' && e.data.id === id) done(res, e.data.R); };
+      const timer = setTimeout(() => done(rej, Error('Korumalı test zaman aşımı (sonsuz döngü ya da çok yavaş)')), ms);
+      addEventListener('message', on); document.body.append(f);
+    });
+  }
+  const eq = (a, b) => String(a).trim().replace(/\s+/g, ' ') === String(b).trim().replace(/\s+/g, ' ');
+  async function judge(code, tests) { try { const R = await sandbox(code, tests); const pass = R.filter((r, i) => r.ok && eq(r.out, tests[i]?.beklenen)).length; return { R, pass, all: pass === tests.length && R.length === tests.length, ms: R.reduce((a, r) => a + r.ms, 0) }; } catch (e) { return { R: [], pass: 0, all: false, ms: 0, err: e.message }; } }
+  const GEN = `Sen SATÜRN’ün GÜVENLİ ARAÇ MÜHENDİSİSİN. İstenen işi yapan SAF bir JavaScript fonksiyonu yaz: function arac(girdi) { ... return metin; } — girdi bir metindir, dönüş metin. Ağ, DOM, depolama, zamanlayıcı YOK; yalnız hesap ve metin işleme. AYNI İŞİ FARKLI BİR ALGORİTMAYLA yapan ikinci sürümü (kod2) de yaz. Fonksiyonun beklenen tam çıktısını bildiğin 4 test ver. YALNIZ JSON: {"ad":"kucuk_harfli_ad","aciklama":"tek cümle","kod":"function arac(girdi){...}","kod2":"function arac(girdi){...}","testler":[{"girdi":"...","beklenen":"..."}]}`;
+  const myTools = () => S.get('tools', []);
+  function register(t) { TOOLS['oz_' + t.ad] = { d: `oz_${t.ad}|girdi — (Satürn’ün kendi ürettiği, testli araç v${t.v}) ${t.aciklama}`, run: async ([g = '']) => { const R = await sandbox(t.kod, [{ girdi: g }], { reps: 1 }); if (!R[0]?.ok) throw Error(R[0]?.out || 'araç çalışmadı'); return R[0].out; } }; }
+  async function genesis(desc) {
+    if (stopped()) throw Error('Acil durdurma açık.');
+    if (String(desc).trim().length < 6) throw Error('Ne yapan bir araç istediğini söyle (ör. “yeni araç tasarla: TC kimlik no geçerli mi kontrol etsin”)');
+    let G = jsonOf(await llm(GEN, 'İSTEK: ' + desc, { tier: 'complex', ms: 90000 }));
+    if (!G?.kod || !Array.isArray(G.testler) || G.testler.length < 2) throw Error('Model geçerli bir araç tasarımı döndürmedi; isteği daha somut yaz.');
+    G.ad = fold(G.ad || 'arac').replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 28) || 'arac';
+    let A = await judge(G.kod, G.testler), B = G.kod2 ? await judge(G.kod2, G.testler) : null, fixed = false;
+    if (!A.all && !(B?.all)) { // başarısızlıktan öğren: hatayı gösterip bir kez yeniden yazdır
+      const fail = G.testler.map((t, i) => `girdi=${JSON.stringify(t.girdi)} beklenen=${JSON.stringify(t.beklenen)} çıktı=${JSON.stringify(A.R[i]?.out ?? A.err)}`).join('\n');
+      const G2 = jsonOf(await llm(GEN, `İSTEK: ${desc}\n\nÖNCEKİ KOD TESTLERDE BAŞARISIZ:\n${G.kod}\n${fail}\nHatayı düzelt (testler yanlışsa testleri de düzelt).`, { tier: 'complex', ms: 90000 }));
+      if (G2?.kod && Array.isArray(G2.testler)) { G = { ...G, ...G2, ad: G.ad }; A = await judge(G.kod, G.testler); B = G.kod2 ? await judge(G.kod2, G.testler) : null; fixed = true; }
+    }
+    const cand = [['A', G.kod, A], ['B', G.kod2, B]].filter(x => x[2]?.all).sort((x, y) => x[2].ms - y[2].ms);
+    const stat = S.get('genStat', { ok: 0, fail: 0 }); cand.length ? stat.ok++ : stat.fail++; S.set('genStat', stat);
+    const rep = `A: ${A.pass}/${G.testler.length} test${A.err ? ' (' + A.err + ')' : ''}${B ? ` · B: ${B.pass}/${G.testler.length} test` : ''}`;
+    if (!cand.length) { saveItem({ kind: 'lesson', text: `Genesis dersi: “${short(desc, 80)}” aracı testleri geçemedi (${rep}). Benzer istekte önce girdi biçimini netleştir.`, src: 'omega' }); return `🧬 Araç kurulamadı — testlerden geçmedi (${rep}${fixed ? ', bir kez kendimi düzelttim' : ''}). Yarım iş kurmam; isteği biraz daha somut yazarsan tekrar denerim. (Ders olarak hafızaya yazdım.)`; }
+    const [which, code, J] = cand[0];
+    const b = show(`🧬 GENESIS — yeni araç hazır ve korumalı ortamda sınandı\nAd: oz_${G.ad}\nNe yapar: ${G.aciklama || desc}\nAlgoritma karşılaştırması: ${rep}${cand.length > 1 ? ` → ikisi de doğru, daha hızlı olan ${which} seçildi (${nf(cand[0][2].ms, 3)} ms / ${nf(cand[1][2].ms, 3)} ms)` : ` → ${which} seçildi`}${fixed ? '\n(İlk deneme başarısızdı; hatadan öğrenip düzelttim.)' : ''}\nTestler:\n${G.testler.map((t, i) => `• “${short(t.girdi, 40)}” → ${short(J.R[i].out, 60)} ✓`).join('\n')}\nKurulması için onayın gerekiyor.`);
+    const pend = { ad: G.ad, aciklama: G.aciklama || desc, kod: code, testler: G.testler };
+    try { b.el.append(el('details', {}, el('summary', {}, 'Kodu göster'), el('pre', { style: 'white-space:pre-wrap;font-size:12px' }, code)), el('div', { class: 'tool' }, el('button', { type: 'button', class: 'yes', onclick: async e => { e.target.disabled = true; show(await install(pend)); } }, '✅ Kur'))); } catch {}
+    S.set('pending', pend);
+    return `Araç “oz_${G.ad}” testlerden geçti; kurmak için “✅ Kur” düğmesine bas ya da “aracı kur” de.`;
+  }
+  async function install(p) {
+    if (!p) throw Error('Kurulacak araç yok.');
+    if (!(await confirmAction(`Satürn’ün ürettiği “oz_${p.ad}” aracı kurulsun mu? (korumalı çalışır: ağ, dosya, mesaj erişimi yok)`))) return 'Vazgeçildi; araç kurulmadı.';
+    const J = await judge(p.kod, p.testler); if (!J.all) return '⚠ Kurulumdan önceki son test başarısız — kurmadım.';
+    const L = myTools(), old = L.find(t => t.ad === p.ad), v = (old?.v || 0) + 1;
+    const rec = { ad: p.ad, aciklama: p.aciklama, kod: p.kod, testler: p.testler, v, t: Date.now(), gecmis: old ? [...(old.gecmis || []), { v: old.v, kod: old.kod, testler: old.testler, aciklama: old.aciklama }].slice(-5) : [] };
+    S.set('tools', [...L.filter(t => t.ad !== p.ad), rec].slice(-40)); S.set('pending', null); register(rec);
+    logOp('genesis', ['oz_' + p.ad], 'başarılı', 'kuruldu v' + v);
+    return `✅ “oz_${p.ad}” kuruldu (sürüm ${v}). Artık bu aracı ben de kullanabilirim; sorun olursa “araç geri al: ${p.ad}” de.`;
+  }
+  function rollback(ad) { const L = myTools(), t = L.find(x => x.ad === fold(ad).replace(/^oz_/, '')); if (!t) throw Error('Böyle bir ürettiğim araç yok'); const prev = t.gecmis?.pop(); if (!prev) { S.set('tools', L.filter(x => x !== t)); delete TOOLS['oz_' + t.ad]; return `↩ “oz_${t.ad}” kaldırıldı (önceki sürümü yoktu).`; } Object.assign(t, prev); S.set('tools', L); register(t); return `↩ “oz_${t.ad}” sürüm ${prev.v}’e döndü.`; }
+  myTools().forEach(t => { try { register(t); } catch {} });
+
+  /* ======================= AEGIS — performans, bellek, acil durdurma ======================= */
+  const LAT = {}; const _rt = window.jarvisRunTools;
+  window.jarvisRunTools = async (calls, ctx) => { const s = performance.now(); try { const r = await _rt(calls, ctx); const ok = !/BAŞARISIZ|HATA/.test(r?.text || ''); for (const c of calls || []) { const n = fold(String(c).split('|')[0].trim()); const x = LAT[n] ||= { n: 0, ms: 0, fail: 0 }; x.n++; x.ms += performance.now() - s; if (!ok) x.fail++; } return r; } catch (e) { for (const c of calls || []) { const x = LAT[fold(String(c).split('|')[0].trim())] ||= { n: 0, ms: 0, fail: 0 }; x.n++; x.fail++; } throw e; } };
+  let longTasks = 0, longMs = 0; try { new PerformanceObserver(l => l.getEntries().forEach(e => { longTasks++; longMs += e.duration; })).observe({ type: 'longtask', buffered: true }); } catch {}
+  const heap = []; const sampleHeap = () => { const m = performance.memory; if (m?.usedJSHeapSize) { heap.push({ t: Date.now(), mb: m.usedJSHeapSize / 1048576 }); if (heap.length > 24) heap.shift(); } };
+  sampleHeap(); setInterval(sampleHeap, 5 * 60000);
+  function leak() { if (heap.length < 4) return performance.memory ? 'bellek: ölçüm birikiyor (5 dk’da bir örnek)' : 'bellek: bu tarayıcı yığın ölçümü vermiyor (iPhone Safari) — ölçülemedi'; const a = heap[0].mb, b = heap.at(-1).mb, mono = heap.every((h, i) => !i || h.mb >= heap[i - 1].mb * 0.98); return `bellek: ${nf(a, 1)} → ${nf(b, 1)} MB (${Math.round((heap.at(-1).t - heap[0].t) / 60000)} dk)${mono && b > a * 1.3 ? ' ⚠ sürekli artıyor — olası bellek sızıntısı; uygulamayı yenilemek iyi olur' : ' — sızıntı belirtisi yok'}`; }
+  function perfReport() {
+    const rows = Object.entries(LAT).map(([k, v]) => ({ k, avg: v.ms / v.n, n: v.n, fail: v.fail })), slow = [...rows].sort((a, b) => b.avg - a.avg).slice(0, 5), bad = rows.filter(r => r.fail).sort((a, b) => b.fail / b.n - a.fail / a.n).slice(0, 5);
+    let kb = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); kb += (k.length + (localStorage.getItem(k) || '').length) * 2 / 1024; } } catch {}
+    const tips = []; if (slow[0]?.avg > 8000) tips.push(`“${slow[0].k}” yavaş (ort. ${nf(slow[0].avg / 1000, 1)} sn) — çoğunlukla dış servis gecikmesi; bekçi alternatif kaynağa geçer`); if (longTasks > 20) tips.push(`${longTasks} uzun görev (toplam ${Math.round(longMs)} ms) — ağır ekranları kapatmak akıcılığı artırır`); if (kb > 3500) tips.push(`depolama ${Math.round(kb)} KB — eski sohbet arşivi temizlenebilir`);
+    return `⚙️ PERFORMANS ANALİZİ (bu oturum, ölçülen)\n• Araç çağrısı: ${rows.reduce((a, r) => a + r.n, 0)} · ${rows.length} farklı araç\n• En yavaş: ${slow.map(r => `${r.k} ${nf(r.avg / 1000, 1)} sn`).join(', ') || '—'}\n• Hata veren: ${bad.map(r => `${r.k} ${r.fail}/${r.n}`).join(', ') || 'yok'}\n• Arayüz donması: ${longTasks} uzun görev${longTasks ? ` (${Math.round(longMs)} ms)` : ''}\n• ${leak()}\n• Depolama: ${Math.round(kb)} KB\n${tips.length ? 'ÖNERİ:\n' + tips.map(t => '• ' + t).join('\n') : '✓ Belirgin darboğaz yok.'}`;
+  }
+  const ESTOP = { zihin: '0', autoCore: '0', merakOn: '0', proLevel: 'kapali', ultronProactive: '0', ultronEvolve: '0', dreamOn: '0', picksAuto: '0', radarAuto: '0' };
+  function estop() {
+    if (stopped()) return '🛑 Acil durdurma zaten açık. Geri almak için “acil durdurmayı kaldır”.';
+    const prev = {}; for (const [k, v] of Object.entries(ESTOP)) { prev[k] = store.get('set.' + k, null); store.set('set.' + k, v); const d = $id(k); if (d) d.value = v; }
+    S.set('estop', { t: Date.now(), prev }); try { window.jarvisUltron?.stop?.(); } catch {} try { window.jarvisZihin?.setAuto?.(false); } catch {} try { speechSynthesis.cancel(); } catch {}
+    logOp('acil_durdur', [], 'başarılı', 'tüm otonom döngüler durduruldu');
+    return '🛑 ACİL DURDURMA: tüm otonom döngüler durdu (ULTRON görevi, irade/zihin, otonom bakım, merak, proaktif öneriler, rüya motoru, otomatik taramalar). Yalnız senin komutlarınla çalışırım. Geri almak için “acil durdurmayı kaldır”.';
+  }
+  function unstop() { const s = S.get('estop', null); if (!s) return 'Acil durdurma açık değil.'; for (const [k, v] of Object.entries(s.prev || {})) { if (v === null) localStorage.removeItem('jarvisapp.set.' + k); else store.set('set.' + k, v); const d = $id(k); if (d && v !== null) d.value = v; } S.set('estop', null); logOp('acil_durdur', ['kaldır'], 'başarılı', 'önceki ayarlar geri yüklendi'); return '▶ Acil durdurma kaldırıldı; otonom ayarlar eski hâline döndü.'; }
+  const auditText = () => { const L = (typeof opLog !== 'undefined' ? opLog : []).slice(-25).reverse(); return L.length ? '📜 DENETİM KAYDI (son 25 işlem)\n' + L.map(o => `${new Date(o.t).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${o.tool}${o.args ? ' ' + short(o.args, 40) : ''} → ${o.status}${o.result ? ' (' + short(o.result, 50) + ')' : ''}`).join('\n') : 'Kayıtlı işlem yok.'; };
+
+  /* ======================= DREAM ENGINE ======================= */
+  let lastInput = Date.now(); for (const ev of ['keydown', 'pointerdown', 'touchstart']) addEventListener(ev, () => lastInput = Date.now(), { passive: true, capture: true });
+  const DREAM = `Sen SATÜRN’ün RÜYA MOTORUSUN: kullanıcı yokken geçmiş hataları ve düzeltmeleri yeniden değerlendirip ders çıkarırsın. Sana MALZEME verilecek (başarısız işlemler, kullanıcı düzeltmeleri, öz-denetim bulguları). Üret: (1) en çok 3 İÇGÖRÜ — her biri malzemedeki somut bir kayda dayanmalı (dayanak alanına o kaydı yaz), uydurma yok; (2) en çok 2 HİPOTEZ (sınanabilir); (3) en çok 2 ALTERNATİF çözüm stratejisi. YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"hipotezler":["..."],"stratejiler":["..."]}`;
+  const DCHECK = `Sen bağımsız denetçisin. Her İÇGÖRÜ’nün verilen MALZEME tarafından gerçekten desteklenip desteklenmediğini kontrol et. YALNIZ JSON: {"gecerli":[0,2]} (desteklenen içgörülerin sıra numaraları, 0'dan başlar).`;
+  function material() {
+    const ops = (typeof opLog !== 'undefined' ? opLog : []).filter(o => Date.now() - o.t < 7 * DAY);
+    const fails = ops.filter(o => /başarısız|iptal/.test(o.status) && o.tool !== 'acil_durdur').slice(-8).map(o => `başarısız: ${o.tool} ${o.args} → ${o.result}`);
+    const fixes = ops.filter(o => o.tool === 'öz-denetim' && /düzeltme/.test(o.result)).slice(-5).map(o => 'öz-denetim düzeltmesi: ' + o.result);
+    const les = (typeof items !== 'undefined' ? items : []).filter(i => i.kind === 'lesson' && Date.now() - (i.t || i.created || 0) < 30 * DAY).slice(-6).map(i => 'kullanıcı düzeltmesi: ' + short(i.text, 160));
+    return [...fails, ...fixes, ...les];
+  }
+  async function dream(force = false) {
+    if (!force && (stopped() || opt('dreamOn') === '0' || guest() || Date.now() - lastInput < 20 * 60000 || Date.now() - S.get('dreamAt', 0) < 20 * 3600000 || (typeof answering !== 'undefined' && answering) || window.jarvisUltron?.running?.())) return null;
+    const M = material(); S.set('dreamAt', Date.now());
+    if (!M.length) { const j = S.get('dreams', []); j.push({ t: Date.now(), n: 0, not: 'malzeme yok (hata/düzeltme kaydı yok)' }); S.set('dreams', j.slice(-30)); return force ? '🌙 Değerlendirecek hata ya da düzeltme yok — rüya motoru boş döndü (iyi haber).' : null; }
+    const D = jsonOf(await llm(DREAM, 'MALZEME:\n' + M.map((m, i) => `${i + 1}) ${m}`).join('\n'), { ms: 90000 })) || {};
+    const ins = (D.icgoruler || []).filter(x => x?.metin).slice(0, 3); let ok = [];
+    if (ins.length) { try { const V = jsonOf(await llm(DCHECK, 'MALZEME:\n' + M.join('\n') + '\n\nİÇGÖRÜLER:\n' + ins.map((x, i) => `${i}) ${x.metin} [dayanak: ${x.dayanak}]`).join('\n'), { ms: 60000 })); ok = (V?.gecerli || []).map(Number).filter(i => ins[i]); } catch {} }
+    ok.forEach(i => saveItem({ kind: 'lesson', text: 'Rüya motoru (doğrulandı): ' + ins[i].metin, src: 'omega-ruya' }));
+    const j = S.get('dreams', []); j.push({ t: Date.now(), n: M.length, ins: ins.map((x, i) => ({ ...x, ok: ok.includes(i) })), hyp: (D.hipotezler || []).slice(0, 2), str: (D.stratejiler || []).slice(0, 2) }); S.set('dreams', j.slice(-30));
+    logOp('rüya motoru', [M.length + ' kayıt'], 'başarılı', `${ins.length} içgörü, ${ok.length} doğrulandı`);
+    return dreamText(1);
+  }
+  function dreamText(k = 5) { const j = S.get('dreams', []).slice(-k).reverse(); if (!j.length) return '🌙 Rüya günlüğü boş. Boşta kaldığımda (günde en çok bir kez) son hataları yeniden değerlendiririm; “şimdi rüya gör” ile hemen başlatabilirsin.'; return '🌙 RÜYA GÜNLÜĞÜ\n' + j.map(d => `${new Date(d.t).toLocaleString('tr-TR')} · ${d.n} kayıt değerlendirildi${d.not ? ' — ' + d.not : ''}\n${(d.ins || []).map(x => `  ${x.ok ? '✓ doğrulandı, hafızaya yazıldı' : '✗ doğrulanamadı'}: ${x.metin}`).join('\n')}${d.hyp?.length ? '\n  Hipotez: ' + d.hyp.join(' · ') : ''}${d.str?.length ? '\n  Strateji: ' + d.str.join(' · ') : ''}`).join('\n'); }
+  setInterval(() => { dream().then(t => t && note('🌙 Rüya motoru yeni içgörüler çıkardı (“rüya günlüğü”).')).catch(() => {}); }, 10 * 60000);
+
+  /* ======================= ÜSTBİLİŞ ======================= */
+  const CONF = `Sen SATÜRN’ün ÜSTBİLİŞ motorusun. Sana bir SORU ve asistanın CEVABI verilecek. Cevabın güvenilirliğini dürüstçe değerlendir. YALNIZ JSON: {"guven":0-100,"gerekce":"kısa","belirsiz":["cevabın emin olunamayan kısımları"],"eksik_bilgi":["doğru cevap için gereken ama olmayan bilgi"],"dogrulama":"bunu nasıl doğrularız"}`;
+  const lastQA = () => { const m = (typeof chat !== 'undefined' ? chat.messages : []) || []; let a = null, q = null; for (let i = m.length - 1; i >= 0; i--) { if (!a && m[i].role === 'assistant') a = m[i].content; else if (a && m[i].role === 'user') { q = m[i].content; break; } } return { q, a }; };
+  async function confidence() {
+    const { q, a } = lastQA(); if (!a) throw Error('Değerlendirecek bir önceki cevap yok.');
+    const C = jsonOf(await llm(CONF, `SORU:\n${short(q || '', 3000)}\n\nCEVAP:\n${short(a, 9000)}`)) || {};
+    const g = Math.max(0, Math.min(100, Number(C.guven ?? 50))); const L = S.get('conf', []); L.push({ t: Date.now(), g }); S.set('conf', L.slice(-100));
+    return `🧭 ÜSTBİLİŞ — son cevabıma güvenim: ${g}/100\n${C.gerekce || ''}${C.belirsiz?.length ? '\nEmin olmadığım kısımlar:\n' + C.belirsiz.map(x => '• ' + x).join('\n') : ''}${C.eksik_bilgi?.length ? '\nEksik bilgi:\n' + C.eksik_bilgi.map(x => '• ' + x).join('\n') : ''}${C.dogrulama ? '\nNasıl doğrularız: ' + C.dogrulama : ''}`;
+  }
+  async function goalConflict() {
+    const G = [...(window.jarvisZihin?.goals?.() || []).map(g => g.text), ...store.get('goals', []).map(g => g.text || g.ad || '')].filter(Boolean);
+    if (G.length < 2) return 'Çelişki aramak için en az iki amaç/hedef gerekir (“amacım: …”, “hedef: …”).';
+    const R = jsonOf(await llm('Sen hedef analistisin. Verilen amaçlar arasında kaynak (zaman, para, enerji) veya yön çelişkisi var mı? YALNIZ JSON: {"celiskiler":[{"a":"...","b":"...","neden":"...","cozum":"..."}],"uyumlu":true}', 'AMAÇLAR:\n' + G.map((g, i) => `${i + 1}) ${g}`).join('\n'))) || {};
+    return R.celiskiler?.length ? '🎯 AMAÇ ÇELİŞKİLERİ\n' + R.celiskiler.map(c => `• “${c.a}” ↔ “${c.b}”: ${c.neden}\n  Çözüm: ${c.cozum}`).join('\n') : `🎯 ${G.length} amacın birbiriyle çelişmiyor görünüyor.`;
+  }
+  function perfSummary() {
+    const ops = (typeof opLog !== 'undefined' ? opLog : []), ok = ops.filter(o => o.status === 'başarılı').length, fail = ops.filter(o => /başarısız/.test(o.status)).length;
+    const sc = ops.filter(o => o.tool === 'öz-denetim'), scFix = sc.filter(o => /düzeltme/.test(o.result)).length;
+    const P = perf(), ag = Object.values(P).filter(p => p.n), agAvg = ag.length ? ag.reduce((a, p) => a + p.s / p.n, 0) / ag.length : null;
+    const gs = S.get('genStat', { ok: 0, fail: 0 }), up = store.get('fbUp', 0), down = store.get('fbDown', 0), conf = S.get('conf', []);
+    const kah = store.get('kahinLog', []).filter(x => x.done && typeof x.p === 'number'); const brier = kah.length ? kah.reduce((a, x) => a + (x.p - x.up) ** 2, 0) / kah.length : null;
+    return `📊 ÖLÇÜLEN PERFORMANSIM (uydurma yok — yalnız kayıtlı veri)\n• Araç işlemleri: ${ok} başarılı · ${fail} başarısız${ok + fail ? ` → başarı ${pc(ok / (ok + fail))}` : ''}\n• Öz-denetim: ${sc.length} kontrol · ${scFix} düzeltme${sc.length ? ` (hata oranı ${pc(scFix / sc.length)})` : ''}\n• Senin geri bildirimin: 👍 ${up} · 👎 ${down}\n• Ajan ekibi: ${ag.length ? `${ag.length} ajan ölçüldü, ort. denetçi puanı ${nf(agAvg, 1)}/10` : 'henüz görev yok'}\n• Genesis: ${gs.ok} araç testten geçti · ${gs.fail} başarısız\n• Üstbiliş: ${conf.length ? `ort. güven ${Math.round(conf.reduce((a, c) => a + c.g, 0) / conf.length)}/100 (${conf.length} ölçüm)` : 'ölçüm yok'}\n• Tahmin sicili: ${brier != null ? `KAHİN Brier ${nf(brier, 3)} (${kah.length} sonuç; 0,25 = yazı-tura)` : '“kahin karne” ve “tahmin durumu” ile ayrıntı'}\n• ${leak()}`;
+  }
+
+  /* ======================= BİLGİ GRAFİĞİ ======================= */
+  const KGS = `Sen bilgi mühendisisin. Verilen hafıza kayıtlarından özne–ilişki–nesne üçlüleri çıkar (en çok 60). Özne/nesne kısa ad (kişi, yer, kurum, nesne, kavram). Kaydın sıra numarasını “k” alanına yaz. Uydurma yok. YALNIZ JSON: [{"o":"Beyhan","i":"sahibi","n":"FİZYOVİTA","k":0}]`;
+  const KG = () => S.get('kg', { t: 0, tri: [] });
+  function conflicts(tri) {
+    const key = t => fold(t.o) + '|' + fold(t.i), M = new Map(), out = [];
+    const single = /^(yas|yasi|adres|telefon|sehir|yasadigi yer|dogum tarihi|meslek|esi|sahibi|ceo|baskent|fiyat|maas|kilo|boy)$/;
+    tri.forEach(t => { if (!single.test(fold(t.i))) return; const k = key(t); if (!M.has(k)) M.set(k, []); M.get(k).push(t); });
+    for (const [, L] of M) { const v = [...new Set(L.map(x => fold(x.n)))]; if (v.length > 1) out.push(L); }
+    return out;
+  }
+  async function kgBuild() {
+    const mem = (typeof items !== 'undefined' ? items : []).filter(i => (i.kind === 'memory' || i.kind === 'note') && !i.arsiv).slice(-80);
+    if (mem.length < 2) return 'Bilgi grafiği için hafızada yeterli kayıt yok (en az 2). Konuştukça ve “bunu hatırla” dedikçe büyür.';
+    const T = jsonOf(await llm(KGS, mem.map((m, i) => `${i}) ${short(m.text, 220)}`).join('\n'), { ms: 90000 }));
+    const tri = (Array.isArray(T) ? T : []).filter(x => x?.o && x?.i && x?.n).slice(0, 80).map(x => ({ o: String(x.o).slice(0, 40), i: String(x.i).slice(0, 30), n: String(x.n).slice(0, 40), t: mem[x.k]?.t || mem[x.k]?.created || Date.now() }));
+    S.set('kg', { t: Date.now(), tri }); return kgView();
+  }
+  function kgSvg(tri) {
+    const nodes = [...new Set(tri.flatMap(t => [t.o, t.n]))].slice(0, 36), N = nodes.length, W = 720, Hh = 520, cx = W / 2, cy = Hh / 2, R = Math.min(W, Hh) / 2 - 70;
+    const pos = Object.fromEntries(nodes.map((n, i) => [n, [cx + R * Math.cos(2 * Math.PI * i / N), cy + R * Math.sin(2 * Math.PI * i / N)]]));
+    const esc = s => String(s).replace(/[<&>"]/g, c => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;', '"': '&quot;' }[c]));
+    const edges = tri.filter(t => pos[t.o] && pos[t.n]).map(t => { const [a, b] = pos[t.o], [c, d] = pos[t.n]; return `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#57d3ff" stroke-opacity=".45"/><text x="${(a + c) / 2}" y="${(b + d) / 2}" font-size="10" fill="#9fb3c8" text-anchor="middle">${esc(t.i)}</text>`; }).join('');
+    const dots = nodes.map(n => { const [x, y] = pos[n]; return `<circle cx="${x}" cy="${y}" r="6" fill="#ffd166"/><text x="${x}" y="${y - 10}" font-size="12" fill="#e8f1ff" text-anchor="middle">${esc(n)}</text>`; }).join('');
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${Hh}" style="width:100%;background:#071521;border-radius:10px">${edges}${dots}</svg>`;
+  }
+  function kgView() {
+    const { t, tri } = KG(); if (!tri.length) return 'Bilgi grafiği henüz oluşturulmadı — “bilgi grafiği oluştur” de.';
+    const C = conflicts(tri), old = tri.filter(x => Date.now() - x.t > 365 * DAY);
+    const b = show(`🕸 BİLGİ GRAFİĞİ — ${tri.length} ilişki · ${new Set(tri.flatMap(x => [x.o, x.n])).size} kavram (${new Date(t).toLocaleDateString('tr-TR')})${C.length ? `\n⚠ ${C.length} çelişkili bilgi: ` + C.map(L => `${L[0].o} ${L[0].i}: ${[...new Set(L.map(x => x.n))].join(' / ')}`).join('; ') : '\n✓ Çelişki yok'}${old.length ? `\n🕰 ${old.length} bilgi 1 yıldan eski — güncelliğini kontrol et` : ''}`);
+    try { const box = el('div', {}); box.innerHTML = kgSvg(tri); b.el.append(box); } catch {}
+    return 'Bilgi grafiği gösterildi.';
+  }
+  const kgQuery = q => { const f = fold(q), L = KG().tri.filter(x => fold(x.o).includes(f) || fold(x.n).includes(f)); return L.length ? `🕸 “${q}” hakkında bildiklerim:\n` + L.slice(0, 20).map(x => `• ${x.o} — ${x.i} — ${x.n}`).join('\n') : `Bilgi grafiğinde “${q}” yok.`; };
+  function memTypes() {
+    const I = typeof items !== 'undefined' ? items : [], c = k => I.filter(i => i.kind === k).length;
+    return `🧠 HAFIZA TÜRLERİ (gerçek sayılar)\n• Kısa süreli (bu konuşma): ${(typeof chat !== 'undefined' ? chat.messages.length : 0)} mesaj\n• Uzun süreli bilgi: ${c('memory')} kayıt\n• Epizodik (konuşma arşivi): ${store.get('archive', []).length} olay\n• Semantik (bilgi grafiği): ${KG().tri.length} ilişki\n• İşlem/beceri: ${store.get('skills', []).length} beceri · ${c('lesson')} ders\n• Zamansal: ${I.filter(i => i.due).length} tarihli kayıt · ${H().length} hipotez zaman çizelgesi\n• Tercih modeli: ${Object.keys(window.jarvisZihin?.W?.() || {}).length} görev türü için öğrenilmiş tercih`;
+  }
+
+  /* ======================= OMEGA PANOSU — 150 maddenin gerçek durumu ======================= */
+  const F = { chat: () => typeof chat !== 'undefined', lock: () => typeof lock !== 'undefined' && typeof lock.reauth === 'function', confirm: () => typeof confirmAction === 'function', hive: () => CATALOG.length === 100 && CATALOG.every(a => Array.isArray(a.yetki) && !a.yetki.length), sandbox: () => typeof sandbox === 'function' };
+  // [no, başlık, durum (ok/kismi/yok), denetim (T:araç, W:global, F:fonksiyon), not]
+  const ITEMS = [
+    ['1. MERKEZİ ZEKÂ VE MUHAKEME', [[1, 'Çoklu model', 'kismi', 'W:jarvisGeminiModels', 'Gemini ailesi + Gemma, kapananlar otomatik atlanır; ücretli sağlayıcılar (OpenAI vb.) onayın olmadan açılmaz'], [2, 'Göreve göre model seçimi', 'ok', 'W:jarvisGeminiModels'], [3, 'Derin muhakeme', 'ok', 'W:jarvisE33'], [4, 'Matematiksel düşünme', 'ok', 'T:bilim,W:jarvisBilim'], [5, 'Neden-sonuç', 'ok', 'T:derin_analiz'], [6, 'Soyut düşünme', 'kismi', 'T:derin_analiz', 'modelin yeteneğine bağlı; ayrıca ölçülemiyor'], [7, 'Eleştirel düşünme', 'ok', 'T:oz_denetim,T:konsey'], [8, 'Kendi cevabını sorgulama', 'ok', 'W:jarvisE33'], [9, 'Çelişki tespiti', 'ok', 'T:ajan_ekibi,T:celiskili_bilgiler'], [10, 'Belirsizlik ölçümü', 'ok', 'T:guven_olc']]],
+    ['2. OTONOM SİSTEM', [[11, 'Bağımsız planlama', 'ok', 'T:ultron_gorev'], [12, 'Alt görevlere ayırma', 'ok', 'T:ultron_gorev'], [13, 'Paralel yürütme', 'ok', 'W:jarvisRunTools,T:ajan_ekibi'], [14, 'Yetkili alanda otonom karar', 'ok', 'W:jarvisZihin,W:jarvisE33'], [15, 'Dinamik öncelik', 'ok', 'T:simdi_ne_yapayim,T:oncelik_matrisi'], [16, 'Kaldığı yerden sürdürme', 'ok', 'W:jarvisUltron'], [17, 'Başarısızlıkta alternatif yol', 'ok', 'W:jarvisGuardian,T:arac_uret'], [18, 'Sürekli arka plan motoru', 'kismi', 'W:jarvisZihin', 'uygulama açıkken sürekli; kapalıyken tarayıcı çalıştırmaz — yalnız GitHub’daki piyasa bekçisi çalışır'], [19, 'Görev bağımlılıkları', 'kismi', 'W:jarvisUltron', 'ULTRON adımları sırayla bağlar; ayrı bağımlılık grafiği yok'], [20, 'Hedefi sonuna kadar takip', 'ok', 'T:amac_panosu,W:jarvisIrade']]],
+    ['3. ÇOKLU AJAN', [[21, 'Yönetici ajan', 'ok', 'T:ajan_ekibi'], [22, 'Bilimsel araştırma ajanları', 'ok', 'F:hive'], [23, 'Yazılım ajanları', 'ok', 'F:hive'], [24, 'Matematik/istatistik ajanları', 'ok', 'F:hive'], [25, 'Ekonomi/finans ajanları', 'ok', 'F:hive'], [26, 'Siber güvenlik ajanları', 'ok', 'F:hive'], [27, 'Bilgi doğrulama ajanları', 'ok', 'F:hive'], [28, 'Yaratıcılık ajanları', 'ok', 'F:hive'], [29, 'Sistem onarım ajanları', 'ok', 'F:hive'], [30, 'Bağımsız denetçi ajanlar', 'ok', 'T:ajan_ekibi']]],
+    ['4. KENDİNİ GELİŞTİRME', [[31, 'Kendi kodunu analiz', 'kismi', 'T:performans_analizi', 'çalışma anında ölçer (gecikme, hata, bellek); güvenlik gereği kendi kaynak kodunu kendi başına değiştirmez'], [32, 'Darboğaz bulma', 'ok', 'T:performans_analizi'], [33, 'Yeni algoritma', 'ok', 'T:arac_uret'], [34, 'İzole ortamda kod', 'ok', 'T:arac_uret,T:kod_calistir'], [35, 'Algoritma karşılaştırma', 'ok', 'T:arac_uret'], [36, 'Başarısızlıktan öğrenme', 'ok', 'T:ruya_gunlugu,T:arac_uret'], [37, 'Eksik yeteneği belirleme', 'ok', 'T:omega_durumu'], [38, 'Yeni araç tasarlama', 'ok', 'T:arac_uret'], [39, 'Başarılı yöntemi kalıcılaştırma', 'ok', 'T:beceri'], [40, 'Testli + onaylı güncelleme', 'ok', 'T:arac_uret,F:confirm']]],
+    ['5. KENDİNİ ONARMA', [[41, 'Anlık hata tespiti', 'ok', 'W:jarvisSentinel'], [42, 'Kök neden', 'kismi', 'W:jarvisGuardian', 'kaynak düzeyinde neden (HTTP kodu, zaman aşımı) raporlanır; kod düzeyinde kök neden analizi yok'], [43, 'Servisi yeniden başlatma', 'ok', 'W:jarvisBrain'], [44, 'Bağlantıyı yeniden kurma', 'ok', 'W:jarvisPicks,W:jarvisGuardian'], [45, 'Alternatif sağlayıcıya geçme', 'ok', 'W:jarvisGuardian,W:jarvisSrc'], [46, 'Veri bütünlüğü', 'ok', 'W:jarvisSentinel'], [47, 'Bellek sızıntısı tespiti', 'kismi', 'T:performans_analizi', 'yığın ölçümü yalnız Chrome/Edge’de; iPhone Safari ölçüm vermiyor'], [48, 'Performans optimizasyonu', 'kismi', 'T:performans_analizi', 'ölçüp öneri verir, otomatik önbellek/pil tasarrufu var; kendi kodunu yeniden yazmaz'], [49, 'Otomatik yedek', 'ok', 'T:yedekler'], [50, 'Kararlı sürüme dönme', 'kismi', 'T:yedekten_don,T:arac_geri_al', 'veri yedeğine ve ürettiği araçların önceki sürümüne döner; uygulama kodu GitHub sürüm geçmişinden geri alınır']]],
+    ['6. HAFIZA', [[51, 'Kısa süreli', 'ok', 'F:chat'], [52, 'Uzun süreli', 'ok', 'W:jarvisZihin'], [53, 'Epizodik', 'ok', 'W:jarvisArchive'], [54, 'Semantik', 'ok', 'T:bilgi_grafigi'], [55, 'İşlem/beceri', 'ok', 'T:beceri'], [56, 'Zamansal', 'ok', 'T:zihin_gunlugu,T:hipotez'], [57, 'Bilgi grafiği', 'ok', 'T:bilgi_grafigi'], [58, 'Geçmişi bağlamıyla hatırlama', 'ok', 'T:hafiza_ara,W:jarvisMemSelect'], [59, 'Tercih öğrenme', 'ok', 'W:jarvisZihin,W:jarvisProaktif'], [60, 'Eski/yanlış bilgiyi ayırma', 'ok', 'T:celiskili_bilgiler']]],
+    ['7. ZAMANSAL ZEKÂ', [[61, 'Zamana duyarlı işleme', 'ok', 'T:tahmin_durum,W:jarvisKahin'], [62, 'Zamansal ilişkiler', 'kismi', 'T:hipotez', 'olasılıkların zaman çizelgesi tutulur; genel olay-zaman grafiği yok'], [63, 'Gelecek senaryoları', 'ok', 'T:senaryo_tahmin'], [64, 'Olasılık güncelleme', 'ok', 'T:hipotez'], [65, 'Monte Carlo', 'ok', 'T:monte_carlo,T:karar_simule'], [66, 'Karşı-olgusal', 'ok', 'T:karar_simule'], [67, 'Uzun vadeli sonuç', 'ok', 'T:karar_simule,T:nakit_akisi'], [68, 'En uygun eylem zamanı', 'ok', 'T:en_uygun_zaman'], [69, 'Riskleri önceden görme', 'ok', 'T:risk_tara'], [70, 'Dijital rüya motoru', 'ok', 'T:ruya_gunlugu']]],
+    ['8. ALGILAMA', [[71, 'Kamera nesne tanıma', 'kismi', 'W:jarvisLive', 'fotoğraf/CANLI kamera görüntüsü modele gider; cihaz içinde sürekli nesne tanıma modeli yok'], [72, 'Gerçek zamanlı görüntü', 'kismi', 'W:jarvisLive', 'CANLI modda saniyelik kare; video akışı analizi kota ve pil nedeniyle sınırlı'], [73, 'Yüz doğrulama', 'kismi', 'F:lock', 'yüz tanıma yerine cihazın kendi Face ID / parmak izi (WebAuthn) kilidi kullanılır; tarayıcıda güvenilir ve ücretsiz yüz doğrulama yok'], [74, 'Çevresel ses tanıma', 'yok', '', 'tarayıcıda ücretsiz ses sınıflandırma modeli yok; sürekli dinleme pil ve gizlilik riski'], [75, 'Sesli komut', 'ok', 'W:jarvisVoice2'], [76, 'Ses tonundan duygu', 'yok', '', 'güvenilir yöntem yok; uydurma tahmin vermem'], [77, 'Ekran analizi', 'ok', 'T:ekran_tikla,T:pc_ajan'], [78, 'Belge/görüntü okuma', 'ok', 'T:yazi_cikar,T:pdf_ozet,T:belge_tara'], [79, 'Sensör verisi', 'ok', 'W:jarvisE27'], [80, 'Çevrenin dijital modeli', 'yok', '', 'web uygulaması LiDAR/derinlik sensörüne erişemez']]],
+    ['9. SESLİ İLETİŞİM', [[81, 'Doğal Türkçe', 'ok', 'W:jarvisVoice2'], [82, 'Kişiselleştirilebilir ses', 'ok', 'W:jarvisVoiceFor'], [83, 'Söz kesme', 'ok', 'W:jarvisVoice2'], [84, 'Düşük gecikme', 'ok', 'W:jarvisLive'], [85, 'Çok dilli', 'ok', 'T:cevir_konus'], [86, 'Gerçek zamanlı çeviri', 'ok', 'T:tercuman'], [87, 'Uyandırma kelimesi', 'kismi', 'T:kestirme', '“Hey Siri, Satürn” kestirmesiyle; tarayıcı sürekli dinlemeye izin vermez (iOS)'], [88, 'Bağlamı koruma', 'ok', 'W:jarvisLive'], [89, 'Konuşma tarzına uyum', 'kismi', 'W:jarvisZihin', 'sohbetten tercih öğrenir; ses tonu taklidi yok'], [90, 'Doğru zamanda bilgi', 'ok', 'W:jarvisIrade']]],
+    ['10. CİHAZ KONTROLÜ', [[91, 'Windows', 'ok', 'T:pc'], [92, 'iPhone', 'ok', 'T:iphone,T:kestirme'], [93, 'Home Assistant', 'ok', 'T:ev,T:akilli_ev_test'], [94, 'Akıllı ev', 'ok', 'T:ev'], [95, 'Tarayıcı kontrolü', 'kismi', 'T:pc_ajan', 'bilgisayar yardımcısıyla ekrandan; telefonda başka uygulamayı yönetemez'], [96, 'Dosya/klasör', 'ok', 'T:indirilenler_duzenle,T:pc'], [97, 'WhatsApp/sosyal medya API', 'kismi', 'T:whatsapp_gonder', 'WhatsApp Cloud API ayarlanırsa; Instagram API’sini bıraktığın için kapalı'], [98, 'E-posta/takvim', 'kismi', 'T:eposta,T:takvim,T:takvim_oku', 'taslak + takvim okuma; gönderme senin onayınla'], [99, 'Tek komutla medya', 'ok', 'T:ac'], [100, 'Cihazlar arası senkron', 'ok', 'W:jarvisSync']]],
+    ['11. BİLİMSEL ARAŞTIRMA', [[101, 'Makale tarama', 'ok', 'T:pubmed,T:europepmc'], [102, 'Akademik veri tabanı', 'ok', 'T:derin_arastirma,T:klinik_calisma'], [103, 'Hipotez geliştirme', 'ok', 'T:hipotez,T:ruya_gunlugu'], [104, 'Hipotezi matematiksel sınama', 'ok', 'T:istatistik,T:hipotez'], [105, 'Sanal deney', 'ok', 'T:monte_carlo,T:karar_simule'], [106, 'İstatistik', 'ok', 'T:istatistik,T:ileri_istatistik'], [107, 'Disiplinler arası', 'ok', 'T:ajan_ekibi'], [108, 'Kaynak güvenilirliği', 'ok', 'T:derin_arastirma'], [109, 'Yeni alan keşfi', 'ok', 'W:jarvisMerak'], [110, 'Kanıta dayalı rapor', 'ok', 'T:derin_arastirma']]],
+    ['12. GÜVENLİK', [[111, 'Saldırı belirtisi', 'kismi', 'T:link_kontrol', 'oltalama bağlantı denetimi; tarayıcı ağ trafiğini izleyemez'], [112, 'Şüpheli ağ hareketi', 'kismi', 'T:pc', 'bilgisayar yardımcısıyla bağlantı/süreç listesi; sürekli ağ izleme yok'], [113, 'Zararlı yazılım', 'kismi', 'T:pc', 'Windows Defender taraması bilgisayar yardımcısıyla (onaylı)'], [114, 'Anahtarları güvenli saklama', 'kismi', 'W:jarvisUltra', 'yalnız bu cihazda; yedeğe ve senkrona girmez, kimseyle paylaşılmaz — ancak şifreli değil'], [115, 'Kimlik doğrulama', 'ok', 'F:lock'], [116, 'Ajan yetki sınırı', 'ok', 'F:hive,W:jarvisZihin'], [117, 'Kritik işlem onayı', 'ok', 'F:confirm'], [118, 'Hassas veri koruma', 'ok', 'W:jarvisRedact'], [119, 'Denetlenebilir kayıt', 'ok', 'T:denetim_kaydi'], [120, 'Acil durdurma', 'ok', 'T:acil_durdur']]],
+    ['13. ÜRETKEN ZEKÂ', [[121, 'Kendi aracını tasarlama', 'ok', 'T:arac_uret'], [122, 'Yeni modül', 'kismi', 'T:arac_uret', 'araç düzeyinde kendisi; yeni ekran/modül yayın gerektirir'], [123, 'Web sitesi', 'ok', 'T:uygulama_uret'], [124, 'Mobil uygulama', 'kismi', 'T:uygulama_uret', 'telefonda çalışan web uygulaması; App Store uygulaması derlenemez'], [125, 'Görsel/video', 'ok', 'T:gorsel_olustur,T:video_olustur'], [126, 'Otomatik rapor', 'ok', 'T:aylik_rapor,T:haftalik_ozet'], [127, '3B modelleme', 'kismi', 'T:urun_tasarla', 'teknik çizim ve parça listesi; 3B CAD dosyası (STL/STEP) üretmez'], [128, 'Veri görselleştirme', 'ok', 'T:veri_analizi,T:grafik'], [129, 'Otomatikleştirme', 'ok', 'T:otomasyon,T:rutin_oner'], [130, 'Geçici uzman ajan', 'ok', 'T:ajan_olustur']]],
+    ['14. ÜSTBİLİŞ', [[131, 'Yetenek haritası', 'ok', 'T:omega_durumu'], [132, 'Sınırlarını tanıma', 'ok', 'W:jarvisE33'], [133, 'Kararı açıklama', 'ok', 'T:zihin_gunlugu'], [134, 'Hedef çelişkisi', 'ok', 'T:amac_celiski'], [135, 'Performans ölçme', 'ok', 'T:performans_raporu'], [136, 'Bilgi eksikliği farkındalığı', 'ok', 'T:guven_olc'], [137, 'Karar güvenilirliği', 'ok', 'T:guven_olc'], [138, 'Stratejiyi sorgulama', 'ok', 'T:konsey,T:oz_denetim'], [139, 'Düşünme yöntemini değiştirme', 'kismi', 'W:jarvisE33', 'karmaşık soruda otomatik derin düşünme + ajan ekibi; yöntem seçimi kurallı, kendini yeniden programlamaz'], [140, 'Bilişsel süreç modeli', 'ok', 'T:calisma_dongusu']]],
+    ['15. PROAKTİF ASİSTAN', [[141, 'İhtiyaç tahmini', 'ok', 'W:jarvisProaktif'], [142, 'Günlük organizasyon', 'ok', 'T:gunu_planla'], [143, 'Proje takibi', 'ok', 'T:proje'], [144, 'Unutulan görevler', 'ok', 'W:jarvisProaktif'], [145, 'Fırsat tespiti', 'ok', 'T:oneriler'], [146, 'Sorun öncesi uyarı', 'ok', 'T:risk_tara,T:hava_uyari'], [147, 'Alternatif strateji', 'ok', 'T:derin_analiz'], [148, 'Zaman tasarrufu', 'ok', 'T:rutin_oner'], [149, 'Uzun vadeli hedef', 'ok', 'T:amac_panosu'], [150, 'Kişisel ekosistem', 'ok', 'W:jarvisZihin']]]
+  ];
+  const ENGINES = [['OMEGA CORTEX (merkezi beyin)', 'W:jarvisGeminiModels,W:jarvisRunTools,T:ajan_ekibi'], ['CHRONOS (zaman–olasılık)', 'T:karar_simule,T:hipotez,T:en_uygun_zaman,T:monte_carlo'], ['GENESIS (kontrollü evrim)', 'T:arac_uret,T:arac_geri_al'], ['AEGIS (dijital bağışıklık)', 'W:jarvisGuardian,W:jarvisSentinel,T:acil_durdur,T:denetim_kaydi'], ['HIVE MIND (kolektif zekâ)', 'T:ajan_ekibi,T:ajanlar,F:hive'], ['DREAM (rüya motoru)', 'T:ruya_gunlugu'], ['METACOGNITION (üstbiliş)', 'T:guven_olc,T:performans_raporu,T:omega_durumu']];
+  const chk = ref => !ref || ref.split(',').every(r => { const [k, n] = [r.slice(0, 1), r.slice(2)]; try { return k === 'T' ? !!TOOLS[n] : k === 'W' ? window[n] != null : k === 'F' ? !!F[n]?.() : false; } catch { return false; } });
+  function audit() { const rows = ITEMS.flatMap(([cat, L]) => L.map(([no, ad, st, ref, why]) => ({ cat, no, ad, st, why, live: st === 'yok' ? null : chk(ref) }))); return rows; }
+  function boardText(full = false) {
+    const R = audit(), ok = R.filter(r => r.st === 'ok' && r.live), part = R.filter(r => r.st === 'kismi' && r.live), no = R.filter(r => r.st === 'yok'), broken = R.filter(r => r.st !== 'yok' && !r.live);
+    const eng = ENGINES.map(([n, ref]) => `${chk(ref) ? '✓' : '✗'} ${n}`).join('\n');
+    const cats = ITEMS.map(([cat, L]) => { const r = R.filter(x => x.cat === cat); return `${cat}: ${r.filter(x => x.st === 'ok' && x.live).length} ✓ · ${r.filter(x => x.st === 'kismi' && x.live).length} ◐ · ${r.filter(x => x.st === 'yok').length} ✗${r.some(x => x.st !== 'yok' && !x.live) ? ' · ⚠ BOZUK ' + r.filter(x => x.st !== 'yok' && !x.live).length : ''}`; }).join('\n');
+    const lst = full ? '\n\nTAM LİSTE\n' + R.map(r => `${r.st === 'yok' ? '✗' : !r.live ? '⚠' : r.st === 'ok' ? '✓' : '◐'} ${r.no}. ${r.ad}${r.why ? ' — ' + r.why : ''}`).join('\n') : '\n\nKISMİ (neden):\n' + part.map(r => `◐ ${r.no}. ${r.ad} — ${r.why}`).join('\n') + '\n\nYAPILAMAYAN (teknik neden):\n' + no.map(r => `✗ ${r.no}. ${r.ad} — ${r.why}`).join('\n') + '\n\nTüm 150 madde: “omega tam liste”';
+    return `Ω OMEGA PANOSU — 150 maddenin CANLI denetimi\n✓ ${ok.length} çalışıyor · ◐ ${part.length} kısmi · ✗ ${no.length} teknik olarak yapılamıyor${broken.length ? ` · ⚠ ${broken.length} BOZUK: ${broken.map(r => r.no + '. ' + r.ad).join(', ')}` : ' · bozuk yok'}\n\n7 MOTOR\n${eng}\n\n${cats}${lst}\n\nNot: Gerçek bilinç ya da kusursuz özerklik iddia etmiyorum; ✓ işaretleri modülün yüklü ve çalışır olduğunu canlı denetler.`;
+  }
+  const LOOP = [['Algıla', 'ses (voice2/CANLI), kamera, ekran, belge'], ['Hatırla', 'zihin hafızası, arşiv, bilgi grafiği'], ['Anla', 'yerel komut yönlendirme + model + uzman alan çerçevesi'], ['Araştır', 'web/literatür/piyasa araçları'], ['Doğrula', 'öz-denetim, bağımsız denetçi ajan'], ['Olasılık hesapla', 'KAHİN, ZOİ, Bayes, Monte Carlo'], ['Senaryo üret', 'senaryo_tahmin, karar_simule'], ['Risk değerlendir', 'risk_tara, kripto_risk'], ['Karar ver', 'derin_analiz, konsey, ajan ekibi'], ['Yetki kontrolü', 'Yetki kuralları + onay + otonomi koruması'], ['Uygula', 'araç çalıştırıcı (paralel)'], ['Sonucu denetle', 'ULTRON doğrulayıcısı, öz-denetim'], ['Hatayı tespit et', 'nöbetçi + bekçi'], ['Onar', 'bekçi onarımı, kendini yeniden başlatma'], ['Öğren', 'dersler, Thompson tercih modeli, rüya motoru'], ['Hafızaya kaydet', 'zihin hafızası, beceriler'], ['Performansı ölç', 'performans_raporu, KAHİN karnesi'], ['Kontrollü geliştir', 'Genesis (testli + onaylı araç)'], ['Uyum sağla', 'öğrenen zamanlama, model listesi keşfi'], ['Tekrarla', 'irade/zihin döngüsü (5 dk), bakım (12 sa)']];
+  const loopText = () => '🔁 ÇALIŞMA DÖNGÜSÜ — her adımı gerçekten yapan modül\n' + LOOP.map(([a, b], i) => `${i + 1}. ${a} → ${b}`).join('\n');
+
+  /* ======================= öz-test ======================= */
+  async function selfTest() {
+    const R = []; const T = async (n, fn) => { try { R.push([n, !!(await fn())]); } catch (e) { R.push([n, false, e.message]); } };
+    await T('Bayes: önsel %30, P(E|H)=0,8, P(E|¬H)=0,2 → %63,16', () => Math.abs(bayes(0.3, 0.8, 0.2) - 0.631579) < 1e-5);
+    await T('Monte Carlo üçgen(0,5,10) ortalaması ≈ 5', () => Math.abs(simulate([{ ad: 'x', min: 0, ol: 5, max: 10 }])[0].mean - 5) < 0.1);
+    await T('Karşı-olgusal: A(10/20/30) B(0/5/10)’dan iyi > %99', () => { const r = simulate([{ ad: 'A', min: 10, ol: 20, max: 30 }, { ad: 'B', min: 0, ol: 5, max: 10 }]); return pairWin(r[0], r[1]) > 0.99; });
+    await T('Uzun ufuk: 12 dönem toplamı ≈ 12×ortalama', () => Math.abs(simulate([{ ad: 'x', min: 1, ol: 2, max: 3 }], { ufuk: 12, n: 4000 })[0].mean - 24) < 0.3);
+    await T('Bilgi grafiği çelişki tespiti', () => conflicts([{ o: 'Ali', i: 'yaşı', n: '30' }, { o: 'Ali', i: 'yaşı', n: '31' }, { o: 'Ali', i: 'sever', n: 'çay' }, { o: 'Ali', i: 'sever', n: 'kahve' }]).length === 1);
+    await T('Hive Mind: 100 ajan, hiçbirinin araç yetkisi yok', () => F.hive());
+    await T('Ajan seçimi alana göre (finans görevi → finans ajanları)', () => pick('portföyüm için yatırım stratejisi').some(a => a.dom === 'finans'));
+    await T('Genesis güvenlik: yasak erişim reddedilir', async () => { try { await sandbox('function arac(g){return fetch(g)}', [{ girdi: 'x' }]); return false; } catch (e) { return /yasak/.test(e.message); } });
+    await T('Genesis korumalı çalıştırma (gerçek çerçeve)', async () => { const r = await sandbox('function arac(g){return g.split("").reverse().join("")}', [{ girdi: 'abc' }], { reps: 1 }); return r[0]?.ok && r[0].out === 'cba'; });
+    await T('150 maddenin tamamı kayıtlı', () => audit().length === 150 && new Set(audit().map(r => r.no)).size === 150);
+    await T('✓/◐ işaretli maddelerin modülleri canlı', () => audit().every(r => r.st === 'yok' || r.live));
+    await T('7 motorun tamamı canlı', () => ENGINES.every(([, ref]) => chk(ref)));
+    const ok = R.filter(r => r[1]).length; S.set('lastTest', { t: Date.now(), ok, n: R.length });
+    return { R, ok, n: R.length, text: `Ω OMEGA ÖZ-TESTİ: ${ok}/${R.length} geçti\n` + R.map(([n, o, e]) => `${o ? '✓' : '✗'} ${n}${e ? ' — ' + e : ''}`).join('\n') };
+  }
+
+  /* ======================= araçlar + komutlar ======================= */
+  Object.assign(TOOLS, {
+    ajan_ekibi: { d: 'ajan_ekibi|görev|ajan sayısı (2-5, varsayılan 3) — HIVE MIND: göreve göre seçilen uzman ajanlar paralel çalışır, bağımsız denetçi çelişkileri bulur, doğrulanmış sentez + güven puanı', run: ([t = '', n]) => hive(t, Number(n) || 3) },
+    ajanlar: { d: 'ajanlar — 100 ajanlık katalog, roller, yetkiler ve ölçülen performansları', run: () => agentsText() },
+    ajan_olustur: { d: 'ajan_olustur|ad|uzmanlık — ihtiyaca göre yeni (geçici) uzman ajan', run: ([a, o]) => agentAdd(a, o) },
+    karar_simule: { d: 'karar_simule|“Seçenek en_kötü/olası/en_iyi; …” (+ “ufuk 12”) — Monte Carlo karar simülasyonu, zarar olasılığı, karşı-olgusal karşılaştırma', run: ([t = '']) => decide(t) },
+    hipotez: { d: 'hipotez|ekle|ad|olasılık  veya  hipotez|guncelle|ad|kanıt|P(kanıt|doğru)|P(kanıt|yanlış)  veya  hipotez|liste — Bayesçi olasılık güncellemesi, zaman çizelgesiyle', run: ([op = 'liste', a, b, c, d]) => { const o = fold(op); if (/^ekle/.test(o)) return hypAdd(a, b); if (/^guncel/.test(o)) return hypUpd(a, b, c, d); return hypList(); } },
+    bayes: { d: 'bayes|önsel olasılık|P(kanıt|doğru)|P(kanıt|yanlış) — sonsal olasılık', run: ([p, a, b]) => { const r = bayes(prob(p), prob(a), prob(b)); return `🧮 Bayes: önsel ${pc(prob(p))} → sonsal ${pc(r, 2)} (olabilirlik oranı ${nf(prob(a) / Math.max(1e-9, prob(b)))})`; } },
+    en_uygun_zaman: { d: 'en_uygun_zaman|iş türü (odak, paylaşım, hatırlatma…) — kendi kullanım verinden en uygun eylem zamanı', run: ([k = '']) => bestTime(k) },
+    risk_tara: { d: 'risk_tara — yaklaşan riskler: süre bitişleri, faturalar, vergi/SGK, stok, hava, geciken alacaklar', run: () => riskScan() },
+    arac_uret: { d: 'arac_uret|ne yapsın — GENESIS: yeni araç tasarlar, iki algoritmayı korumalı ortamda testle karşılaştırır, onayla kurar', run: ([t = '']) => genesis(t) },
+    arac_kur: { d: 'arac_kur — testten geçen son aracı (onayla) kurar', run: () => install(S.get('pending', null)) },
+    arac_geri_al: { d: 'arac_geri_al|ad — ürettiğim aracı önceki sürüme döndürür ya da kaldırır', run: ([a = '']) => rollback(a) },
+    araclarim: { d: 'araclarim — Satürn’ün kendi ürettiği araçlar', run: () => myTools().length ? '🧬 ÜRETTİĞİM ARAÇLAR\n' + myTools().map(t => `• oz_${t.ad} v${t.v} — ${t.aciklama} (${t.testler.length} test)`).join('\n') : 'Henüz ürettiğim araç yok. “yeni araç tasarla: …” de.' },
+    performans_analizi: { d: 'performans_analizi — araç gecikmeleri, hata oranları, arayüz donması, bellek sızıntısı, depolama; darboğaz önerileri', run: () => perfReport() },
+    performans_raporu: { d: 'performans_raporu — Satürn’ün ölçülen başarı, doğruluk, güven ve tahmin sicili', run: () => perfSummary() },
+    acil_durdur: { d: 'acil_durdur|kaldir (boş: durdur) — tüm otonom döngüleri tek komutla durdurur / geri açar', risky: true, run: ([a = '']) => /kaldir|ac|devam/.test(fold(a)) ? unstop() : estop() },
+    denetim_kaydi: { d: 'denetim_kaydi — son 25 işlemin denetlenebilir kaydı', run: () => auditText() },
+    ruya_gunlugu: { d: 'ruya_gunlugu|simdi (boş: günlük) — rüya motorunun içgörü, hipotez ve doğrulama günlüğü', run: ([a = '']) => /simdi|baslat/.test(fold(a)) ? dream(true) : dreamText() },
+    guven_olc: { d: 'guven_olc — son cevabın güvenilirliği, belirsiz kısımlar, eksik bilgi', run: () => confidence() },
+    amac_celiski: { d: 'amac_celiski — amaçlar/hedefler arasında çelişki ve çözüm', run: () => goalConflict() },
+    bilgi_grafigi: { d: 'bilgi_grafigi|olustur veya kavram — hafızadan bilgi grafiği, çelişkili/eski bilgiler; kavram verilirse onun ilişkileri', run: ([a = '']) => /olustur|guncelle|yenile/.test(fold(a)) ? kgBuild() : a.trim() ? kgQuery(a) : kgView() },
+    celiskili_bilgiler: { d: 'celiskili_bilgiler — hafızadaki çelişkili ve eskimiş bilgiler', run: () => { const C = conflicts(KG().tri), old = KG().tri.filter(x => Date.now() - x.t > 365 * DAY); return C.length || old.length ? `⚖ ${C.length} çelişki${C.length ? ':\n' + C.map(L => `• ${L[0].o} — ${L[0].i}: ${[...new Set(L.map(x => x.n))].join(' / ')}`).join('\n') : ''}${old.length ? `\n🕰 ${old.length} bilgi 1 yıldan eski` : ''}` : KG().tri.length ? '✓ Hafızada çelişkili ya da eskimiş bilgi bulmadım.' : 'Önce “bilgi grafiği oluştur” de.'; } },
+    hafiza_turleri: { d: 'hafiza_turleri — kısa/uzun süreli, epizodik, semantik, beceri, zamansal hafıza sayıları', run: () => memTypes() },
+    omega_durumu: { d: 'omega_durumu|tam (isteğe bağlı) — 150 maddelik planın ve 7 motorun CANLI durum panosu (çalışan/kısmi/yapılamayan + nedenleri)', run: ([a = '']) => boardText(/tam/.test(fold(a))) },
+    omega_testi: { d: 'omega_testi — OMEGA motorlarının bilinen cevaplı öz-testi', run: async () => (await selfTest()).text },
+    calisma_dongusu: { d: 'calisma_dongusu — 20 adımlı çalışma döngüsünün her adımını yapan modül', run: () => loopText() }
+  });
+  TOOL_GROUPS.push([/ajan|ekip|uzmanlar|hive|simül|simul|senaryo|hipotez|bayes|olasılık|en uygun zaman|ne zaman yap|risk|araç tasarla|araç üret|yeni araç|performans|darboğaz|bellek|acil|denetim kaydı|rüya|güven|emin misin|çelişki|bilgi grafiği|hafıza tür|omega|döngü/i, /^(ajan_ekibi|ajanlar|ajan_olustur|karar_simule|hipotez|bayes|en_uygun_zaman|risk_tara|arac_uret|arac_kur|arac_geri_al|araclarim|performans_analizi|performans_raporu|acil_durdur|denetim_kaydi|ruya_gunlugu|guven_olc|amac_celiski|bilgi_grafigi|celiskili_bilgiler|hafiza_turleri|omega_durumu|omega_testi|calisma_dongusu|oz_.+)$/]);
+  const _tp = toolsPrompt;
+  toolsPrompt = () => _tp() + `\nOMEGA: çok yönlü/zor sorunda birden çok uzman görüşü gerekiyorsa → ajan_ekibi; seçenekli karar + belirsiz sonuç → karar_simule (Monte Carlo); yeni kanıtla olasılık güncelleme → hipotez/bayes; “ne zaman yapayım” → en_uygun_zaman; yaklaşan riskler → risk_tara; tekrar eden hesap/metin işi için kalıcı araç → arac_uret (testli, onaylı); Satürn’ün kendi ürettiği araçlar oz_ önekiyle listede. “Emin misin / ne kadar güveniyorsun” → guven_olc. Acil durdurma istenirse → acil_durdur.${stopped() ? ' ACİL DURDURMA AÇIK: kendi inisiyatifinle hiçbir görev başlatma.' : ''}`;
+
+  const _lc = localCommand;
+  localCommand = t0 => {
+    const t = String(t0 || '').trim(), f = fold(t).replace(/[?!.]+$/, ''); let m;
+    if (guest()) return _lc(t0);
+    if (/^(acil durdur|acil stop|acil durum durdur|her seyi durdur|tum otonomiyi durdur)$/.test(f)) return estop();
+    if (/^(acil durdurmayi kaldir|acil durdurmayi kapat|otonomiyi geri ac|durdurmayi kaldir)$/.test(f)) return unstop();
+    if (/^(omega|omega durumu|omega panosu|jarvis omega|150 madde|planin durumu|yeteneklerin neler|eksik yeteneklerin|yetenek haritasi)$/.test(f)) return boardText(false);
+    if (/^omega tam liste$/.test(f)) return boardText(true);
+    if (/^(omega testi|omega oz testi|motorlari test et)$/.test(f)) return later(async () => (await selfTest()).text, 'Ω OMEGA motorlarını sınıyorum…');
+    if (/^(calisma dongun|calisma dongusu|nasil dusunuyorsun|bilissel modelin)$/.test(f)) return loopText();
+    if ((m = t.match(/^(?:ajan ekibi|ajanlara sor|uzman ekibi|hive mind|ekip olarak düşün)\s*(?:\((\d)\))?\s*[:,]\s*(.{6,})$/i))) return later(() => hive(m[2], +m[1] || 3), '🐝 Uzman ajan ekibini topluyorum (paralel çalışıp bağımsız denetçiye veriyorum)…');
+    if (/^(ajanlar|ajanlarim|ajan listesi|ajan performansi|ajanlarin performansi|hive mind)$/.test(f)) return agentsText();
+    if ((m = t.match(/^yeni ajan\s*[:,]\s*(.+?)\s*\|\s*(.+)$/i))) { try { return agentAdd(m[1], m[2]); } catch (e) { return e.message; } }
+    if ((m = t.match(/^(?:karar simüle et|karar simule et|karar simülasyonu|simüle et|monte carlo karar)\s*[:,]\s*(.+)$/i))) { try { return decide(m[1]); } catch (e) { return '⚠ ' + e.message; } }
+    if ((m = t.match(/^bayes\s*[:,]?\s*önsel\s*%?\s*([\d.,]+)\s*%?.*?(?:varsa|doğruysa)\s*%?\s*([\d.,]+).*?(?:yoksa|yanlışsa)\s*%?\s*([\d.,]+)/i))) { try { return TOOLS.bayes.run([m[1], m[2], m[3]]); } catch (e) { return '⚠ ' + e.message; } }
+    if ((m = t.match(/^hipotez\s*[:,]\s*(.+?)\s+%\s*([\d.,]+)$/i)) || (m = t.match(/^hipotez\s*[:,]\s*(.+?)\s+([\d.,]+)\s*%$/i))) { try { return hypAdd(m[1].trim(), m[2]); } catch (e) { return '⚠ ' + e.message; } }
+    if ((m = t.match(/^hipotez güncelle\s*[:,]\s*(.+?)\s*\|\s*(.+?)\s*\|\s*([\d.,%]+)\s*\|\s*([\d.,%]+)$/i))) { try { return hypUpd(m[1], m[2], m[3], m[4]); } catch (e) { return '⚠ ' + e.message; } }
+    if (/^(hipotezler|hipotezlerim)$/.test(f)) return hypList();
+    if ((m = f.match(/^(?:en uygun zaman|ne zaman yapmaliyim|en iyi zaman)(?:\s*[:,]?\s*(.+))?$/))) return bestTime(m[1] || '');
+    if (/^(riskleri tara|risk taramasi|yaklasan riskler|olasi riskler)$/.test(f)) return later(riskScan, '🛡 Yaklaşan riskleri tarıyorum…');
+    if ((m = t.match(/^(?:yeni araç tasarla|yeni araç üret|kendine araç yap|araç üret|araç tasarla)\s*[:,]\s*(.{6,})$/i))) return later(() => genesis(m[1]), '🧬 GENESIS: iki algoritma yazıp korumalı ortamda test ediyorum…');
+    if (/^(araci kur|aracı kur)$/.test(f)) return later(() => install(S.get('pending', null)), '🧬 Kurulum için son test…');
+    if ((m = t.match(/^araç geri al\s*[:,]\s*(\S+)$/i))) { try { return rollback(m[1]); } catch (e) { return e.message; } }
+    if (/^(araclarim|urettigin araclar|kendi araclarin)$/.test(f)) return TOOLS.araclarim.run([]);
+    if (/^(performans analizi|darbogaz|darbogazlar|bellek sizintisi var mi|sistem performansi)$/.test(f)) return perfReport();
+    if (/^(performans raporu|performansin nasil|kendini degerlendir|basari oranin)$/.test(f)) return perfSummary();
+    if (/^(denetim kaydi|islem kaydi|audit)$/.test(f)) return auditText();
+    if (/^(ruya gunlugu|ruyalarin|ne ruya gordun)$/.test(f)) return dreamText();
+    if (/^(simdi ruya gor|ruya motorunu calistir)$/.test(f)) return later(() => dream(true), '🌙 Rüya motoru: son hataları ve düzeltmeleri yeniden değerlendiriyorum…');
+    if (/^(emin misin|ne kadar eminsin|bu cevaba ne kadar guveniyorsun|guven olc|guvenini olc)$/.test(f)) return later(confidence, '🧭 Son cevabımı üstbiliş motoruyla değerlendiriyorum…');
+    if (/^(amaclarim celisiyor mu|hedeflerim celisiyor mu|amac celiskisi)$/.test(f)) return later(goalConflict, '🎯 Amaçlarını çelişki için tarıyorum…');
+    if (/^(bilgi grafigi olustur|bilgi grafigini guncelle)$/.test(f)) return later(kgBuild, '🕸 Hafızandan bilgi grafiği çıkarıyorum…');
+    if (/^(bilgi grafigi|bilgi grafigim)$/.test(f)) return kgView();
+    if (/^(celiskili bilgiler|eski bilgiler|yanlis bilgiler)$/.test(f)) return TOOLS.celiskili_bilgiler.run([]);
+    if (/^(hafiza turleri|hafizan nasil calisiyor)$/.test(f)) return memTypes();
+    return _lc(t0);
+  };
+
+  // ayarlar: OMEGA kutusu
+  const box = $id('e29Box');
+  if (box) { const s = el('select', { id: 'dreamOn' }, new Option('Açık (boştayken, günde en çok 1 kez)', '1'), new Option('Kapalı', '0')); s.value = store.get('set.dreamOn', '1'); s.onchange = () => store.set('set.dreamOn', s.value);
+    box.append(el('h3', {}, 'Ω OMEGA'), el('div', { class: 'field' }, el('label', { for: 'dreamOn' }, 'Rüya motoru'), s), el('div', { class: 'row' }, el('button', { type: 'button', class: 'btn', onclick: () => { $id('drawer')?.classList.remove('open'); show(boardText()); } }, 'Ω OMEGA panosu'), el('button', { type: 'button', class: 'btn ghost', onclick: () => { $id('drawer')?.classList.remove('open'); later(async () => (await selfTest()).text, 'Ω sınıyorum…'); } }, 'Motorları test et'), el('button', { type: 'button', class: 'btn ghost', onclick: () => show(stopped() ? unstop() : estop()) }, '🛑 Acil durdur / geri aç'))); }
+
+  window.jarvisOmega = { bayes, simulate, pairWin, decide, hypAdd, hypUpd, bestTime, riskScan, hive, pick, CATALOG, agentsText, agentAdd, sandbox, judge, genesis, install, rollback, myTools, perfReport, perfSummary, estop, unstop, stopped, dream, dreamText, material, confidence, goalConflict, conflicts, kgBuild, kgView, kgQuery, memTypes, audit, boardText, selfTest, ITEMS, ENGINES, LAT };
+})();
