@@ -1,12 +1,40 @@
 'use strict';
 // SATÜRN uygulama kabuğu: arayüz çevrimdışı da açılır; /api/ istekleri asla önbelleğe alınmaz.
-const CACHE = 'jarvis-app-41.3';
-const SHELL = ['./', 'app.js?v=41.3', 'plus.js?v=41.3', 'kaynak.js?v=41.3', 'hud.js?v=41.3', 'features.js?v=41.3', 'control.js?v=41.3', 'voices.js?v=41.3', 'social.js?v=41.3', 'agent.js?v=41.3', 'figure.js?v=41.3', 'sentinel.js?v=41.3', 'brain.js?v=41.3', 'pro.js?v=41.3', 'ultra.js?v=41.3', 'klinik.js?v=41.3', 'live.js?v=41.3', 'research.js?v=41.3', 'research2.js?v=41.3', 'markets.js?v=41.3', 'news.js?v=41.3', 'imagegen.js?v=41.3', 'visual.js?v=41.3', 'research3.js?v=41.3', 'klinik2.js?v=41.3', 'forecast.js?v=41.3', 'picks.js?v=41.3', 'expert.js?v=41.3', 'voice2.js?v=41.3', 'ultron.js?v=41.3', 'ultron-life.js?v=41.3', 'guardian.js?v=41.3', 'uretken.js?v=41.3', 'gunluk.js?v=41.3', 'pratik.js?v=41.3', 'izle.js?v=41.3', 'video.js?v=41.3', 'analiz.js?v=41.3', 'verim.js?v=41.3', 'ekler.js?v=41.3', 'ek26.js?v=41.3', 'ek27.js?v=41.3', 'ek28.js?v=41.3', 'ek29.js?v=41.3', 'yeni.js?v=41.3', 'entegre.js?v=41.3', 'yeni2.js?v=41.3', 'yeni3.js?v=41.3', 'kahin.js?v=41.3', 'proaktif.js?v=41.3', 'hizli.js?v=41.3', 'zeki.js?v=41.3', 'akil.js?v=41.3', 'deha.js?v=41.3', 'usta.js?v=41.3', 'bilim35.js?v=41.3', 'bilim.js?v=41.3', 'mimar.js?v=41.3', 'zihin.js?v=41.3', 'bilim2.js?v=41.3', 'karusel.js?v=41.3', 'oztest.js?v=41.3', 'irade.js?v=41.3', 'ek30.js?v=41.3', 'ek31.js?v=41.3', 'ek32.js?v=41.3', 'ek33.js?v=41.3', 'omega.js?v=41.3', 'gorev.js?v=41.3', 'run28.html', 'kum.js', 'voice-engine.js?v=41.3', 'audiohub.js?v=41.3', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'direct.js?v=41.3'];
+const CACHE = 'jarvis-app-41.4';
+const SHELL = ['./', 'app.js?v=41.4', 'plus.js?v=41.4', 'kaynak.js?v=41.4', 'hud.js?v=41.4', 'features.js?v=41.4', 'control.js?v=41.4', 'voices.js?v=41.4', 'social.js?v=41.4', 'agent.js?v=41.4', 'figure.js?v=41.4', 'sentinel.js?v=41.4', 'brain.js?v=41.4', 'pro.js?v=41.4', 'ultra.js?v=41.4', 'klinik.js?v=41.4', 'live.js?v=41.4', 'research.js?v=41.4', 'research2.js?v=41.4', 'markets.js?v=41.4', 'news.js?v=41.4', 'imagegen.js?v=41.4', 'visual.js?v=41.4', 'research3.js?v=41.4', 'klinik2.js?v=41.4', 'forecast.js?v=41.4', 'picks.js?v=41.4', 'expert.js?v=41.4', 'voice2.js?v=41.4', 'ultron.js?v=41.4', 'ultron-life.js?v=41.4', 'guardian.js?v=41.4', 'uretken.js?v=41.4', 'gunluk.js?v=41.4', 'pratik.js?v=41.4', 'izle.js?v=41.4', 'video.js?v=41.4', 'analiz.js?v=41.4', 'verim.js?v=41.4', 'ekler.js?v=41.4', 'ek26.js?v=41.4', 'ek27.js?v=41.4', 'ek28.js?v=41.4', 'ek29.js?v=41.4', 'yeni.js?v=41.4', 'entegre.js?v=41.4', 'yeni2.js?v=41.4', 'yeni3.js?v=41.4', 'kahin.js?v=41.4', 'proaktif.js?v=41.4', 'hizli.js?v=41.4', 'zeki.js?v=41.4', 'akil.js?v=41.4', 'deha.js?v=41.4', 'usta.js?v=41.4', 'bilim35.js?v=41.4', 'bilim.js?v=41.4', 'mimar.js?v=41.4', 'zihin.js?v=41.4', 'bilim2.js?v=41.4', 'karusel.js?v=41.4', 'oztest.js?v=41.4', 'irade.js?v=41.4', 'ek30.js?v=41.4', 'ek31.js?v=41.4', 'ek32.js?v=41.4', 'ek33.js?v=41.4', 'omega.js?v=41.4', 'gorev.js?v=41.4', 'run28.html', 'kum.js', 'voice-engine.js?v=41.4', 'audiohub.js?v=41.4', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'direct.js?v=41.4'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
+// Kararlı sürüme dönüş (madde 50): bir önceki sürümün dosyaları telefonda SAKLANIR. Yeni sürüm sağlık kontrolünden kalırsa
+// uygulama SW'ye “sabitle” der → sayfa ve dosyalar önceki sürümün önbelleğinden gelir. Yeni bir sürüm yüklenince sabitleme kalkar; 3 gün sonra da kendiliğinden kalkar.
+const META = 'saturn-meta';
+const metaGet = async k => { try { const r = await (await caches.open(META)).match('./__meta/' + k); return r ? await r.json() : null; } catch { return null; } };
+const metaSet = async (k, v) => { const c = await caches.open(META); if (v == null) await c.delete('./__meta/' + k); else await c.put('./__meta/' + k, new Response(JSON.stringify(v), { headers: { 'Content-Type': 'application/json' } })); };
+const verOf = k => k.replace('jarvis-app-', '');
+const vnum = v => verOf(v).split('.').map(Number).reduce((a, x, i) => a + (x || 0) / 1000 ** i, 0);
+let PIN; // undefined: henüz okunmadı
+const pinNow = async () => { if (PIN === undefined) { const p = await metaGet('pin'); PIN = p && Date.now() - p.t < 3 * 864e5 && await caches.has(p.cache) ? p.cache : null; } return PIN; };
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== 'saturn-share').map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil((async () => {
+    const keys = await caches.keys(), cur = await metaGet('cur');
+    let prev = cur && cur !== CACHE ? cur : await metaGet('prev');
+    if (!prev || prev === CACHE || !keys.includes(prev)) prev = keys.filter(k => k.startsWith('jarvis-app-') && k !== CACHE).sort((a, b) => vnum(b) - vnum(a))[0] || null;
+    await metaSet('cur', CACHE); await metaSet('prev', prev); await metaSet('pin', null); PIN = null;
+    await Promise.all(keys.filter(k => k.startsWith('jarvis-app-') && k !== CACHE && k !== prev).map(k => caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('message', e => {
+  const d = e.data || {}, port = e.ports && e.ports[0], reply = x => { try { port && port.postMessage(x); } catch {} };
+  if (d.type === 'surum') e.waitUntil((async () => { const prev = await metaGet('prev'); reply({ cur: verOf(CACHE), prev: prev && await caches.has(prev) ? verOf(prev) : null, pin: (await pinNow()) ? verOf(PIN) : null }); })());
+  if (d.type === 'sabitle') e.waitUntil((async () => {
+    const prev = await metaGet('prev');
+    if (!prev || !(await caches.has(prev))) return reply({ ok: false, why: 'önceki sürüm bu cihazda saklı değil' });
+    const r = await (await caches.open(prev)).match('./');
+    if (!r || !(await r.text()).includes('.js?v=' + verOf(prev) + '"')) return reply({ ok: false, why: 'önceki sürümün sayfası eksik' });
+    await metaSet('pin', { cache: prev, t: Date.now(), why: String(d.why || '').slice(0, 200) }); PIN = prev; reply({ ok: true, to: verOf(prev) });
+  })());
+  if (d.type === 'coz') e.waitUntil((async () => { await metaSet('pin', null); PIN = null; reply({ ok: true, cur: verOf(CACHE) }); })());
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
@@ -32,10 +60,24 @@ self.addEventListener('fetch', e => {
   }
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/')) return;
   if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put('./', copy)); return r; }).catch(() => caches.match('./')));
+    e.respondWith((async () => {
+      if (url.searchParams.get('surum') === 'son') { await metaSet('pin', null); PIN = null; }
+      const pin = await pinNow();
+      if (pin) { const hit = await (await caches.open(pin)).match('./'); if (hit) return hit; }
+      try {
+        const r = await fetch(e.request), copy = r.clone();
+        // yalnız BU sürümün sayfası bu sürümün önbelleğine yazılır (yeni sürüm sayfası eski önbelleği kirletmesin)
+        copy.text().then(t => { if (t.includes('.js?v=41.4"')) caches.open(CACHE).then(c => c.put('./', new Response(t, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }))); }).catch(() => {});
+        return r;
+      } catch { return (await (await caches.open(CACHE)).match('./')) || (await caches.match('./')) || Response.error(); }
+    })());
     return;
   }
-  e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request)));
+  e.respondWith((async () => {
+    const pin = await pinNow();
+    if (pin) { const hit = await (await caches.open(pin)).match(e.request); if (hit) return hit; }
+    return (await (await caches.open(CACHE)).match(e.request)) || fetch(e.request);
+  })());
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();

@@ -407,7 +407,9 @@ async function runAgent(name, task) {
 }
 
 /* ================= araç tanımları ================= */
-const TOOLS = {
+/* Araç geçmişi (madde 50): bir modül aracı yeniden tanımlarsa önceki sağlam sürüm saklanır → araç sigortası gerektiğinde ona döner. */
+const TOOL_HIST = {}; let toolSwap = false;
+const TOOLS = new Proxy({
   hesapla: { d: 'hesapla|ifade — dört işlem, üs (^), yüzde, sqrt, sin/cos (derece), log, ln', run: ([x]) => `${x} = ${calc(x)}` },
   istatistik: { d: 'istatistik|sayılar boşlukla — ortalama, medyan, std sapma, güven aralığı', run: ([x]) => stats(x) },
   hafiza_ara: { d: 'hafiza_ara|sorgu — hafıza, not, görev, proje ve eski konuşmalarda arar', run: ([q]) => { const a = searchItems(q).map(i => `[${i.kind} ${dateTR(i.created)}] ${i.title ? i.title + ': ' : ''}${short(i.text, 300)}`); const b = searchArchive(q).map(x => `[konuşma ${dateTR(x.t)}] Beyhan: ${short(x.q, 200)} / SATÜRN: ${short(x.a, 300)}`); return [...a, ...b].join('\n') || 'Kayıt bulunamadı.'; } },
@@ -427,7 +429,8 @@ const TOOLS = {
   hasta_ekle: { d: 'hasta_ekle|ad soyad|telefon|tanı/şikâyet|yaş', run: ([ad, tel = '', tani = '', yas = '']) => { if (!ad) throw Error('Ad gerekli'); if (findPatient(ad)) return 'Bu hasta zaten kayıtlı.'; patients.push({ id: uid('p'), ad, tel, tani, yas, created: Date.now(), seanslar: [] }); savePatients(); return 'Hasta kaydedildi: ' + initials(ad); } },
   seans_ekle: { d: 'seans_ekle|hasta adı|ağrı 0-10|uygulama ve not', run: ([q, vas, not = '']) => { const p = findPatient(q); if (!p) throw Error('Hasta bulunamadı: ' + q); (p.seanslar ||= []).push({ t: Date.now(), vas: vas === '' || vas === undefined ? null : Number(vas), not }); savePatients(); return 'Seans kaydedildi.'; } },
   zamanlayici: { d: 'zamanlayici|dakika|etiket', run: ([m, l]) => { const ms = Number(String(m).replace(',', '.')) * 60000; if (!(ms > 0)) throw Error('Süre geçersiz'); startTimer(ms, l || m + ' dk'); return 'Sayaç kuruldu: ' + m + ' dk.'; } }
-};
+}, { set(o, k, v) { if (!toolSwap && o[k] && o[k] !== v) { const h = TOOL_HIST[k] ||= []; h.push(o[k]); if (h.length > 3) h.shift(); } o[k] = v; return true; } });
+window.jarvisToolHist = { get: k => (TOOL_HIST[k] || []).slice(), swap(k, v) { toolSwap = true; try { TOOLS[k] = v; } finally { toolSwap = false; } }, drop(k, v) { const h = TOOL_HIST[k]; if (h) { const i = h.lastIndexOf(v); if (i >= 0) h.splice(i, 1); } } };
 const TOOL_RE = /⟦ARAC\|([^⟧]*)⟧/g;
 /* Araç yönlendirici: her istekte 78 aracın tamamını göndermek yanıtı yavaşlatıp kotayı yiyor.
  * İsteğe uyan gruplar + çekirdek araçlar ayrıntılı, kalanlar yalnız adıyla verilir (yanlış kullanılırsa hata mesajı kullanımı öğretir). */
@@ -476,6 +479,8 @@ window.jarvisRunTools = async (calls, ctx) => {
     const tool = TOOLS[name];
     if (!tool) { try { window.jarvisGap?.('araç yok: ' + name0, raw); } catch {} return { text: `${name0}: BAŞARISIZ — böyle bir araç yok.` }; }
     if (!args.length) args.push(''); // argümansız çağrıda araçlar çökmesin
+    const fuse = name !== 'pc' && window.jarvisBreaker?.gate(name); // araç sigortası: art arda kod hatası veren araç dinlenmede
+    if (fuse) return { text: `${name0}: BAŞARISIZ — ${fuse}` };
     const sub = name === 'pc' ? fold(args[0] || '').replace(/\s+/g, '_') : '';
     const op = logOp(name === 'pc' ? 'pc · ' + sub : name, name === 'pc' ? args.slice(1) : args, 'beklemede');
     try {
@@ -512,10 +517,12 @@ window.jarvisRunTools = async (calls, ctx) => {
         }
       }
       updateOp(op, tool.pending ? 'beklemede' : 'başarılı', text);
+      try { window.jarvisBreaker?.ok(name); } catch {}
       return { text: `${name0}: ${tool.pending ? 'HAZIR (Beyhan dokunmalı)' : 'BAŞARILI'} — ${String(text).slice(0, 7000)}`, image };
     } catch (e) {
       updateOp(op, 'başarısız', e.message);
-      return { text: `${name0}: BAŞARISIZ — ${e.message} (doğru kullanım: ${tool.d})` };
+      let fz = ''; try { if (name !== 'pc') fz = window.jarvisBreaker?.fail(name, e, tool) || ''; } catch {}
+      return { text: `${name0}: BAŞARISIZ — ${e.message} (doğru kullanım: ${tool.d})${fz ? ' · ' + fz : ''}` };
     }
   }));
   return { text: results.map(r => r.text).join('\n'), image: results.find(r => r.image)?.image || null };

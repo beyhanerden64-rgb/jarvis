@@ -308,7 +308,8 @@ for(var i=0;i<T.length;i++){var s=performance.now(),o,ok=true;try{for(var k=0;k<
   let longTasks = 0, longMs = 0; try { new PerformanceObserver(l => l.getEntries().forEach(e => { longTasks++; longMs += e.duration; })).observe({ type: 'longtask', buffered: true }); } catch {}
   const heap = []; const sampleHeap = () => { const m = performance.memory; if (m?.usedJSHeapSize) { heap.push({ t: Date.now(), mb: m.usedJSHeapSize / 1048576 }); if (heap.length > 24) heap.shift(); } };
   sampleHeap(); setInterval(sampleHeap, 5 * 60000);
-  function leak() { if (heap.length < 4) return performance.memory ? 'bellek: ölçüm birikiyor (5 dk’da bir örnek)' : 'bellek: bu tarayıcı yığın ölçümü vermiyor (iPhone Safari) — ölçülemedi'; const a = heap[0].mb, b = heap.at(-1).mb, mono = heap.every((h, i) => !i || h.mb >= heap[i - 1].mb * 0.98); return `bellek: ${nf(a, 1)} → ${nf(b, 1)} MB (${Math.round((heap.at(-1).t - heap[0].t) / 60000)} dk)${mono && b > a * 1.3 ? ' ⚠ sürekli artıyor — olası bellek sızıntısı; uygulamayı yenilemek iyi olur' : ' — sızıntı belirtisi yok'}`; }
+  function leak() { return 'bellek: ' + heapLeak() + ' · ' + leakIndirect(); }
+  function heapLeak() { if (heap.length < 4) return performance.memory ? 'yığın: ölçüm birikiyor (5 dk’da bir örnek)' : 'yığın ölçümü bu tarayıcıda yok (iPhone Safari)'; const a = heap[0].mb, b = heap.at(-1).mb, mono = heap.every((h, i) => !i || h.mb >= heap[i - 1].mb * 0.98); return `bellek: ${nf(a, 1)} → ${nf(b, 1)} MB (${Math.round((heap.at(-1).t - heap[0].t) / 60000)} dk)${mono && b > a * 1.3 ? ' ⚠ sürekli artıyor — olası bellek sızıntısı; uygulamayı yenilemek iyi olur' : ' — sızıntı belirtisi yok'}`; }
   // AEGIS: hata kök nedeni — araç hatalarını sınıflandırır (ağ, kota, yetki, servis, argüman, kod) ve ne yapılacağını söyler
   const CAUSES = [[/429|kota|quota|rate.?limit|limit/i, 'kota/hız sınırı', 'bir süre sonra kendiliğinden düzelir; bekçi başka modele/kaynağa geçer'], [/401|403|yetki|anahtar|token|izin/i, 'yetki/anahtar', 'ilgili anahtar ya da bağlantı ayarını kontrol et'], [/404|bulunamad|kapandı|no longer/i, 'kaynak kapanmış/yanlış adres', 'kaynak listesinden çıkarılır, alternatif kullanılır'], [/5\d\d|servis|unavailable|overload/i, 'karşı servis arızası', 'geçici; alternatif sağlayıcıya geçilir'], [/zaman aşımı|timeout|failed to fetch|network|ağ|bağlantı|offline/i, 'ağ/bağlantı', 'internetini kontrol et; çevrimdışı kuyruğa alınır'], [/biçim|format|argüman|geçersiz|anlaşılmadı|söyle/i, 'yanlış girdi', 'komut biçimi düzeltilir (araç hata mesajı doğru kullanımı söyler)'], [/is not a function|undefined|null|cannot read|referenceerror|typeerror/i, 'kod hatası', 'nöbetçi kaydeder; “sistemi tara” ve güncelleme']];
   function rootCauses() {
@@ -638,7 +639,7 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
     ['2. OTONOM SİSTEM', [[11, 'Bağımsız planlama', 'ok', 'T:gorev_agi,T:ultron_gorev'], [12, 'Alt görevlere ayırma', 'ok', 'T:gorev_agi'], [13, 'Paralel yürütme', 'ok', 'T:gorev_agi,T:ajan_ekibi'], [14, 'Yetkili alanda otonom karar', 'ok', 'T:gorev_agi,W:jarvisZihin,W:jarvisE33'], [15, 'Dinamik öncelik', 'ok', 'T:gorev_oncelik,T:simdi_ne_yapayim'], [16, 'Kaldığı yerden sürdürme', 'ok', 'W:jarvisGorev,W:jarvisUltron'], [17, 'Başarısızlıkta alternatif yol', 'ok', 'W:jarvisGorev,W:jarvisGuardian,T:arac_uret'], [18, 'Sürekli arka plan motoru', 'kismi', 'W:jarvisGorev,W:jarvisZihin', 'görev ağı, irade ve bakım uygulama açıkken (arka sekmede de) sürekli çalışır; uygulama tamamen kapalıyken tarayıcı kod çalıştırmaz — yalnız GitHub’daki piyasa bekçisi çalışır, açılınca görevler kaldığı yerden sürer'], [19, 'Görev bağımlılıkları', 'ok', 'T:gorev_agi'], [20, 'Hedefi sonuna kadar takip', 'ok', 'T:gorev_agi,T:amac_panosu,W:jarvisIrade']]],
     ['3. ÇOKLU AJAN', [[21, 'Yönetici ajan', 'ok', 'T:ajan_ekibi'], [22, 'Bilimsel araştırma ajanları', 'ok', 'F:hive'], [23, 'Yazılım ajanları', 'ok', 'F:hive'], [24, 'Matematik/istatistik ajanları', 'ok', 'F:hive'], [25, 'Ekonomi/finans ajanları', 'ok', 'F:hive'], [26, 'Siber güvenlik ajanları', 'ok', 'F:hive'], [27, 'Bilgi doğrulama ajanları', 'ok', 'F:hive'], [28, 'Yaratıcılık ajanları', 'ok', 'F:hive'], [29, 'Sistem onarım ajanları', 'ok', 'F:hive'], [30, 'Bağımsız denetçi ajanlar', 'ok', 'T:ajan_ekibi']]],
     ['4. KENDİNİ GELİŞTİRME', [[31, 'Kendi kodunu analiz', 'ok', 'T:kod_analizi,T:modul_incele'], [32, 'Darboğaz bulma', 'ok', 'T:performans_analizi'], [33, 'Yeni algoritma', 'ok', 'T:arac_uret'], [34, 'İzole ortamda kod', 'ok', 'T:arac_uret,T:kod_calistir'], [35, 'Algoritma karşılaştırma', 'ok', 'T:arac_uret'], [36, 'Başarısızlıktan öğrenme', 'ok', 'T:ruya_gunlugu,T:arac_uret'], [37, 'Eksik yeteneği belirleme', 'ok', 'T:eksik_yetenekler,T:omega_durumu'], [38, 'Yeni araç tasarlama', 'ok', 'T:arac_uret'], [39, 'Başarılı yöntemi kalıcılaştırma', 'ok', 'T:beceri'], [40, 'Testli + onaylı güncelleme', 'ok', 'T:arac_uret,T:arac_bekcisi,F:confirm']]],
-    ['5. KENDİNİ ONARMA', [[41, 'Anlık hata tespiti', 'ok', 'W:jarvisSentinel'], [42, 'Kök neden', 'ok', 'W:jarvisGuardian,T:performans_analizi'], [43, 'Servisi yeniden başlatma', 'ok', 'W:jarvisBrain'], [44, 'Bağlantıyı yeniden kurma', 'ok', 'W:jarvisPicks,W:jarvisGuardian'], [45, 'Alternatif sağlayıcıya geçme', 'ok', 'W:jarvisGuardian,W:jarvisSrc'], [46, 'Veri bütünlüğü', 'ok', 'W:jarvisSentinel'], [47, 'Bellek sızıntısı tespiti', 'kismi', 'T:performans_analizi', 'yığın ölçümü yalnız Chrome/Edge’de; iPhone Safari ölçüm vermiyor'], [48, 'Performans optimizasyonu', 'kismi', 'T:performans_analizi', 'ölçüp öneri verir, otomatik önbellek/pil tasarrufu var; kendi kodunu yeniden yazmaz'], [49, 'Otomatik yedek', 'ok', 'T:yedekler'], [50, 'Kararlı sürüme dönme', 'kismi', 'T:yedekten_don,T:arac_geri_al', 'veri yedeğine ve ürettiği araçların önceki sürümüne döner; uygulama kodu GitHub sürüm geçmişinden geri alınır']]],
+    ['5. KENDİNİ ONARMA', [[41, 'Anlık hata tespiti', 'ok', 'W:jarvisSentinel'], [42, 'Kök neden', 'ok', 'W:jarvisGuardian,T:performans_analizi'], [43, 'Servisi yeniden başlatma', 'ok', 'W:jarvisBrain,W:jarvisBreaker'], [44, 'Bağlantıyı yeniden kurma', 'ok', 'W:jarvisPicks,W:jarvisGuardian'], [45, 'Alternatif sağlayıcıya geçme', 'ok', 'W:jarvisGuardian,W:jarvisSrc'], [46, 'Veri bütünlüğü', 'ok', 'W:jarvisSentinel'], [47, 'Bellek sızıntısı tespiti', 'ok', 'T:performans_analizi,T:onarim_durumu'], [48, 'Performans optimizasyonu', 'ok', 'T:optimize_et,T:performans_analizi'], [49, 'Otomatik yedek', 'ok', 'T:yedekler'], [50, 'Kararlı sürüme dönme', 'ok', 'T:saglik_kontrolu,T:yedekten_don,T:arac_geri_al,W:jarvisBreaker']]],
     ['6. HAFIZA', [[51, 'Kısa süreli', 'ok', 'F:chat'], [52, 'Uzun süreli', 'ok', 'W:jarvisZihin'], [53, 'Epizodik', 'ok', 'W:jarvisArchive'], [54, 'Semantik', 'ok', 'T:bilgi_grafigi'], [55, 'İşlem/beceri', 'ok', 'T:beceri'], [56, 'Zamansal', 'ok', 'T:zihin_gunlugu,T:hipotez'], [57, 'Bilgi grafiği', 'ok', 'T:bilgi_grafigi'], [58, 'Geçmişi bağlamıyla hatırlama', 'ok', 'T:hafiza_ara,W:jarvisMemSelect'], [59, 'Tercih öğrenme', 'ok', 'W:jarvisZihin,W:jarvisProaktif'], [60, 'Eski/yanlış bilgiyi ayırma', 'ok', 'T:celiskili_bilgiler']]],
     ['7. ZAMANSAL ZEKÂ', [[61, 'Zamana duyarlı işleme', 'ok', 'T:tahmin_durum,W:jarvisKahin'], [62, 'Zamansal ilişkiler', 'kismi', 'T:hipotez', 'olasılıkların zaman çizelgesi tutulur; genel olay-zaman grafiği yok'], [63, 'Gelecek senaryoları', 'ok', 'T:senaryo_tahmin'], [64, 'Olasılık güncelleme', 'ok', 'T:hipotez'], [65, 'Monte Carlo', 'ok', 'T:monte_carlo,T:karar_simule'], [66, 'Karşı-olgusal', 'ok', 'T:karar_simule'], [67, 'Uzun vadeli sonuç', 'ok', 'T:karar_simule,T:nakit_akisi'], [68, 'En uygun eylem zamanı', 'ok', 'T:en_uygun_zaman'], [69, 'Riskleri önceden görme', 'ok', 'T:risk_tara'], [70, 'Dijital rüya motoru', 'ok', 'T:ruya_gunlugu']]],
     ['8. ALGILAMA', [[71, 'Kamera nesne tanıma', 'kismi', 'W:jarvisLive', 'fotoğraf/CANLI kamera görüntüsü modele gider; cihaz içinde sürekli nesne tanıma modeli yok'], [72, 'Gerçek zamanlı görüntü', 'kismi', 'W:jarvisLive', 'CANLI modda saniyelik kare; video akışı analizi kota ve pil nedeniyle sınırlı'], [73, 'Yüz doğrulama', 'kismi', 'F:lock', 'yüz tanıma yerine cihazın kendi Face ID / parmak izi (WebAuthn) kilidi kullanılır; tarayıcıda güvenilir ve ücretsiz yüz doğrulama yok'], [74, 'Çevresel ses tanıma', 'yok', '', 'tarayıcıda ücretsiz ses sınıflandırma modeli yok; sürekli dinleme pil ve gizlilik riski'], [75, 'Sesli komut', 'ok', 'W:jarvisVoice2'], [76, 'Ses tonundan duygu', 'yok', '', 'güvenilir yöntem yok; uydurma tahmin vermem'], [77, 'Ekran analizi', 'ok', 'T:ekran_tikla,T:pc_ajan'], [78, 'Belge/görüntü okuma', 'ok', 'T:yazi_cikar,T:pdf_ozet,T:belge_tara'], [79, 'Sensör verisi', 'ok', 'W:jarvisE27'], [80, 'Çevrenin dijital modeli', 'yok', '', 'web uygulaması LiDAR/derinlik sensörüne erişemez']]],
@@ -683,6 +684,8 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
     await T('Hesap denetimi: 12 × 7 = 85 yakalanır, doğru hesaplar geçer', () => { const a = mathCheck('Toplam 12 × 7 = 85 eder.'), b = mathCheck('1.500 + 250 = 1.750 TL; 3,5 * 2 = 7; 10 / 4 = 2,5'), c = mathCheck('20.000 TL’nin %18’i 3.600 TL'), d = mathCheck('20.000 TL’nin %18’i 3.000 TL'), e = mathCheck('tarih 2026-11-30 = bugün'); return a.length === 1 && a[0].dogru.startsWith('84') && !b.length && !c.length && d.length === 1 && !e.length; });
     await T('Yöntem öğrenme: zayıf alan işaretlenir', () => { const k = 'omega.method', o = store.get(k, {}); try { store.set(k, { Test: { s: [40, 50, 55], h: [80] } }); return methodFlag('Test') && !methodFlag('Yok'); } finally { store.set(k, o); } });
     await T('Kök neden sınıflandırması', () => CAUSES.find(([re]) => re.test('HTTP 429'))[1] === 'kota/hız sınırı' && CAUSES.find(([re]) => re.test('Failed to fetch'))[1] === 'ağ/bağlantı');
+    await T('Araç sigortası: 3 kod hatası → önceki sağlam sürüm', () => { const n = '__sigorta_test', bad = { d: 'x', run: () => { throw TypeError('x is not a function'); } }, good = { d: 'x', run: () => 'ok' }; TOOLS[n] = good; TOOLS[n] = bad; try { for (let i = 0; i < 3; i++) breaker.fail(n, TypeError('x is not a function'), bad, true); return TOOLS[n] === good && !breaker.fail(n, Error('Failed to fetch'), good, true); } finally { delete TOOLS[n]; delete BROKEN[n]; delete FUSE[n]; } });
+    await T('Dolaylı bellek ölçümü (iPhone dahil)', () => /DOM \d+|DOM düğümü/.test(leakIndirect()));
     await T('Güvenlik denetimi çalışıyor', () => /GÜVENLİK VE ANOMALİ DENETİMİ — \d+\/\d+/.test(secAudit()));
     const ok = R.filter(r => r[1]).length; S.set('lastTest', { t: Date.now(), ok, n: R.length });
     return { R, ok, n: R.length, text: `Ω OMEGA ÖZ-TESTİ: ${ok}/${R.length} geçti\n` + R.map(([n, o, e]) => `${o ? '✓' : '✗'} ${n}${e ? ' — ' + e : ''}`).join('\n') };
@@ -725,11 +728,118 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
     if (S.get('askDay') !== d && askOutcome()) { S.set('askDay', d); done.push('karar'); }
     if (S.get('watchDay') !== d && myTools().length) { S.set('watchDay', d); try { const w = await toolWatch(); if (w.length) note('🧬 Araç bekçisi: ' + w.join(' · ')); auto('araç bekçisi', w.length ? w.join(' · ') : `${myTools().length} araç sağlam`); done.push('araç bekçisi'); } catch {} }
     if (S.get('visDay') !== d) { S.set('visDay', d); try { const v = await vision(); auto('vizyon testi', `${v.ok}/${v.n}`); done.push('vizyon'); if (v.ok < v.n) note(`🎯 Vizyon testinde ${v.n - v.ok} kriter başarısız: ${v.R.filter(r => !r.ok).map(r => r.ad).join(', ')} (“vizyon testi”)`); } catch {} }
+    if (S.get('optDay') !== d) { S.set('optDay', d); try { const o = optimize('günlük bakım'); done.push('iyileştirme'); if (!o.length) auto('performans iyileştirme', 'günlük bakım: gerek yok'); } catch {} }
     try { snapshot(); } catch {}
     return done;
   }
   setInterval(() => { daily().catch(() => {}); }, 15 * 60000);
   const autoText = () => { const L = S.get('autoLog', []).slice(-15).reverse(), c = S.get('cap', { n: {} }); return `🤖 OMEGA OTOPİLOT: ${autoOn() ? 'AÇIK' : stopped() ? 'acil durdurma nedeniyle kapalı' : 'kapalı'}\nKendiliğinden yaptıklarım: karmaşık cevaplarda güven ölçümü (bugün ${c.n?.conf || 0}/15) → düşükse ajan ekibi (bugün ${c.n?.hive || 0}/4) · günlük risk+fırsat ve güvenlik taraması · haftalık bilgi grafiği · boştayken rüya motoru ve gelişim kaydı.\n${L.length ? 'SON OTOMATİK İŞLER:\n' + L.map(x => `• ${new Date(x.t).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} ${x.k}: ${x.v}`).join('\n') : 'Henüz otomatik iş yok.'}`; };
+
+  /* ======================= ONARIM — madde 41–50: araç sigortası, dolaylı bellek ölçümü + otomatik iyileştirme, sürüm sağlık kontrolü + geri dönüş =======================
+   * Satürn KENDİ KAYNAK KODUNU DEĞİŞTİRMEZ: onarım çalışma anında yapılır (önceki sürüme geçmek, dinlendirmek, temizlemek, sabitlemek). */
+  const BUGRE = /is not a function|is not defined|Cannot read prop|Cannot set prop|undefined \(reading|null \(reading|is not iterable|Assignment to constant|Maximum call stack|Unexpected token|Invalid regular expression|is not a constructor|before initialization/;
+  const FUSE = {}, BROKEN = {};
+  const fuseLog = (tool, olay) => { const L = S.get('fuseLog', []); L.push({ t: Date.now(), tool, olay }); S.set('fuseLog', L.slice(-40)); try { auto('araç sigortası', tool + ': ' + olay); } catch {} };
+  const breaker = {
+    gate(name) { const x = FUSE[name]; if (!x?.until) return ''; if (Date.now() < x.until) return `araç sigortası attı (art arda kod hatası) — ${Math.ceil((x.until - Date.now()) / 60000)} dk dinlenmede, sonra kendiliğinden yeniden denenir`; x.until = 0; x.half = true; return ''; },
+    ok(name) { const x = FUSE[name]; if (!x) return; if (x.half) fuseLog(name, 'dinlenme sonrası deneme başarılı → yeniden açıldı'); delete FUSE[name]; },
+    fail(name, e, def, q = false) {
+      const m = String(e?.message || e);
+      if (!BUGRE.test(m) && !(e instanceof TypeError) && !(e instanceof ReferenceError)) return ''; // ağ/kota/yanlış kullanım sigortayı attırmaz
+      const x = FUSE[name] ||= { f: [], n: 0 }, now = Date.now();
+      if (x.half) { x.half = false; x.n++; x.until = now + Math.min(30 * 60000 * 2 ** x.n, DAY); fuseLog(name, 'dinlenme sonrası yine kod hatası → dinlenme uzatıldı'); return 'araç sigortası yeniden attı'; }
+      x.f = x.f.filter(t => now - t < 10 * 60000); x.f.push(now); if (x.f.length < 3) return '';
+      x.f = [];
+      const prev = (window.jarvisToolHist?.get(name) || []).reverse().find(p => p && p !== def && typeof p.run === 'function');
+      if (prev && TOOLS[name] === def) {
+        window.jarvisToolHist.swap(name, prev); window.jarvisToolHist.drop(name, prev); BROKEN[name] = def; delete FUSE[name];
+        if (!q) fuseLog(name, '10 dk’da 3 kod hatası → önceki sağlam sürüme geçildi');
+        if (!q) try { note(`🛠 Kendini onarma: “${name}” aracı art arda kod hatası verdi → önceki sağlam sürümüne geçtim. (“onarım durumu”)`); } catch {}
+        return 'araç sigortası: önceki sağlam sürüme geçildi, tekrar dene';
+      }
+      x.until = now + 30 * 60000; fuseLog(name, '10 dk’da 3 kod hatası → 30 dk dinlenmeye alındı (önceki sürümü yok)');
+      try { note(`🛠 Kendini onarma: “${name}” aracı art arda kod hatası verdi; önceki sürümü olmadığından 30 dk dinlenmeye aldım, sonra kendiliğinden yeniden denenecek.`); } catch {}
+      return 'araç sigortası attı: 30 dk dinlenmede';
+    },
+    restore(name) { if (!BROKEN[name]) return false; window.jarvisToolHist.swap(name, BROKEN[name]); delete BROKEN[name]; delete FUSE[name]; fuseLog(name, 'Beyhan yeni sürüme geri aldı'); return true; },
+    state: () => ({ fuse: Object.fromEntries(Object.entries(FUSE).filter(([, x]) => x.until || x.f.length)), broken: Object.keys(BROKEN) })
+  };
+  window.jarvisBreaker = breaker;
+
+  // 47: dolaylı bellek/kaynak ölçümü — her tarayıcıda (iPhone Safari dahil) çalışır: DOM düğümü, sohbet balonu, yerel depolama, açık dosya bağlantısı
+  let blobN = 0; try { const c0 = URL.createObjectURL.bind(URL), r0 = URL.revokeObjectURL.bind(URL); URL.createObjectURL = o => { blobN++; return c0(o); }; URL.revokeObjectURL = u => { blobN = Math.max(0, blobN - 1); return r0(u); }; } catch {}
+  const lsKB = () => { let kb = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); kb += (k.length + (localStorage.getItem(k) || '').length) * 2 / 1024; } } catch {} return kb; };
+  const RES = [];
+  const resNow = () => ({ t: Date.now(), dom: document.getElementsByTagName('*').length, feed: document.querySelectorAll('#feed .msg').length, kb: Math.round(lsKB()), blob: blobN });
+  const LIM = { feed: 160, keep: 120, kb: 3500, keyKB: 300, blob: 150 };
+  function leakIndirect() {
+    const n = resNow(); if (RES.length < 3) return `dolaylı ölçüm: ${n.dom} DOM düğümü · ${n.feed} balon · ${n.kb} KB depolama · ${n.blob} dosya bağlantısı (eğilim için ölçüm birikiyor)`;
+    const a = RES[0], mono = RES.every((r, i) => !i || r.dom >= RES[i - 1].dom * 0.98), grow = mono && n.dom > a.dom * 1.4 && n.dom - a.dom > 800;
+    const warn = [grow && `DOM ${a.dom} → ${n.dom} sürekli artıyor`, n.feed > LIM.feed && `${n.feed} sohbet balonu`, n.kb > LIM.kb && `depolama ${n.kb} KB`, n.blob > LIM.blob && `${n.blob} açık dosya bağlantısı`].filter(Boolean);
+    return `dolaylı ölçüm (${Math.round((n.t - a.t) / 60000)} dk): DOM ${a.dom} → ${n.dom} · ${n.feed} balon · ${n.kb} KB · ${n.blob} bağlantı${warn.length ? ' ⚠ ' + warn.join(', ') + ' — otomatik iyileştirme devrede' : ' — sızıntı belirtisi yok'}`;
+  }
+  // 48: otomatik performans iyileştirme — yalnız yeniden üretilebilen şeyleri temizler (kayıtlar, notlar, hastalar, hafıza KORUNUR)
+  const REGEN = /^jarvisapp\.([A-Za-z]*Cache|newsTr|newsFeed|ytHist|webResHist|pkLast|mktLast)$/;
+  function optimize(why = 'elle') {
+    const done = [], before = resNow();
+    const feed = $id('feed'), M = feed ? [...feed.querySelectorAll(':scope > .msg')] : [];
+    if (M.length > LIM.feed) { M.slice(0, M.length - LIM.keep).forEach(m => m.remove()); done.push(`${M.length - LIM.keep} eski sohbet balonu ekrandan kaldırıldı (geçmiş kayıtta duruyor)`); }
+    let freed = 0; const big = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (REGEN.test(k)) { const kb = ((localStorage.getItem(k) || '').length * 2) / 1024; big.push([k, kb]); } } } catch {}
+    const total = lsKB();
+    for (const [k, kb] of big) if (kb > LIM.keyKB || total > LIM.kb) { try { localStorage.removeItem(k); freed += kb; } catch {} }
+    if (freed) done.push(`${Math.round(freed)} KB yeniden üretilebilir önbellek temizlendi`);
+    const L = S.get('optLog', []); L.push({ t: Date.now(), why, done, before: { dom: before.dom, kb: before.kb }, after: { dom: resNow().dom, kb: Math.round(lsKB()) } }); S.set('optLog', L.slice(-30));
+    if (done.length) try { auto('performans iyileştirme', why + ': ' + done.join('; ')); } catch {}
+    return done;
+  }
+  let lastOpt = 0;
+  const sampleRes = () => {
+    try { RES.push(resNow()); if (RES.length > 24) RES.shift(); const n = RES.at(-1);
+      const need = n.feed > LIM.feed || n.kb > LIM.kb || /⚠/.test(leakIndirect());
+      if (need && Date.now() - lastOpt > 30 * 60000 && !(typeof answering !== 'undefined' && answering)) { lastOpt = Date.now(); optimize('eşik aşıldı'); }
+    } catch {}
+  };
+  setTimeout(sampleRes, 20000); setInterval(sampleRes, 5 * 60000);
+
+  // 50: uygulama sürümü sağlık kontrolü — yeni sürüm açıldığında kendini sınar; bozuksa telefonda saklanan ÖNCEKİ sürüme döner
+  const APPV = ((document.querySelector('script[src*="omega.js"]')?.getAttribute('src') || '').match(/v=([\d.]+)/) || [])[1] || '?';
+  const BOOT = Date.now();
+  try { if (/[?&]surum=son/.test(location.search)) history.replaceState(null, '', location.pathname); } catch {} // yeniden yüklemede sabitleme yanlışlıkla çözülmesin
+  const swMsg = msg => new Promise(res => { const c = navigator.serviceWorker?.controller; if (!c) return res(null); const ch = new MessageChannel(), to = setTimeout(() => res(null), 4000); ch.port1.onmessage = e => { clearTimeout(to); res(e.data); }; try { c.postMessage(msg, [ch.port2]); } catch { res(null); } });
+  async function health() {
+    const errs = (store.get('appErrors', []) || []).filter(e => e.t >= BOOT - 5000 && BUGRE.test(e.m || ''));
+    let st = { ok: 0, n: 1 }; try { st = await selfTest(); } catch {}
+    const core = [typeof localCommand === 'function', typeof window.jarvisRunTools === 'function', Object.keys(TOOLS).length >= 100, !!$id('feed')];
+    const bad = [errs.length >= 3 && `${errs.length} kod hatası (${short(errs.map(e => e.m).join(' · '), 160)})`, st.ok / st.n < 0.8 && `öz-test ${st.ok}/${st.n}`, core.includes(false) && 'temel bileşen eksik'].filter(Boolean);
+    const r = { v: APPV, t: Date.now(), ok: !bad.length, bad, errs: errs.length, st: `${st.ok}/${st.n}` }; S.set('health', r); return r;
+  }
+  async function versionCheck(force = false) {
+    const V = S.get('ver', {}); if (!force && V.cur === APPV) return null;
+    const h = await health();
+    if (h.ok) { S.set('ver', { cur: APPV, good: APPV, prevGood: V.good && V.good !== APPV ? V.good : V.prevGood }); auto('sürüm sağlık kontrolü', `v${APPV} sağlam (${h.st})`); return h; }
+    S.set('ver', { ...V, cur: APPV });
+    auto('sürüm sağlık kontrolü', `v${APPV} SORUNLU: ${h.bad.join('; ')}`);
+    if (S.get('trustV') === APPV || stopped()) { note(`⚠ v${APPV} sağlık kontrolünde sorun: ${h.bad.join('; ')} (bu sürümü sen seçtiğin için geri dönmedim — “önceki sürüme dön” diyebilirsin).`); return h; }
+    const r = await swMsg({ type: 'sabitle', why: h.bad.join('; ') });
+    if (r?.ok) { S.set('rollback', { from: APPV, to: r.to, t: Date.now(), why: h.bad }); note(`🛠 Kendini onarma: yeni sürüm v${APPV} sağlık kontrolünden kaldı (${h.bad.join('; ')}) → telefonda saklı kararlı sürüm v${r.to}’e dönüyorum. Yeni bir sürüm gelince ya da “en son sürüme dön” deyince güncel sürüme geçilir.`); setTimeout(() => location.replace(location.pathname), 4000); }
+    else note(`⚠ v${APPV} sağlık kontrolünde sorun: ${h.bad.join('; ')}. Önceki sürüme dönülemedi (${r?.why || 'servis çalışanı yanıt vermedi'}); veri yedeği ve araç geri alma hâlâ kullanılabilir.`);
+    return h;
+  }
+  setTimeout(() => { if (!guest()) versionCheck().catch(() => {}); }, 25000);
+  async function pinBack() { const r = await swMsg({ type: 'sabitle', why: 'Beyhan istedi' }); if (!r?.ok) return `Önceki sürüme dönülemedi: ${r?.why || 'servis çalışanı yanıt vermedi (uygulamayı bir kez yenile)'}.`; S.set('rollback', { from: APPV, to: r.to, t: Date.now(), why: ['Beyhan istedi'] }); setTimeout(() => location.replace(location.pathname), 2500); return `↩ Önceki sürüm v${r.to}’e dönüyorum (sayfa yenileniyor). Geri gelmek için: “en son sürüme dön”.`; }
+  async function unpin() { const r = await swMsg({ type: 'coz' }); if (!r?.ok) { setTimeout(() => location.replace(location.pathname + '?surum=son'), 1500); return '↻ En son sürüme geçiyorum…'; } S.set('trustV', r.cur); setTimeout(() => location.replace(location.pathname), 2500); return `↻ En son sürüm v${r.cur}’e geçiyorum (sayfa yenileniyor). Bu sürümü sen seçtiğin için kendiliğinden geri dönmeyeceğim.`; }
+  async function repairText() {
+    const sw = await swMsg({ type: 'surum' }), h = S.get('health', null), rb = S.get('rollback', null), B = breaker.state(), FL = S.get('fuseLog', []).slice(-5).reverse(), OL = S.get('optLog', []).filter(o => o.done.length).slice(-3).reverse();
+    return `🛠 KENDİNİ ONARMA DURUMU (v${APPV})
+• Sürüm: ${sw ? `çalışan v${sw.pin || sw.cur}${sw.pin ? ` (önceki sürüme SABİTLİ; güncel v${sw.cur})` : ''} · telefonda saklı önceki sürüm: ${sw.prev ? 'v' + sw.prev : 'yok'}` : 'servis çalışanı yok (tarayıcı sekmesi) — sürüm geri dönüşü uygulama kurulunca çalışır'}
+• Son sağlık kontrolü: ${h ? `v${h.v} ${h.ok ? '✓ sağlam' : '⚠ ' + h.bad.join('; ')} (öz-test ${h.st})` : 'henüz yok'}${rb ? `\n• Son geri dönüş: v${rb.from} → v${rb.to} (${new Date(rb.t).toLocaleString('tr-TR')}) — ${rb.why.join('; ')}` : ''}
+• Araç sigortası: ${B.broken.length ? 'önceki sürüme geçilen: ' + B.broken.join(', ') : 'önceki sürüme geçilen araç yok'}${Object.keys(B.fuse).length ? ' · izlenen/dinlenen: ' + Object.keys(B.fuse).join(', ') : ''}${FL.length ? '\n' + FL.map(f => `  – ${new Date(f.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} ${f.tool}: ${f.olay}`).join('\n') : ''}
+• Bellek: ${leak().replace(/^bellek: /, '')}
+• Otomatik iyileştirme: ${OL.length ? OL.map(o => `${new Date(o.t).toLocaleString('tr-TR')} (${o.why}): ${o.done.join('; ')}`).join(' | ') : 'gerek olmadı'}
+Komutlar: “sağlık kontrolü” · “optimize et” · “önceki sürüme dön” · “en son sürüme dön” · “aracı geri yükle <ad>”
+Not: kendi kaynak kodumu değiştirmem; onarım çalışma anında yapılır (önceki sürüme geçme, dinlendirme, temizleme, sabitleme).`;
+  }
 
   /* ======================= VİZYON — 20 kabul kriteri, gerçek işlemle ölçülür ======================= */
   // Her kriter Satürn’ün kendi üzerinde bilinen cevaplı GERÇEK bir işlem yapar (yapay zekâ kotası harcamaz, iz bırakmaz) ve kanıtını yazar.
@@ -775,6 +885,9 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
     arac_kur: { d: 'arac_kur — testten geçen son aracı (onayla) kurar', run: () => install(S.get('pending', null)) },
     arac_geri_al: { d: 'arac_geri_al|ad — ürettiğim aracı önceki sürüme döndürür ya da kaldırır', run: ([a = '']) => rollback(a) },
     araclarim: { d: 'araclarim — Satürn’ün kendi ürettiği araçlar', run: () => myTools().length ? '🧬 ÜRETTİĞİM ARAÇLAR\n' + myTools().map(t => `• oz_${t.ad} v${t.v} — ${t.aciklama} (${t.testler.length} test)`).join('\n') : 'Henüz ürettiğim araç yok. “yeni araç tasarla: …” de.' },
+    onarim_durumu: { d: 'onarim_durumu — kendini onarma: sürüm sağlığı, önceki sürüm, araç sigortası, bellek, otomatik iyileştirme', run: () => repairText() },
+    saglik_kontrolu: { d: 'saglik_kontrolu — uygulamanın bu sürümünü sınar (kod hataları, öz-test, temel bileşenler)', run: async () => { const h = await health(); return `🩺 v${h.v} sağlık kontrolü: ${h.ok ? '✓ sağlam' : '⚠ ' + h.bad.join('; ')} · öz-test ${h.st} · açılıştan beri kod hatası ${h.errs}`; } },
+    optimize_et: { d: 'optimize_et — eski sohbet balonlarını ekrandan kaldırır, büyüyen yeniden üretilebilir önbellekleri temizler (kayıtlar korunur)', run: () => { const o = optimize('elle'); return o.length ? '⚡ ' + o.join(' · ') : '⚡ Temizlenecek bir şey yok — ' + leakIndirect(); } },
     performans_analizi: { d: 'performans_analizi — araç gecikmeleri, hata oranları, arayüz donması, bellek sızıntısı, depolama; darboğaz önerileri', run: () => perfReport() },
     performans_raporu: { d: 'performans_raporu — Satürn’ün ölçülen başarı, doğruluk, güven ve tahmin sicili', run: () => perfSummary() },
     acil_durdur: { d: 'acil_durdur|kaldir (boş: durdur) — tüm otonom döngüleri tek komutla durdurur / geri açar', risky: true, run: ([a = '']) => /kaldir|ac|devam/.test(fold(a)) ? unstop() : estop() },
@@ -834,6 +947,12 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
     if (/^(araci kur|aracı kur)$/.test(f)) return later(() => install(S.get('pending', null)), '🧬 Kurulum için son test…');
     if ((m = t.match(/^araç geri al\s*[:,]\s*(\S+)$/i))) { try { return rollback(m[1]); } catch (e) { return e.message; } }
     if (/^(araclarim|urettigin araclar|kendi araclarin)$/.test(f)) return TOOLS.araclarim.run([]);
+    if (/^(onarim durumu|kendini onarma|kendini onar durumu|onarim)$/.test(f)) return later(repairText, '🛠 Onarım durumu hazırlanıyor…');
+    if (/^(saglik kontrolu|surum saglik kontrolu|surum kontrolu)$/.test(f)) return later(() => TOOLS.saglik_kontrolu.run(), '🩺 Sağlık kontrolü yapılıyor…');
+    if (/^(optimize et|performansi iyilestir|bellegi temizle|hizlandir)$/.test(f)) return TOOLS.optimize_et.run();
+    if (/^(onceki surume don|eski surume don|kararli surume don)$/.test(f)) return later(pinBack, '↩ Önceki sürüm aranıyor…');
+    if (/^(en son surume don|son surume gec|guncel surume don)$/.test(f)) return later(unpin, '↻ Güncel sürüme geçiliyor…');
+    { const m = f.match(/^araci geri yukle (\S+)$/); if (m) return breaker.restore(m[1]) ? `“${m[1]}” aracının yeni sürümü geri yüklendi.` : `“${m[1]}” için sigortanın değiştirdiği bir sürüm yok.`; }
     if (/^(performans analizi|darbogaz|darbogazlar|bellek sizintisi var mi|sistem performansi)$/.test(f)) return perfReport();
     if (/^(performans raporu|performansin nasil|kendini degerlendir|basari oranin)$/.test(f)) return perfSummary();
     if (/^(denetim kaydi|islem kaydi|audit)$/.test(f)) return auditText();
@@ -874,5 +993,5 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
     box.append(el('h3', {}, 'Ω OMEGA'), el('div', { class: 'field' }, el('label', { for: 'omegaAuto' }, 'OMEGA otopilot'), s2), el('div', { class: 'field' }, el('label', { for: 'dreamOn' }, 'Rüya motoru'), s), el('div', { class: 'row' }, el('button', { type: 'button', class: 'btn', onclick: () => { $id('drawer')?.classList.remove('open'); show(boardText()); } }, 'Ω OMEGA panosu'), el('button', { type: 'button', class: 'btn ghost', onclick: () => { $id('drawer')?.classList.remove('open'); later(async () => (await selfTest()).text, 'Ω sınıyorum…'); } }, 'Motorları test et'), el('button', { type: 'button', class: 'btn ghost', onclick: () => { $id('drawer')?.classList.remove('open'); later(async () => (await vision()).text, '🎯 Vizyon kriterleri sınanıyor…'); } }, '🎯 Vizyon testi'), el('button', { type: 'button', class: 'btn ghost', onclick: () => show(stopped() ? unstop() : estop()) }, '🛑 Acil durdur / geri aç'))); }
 
   setInterval(() => { try { if ((typeof answering === 'undefined' || !answering) && Date.now() - lastInput > 60000) snapshot(); } catch {} }, 5 * 60000); // gelişim kaydı: yalnız boşta (aktif işi bölmesin)
-  window.jarvisOmega = { codeAnalysis, moduleReview, gapsText, toolWatch, modelStatus, futures, linkCands, dreamReport, mathCheck, calib, setOutcome, decisionCard, askOutcome, methodFlag, methodRec, domainOf, metaReport, vision, VISION, afterAnswer, daily, autoText, rootCauses, context, teamSize, agentDesign, secAudit, snapshot, growthText, virtualExperiment, bayes, simulate, pairWin, decide, hypAdd, hypUpd, bestTime, riskScan, hive, pick, CATALOG, agentsText, agentAdd, sandbox, judge, genesis, install, rollback, myTools, perfReport, perfSummary, estop, unstop, stopped, dream, dreamText, material, confidence, goalConflict, conflicts, kgBuild, kgView, kgQuery, memTypes, audit, boardText, selfTest, ITEMS, ENGINES, LAT };
+  window.jarvisOmega = { breaker, optimize, leakIndirect, health, versionCheck, repairText, pinBack, unpin, APPV, codeAnalysis, moduleReview, gapsText, toolWatch, modelStatus, futures, linkCands, dreamReport, mathCheck, calib, setOutcome, decisionCard, askOutcome, methodFlag, methodRec, domainOf, metaReport, vision, VISION, afterAnswer, daily, autoText, rootCauses, context, teamSize, agentDesign, secAudit, snapshot, growthText, virtualExperiment, bayes, simulate, pairWin, decide, hypAdd, hypUpd, bestTime, riskScan, hive, pick, CATALOG, agentsText, agentAdd, sandbox, judge, genesis, install, rollback, myTools, perfReport, perfSummary, estop, unstop, stopped, dream, dreamText, material, confidence, goalConflict, conflicts, kgBuild, kgView, kgQuery, memTypes, audit, boardText, selfTest, ITEMS, ENGINES, LAT };
 })();
