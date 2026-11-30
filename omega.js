@@ -147,6 +147,7 @@
     if (n) return Math.max(2, Math.min(5, n));
     const quota = (typeof opLog !== 'undefined' ? opLog : []).filter(o => Date.now() - o.t < 30 * 60000 && /429|kota|quota|limit/i.test(o.result || '')).length;
     let k = 3; try { if (typeof pickTier === 'function' && pickTier(task, false, false) === 'complex') k = 4; } catch {} if (String(task).length > 400) k = 5; if (quota >= 2) k = 2;
+    if (window.jarvisKaynak?.eco?.()) k = Math.min(k, 2); /* kaynak yöneticisi: pil/ağ/kota kısıtlıysa küçük ekip */
     return k;
   }
   // ANA YÖNETİCİ AJAN: görevi alt sorulara böler, alanları seçer, her uzmana AYRI iş verir (yapay zekâ); başarısızsa kurallı seçime döner
@@ -185,6 +186,7 @@ YALNIZ JSON: {"ekip":[{"alan":"finans","rol":"uzman","alt_gorev":"..."}],"gerekc
     const ok = res.filter(r => r.o);
     if (!ok.length) throw Error('Ajanların hiçbiri cevap veremedi: ' + (res[0]?.err || 'bilinmeyen'));
     let V = null; try { V = jsonOf(await llm(VERIFY, `GÖREV: ${task}\n\n` + ok.map(r => `### ${r.a.id} (${r.a.ad})${r.a.alt ? ' — alt görev: ' + r.a.alt : ''}\n${r.o}${r.kanit ? '\nKANIT (' + r.used.join(', ') + '):\n' + short(r.kanit, 1200) : ''}`).join('\n\n'), { ms: 60000, alt: true })); } catch {}
+    const ARB = (() => { if (!V?.celiskiler?.length) return null; const P0 = perf(); const W = ok.map(r => { const h = P0[r.a.id], hist = h?.n ? h.s / h.n : null, sc = Number(V?.puanlar?.[r.a.id] ?? 5), ev = r.used?.length ? 1.3 : 1, w = sc * ev * (hist != null ? 0.7 + 0.3 * hist / 10 : 1); return { ad: r.a.ad, sc, ev: ev > 1, hist, w }; }).sort((a, b) => b.w - a.w); const L = { t: Date.now(), task: short(task, 80), kazanan: W[0].ad, n: V.celiskiler.length }; const H = S.get('arbitre', []); H.push(L); S.set('arbitre', H.slice(-40)); return W; })();
     const P = perf(); ok.forEach(r => { const p = P[r.a.id] ||= { n: 0, s: 0, ms: 0, arac: 0 }; p.n++; p.ms += r.ms; p.s += Number(V?.puanlar?.[r.a.id] ?? 5); p.arac = (p.arac || 0) + (r.used?.length || 0); }); res.filter(r => !r.o).forEach(r => { const p = P[r.a.id] ||= { n: 0, s: 0, ms: 0 }; p.n++; p.ms += r.ms; }); S.set('perf', P);
     const conf = Math.max(0, Math.min(100, Number(V?.guven ?? 50)));
     if (V?.sentez && conf >= 50) { const net = S.get('net', []); net.push({ t: Date.now(), task: short(task, 120), sentez: String(V.sentez).slice(0, 600), guven: conf }); S.set('net', net.slice(-30)); }
@@ -193,7 +195,7 @@ YALNIZ JSON: {"ekip":[{"alan":"finans","rol":"uzman","alt_gorev":"..."}],"gerekc
     const b = show(`🐝 AJAN EKİBİ (${ok.length}/${team.length} ajan paralel · ${Math.round((performance.now() - t0) / 1000)} sn · ${MG.yonetici ? 'yönetici ajan görevi böldü' : MG.gerekce} · ${toolN ? toolN + ' araçla kanıt toplandı · ' : ''}bağımsız denetçi${V ? '' : ' yanıt vermedi'})\n` +
       `${ctxL.length ? `Ortak bağlamdan ${ctxL.length} kayıt kullanıldı · ` : ''}${AV.length > 1 ? `Model çeşitliliği: ${[...new Set(team.map(a => window.jarvisModels?.PROV?.[a.model]?.ad || 'Gemini'))].join(' + ')} · ` : ''}Ekip: ${team.map(a => a.ad + (V?.puanlar?.[a.id] != null ? ` (${V.puanlar[a.id]}/10)` : '')).join(' · ')}\n\n` +
       (V?.sentez ? '🧩 DOĞRULANMIŞ SENTEZ\n' + V.sentez : '🧩 ' + ok[0].o) +
-      (V?.celiskiler?.length ? '\n\n⚖ ÇELİŞKİLER\n' + V.celiskiler.map(x => '• ' + x).join('\n') : '') +
+      (V?.celiskiler?.length ? '\n\n⚖ ÇELİŞKİLER\n' + V.celiskiler.map(x => '• ' + x).join('\n') + (ARB ? '\n⚖ HAKEMLİK (çelişkide kimin görüşü ağır basar): ' + ARB.map(w => `${w.ad} ${nf(w.w, 1)} (denetçi ${w.sc}${w.ev ? ', araç kanıtlı' : ''}${w.hist != null ? ', geçmiş doğruluk ' + nf(w.hist, 1) + '/10' : ''})`).join(' > ') + ` → nihai görüş: ${ARB[0].ad}` : '') : '') +
       (V?.eksik?.length ? '\n\n❔ EKSİK BİLGİ\n' + V.eksik.map(x => '• ' + x).join('\n') : '') + `\n\nGüven: ${conf}/100`);
     try { b.el.append(el('details', {}, el('summary', {}, 'Ajanların ayrı cevapları ve kanıtları'), ...ok.map(r => el('div', { style: 'margin:6px 0;white-space:pre-wrap' }, el('b', {}, r.a.ad + (r.a.alt ? ' — ' + r.a.alt : '') + ': '), r.o, r.used?.length ? el('div', { class: 'muted', style: 'font-size:.85em' }, '🔧 ' + r.used.join(', ')) : '')))); } catch {}
     return `Ajan ekibi tamamladı (güven ${conf}/100).`;
@@ -433,6 +435,7 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
     return `SANAL DENEY — son karar (“${short(L.text, 60)}”): ${stable ? `“${win0}” üç farklı dünyada da önde → karar SAĞLAM` : `kazanan dünyaya göre DEĞİŞİYOR → karar belirsizliğe duyarlı, ek bilgi topla`}\n  ${res.join('\n  ')}`;
   }
   async function dream(force = false) {
+    if (!force && window.jarvisKaynak?.eco?.()) return null; /* tasarruf modunda arka plan rüyası ertelenir */
     if (!force && (stopped() || opt('dreamOn') === '0' || guest() || Date.now() - lastInput < 20 * 60000 || Date.now() - S.get('dreamAt', 0) < 20 * 3600000 || (typeof answering !== 'undefined' && answering) || window.jarvisUltron?.running?.())) return null;
     if (stopped()) throw Error('Acil durdurma açık.');
     const M = material(); S.set('dreamAt', Date.now());
@@ -690,7 +693,7 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
     ['14. ÜSTBİLİŞ', [[131, 'Yetenek haritası', 'ok', 'T:yetenek_haritasi,T:omega_durumu'], [132, 'Sınırlarını tanıma', 'ok', 'T:sinirlarim'], [133, 'Kararı açıklama', 'ok', 'T:karar_gerekcesi,T:zihin_gunlugu'], [134, 'Hedef çelişkisi', 'ok', 'T:amac_celiski'], [135, 'Performans ölçme', 'ok', 'T:performans_karnesi,T:performans_raporu'], [136, 'Bilgi eksikliği farkındalığı', 'ok', 'T:bilgi_eksiklerim,T:guven_olc'], [137, 'Karar güvenilirliği', 'ok', 'T:guven_olc,T:bilgi_eksiklerim'], [138, 'Stratejiyi sorgulama', 'ok', 'T:strateji_sorgula,T:konsey'], [139, 'Düşünme yöntemini değiştirme', 'ok', 'T:strateji_sorgula,F:auto'], [140, 'Bilişsel süreç modeli', 'ok', 'T:bilissel_model,T:calisma_dongusu']]],
     ['15. PROAKTİF ASİSTAN', [[141, 'İhtiyaç tahmini', 'ok', 'T:ihtiyac_tahmini,W:jarvisProaktif'], [142, 'Günlük organizasyon', 'ok', 'T:gunu_planla'], [143, 'Proje takibi', 'ok', 'T:proje_durumu,T:proje'], [144, 'Unutulan görevler', 'ok', 'T:unutulanlar'], [145, 'Fırsat tespiti', 'ok', 'T:oneriler,T:rutin_oner'], [146, 'Sorun öncesi uyarı', 'ok', 'T:erken_uyari,T:risk_tara'], [147, 'Alternatif strateji', 'ok', 'T:alternatif_strateji'], [148, 'Zaman tasarrufu', 'ok', 'T:zaman_tasarrufu,T:rutin_oner'], [149, 'Uzun vadeli hedef', 'ok', 'T:amac_panosu'], [150, 'Kişisel ekosistem', 'ok', 'T:ekosistemim,W:jarvisZihin']]]
   ];
-  const ENGINES = [['OMEGA CORTEX (merkezi beyin)', 'W:jarvisModels,W:jarvisRunTools,T:ajan_ekibi,F:context'], ['CHRONOS (zaman–olasılık)', 'T:karar_simule,T:hipotez,T:en_uygun_zaman,T:monte_carlo'], ['GENESIS (kontrollü evrim)', 'T:arac_uret,T:arac_geri_al,T:ajan_tasarla,T:gelisim'], ['AEGIS (dijital bağışıklık)', 'W:jarvisGuardian,W:jarvisSentinel,T:acil_durdur,T:denetim_kaydi,T:guvenlik_denetimi'], ['HIVE MIND (kolektif zekâ)', 'T:ajan_ekibi,T:ajanlar,F:hive'], ['DREAM (rüya motoru)', 'T:ruya_gunlugu'], ['METACOGNITION (üstbiliş)', 'T:guven_olc,T:performans_raporu,T:omega_durumu,F:auto']];
+  const ENGINES = [['OMEGA CORTEX (merkezi beyin)', 'W:jarvisModels,W:jarvisRunTools,T:ajan_ekibi,F:context,W:jarvisCortex,T:ortak_hafiza,T:karar_merkezi,T:model_yonlendir,T:kaynak_durumu,T:celiski_coz'], ['CHRONOS (zaman–olasılık)', 'T:karar_simule,T:hipotez,T:en_uygun_zaman,T:monte_carlo'], ['GENESIS (kontrollü evrim)', 'T:arac_uret,T:arac_geri_al,T:ajan_tasarla,T:gelisim'], ['AEGIS (dijital bağışıklık)', 'W:jarvisGuardian,W:jarvisSentinel,T:acil_durdur,T:denetim_kaydi,T:guvenlik_denetimi'], ['HIVE MIND (kolektif zekâ)', 'T:ajan_ekibi,T:ajanlar,F:hive'], ['DREAM (rüya motoru)', 'T:ruya_gunlugu'], ['METACOGNITION (üstbiliş)', 'T:guven_olc,T:performans_raporu,T:omega_durumu,F:auto']];
   const chk = ref => !ref || ref.split(',').every(r => { const [k, n] = [r.slice(0, 1), r.slice(2)]; try { return k === 'T' ? !!TOOLS[n] : k === 'W' ? window[n] != null : k === 'F' ? !!F[n]?.() : false; } catch { return false; } });
   function audit() { const rows = ITEMS.flatMap(([cat, L]) => L.map(([no, ad, st, ref, why]) => ({ cat, no, ad, st, why, live: st === 'yok' ? null : chk(ref) }))); return rows; }
   function boardText(full = false) {
@@ -758,7 +761,7 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
   const _think = think;
   think = async (text, o = {}) => { const ans = await _think(text, o); try { const q = typeof text === 'string' ? text.trim() : ''; if (q && !o.image && !o.fromQueue && !o.voiceTurn) afterAnswer(q, ans).catch(() => {}); } catch {} return ans; };
   async function daily(force = false) {
-    if (!autoOn() || (!force && (Date.now() - lastInput < 3 * 60000 || document.hidden || (typeof answering !== 'undefined' && answering)))) return [];
+    if (!autoOn() || (!force && (Date.now() - lastInput < 3 * 60000 || document.hidden || window.jarvisKaynak?.eco?.() || (typeof answering !== 'undefined' && answering)))) return [];
     const done = [], d = today(), h = new Date().getHours();
     if ((force || h >= 8) && S.get('riskDay') !== d) { S.set('riskDay', d); try { const r = await riskScan(); auto('risk taraması', /YAKLAŞAN RİSKLER/.test(r) ? 'risk bulundu' : 'risk yok'); done.push('risk'); if (/YAKLAŞAN RİSKLER/.test(r)) show('🛡 Otopilot günlük taraması:\n' + r); } catch {} }
     if (S.get('secDay') !== d) { S.set('secDay', d); try { const r = secAudit(); const bad = r.split('\n').filter(l => /^⚠ (Anomali|Sürekli hata|Otonomi: TAM|Yedek)/.test(l)); auto('güvenlik denetimi', bad.length ? bad.length + ' uyarı' : 'sağlam'); done.push('güvenlik'); if (bad.length) note('🛡 Güvenlik denetimi: ' + short(bad.join(' · ').replace(/^⚠ /gm, ''), 160)); } catch {} }
