@@ -54,6 +54,7 @@ Küçük üslup farklarını, zevk meselelerini ve emin olmadığın şeyleri so
     ['otonom bakım', 'autoCore', [['1', 'açık'], ['0', 'kapalı']], '1'],
     ['merak motoru', 'merakOn', [['1', 'açık'], ['0', 'kapalı']], '1'],
     ['rüya motoru', 'dreamOn', [['1', 'açık'], ['0', 'kapalı']], '1'],
+    ['omega otopilot', 'omegaAuto', [['1', 'açık'], ['0', 'kapalı']], '1'],
     ['açılış selamı', 'openGreet', [['1', 'açık'], ['0', 'kapalı']], '1'],
     ['selamı sesli söyle', 'greetVoice', [['1', 'açık'], ['0', 'kapalı']], '1'],
     ['klinik hatırlatmaları', 'clinicNudges', [['1', 'açık'], ['0', 'kapalı']], '0'],
