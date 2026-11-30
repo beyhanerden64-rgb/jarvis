@@ -79,7 +79,7 @@ Uydurma araç adı yazma. Silme/gönderme/para işleri sistem tarafından Beyhan
     const k = keyOf(c), n = k.startsWith('pc:') ? 'pc' : k, sub = k.slice(3), lvl = opt('otonomYetki') || 'kayit';
     if (window.jarvisPolicy?.(n) === 'sor') return true;
     if (n === 'pc') return lvl === 'genis' && PC_READONLY.has(sub) ? false : !PC_READONLY.has(sub) || lvl === 'sor';
-    if (TOOLS[n]?.risky) return true;
+    if (TOOLS[n]?.risky || TOOLS[n]?.kisisel) return true; /* kamera/mikrofon açan araçlar otonom çalışmaz */
     if (WRITE_TOOLS.has(n)) return lvl === 'sor' || (n === 'ev' && lvl !== 'genis');
     return false;
   }
