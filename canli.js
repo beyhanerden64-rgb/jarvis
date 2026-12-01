@@ -127,12 +127,13 @@
   async function toResult(goal) {
     if (!goal) throw Error('Hedef ne? “sonuca götür: …”');
     const P = await I().success(goal), J = P.J;
-    const yes = await confirmAction(`“${short(goal, 60)}” için “${J.secilen || 'seçilen strateji'}” stratejisi görev ağında yürütülsün mü? (araçlar: ${P.ok.join(', ') || '—'}; ölçüt: ${J.olcut || '—'})`, 'Planı başlatayım mı?');
-    const L = S.get('sonuc', []); L.push({ t: Date.now(), goal: short(goal, 60), basladi: !!yes }); S.set('sonuc', L.slice(-30));
-    if (!yes) return P.text + '\n\n⏸ Başlatılmadı (onay verilmedi).';
-    const r = await TOOLS.gorev_agi.run([`${goal} — strateji: ${J.secilen}; araçlar: ${P.ok.join(', ')}; ARAŞTIRMA gerekiyorsa önce web_arastir; DOĞRULAMA ÖLÇÜTÜ: ${J.olcut}`, '4']);
-    return `🎯 SONUCA GÖTÜRÜYORUM — “${short(goal, 60)}”\n1 PLAN ✓ (${(J.stratejiler || []).length} strateji, seçilen: ${J.secilen})\n2 ARAŞTIRMA + 3 UYGULAMA → görev ağında yürüyor\n4 DOĞRULAMA ölçütü: ${J.olcut || '—'} — yalnız bu sağlanınca “tamam” bildiririm.\n${short(String(r), 500)}`;
+    /* onay ENGELLEMEZ: plan hemen gelir, başlatma tek dokunuş (ya da “sonucu başlat”) */
+    S.set('bekleyen', { t: Date.now(), goal, secilen: J.secilen, araclar: P.ok, olcut: J.olcut });
+    const L = S.get('sonuc', []); L.push({ t: Date.now(), goal: short(goal, 60), basladi: false }); S.set('sonuc', L.slice(-30));
+    setTimeout(() => { try { const b = [...document.querySelectorAll('#feed .msg.ai')].reverse().find(m => /SONUCA GÖTÜRME PLANI/.test(m.textContent)); if (b && !b.querySelector('.canli-go')) b.append(el('div', { class: 'tool canli-go' }, el('button', { type: 'button', class: 'btn', onclick: e => { e.target.parentElement.remove(); typedTurn('sonucu başlat', false); } }, '▶ Başlat'), el('button', { type: 'button', class: 'btn ghost', onclick: e => e.target.parentElement.remove() }, 'Vazgeç'))); } catch {} }, 80);
+    return `🎯 SONUCA GÖTÜRME PLANI — “${short(goal, 60)}”\n1 PLAN ✓ (${(J.stratejiler || []).length} strateji, seçilen: ${J.secilen || '—'})\n2 ARAŞTIRMA + 3 UYGULAMA → onaylarsan görev ağında yürür (araçlar: ${P.ok.join(', ') || '—'})\n4 DOĞRULAMA ölçütü: ${J.olcut || '—'} — yalnız bu sağlanınca “tamam” bildiririm.\n\n${P.text.split('\n').slice(1, 6).join('\n')}\n▶ Başlatmak için düğmeye dokun ya da “sonucu başlat” de.`;
   }
+  async function startResult() { const B = S.get('bekleyen', null); if (!B || Date.now() - B.t > DAY) return 'Başlatılacak bekleyen bir plan yok (“sonuca götür: …”).'; S.set('bekleyen', null); const L = S.get('sonuc', []); if (L.length) { L.at(-1).basladi = true; S.set('sonuc', L); } const r = await TOOLS.gorev_agi.run([`${B.goal} — strateji: ${B.secilen}; araçlar: ${B.araclar.join(', ')}; ARAŞTIRMA gerekiyorsa önce web_arastir; DOĞRULAMA ÖLÇÜTÜ: ${B.olcut}`, '4']); return `🎯 Yürütülüyor: “${short(B.goal, 60)}” — doğrulama ölçütü: ${B.olcut || '—'}\n${short(String(r), 500)}`; }
 
   /* ================= TEST ================= */
   async function testAll() {
@@ -147,7 +148,7 @@
     await T(7, 'Kesintisiz otonomi', async () => ({ ok: /GitHub/.test(offlineText()) && typeof window.jarvisPushPhone === 'function', k: 'telefon kapalıyken: GitHub piyasa bekçisi + sunucuya zamanlanmış hatırlatmalar; açılınca kaldığı yerden (sunucuda serbest yapay zekâ yok — dürüst)' }));
     await T(8, 'Anlık beceri yükleme', async () => ({ ok: typeof I()?.acquire === 'function' && typeof O().moduleGen === 'function' && typeof O().moduleInstall === 'function', k: 'eksik yetenek → var olan / Genesis aracı / modül; testli, onaylı, geri alınabilir' }));
     await T(9, 'Proaktif inovasyon', async () => { const b = keep('yasam.kmt'); try { store.set('yasam.kmt', Array.from({ length: 6 }, (_, i) => ({ t: Date.now() - i * DAY, k: 'kasa özeti', h: 19 }))); const D = drafts(); return { ok: D.some(d => d.tur === 'iş akışı' && /19:00/.test(d.ozet) && typeof d.kur === 'function'), k: '6 kez elle yapılan iş için çalışan otomasyon taslağı hazır (tek dokunuşla kurulur)' }; } finally { b(); } });
-    await T(10, 'Tek komutla sonuç', async () => ({ ok: typeof I()?.success === 'function' && /confirmAction/.test(toResult.toString()) && /DOĞRULAMA/.test(toResult.toString()), k: 'plan → araştırma → uygulama (görev ağı) → ölçütle doğrulama; tek onay' }));
+    await T(10, 'Tek komutla sonuç', async () => ({ ok: typeof I()?.success === 'function' && /DOĞRULAMA/.test(toResult.toString()) && /gorev_agi/.test(startResult.toString()), k: 'plan → araştırma → uygulama (görev ağı) → ölçütle doğrulama; tek onay' }));
     const ok = R.filter(r => r.ok).length; S.set('test', { t: Date.now(), ok, n: R.length });
     return { R, ok, n: R.length, text: `📡 CANLI OTONOMİ TESTİ: ${ok}/${R.length}\n` + R.map(r => `${r.ok ? '✓' : '✗'} ${r.no}. ${r.ad} — ${r.k}`).join('\n') };
   }
@@ -177,6 +178,7 @@
     if ((m = raw.match(/^öğrendiğin\s+(.+?)(?:['’]?(?:n|y)?[ıiuü])?\s+(her .+?)\s+yap$/i))) return later(() => scheduleSkill(m[1], m[2]), '⏱ Zamanlanıyor…');
     if (/^(cozum taslaklari|proaktif inovasyon|verimsizliklerimi coz)$/.test(f)) return showDrafts();
     if ((m = f.match(/^cozumu kur\s*(\d)$/))) return installDraft(+m[1]);
+    if (/^sonucu baslat$/.test(f)) return later(() => startResult(), '🎯 Plan görev ağına alınıyor…');
     if (/^(sonuca gotur|tek komutla sonuc|bitir)\s*:/.test(f)) return later(() => toResult(arg()), '🎯 Plan, araştırma, uygulama ve doğrulama kuruluyor…');
     if (/^(ekranima bak|ekrani gor|ekranda ne var)$/.test(f) && typeof screenShot === 'function') { setTimeout(() => screenShot(), 20); return '🖥 Ekranına bakıyorum (izin isteyeceğim)…'; }
     return _lc(t0);

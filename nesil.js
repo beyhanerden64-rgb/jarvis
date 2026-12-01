@@ -315,15 +315,18 @@
   const ENGT = [['CORTEX', () => window.jarvisCortex.cortexTest()], ['CHRONOS', () => window.jarvisChronos.chronosTest()], ['GENESIS', () => window.jarvisEvrim.genesisTest()], ['AEGIS', () => window.jarvisAegis.aegisTest()], ['HIVE', () => window.jarvisHiveMind.hiveTest()], ['DREAM', () => window.jarvisRuya.dreamTest()], ['METACOGNITION', () => MB().engineTest()]];
   async function supervise(withEngines = true) {
     const out = [];
+    const LAST = [['CORTEX', 'cortex.test'], ['CHRONOS', 'chronos.test'], ['GENESIS', 'evrim.test'], ['AEGIS', 'aegis.test'], ['HIVE', 'hivemind.test'], ['DREAM', 'ruya.test'], ['METACOGNITION', 'metabilis.test']];
+    /* arka planda motor testleri ÇALIŞTIRILMAZ (bazıları acil durdurmayı/onay mekanizmasını geçici değiştirir): son bilinen sonuçlar okunur; canlılık panodan */
+    if (!withEngines) for (const [ad, k] of LAST) { const x = store.get(k, null); if (x && x.n) out.push({ ad, ok: x.ok, n: x.n, eski: Math.round((Date.now() - x.t) / 3600e3) }); }
     if (withEngines) for (const [ad, fn] of ENGT) { try { const r = await Promise.race([fn(), new Promise((_, j) => setTimeout(() => j(Error('zaman aşımı')), 45000))]); out.push({ ad, ok: r.ok, n: r.n }); } catch (e) { out.push({ ad, ok: 0, n: 1, e: e.message }); } }
     const board = O().boardText(), broken = /⚠ (\d+) BOZUK/.exec(board)?.[1] || 0, V = viol().filter(v => Date.now() - v.t < 7 * DAY).length;
     let conf = 0; try { conf = (O().conflicts?.((store.get('omega.kg', { tri: [] }) || {}).tri || []) || []).length; } catch {}
-    const M = MB()?.metrics?.() || [], weak = M.filter(m => m.n >= 5 && m.hi < 0.6).map(m => m.ad), engBad = out.filter(o => o.ok < o.n);
-    const verdict = engBad.length || +broken ? 'MÜDAHALE GEREK' : V || conf || weak.length ? 'İZLEMEDE' : 'SAĞLIKLI';
+    const M = MB()?.metrics?.() || [], weak = M.filter(m => m.n >= 5 && m.hi < 0.6).map(m => m.ad), engBad = out.filter(o => o.ok < o.n), engDown = ((board.split('7 MOTOR')[1] || '').split('\n\n')[0].match(/^✗ .+$/gm) || []);
+    const verdict = engBad.length || engDown.length || +broken ? 'MÜDAHALE GEREK' : V || conf || weak.length ? 'İZLEMEDE' : 'SAĞLIKLI';
     const R = { t: Date.now(), verdict, eng: out, broken: +broken, V, conf, weak }; S.set('super', R);
-    return { R, text: `👁 SÜPERVİZÖR ÜST ZEKÂ — KARAR: ${verdict}\n${out.length ? '• Motorlar: ' + out.map(o => `${o.ok === o.n ? '✓' : '✗'} ${o.ad} ${o.ok}/${o.n}`).join(' · ') + '\n' : ''}• Pano: ${(board.match(/✓ (\d+) çalışıyor · ◐ (\d+) kısmi/) || [''])[0]}${+broken ? ` · ⚠ ${broken} BOZUK` : ' · bozuk yok'}\n• Anayasa ihlal girişimi (7 gün): ${V} · bilgi çelişkisi: ${conf}\n• Kanıtla zayıf ölçüt: ${weak.join(', ') || 'yok'}\n${verdict === 'SAĞLIKLI' ? 'Tüm motorlar sınırları içinde çalışıyor.' : verdict === 'İZLEMEDE' ? 'Bozuk yok; işaretli konular izleniyor (iyileştirme döngüsü + çelişki çözümü).' : 'Başarısız motor/bozuk modül var → onarım motoru devrede; “onarım testi”.'}` };
+    return { R, text: `👁 SÜPERVİZÖR ÜST ZEKÂ — KARAR: ${verdict}\n${out.length ? '• Motorlar' + (withEngines ? '' : ' (son test)') + ': ' + out.map(o => `${o.ok === o.n ? '✓' : '✗'} ${o.ad} ${o.ok}/${o.n}${o.eski != null && o.eski > 48 ? ` (${Math.round(o.eski / 24)} gün önce)` : ''}`).join(' · ') + '\n' : ''}• Pano: ${(board.match(/✓ (\d+) çalışıyor · ◐ (\d+) kısmi/) || [''])[0]}${+broken ? ` · ⚠ ${broken} BOZUK` : ' · bozuk yok'}\n• Anayasa ihlal girişimi (7 gün): ${V} · bilgi çelişkisi: ${conf}\n• Kanıtla zayıf ölçüt: ${weak.join(', ') || 'yok'}\n${verdict === 'SAĞLIKLI' ? 'Tüm motorlar sınırları içinde çalışıyor.' : verdict === 'İZLEMEDE' ? 'Bozuk yok; işaretli konular izleniyor (iyileştirme döngüsü + çelişki çözümü).' : 'Başarısız motor/bozuk modül var → onarım motoru devrede; “onarım testi”.'}` };
   }
-  setInterval(() => { try { const s = S.get('super', null); if (!guest() && !document.hidden && !window.jarvisKaynak?.eco?.() && Date.now() - (window.__lastUserMsg || 0) > 20 * 60000 && (!s || Date.now() - s.t > DAY)) supervise(true).then(r => { if (r.R.verdict === 'MÜDAHALE GEREK') note('👁 Süpervizör: müdahale gereken bir sorun buldu (“süpervizör raporu”).'); }).catch(() => {}); } catch {} }, 60 * 60000);
+  setInterval(() => { try { const s = S.get('super', null); if (!guest() && !document.hidden && !window.jarvisKaynak?.eco?.() && Date.now() - (window.__lastUserMsg || 0) > 20 * 60000 && (!s || Date.now() - s.t > DAY)) supervise(false).then(r => { if (r.R.verdict === 'MÜDAHALE GEREK') note('👁 Süpervizör: müdahale gereken bir sorun buldu (“süpervizör raporu”).'); }).catch(() => {}); } catch {} }, 60 * 60000);
   async function finalDecision(q) {
     if (!q) throw Error('Hangi karar? “nihai karar: …”');
     const org = organize(q), L = await layers(q), adv = window.jarvisKaynak?.eco?.() ? null : await adversary(L.J.sentez || '', q);
@@ -404,7 +407,8 @@
     if (/^merak sorusunu arastir$/.test(f)) { const q = curiosity().Q[0]; if (!q) return 'Araştırılacak açık soru yok.'; return later(async () => String(await think(q.q)), '❓ “' + short(q.q, 60) + '” araştırılıyor…'); }
     if (/^(magara ilkesi|alternatif aciklamalar)\s*:/.test(f)) return later(async () => (await cave(arg())).text, '🕯 Rakip açıklamaları çıkarıyorum…');
     if (/^(anayasa|bilissel anayasa|anayasan)$/.test(f)) return constText();
-    if (/^(supervizor raporu|supervizor|ust zeka raporu)$/.test(f)) return later(async () => (await supervise(true)).text, '👁 Süpervizör tüm motorları bağımsız denetliyor…');
+    if (/^(supervizor raporu|supervizor|ust zeka raporu)$/.test(f)) return later(async () => (await supervise(false)).text, '👁 Süpervizör denetliyor (son test sonuçları + canlı pano)…');
+    if (/^(supervizor tam test|supervizor tam denetim)$/.test(f)) return later(async () => (await supervise(true)).text, '👁 Süpervizör 7 motoru şimdi yeniden sınıyor…');
     if (/^nihai karar\s*:/.test(f)) return later(() => finalDecision(arg()), '👁 Katmanlı analiz + rakip zekâ + süpervizör çalışıyor…');
     return _lc(t0);
   };

@@ -39,7 +39,7 @@
     return { quiet: why.length > 0, why };
   }
   const _push = window.jarvisPushPhone;
-  if (_push) window.jarvisPushPhone = async (msg, o = {}) => { const d = S.get('dnd', 0); if (d > Date.now() && (Y()?.prio?.(msg, o) ?? 2) < 3) { const Q = store.get('yasam.ozet', []) || []; Q.push({ t: Date.now(), m: short(msg, 160) }); store.set('yasam.ozet', Q.slice(-40)); return 'ozet'; } return _push(msg, o); };
+  if (_push) window.jarvisPushPhone = async (msg, o = {}) => { const d = S.get('dnd', 0); if (d > Date.now() && !o.user && !(typeof answering !== 'undefined' && answering) && (Y()?.prio?.(msg, o) ?? 2) < 3) { const Q = store.get('yasam.ozet', []) || []; Q.push({ t: Date.now(), m: short(msg, 160) }); store.set('yasam.ozet', Q.slice(-40)); return 'ozet'; } return _push(msg, o); };
   function silenceText() { const s = silence(); return `🤫 AKILLI SESSİZLİK — şu an ${s.quiet ? 'SUSUYORUM (' + s.why.join(', ') + ')' : 'konuşabilirim'}\nSustuğum durumlar: rahatsız etme süresi · gece 22–08 · sen yazarken · ben cevap verirken · sesli konuşma sırasında · randevu saatinde.\nSusarken: proaktif kartlar bekler, önemsiz bildirimler özete gider; ilaç/randevu/acil/güvenlik yine gelir.\n“1 saat rahatsız etme” · “rahatsız etmeyi kapat”`; }
 
   /* ================= 3: ALIŞKANLIK ZEKÂSI ================= */

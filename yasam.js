@@ -87,7 +87,8 @@
   }
   const _push = window.jarvisPushPhone;
   if (_push) window.jarvisPushPhone = async (msg, o = {}) => {
-    const d = filterDecide(msg, o); const L = S.get('bildirim', []); L.push({ t: Date.now(), m: short(msg, 120), d, p: prio(msg, o) }); S.set('bildirim', L.slice(-120));
+    const userish = o.user || (typeof answering !== 'undefined' && answering) || !!userTxt; /* o an senin istediğin bildirim asla özete gitmez */
+    const d = userish ? 'gönder' : filterDecide(msg, o); const L = S.get('bildirim', []); L.push({ t: Date.now(), m: short(msg, 120), d, p: prio(msg, o) }); S.set('bildirim', L.slice(-120));
     if (d === 'özet') { const Q = S.get('ozet', []); Q.push({ t: Date.now(), m: short(msg, 160) }); S.set('ozet', Q.slice(-40)); return 'ozet'; }
     const G = S.get('gitti', []); G.push(Date.now()); S.set('gitti', G.filter(t => Date.now() - t < 3600e3)); return _push(msg, o);
   };
