@@ -294,6 +294,7 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
     if (I?.tur === 'bulut') return later(async () => { const { g, ok } = await addCloud(I.arg); return `☁ Bulut görevi: ${whenTxt(g.zaman)} [${g.tur}] ${g.metin || g.url}\n${ok ? '✓ Şifreli olarak buluta gönderildi — telefon ve bilgisayar kapalıyken de çalışır.' : '⚠ Eşitleme kapalı olduğu için yalnız bu cihazda kaydedildi. Açınca otomatik gönderirim (“bulut kurulumu”).'}`; }, '☁ Bulut görevi kuruluyor…');
     if (I?.tur === 'zamanla') return later(() => schedule(I.arg), '📅 Zamanlanıyor…');
     if (I?.tur === 'cihazlar') {
+      { const r0 = _lc(t0); if (r0 != null && r0 !== '') return r0; }
       if (!plat().mobile) { const r = _lc(I.arg); if (r != null && r !== '') return r; setTimeout(() => typedTurn(I.arg, false), 50); return '💻 Bu cihaz zaten bilgisayar — çalıştırıyorum.'; }
       return later(async () => { try { await sendChannel('bilgisayarda: ' + I.arg); return `💻 “${short(I.arg, 80)}” bilgisayara gönderildi — yardımcı açıksa saniyeler içinde bilgisayardaki Satürn’de çalışır.`; } catch (e) { return `⚠ Bilgisayara iletilemedi (${e.message}). Bilgisayar yardımcısının eşleşmesi için bilgisayarda bir kez “siri kurulumu” de.`; } }, '💻 Bilgisayara iletiliyor…');
     }
