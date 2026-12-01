@@ -1,6 +1,6 @@
 'use strict';
 /* SATÜRN 44.8 — TAM SİSTEM TARAMASI VE AKTİVASYON (sistemin içinde, kendi cihazında)
- *  “tam sistem taraması”  → 1) modül varlığı  2) her modülün komutu doğru yere gidiyor mu (çakışma)  3) bütün motor/bölüm/özellik testleri (23 paket)
+ *  “derin tarama” / “sistemi tara ve aktif et” → 1) modül varlığı  2) her modülün komutu doğru yere gidiyor mu (çakışma)  3) bütün motor/bölüm/özellik testleri (23 paket)
  *                            4) çalışma hataları (bekçi kaydı)  5) istem boyutları  6) depolama  7) arka plan işlerinin son çalışması → tek rapor, hatalar ayıklanmış
  *  “sistemi aktif et”      → arka plan özelliklerini açar (bildirim filtresi, hazır kartlar, yazarken öneri, rüya yetkileri) ve güvenli ilk işleri hemen çalıştırır
  *  Arka planda günde bir kez YALNIZ güvenli tarama (1,2,4,5,6,7) — test paketleri arka planda çalışmaz (onay/acil durdurmayı geçici değiştirenler var). */
@@ -75,16 +75,16 @@
   setInterval(() => { try { const s = S.get('son', null); if (guest() || document.hidden || (s && Date.now() - s.t < DAY) || Date.now() - (window.__lastUserMsg || 0) < 10 * 60000) return; const o = safeScan(); if (!o.ok) note('🩺 Günlük güvenli tarama bir sorun buldu (“güvenli tarama”).'); } catch {} }, 60 * 60000);
 
   Object.assign(TOOLS, {
-    tam_tarama: { d: 'tam_tarama — tüm sistemi tarar: modüller, komutlar, 24 test paketi, hatalar (birkaç dakika)', run: async () => (await fullScan()).text },
+    derin_tarama: { d: 'derin_tarama — DERİN tarama: 24 iç test paketinin hepsi + komut çakışmaları + çalışma hataları (bekçinin “sistemi tara” veri kaynağı taramasından ayrı)', run: async () => (await fullScan()).text },
     sistemi_aktif_et: { d: 'sistemi_aktif_et — arka plan özelliklerini açar ve ilk işleri başlatır', run: async () => activate() }
   });
-  TOOL_GROUPS.push([/tara|tarama|aktif et|hata ayıkla|sistem/i, /^(tam_tarama|sistemi_aktif_et)$/]);
+  TOOL_GROUPS.push([/derin tara|tüm testler|aktif et|hata ayıkla|ayıkla/i, /^(derin_tarama|sistemi_aktif_et)$/]);
 
   const _lc = localCommand;
   localCommand = t0 => {
     const f = fold(String(t0 || '').trim()).replace(/[?!.]+$/, '');
     if (guest()) return _lc(t0);
-    if (/^(tam sistem taramasi|tum sistemi tara|sistemi tara|tam tarama yap|hatalari bul ve ayikla|sistemi tara ve aktif et|tara ve aktif et)$/.test(f)) {
+    if (/^(derin tarama|derin sistem taramasi|tum testleri calistir|hatalari bul ve ayikla|sistemi tara ve aktif et|tara ve aktif et|tum sistemi tara ve aktif et)$/.test(f)) {
       const both = /aktif/.test(f);
       return later(async () => { const r = await fullScan(ad => { try { setPhase?.('busy', '🔬 Taranıyor: ' + ad); } catch {} }); let t = r.text; if (both) t += '\n\n' + await activate(); try { setPhase?.('idle', ''); } catch {} return t; }, `🔬 Tam sistem taraması başladı (${PACKS.length} test paketi, ~1-2 dakika)${both ? ' — ardından sistem aktif edilecek' : ''}…`);
     }
