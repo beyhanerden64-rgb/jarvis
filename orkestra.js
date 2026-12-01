@@ -111,7 +111,8 @@
     const r = await fetch(u.href, { method: (s.yontem || 'GET').toUpperCase(), headers: H, body: s.yontem === 'POST' && s.govde ? JSON.stringify(s.govde).replace('{q}', q) : undefined });
     if (!r.ok) throw Error('HTTP ' + r.status);
     const ct = r.headers.get('content-type') || '', body = /json|manifest/.test(ct) || /\.webmanifest|\.json/.test(u.pathname) ? await r.json() : await r.text();
-    const v = typeof body === 'string' ? body : pick(body, s.alan);
+    let v = typeof body === 'string' ? body : pick(body, s.alan);
+    if (v === undefined && s.alan && body && typeof body === 'object') { const fx = window.jarvisEgemen?.apiDrift?.(name, body, s); if (fx) v = pick(body, fx); else throw Error(`Servis veri biçimini değiştirmiş: “${s.alan}” alanı yok (uyumluluk raporu)`); }
     const L = S.get('apiLog', []); L.push({ t: Date.now(), ad: name, ok: true }); S.set('apiLog', L.slice(-50));
     return typeof v === 'object' ? JSON.stringify(v).slice(0, 1500) : short(String(v), 1500);
   }

@@ -205,7 +205,7 @@
   const iosText = () => { const L = S.get('ios', []), n = Object.keys(TOOLS).length; return `🫥 GÖRÜNMEZ İŞLETİM SİSTEMİ — ${n} yetenek tek konuşmada (uygulama açmadan)\n• Yerel komutlar: anında, kotasız · bilinmeyen cümle → doğru yetenek bulunur ve doğrudan çalışır (emin değilsem yapay zekâya sorarım)\n• Son doğrudan yönlendirmeler: ${L.slice(-5).reverse().map(x => `“${x.q}” → ${x.tool}`).join(' · ') || '—'}\n• Telefon/bilgisayar/ev/mesaj/belge/para/klinik/piyasa: hepsi bu sohbetten; dış uygulama gerekiyorsa açılış da konuşarak (“instagramı aç”).`; };
 
   /* ================= TÜM SİSTEMİN OTOMATİK AKTİVASYONU ================= */
-  const VKEY = '45.3';
+  const VKEY = '45.5';
   async function activateAll(force = false) {
     if (!force && S.get('aktifSurum', '') === VKEY) return null;
     const did = [];
