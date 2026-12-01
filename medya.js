@@ -421,7 +421,7 @@
     if (/^(kaldigim yerden ac|kaldigim yerden devam et|yarim kalani ac|en son izledigimi ac)$/.test(f) && resumeList().length) return later(() => resumeLast(0), '⏯ Kaldığın yer açılıyor…');
     if (/^(yarim kalanlar|yarim kalan videolar|kaldigim yerler)$/.test(f)) { const L = resumeList(); return L.length ? '⏯ YARIM KALANLAR\n' + L.slice(0, 10).map((x, i) => `${i + 1}. [${x.tur}] ${short(x.ad, 60)}${x.tur === 'video' ? ' — ' + fmtT(x.t) + (x.sure ? ' / ' + fmtT(x.sure) : '') : ''}`).join('\n') + '\nAç: “kaldığım yerden aç” (en sonuncusu)' : 'Yarım kalan video/sayfa yok.'; }
     if ((m = raw.match(/^(?:sıraya|kuyruğa)\s+ekle\s*:\s*(.+)$/i))) { const items = m[1].split(/\s*(?:,|;| ve )\s*/).filter(Boolean); items.forEach(x => enqueue(x, /film|fragman/i.test(x) ? 'film' : 'muzik')); if (!players().length) { const L = Q(); const x = L.shift(); S.set('kuyruk', L); return later(async () => (await playQuery(x.q, x.kind, { ask: false })).text + `\n📃 Sırada ${L.length} öğe; bitince kendiliğinden geçer.`, '📃 Sıra kuruldu, ilki açılıyor…'); } return `📃 ${items.length} öğe sıraya eklendi (sırada ${Q().length}).`; }
-    if (/^(siradakiler|kuyruk|sira)$/.test(f)) { const L = Q(); return L.length ? '📃 SIRA\n' + L.map((x, i) => `${i + 1}. ${x.q}`).join('\n') : 'Sıra boş.'; }
+    if (/^(siradakiler|medya sirasi|sarki sirasi|video sirasi)$/.test(f)) { const L = Q(); return L.length ? '📃 SIRA\n' + L.map((x, i) => `${i + 1}. ${x.q}`).join('\n') : 'Sıra boş.'; }
     if (/^(sirayi temizle|kuyrugu temizle)$/.test(f)) { S.set('kuyruk', []); return '📃 Sıra temizlendi.'; }
     if ((m = raw.match(/^aboneliklerim\s*:\s*(.+)$/i))) { const L = Object.entries(PNAME).filter(([, re]) => re.test(fold(m[1]))).map(([k]) => k); S.set('abonelik', L); return `🎬 Abonelikler kaydedildi: ${L.map(k => PLAT[k][0]).join(', ') || '—'}. Film istediğinde önce bunlarda açarım.`; }
     if (/^aboneliklerim$/.test(f)) return `🎬 Abonelikler: ${S.get('abonelik', []).map(k => PLAT[k][0]).join(', ') || 'kayıtlı değil'} — değiştir: “aboneliklerim: netflix, disney, exxen”`;
@@ -432,7 +432,7 @@
     // video / müzik
     const vid = raw.match(/^(?:youtube['’]?(?:da|de|dan)?\s+)?(.{2,90}?)\s+(?:videosunu|videoyu|klibini)\s+(?:aç|oynat|izle|göster|bul)$/i) || raw.match(/^youtube['’]?(?:da|de)\s+(.{2,90}?)\s+(?:aç|oynat|izle|çal|bul)$/i) || raw.match(/^(?:video\s+(?:aç|oynat|izle))\s*:\s*(.+)$/i);
     if (vid) return later(async () => (await playQuery(vid[1], 'video')).text, '🎬 Video bulunuyor, ön ekranda açılıyor…');
-    const mus = raw.match(/^(.{2,90}?)\s+(?:şarkısını|sarkisini|müziğini|muzigini|albümünü)\s+(?:aç|oynat|çal|dinle)$/i) || raw.match(/^(.{2,90}?)\s+(?:çal|oynat|dinlet)$/i) || raw.match(/^(.{2,90}?)\s+dinle(?:yelim|mek istiyorum)?$/i);
+    const mus = raw.match(/^(.{2,90}?)\s+(?:şarkısını|sarkisini|müziğini|muzigini|albümünü)\s+(?:aç|oynat|çal|dinle)$/i) || raw.match(/^(.{2,90}?)\s+(?:çal|oynat|dinlet)$/i);
     if (mus && !NOTM.test(fold(mus[1])) && !/^(alarm|zil|sesli|kayd)/i.test(mus[1])) return later(async () => (await playQuery(mus[1], 'muzik')).text, '🎵 Parça bulunuyor, ön ekranda çalınıyor…');
     // web sitesini ön ekranda
     if ((m = raw.match(/^(.{2,120}?)\s+(?:ön ekranda|ekranda|burada|satürn['’]?de)\s+aç$/i)) || (m = raw.match(/^ön ekranda aç\s*:\s*(.+)$/i))) return later(() => resolveOpen(m[1]), '🔗 Adres bulunuyor, denetleniyor…');
