@@ -9,7 +9,7 @@ import urllib.parse
 import base64, ctypes, datetime, hashlib, hmac, json, os, platform, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = '9.2.0'
+VERSION = '9.3.0'
 PORT = 8765
 ORIGINS = {'https://beyhanerden64-rgb.github.io', 'http://localhost:8080', 'http://127.0.0.1:8080'}
 HOME = os.path.expanduser('~')
@@ -855,6 +855,22 @@ def tool(name, args, onay):
         for ag in list(NB['agents'].values()):
             ag['son'] = 0
         return {'text': f"{len(NB['agents'])} nöbetçi yeniden taramaya alındı; sonuçlar 1-3 dakikada gelir."}
+    if name == 'posta_oku':
+        n = max(1, min(30, int(a0 or 10))) if str(a0 or '10').isdigit() else 10
+        if not WIN:
+            raise ValueError('E-posta okuma Windows’taki Outlook ile çalışır')
+        script = ("$ErrorActionPreference='Stop'; $o=New-Object -ComObject Outlook.Application; $ns=$o.GetNamespace('MAPI'); $in=$ns.GetDefaultFolder(6); "
+                  "$it=$in.Items; $it.Sort('[ReceivedTime]',$true); $i=0; foreach($m in $it){ if($i -ge %d){break}; if($m.Class -ne 43){continue}; $i++; "
+                  "$b=($m.Body -replace '\\s+',' '); if($b.Length -gt 220){$b=$b.Substring(0,220)}; "
+                  "[Console]::Out.WriteLine(($(if($m.UnRead){'●'}else{'○'})) + ' ' + $m.ReceivedTime.ToString('dd.MM HH:mm') + ' | ' + $m.SenderName + ' | ' + $m.Subject + ' | ' + $b) }") % n
+        try:
+            out = ps(script, 60)
+        except Exception as e:
+            raise ValueError('Outlook okunamadı (Outlook masaüstü uygulaması kurulu ve bir hesap ekli olmalı): ' + str(e)[:120])
+        lines = [l for l in (out or '').splitlines() if l.strip()]
+        if not lines:
+            return {'text': 'GELEN KUTUSU boş ya da Outlook’ta hesap yok.'}
+        return {'text': f'GELEN KUTUSU (son {len(lines)}, ● okunmamış):\n' + '\n'.join('• ' + l for l in lines)}
     if name == 'uyandirma':
         k = fold(a0)
         if k in ('ac', 'aç', 'acik'):

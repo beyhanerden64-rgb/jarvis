@@ -436,6 +436,9 @@
     if (mus && !NOTM.test(fold(mus[1])) && !/^(alarm|zil|sesli|kayd)/i.test(mus[1])) return later(async () => (await playQuery(mus[1], 'muzik')).text, '🎵 Parça bulunuyor, ön ekranda çalınıyor…');
     // web sitesini ön ekranda
     if ((m = raw.match(/^(.{2,120}?)\s+(?:ön ekranda|ekranda|burada|satürn['’]?de)\s+aç$/i)) || (m = raw.match(/^ön ekranda aç\s*:\s*(.+)$/i))) return later(() => resolveOpen(m[1]), '🔗 Adres bulunuyor, denetleniyor…');
+    if (!W.some(w => !w.closed) && /^(kucult|buyut|ekrani kapla|tam ekran( yap)?|tam ekrandan cik|tam ekrana al|pencereyi (kucult|buyut|gizle|kapat)|videoyu (kucult|buyut|ozetle|kapat|tam ekran yap)|sayfayi (ozetle|kapat|kaydir)|simge durumuna kucult|bu sayfada ne var|bu video ne anlatiyor|ekrani ozetle|acik sayfayi ozetle|altyaziyi goster|altyazilari goster|transkript|videonun transkripti|bunu (bilgisayara|telefona) aktar|telefona aktar|bilgisayara aktar|asagi in|yukari cik|ekranda ne var|yan yana diz|pencereleri diz)$/.test(f)) return '🪟 Ön ekranda açık video/sayfa yok — önce açmamı iste (“Tarkan çal”, “sahibinden.com aç”, “dosyayı göster: 1”).';
+    if (/^(ilki|ilkini ac|ikinci|ikincisi|ikincisini ac|birinci)$/.test(f) && !(sel && Date.now() - sel.t < 5 * 60e3)) return null;
+    if (/^(kaldigim yerden ac|kaldigim yerden devam et|yarim kalani ac|en son izledigimi ac)$/.test(f) && !resumeList().length) return '⏯ Yarım kalan video ya da sayfa yok.';
     const I = window.jarvisPlatform?.intent?.(raw);
     if (I?.tur === 'site') { const r = _lc(t0); setTimeout(() => openWeb(I.arg).catch(() => {}), 30); return (typeof r === 'string' ? r.replace(/hazır — açmak için dokun|açıldı/, 'ön ekranda açılıyor (gerçek sekme için bağlantıya dokun)') : `🌐 ${I.arg} ön ekranda açılıyor.`); }
     if ((m = raw.match(/^(.{3,80}?)\s+(?:sitesini|sayfasını|web sitesini|adresini)\s+(?:bul ve\s+)?aç$/i))) return later(() => resolveOpen(m[1]), '🔗 Adres bulunuyor, erişilebilirlik denetleniyor…');
