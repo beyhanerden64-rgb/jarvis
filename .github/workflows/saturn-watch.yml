@@ -30,3 +30,11 @@ jobs:
         env:
           MODE: ${{ inputs.mode || ((github.event.schedule == '30 6 * * *' || github.event.schedule == '30 15 * * *') && 'brief' || 'watch') }}
         run: node bg/watch.mjs
+      - name: Bulut görevleri (şifreli, yalnız okuma + bildirim)
+        if: ${{ always() && (github.event.schedule == '*/10 * * * *' || github.event_name == 'workflow_dispatch') }}
+        env:
+          SATURN_SYNC_PASS: ${{ secrets.SATURN_SYNC_PASS }}
+          SATURN_GIST_ID: ${{ secrets.SATURN_GIST_ID }}
+          SATURN_NTFY: ${{ secrets.SATURN_NTFY }}
+          GH_TOKEN: ${{ github.token }}
+        run: node bg/gorev.mjs

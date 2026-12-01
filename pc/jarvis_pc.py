@@ -5,10 +5,11 @@ Yalnız bu bilgisayardan (127.0.0.1) erişilebilir. JARVIS web uygulaması komut
 listesindeki işlemleri yapar. Tehlikeli işlemler (kapatma, PowerShell, silme, tarama, yedek, klavye) uygulamada
 onaylanmadan çalışmaz. Telefon köprüsü açıksa, komutlar şifre anahtarıyla imzalanmış olarak GitHub Gist üzerinden gelir.
 """
+import urllib.parse
 import base64, ctypes, datetime, hashlib, hmac, json, os, platform, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = '9.1.0'
+VERSION = '9.2.0'
 PORT = 8765
 ORIGINS = {'https://beyhanerden64-rgb.github.io', 'http://localhost:8080', 'http://127.0.0.1:8080'}
 HOME = os.path.expanduser('~')
@@ -854,6 +855,15 @@ def tool(name, args, onay):
         for ag in list(NB['agents'].values()):
             ag['son'] = 0
         return {'text': f"{len(NB['agents'])} nöbetçi yeniden taramaya alındı; sonuçlar 1-3 dakikada gelir."}
+    if name == 'uyandirma':
+        k = fold(a0)
+        if k in ('ac', 'aç', 'acik'):
+            cfg['uyandirma'] = True; save_cfg(cfg)
+            if os.path.exists(WAKE_OFF):
+                os.remove(WAKE_OFF)
+        elif k in ('kapat', 'kapali'):
+            cfg['uyandirma'] = False; save_cfg(cfg)
+        return {'text': f"Sesli uyandırma: {EXTRA.get('uyandirma', 'bilinmiyor')} · tepsi: {EXTRA.get('tepsi', '?')} · son uyanma: {EXTRA.get('son_uyanma', '—')}"}
     raise ValueError('Bilinmeyen işlem: ' + name)
 
 
@@ -910,7 +920,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith('/durum'):
             if not self.allowed():
                 return self.reply(401, {'ok': False, 'error': 'Erişim kodu yanlış. Bağlantı sekmesine yardımcı penceresindeki kodu gir.'})
-            return self.reply(200, {'ok': True, 'pc': platform.node(), 'version': VERSION, 'relay': bool(cfg.get('gist')), 'full': cfg.get('tam_erisim', True)})
+            return self.reply(200, {'ok': True, 'pc': platform.node(), 'version': VERSION, 'relay': bool(cfg.get('gist')), 'full': cfg.get('tam_erisim', True), 'uyandirma': EXTRA.get('uyandirma', 'kapalı'), 'tepsi': EXTRA.get('tepsi', 'kapalı'), 'kanal': 'bağlı' if cfg.get('kanal') and cfg.get('pin') else 'kurulmadı'})
         self.reply(404, {'ok': False})
 
     def do_POST(self):
@@ -924,7 +934,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return self.reply(400, {'ok': False, 'error': 'Geçersiz istek'})
         if self.path == '/eslestir':
-            cfg.update({k: v for k, v in {'gh': d.get('token'), 'gist': d.get('gist'), 'anahtar': d.get('anahtar'), 'ntfy': d.get('ntfy'), 'tam_erisim': d.get('tam_erisim'), 'gemini': d.get('gemini'), 'nobet_ai': d.get('nobet_ai'), 'telegram': d.get('telegram')}.items() if v is not None}); save_cfg(cfg)
+            cfg.update({k: v for k, v in {'gh': d.get('token'), 'gist': d.get('gist'), 'anahtar': d.get('anahtar'), 'ntfy': d.get('ntfy'), 'tam_erisim': d.get('tam_erisim'), 'gemini': d.get('gemini'), 'nobet_ai': d.get('nobet_ai'), 'telegram': d.get('telegram'), 'kanal': d.get('kanal'), 'pin': d.get('pin'), 'uygulama': d.get('uygulama')}.items() if v is not None}); save_cfg(cfg)
             print('Telefon köprüsü eşleştirildi.')
             return self.reply(200, {'ok': True})
         if self.path == '/run':
@@ -1654,11 +1664,194 @@ def telegram_loop():
         except Exception:
             time.sleep(15)
 
+
+# =====================================================================================
+#  9.2 — SESLİ UYANDIRMA (“Hey Jarvis / Hey Satürn”), SİSTEM TEPSİSİ, SİRİ KOMUT KANALI
+#  Uyandırma: Windows’un kendi konuşma tanıması (System.Speech, çevrimdışı, ücretsiz) yalnız uyandırma
+#  sözcüklerini dinler; ses kaydetmez, internete göndermez. Duyunca Satürn’ü dinleme modunda açar.
+#  Tepsi: saatin yanındaki simge — Satürn’ü aç · Sesli komut · Uyandırma aç/kapat · Yardımcıyı kapat.
+#  Siri kanalı: iPhone’daki “Satürn’e ilet” kestirmesinin bıraktığı, PIN’i doğru ve “bilgisayarda …”
+#  ile başlayan komutları bilgisayardaki Satürn’de açar (Satürn kendi onay kurallarıyla yürütür).
+# =====================================================================================
+EXTRA = {}
+APP_URL = 'https://beyhanerden64-rgb.github.io/jarvis/'
+WAKE_OFF = os.path.join(WORK, 'uyandirma_kapali')
+WAKE_WORDS = ['hey jarvis', 'hey saturn', 'hey satürn', 'okay jarvis', 'jarvis wake up']
+
+
+def app_url(q=None, listen=False):
+    base = cfg.get('uygulama') or APP_URL
+    if listen:
+        return base + '?dinle=1'
+    if q:
+        return base + '?q=' + urllib.parse.quote(q)
+    return base
+
+
+WAKE_PS = r"""
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Speech
+$rec = $null
+foreach ($c in @('en-US', 'en-GB', 'tr-TR')) { try { $rec = New-Object System.Speech.Recognition.SpeechRecognitionEngine([System.Globalization.CultureInfo]::new($c)); break } catch {} }
+if (-not $rec) { $rec = New-Object System.Speech.Recognition.SpeechRecognitionEngine }
+$ch = New-Object System.Speech.Recognition.Choices
+foreach ($w in @(__WORDS__)) { $ch.Add($w) }
+$gb = New-Object System.Speech.Recognition.GrammarBuilder
+$gb.Culture = $rec.RecognizerInfo.Culture
+$gb.Append($ch)
+$rec.LoadGrammar((New-Object System.Speech.Recognition.Grammar($gb)))
+$rec.SetInputToDefaultAudioDevice()
+[Console]::Out.WriteLine('READY ' + $rec.RecognizerInfo.Culture.Name); [Console]::Out.Flush()
+while ($true) {
+  $r = $rec.Recognize([TimeSpan]::FromSeconds(4))
+  if ($r -ne $null) { [Console]::Out.WriteLine('WAKE ' + $r.Confidence.ToString([System.Globalization.CultureInfo]::InvariantCulture) + ' ' + $r.Text); [Console]::Out.Flush() }
+}
+"""
+
+
+def wake_script():
+    words = ', '.join("'" + w.replace("'", "") + "'" for w in WAKE_WORDS)
+    return WAKE_PS.replace('__WORDS__', words)
+
+
+def wake_decide(line, last, now, off=False, min_conf=0.80, gap=8.0):
+    """Tanıyıcı satırından uyandırma kararı (test edilebilir saf işlev): (uyan_mı, sebep)."""
+    if not line.startswith('WAKE '):
+        return False, 'satır değil'
+    parts = line.split(' ', 2)
+    try:
+        conf = float(parts[1])
+    except Exception:
+        return False, 'güven okunamadı'
+    if off:
+        return False, 'uyandırma kapalı'
+    if conf < min_conf:
+        return False, f'güven düşük ({conf:.2f})'
+    if now - last < gap:
+        return False, 'çok sık'
+    return True, parts[2] if len(parts) > 2 else ''
+
+
+def wake_loop():
+    if not WIN:
+        EXTRA['uyandirma'] = 'yalnız Windows'
+        return
+    last = 0.0
+    while True:
+        if not cfg.get('uyandirma', True):
+            EXTRA['uyandirma'] = 'kapalı (ayar)'; time.sleep(30); continue
+        try:
+            p = subprocess.Popen(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', wake_script()], stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW, text=True, encoding='utf-8', errors='replace')
+            EXTRA['wake_pid'] = p.pid
+            for line in p.stdout:
+                line = line.strip()
+                if line.startswith('READY'):
+                    EXTRA['uyandirma'] = 'dinliyor (“Hey Jarvis”, ' + line[6:] + ')'
+                    continue
+                ok_, why = wake_decide(line, last, time.time(), os.path.exists(WAKE_OFF))
+                if ok_:
+                    last = time.time(); EXTRA['son_uyanma'] = datetime.datetime.now().strftime('%H:%M:%S')
+                    print('Uyandırma:', why)
+                    webbrowser.open(app_url(listen=True))
+            err = (p.stderr.read() or '')[-300:]
+            EXTRA['uyandirma'] = 'tanıyıcı yok — Windows Ayarlar → Saat ve dil → Konuşma: “Konuşma tanıma” dil paketini (İngilizce) kur' if 'Recognizer' in err or 'tanıyıcı' in err or 'No recognizer' in err else ('hata: ' + err.strip()[:120] if err.strip() else 'yeniden başlıyor')
+        except Exception as e:
+            EXTRA['uyandirma'] = 'hata: ' + str(e)[:100]
+        time.sleep(30)
+
+
+TRAY_PS = r"""
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+$helper = __PID__
+$off = '__OFF__'
+$app = '__APP__'
+$ni = New-Object System.Windows.Forms.NotifyIcon
+$ni.Icon = [System.Drawing.SystemIcons]::Information
+$ni.Text = 'SATÜRN yardımcısı'
+$ni.Visible = $true
+$m = New-Object System.Windows.Forms.ContextMenuStrip
+$a1 = $m.Items.Add('SATÜRN''ü aç'); $a1.add_Click({ Start-Process $app })
+$a2 = $m.Items.Add('Sesli komut (dinle)'); $a2.add_Click({ Start-Process ($app + '?dinle=1') })
+$a3 = $m.Items.Add('Uyandırma: aç/kapat'); $a3.add_Click({ if (Test-Path $off) { Remove-Item $off -Force; $ni.ShowBalloonTip(2000, 'SATÜRN', '“Hey Jarvis” uyandırması AÇIK', 'Info') } else { New-Item -ItemType File -Force -Path $off | Out-Null; $ni.ShowBalloonTip(2000, 'SATÜRN', 'Uyandırma KAPALI', 'Info') } })
+[void]$m.Items.Add('-')
+$a4 = $m.Items.Add('Yardımcıyı kapat'); $a4.add_Click({ try { Stop-Process -Id $helper -Force } catch {}; $ni.Visible = $false; $ni.Dispose(); [System.Windows.Forms.Application]::Exit() })
+$ni.ContextMenuStrip = $m
+$ni.add_MouseClick({ param($s, $e) if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) { Start-Process $app } })
+$t = New-Object System.Windows.Forms.Timer
+$t.Interval = 10000
+$t.add_Tick({ if (-not (Get-Process -Id $helper -ErrorAction SilentlyContinue)) { $ni.Visible = $false; $ni.Dispose(); [System.Windows.Forms.Application]::Exit() } })
+$t.Start()
+[System.Windows.Forms.Application]::Run()
+"""
+
+
+def tray_script():
+    return TRAY_PS.replace('__PID__', str(os.getpid())).replace('__OFF__', WAKE_OFF.replace("'", "''")).replace('__APP__', app_url().replace("'", "''"))
+
+
+def tray_loop():
+    if not WIN:
+        EXTRA['tepsi'] = 'yalnız Windows'
+        return
+    while True:
+        try:
+            p = subprocess.Popen(['powershell', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', tray_script()], creationflags=NO_WINDOW)
+            EXTRA['tepsi'] = 'görünüyor'; EXTRA['tray_pid'] = p.pid
+            p.wait()
+            EXTRA['tepsi'] = 'kapandı — yeniden açılıyor'
+        except Exception as e:
+            EXTRA['tepsi'] = 'hata: ' + str(e)[:100]
+        time.sleep(20)
+
+
+def kanal_filter(lines, pin, seen):
+    """ntfy JSON satırlarından yalnız PIN’i doğru ve “bilgisayarda” ile başlayan yeni komutlar (saf işlev)."""
+    out = []
+    for line in lines:
+        try:
+            j = json.loads(line)
+        except Exception:
+            continue
+        if j.get('event') != 'message' or j.get('id') in seen:
+            continue
+        seen.add(j.get('id'))
+        if str(j.get('title', '')).strip() != str(pin):
+            continue
+        msg = str(j.get('message', '')).strip()
+        low = fold(msg)
+        if not low.startswith('bilgisayarda') or len(msg) > 500:
+            continue
+        cmd = msg[len('bilgisayarda'):].lstrip(' :,')
+        if cmd:
+            out.append(cmd)
+    return out
+
+
+def kanal_loop():
+    seen = set(); since = '1m'
+    while True:
+        time.sleep(5)
+        k, pin = cfg.get('kanal'), cfg.get('pin')
+        if not (k and pin):
+            continue
+        try:
+            txt = urllib.request.urlopen(f'https://ntfy.sh/{urllib.parse.quote(k)}/json?poll=1&since={since}', timeout=15).read().decode('utf-8', 'replace')
+            since = str(int(time.time()) - 10)
+            for cmd in kanal_filter(txt.splitlines(), pin, seen):
+                print('Siri/telefon komutu:', cmd)
+                EXTRA['son_kanal'] = cmd[:80]
+                webbrowser.open(app_url(q=cmd))
+            if len(seen) > 500:
+                seen = set(list(seen)[-200:])
+        except Exception:
+            time.sleep(20)
+
 THREADS = {}
 
 
 def start_thread(name):
-    t = threading.Thread(target={'relay': relay_loop, 'watch': watch_loop, 'nobet': nobet_loop, 'telegram': telegram_loop}[name], daemon=True, name=name)
+    t = threading.Thread(target={'relay': relay_loop, 'watch': watch_loop, 'nobet': nobet_loop, 'telegram': telegram_loop, 'uyandirma': wake_loop, 'tepsi': tray_loop, 'kanal': kanal_loop}[name], daemon=True, name=name)
     t.start(); THREADS[name] = t
 
 
@@ -1686,7 +1879,7 @@ def main():
     except OSError:
         print('Yardımcı zaten çalışıyor.'); return
     # yalnız portu alan tek kopya arka plan işlerini başlatır (bekçi görevi her 10 dk yeni kopya denese de çoğalmaz)
-    for n in ('relay', 'watch', 'nobet', 'telegram'):
+    for n in ('relay', 'watch', 'nobet', 'telegram', 'uyandirma', 'tepsi', 'kanal'):
         start_thread(n)
     push('JARVIS', f'Bilgisayar yardımcısı başladı ({platform.node()}, {VERSION})')
     try:
