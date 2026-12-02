@@ -145,7 +145,7 @@
   // CORTEX: kaynakları dinamik dağıt — görevin zorluğu ve son kota hatalarına göre ajan sayısı
   function teamSize(task, n) {
     if (n) return Math.max(2, Math.min(5, n));
-    const quota = (typeof opLog !== 'undefined' ? opLog : []).filter(o => Date.now() - o.t < 30 * 60000 && /429|kota|quota|limit/i.test(o.result || '')).length;
+    const quota = (typeof opLog !== 'undefined' ? opLog : []).filter(o => Date.now() - o.t < 30 * 60000 && !/^__/.test(o.tool || '') && /429|kota|quota|limit/i.test(o.result || '')).length;
     let k = 3; try { if (typeof pickTier === 'function' && pickTier(task, false, false) === 'complex') k = 4; } catch {} if (String(task).length > 400) k = 5; if (quota >= 2) k = 2;
     if (window.jarvisKaynak?.eco?.()) k = Math.min(k, 2); /* kaynak yöneticisi: pil/ağ/kota kısıtlıysa küçük ekip */
     return k;
@@ -728,7 +728,7 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
     await T('150 maddenin tamamı kayıtlı', () => audit().length === 150 && new Set(audit().map(r => r.no)).size === 150);
     await T('✓/◐ işaretli maddelerin modülleri canlı', () => audit().every(r => r.st === 'yok' || r.live));
     await T('7 motorun tamamı canlı', () => ENGINES.every(([, ref]) => chk(ref)));
-    await T('Dinamik kaynak: kısa görev 3 ajan, uzun görev 5 ajan', () => window.jarvisKaynak?.eco?.() ? teamSize('x '.repeat(260)) <= 2 : teamSize('kısa soru') === 3 && teamSize('x '.repeat(260)) === 5); /* tasarruf modunda ekip ≤2 beklenir */
+    await T('Dinamik kaynak: kısa görev 3 ajan, uzun görev 5 ajan', () => (window.jarvisKaynak?.eco?.() || (typeof opLog !== 'undefined' ? opLog : []).filter(o => Date.now() - o.t < 30 * 60000 && !/^__/.test(o.tool || '') && /429|kota|quota|limit/i.test(o.result || '')).length >= 2) ? teamSize('x '.repeat(260)) <= 2 : teamSize('kısa soru') === 3 && teamSize('x '.repeat(260)) === 5); /* tasarruf modunda ekip ≤2 beklenir */
     await T('Hesap denetimi: 12 × 7 = 85 yakalanır, doğru hesaplar geçer', () => { const a = mathCheck('Toplam 12 × 7 = 85 eder.'), b = mathCheck('1.500 + 250 = 1.750 TL; 3,5 * 2 = 7; 10 / 4 = 2,5'), c = mathCheck('20.000 TL’nin %18’i 3.600 TL'), d = mathCheck('20.000 TL’nin %18’i 3.000 TL'), e = mathCheck('tarih 2026-11-30 = bugün'); return a.length === 1 && a[0].dogru.startsWith('84') && !b.length && !c.length && d.length === 1 && !e.length; });
     await T('Yöntem öğrenme: zayıf alan işaretlenir', () => { const k = 'omega.method', o = store.get(k, {}); try { store.set(k, { Test: { s: [40, 50, 55], h: [80] } }); return methodFlag('Test') && !methodFlag('Yok'); } finally { store.set(k, o); } });
     await T('Kök neden sınıflandırması', () => CAUSES.find(([re]) => re.test('HTTP 429'))[1] === 'kota/hız sınırı' && CAUSES.find(([re]) => re.test('Failed to fetch'))[1] === 'ağ/bağlantı');
