@@ -448,7 +448,7 @@ const TOOL_GROUPS = [
 ];
 TOOL_GROUPS.push([/görsel|resim|çiz|afiş|poster|infografik|logo|tasarla|tasarım|şema|diyagram|slayt|sunum|broşür|kart|illüstrasyon|fotoğraf|göster|gönderi|post|paylaşım|hikaye|hikâye|kapak|banner/i, /^(gorsel_olustur|tasarim_yap|tasarim_duzelt|sahne)$/]);
 TOOL_GROUPS.push([/haber|gündem|son dakika|gelişme|merkez bankası|faiz kararı|ekonomi|enflasyon|sağlık bakanlığı|salgın|siyaset|seçim|hükümet|resmi gazete|yaptırım|abd|amerika|avrupa|çin|rusya|kremlin|savaş|afet|deprem|sel|brifing/i, /^(haber|gundem_brifing|deprem)$/]);
-const TOOL_CORE = /^(senaryo_tahmin|web_arastir|derin_analiz|goster|hesapla|hafiza_ara|sayfa_oku|uzman|ultron_gorev|konsey|proje|karar)$/;
+const TOOL_CORE = /^(komut|senaryo_tahmin|web_arastir|derin_analiz|goster|hesapla|hafiza_ara|sayfa_oku|uzman|ultron_gorev|konsey|proje|karar)$/;
 function toolList() {
   const q = String(window.jarvisCurText || '');
   const all = Object.entries(TOOLS);

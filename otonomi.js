@@ -190,6 +190,21 @@
     saglik_puani: { d: 'saglik_puani — Satürn’ün ölçülebilir sağlık puanı (0-100) ve bileşenleri', run: () => scoreLine(score()) },
     gelisim_defteri: { d: 'gelisim_defteri — otonom değişikliklerin ölçümlü ve geri alınabilir kaydı', run: () => ledgerText() }
   });
+  /* 46.5: SATÜRN komutlarını yapay zekâya (yazılı + CANLI ses) açan araç — ifade farklı olsa da model doğru komutu GERÇEKTEN çalıştırır */
+  const DANGER = /(^|\s)(sil|siliniz|sifirla|unut|misafir|cikis yap|kilitle|surume don|en son surume|yedekten don|hepsini sil|tumunu sil|acil durdur)(\s|$)/;
+  let komutDepth = 0;
+  TOOLS.komut = { d: 'komut|SATÜRN komutu — Beyhan’ın istediği iş SATÜRN’ün hazır komutlarından biriyse onu GERÇEKTEN çalıştırır (ör. “YouTube ön ekranda aç”, “Tarkan çal”, “kaldır”, “hepsini kapat”, “bakım merkezi”, “otonomi merkezi”, “komuta merkezi”, “kontrol paneli”, “ajanda”, “dosyalarım”, “zaman çizelgesi”, “kendini teşhis et”). Ön ekran, medya, paneller ve modül komutları bununla yapılır; yapmadan “yaptım” deme', run: async a => {
+    const q = String(Array.isArray(a) ? a.join(' ') : a ?? '').trim(); if (!q) throw Error('komut boş');
+    if (komutDepth > 1) throw Error('iç içe komut sınırı');
+    if (DANGER.test(fold(q)) && !(await confirmAction(`SATÜRN komutu çalıştırılsın mı: “${q}”?`, `${q} komutunu çalıştırayım mı?`))) return 'Beyhan onaylamadı; komut çalıştırılmadı.';
+    const n0 = document.querySelectorAll('#feed .msg.ai').length; let r; komutDepth++;
+    try { r = localCommand(q); } finally { komutDepth--; }
+    if (r == null) throw Error(`“${q}” hazır bir SATÜRN komutu olarak tanınmadı (başka araçla ya da daha yakın komut adıyla dene)`);
+    let text = String(r);
+    if (/…\s*$/.test(text)) { for (let i = 0; i < 40; i++) { await new Promise(z => setTimeout(z, 250)); const A = [...document.querySelectorAll('#feed .msg.ai')]; if (A.length > n0 && !/^…$/.test(A.at(-1).textContent.trim())) { await new Promise(z => setTimeout(z, 300)); text = (A.at(-1).querySelector('span:not(.who)') || A.at(-1)).textContent; break; } } }
+    else { try { bubble('ai', text); } catch {} }
+    return short(text, 1500);
+  } };
   TOOL_GROUPS.push([/onar|sağlık puan|saglik puan|otonom|değişiklik|gelişim|bağışıklık/i, /^(otonom_onarim|saglik_puani|gelisim_defteri)$/]);
 
   /* ================= komutlar + zincir koruması ================= */

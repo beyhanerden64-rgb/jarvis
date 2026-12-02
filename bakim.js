@@ -145,7 +145,7 @@
   async function watchdog(force = false) {
     const bad = CORE().filter(c => !c[1]).map(c => c[0]), storm = (store.get('appErrors', []) || []).filter(e => e.t >= BOOT - 5000 && /is not a function|is not defined|TypeError|ReferenceError|SyntaxError/.test(e.m || '') && !/tatbikat|vizyon|__/.test(e.m || ''));
     const r = { t: NOW(), v: O()?.APPV, bad, storm: storm.length, eylem: 'yok' };
-    if ((bad.length || storm.length >= 6) && !stopped() && O()?.versionCheck) { r.eylem = 'sürüm sağlık kontrolü → gerekirse kararlı sürüme dönüş'; log('gölge sistem', `çekirdek: ${bad.join(', ') || 'tamam'} · hata fırtınası ${storm.length}`); try { await O().versionCheck(true); } catch {} }
+    if ((bad.length || storm.length >= 6) && !stopped() && O()?.versionCheck && S.get('golgeV', '') !== O()?.APPV) { r.eylem = 'sürüm sağlık kontrolü → gerekirse kararlı sürüme dönüş'; S.set('golgeV', O()?.APPV); log('gölge sistem', `çekirdek: ${bad.join(', ') || 'tamam'} · hata fırtınası ${storm.length}`); try { await O().versionCheck(true); } catch {} }
     else if (force) r.eylem = 'sağlam — devreye girmesi gerekmedi';
     S.set('golge', r); return r;
   }

@@ -861,7 +861,9 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
     let st = { ok: 0, n: 1 }; try { st = await selfTest(); } catch {}
     const core = [typeof localCommand === 'function', typeof window.jarvisRunTools === 'function', Object.keys(TOOLS).length >= 100, !!$id('feed')];
     const bad = [errs.length >= 3 && `${errs.length} kod hatası (${short(errs.map(e => e.m).join(' · '), 160)})`, st.ok / st.n < 0.8 && `öz-test ${st.ok}/${st.n}`, core.includes(false) && 'temel bileşen eksik'].filter(Boolean);
-    const r = { v: APPV, t: Date.now(), ok: !bad.length, bad, errs: errs.length, st: `${st.ok}/${st.n}` }; S.set('health', r); return r;
+    /* 46.5: geri dönüş YALNIZ gerçek kırılmada (çekirdek eksik ya da açılışta 5+ kod hatası). Öz-test düşüklüğü telefonda ortamdan (kamera/mikrofon/ağ) olabilir → yalnız uyarı. */
+    const severe = core.includes(false) || errs.length >= 5, fails = (st.R || []).filter(x => !x[1]).map(x => short(x[0] + (x[2] ? ' — ' + x[2] : ''), 70)).slice(0, 8);
+    const r = { v: APPV, t: Date.now(), ok: !bad.length, severe, bad, fails, errs: errs.length, errList: errs.slice(-5).map(e => short(e.m, 120)), st: `${st.ok}/${st.n}` }; S.set('health', r); return r;
   }
   let vcBusy = null;
   function versionCheck(force = false) { return vcBusy ||= versionCheck0(force).finally(() => { vcBusy = null; }); }
@@ -871,6 +873,7 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
     if (h.ok) { S.set('ver', { cur: APPV, good: APPV, prevGood: V.good && V.good !== APPV ? V.good : V.prevGood }); auto('sürüm sağlık kontrolü', `v${APPV} sağlam (${h.st})`); return h; }
     S.set('ver', { ...V, cur: APPV });
     auto('sürüm sağlık kontrolü', `v${APPV} SORUNLU: ${h.bad.join('; ')}`);
+    if (!h.severe) { S.set('ver', { cur: APPV, good: APPV, prevGood: V.good && V.good !== APPV ? V.good : V.prevGood }); return h; } /* hafif sorun: sürümde kalınır, “kendini onarma durumu”nda görünür */
     if (S.get('trustV') === APPV || stopped()) { note(`⚠ v${APPV} sağlık kontrolünde sorun: ${h.bad.join('; ')} (bu sürümü sen seçtiğin için geri dönmedim — “önceki sürüme dön” diyebilirsin).`); return h; }
     const r = await swMsg({ type: 'sabitle', why: h.bad.join('; ') });
     if (r?.ok) { S.set('rollback', { from: APPV, to: r.to, t: Date.now(), why: h.bad }); note(`🛠 Kendini onarma: yeni sürüm v${APPV} sağlık kontrolünden kaldı (${h.bad.join('; ')}) → telefonda saklı kararlı sürüm v${r.to}’e dönüyorum. Yeni bir sürüm gelince ya da “en son sürüme dön” deyince güncel sürüme geçilir.`); setTimeout(() => location.replace(location.pathname), 4000); }
@@ -884,7 +887,7 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
     const sw = await swMsg({ type: 'surum' }), h = S.get('health', null), rb = S.get('rollback', null), B = breaker.state(), FL = S.get('fuseLog', []).slice(-5).reverse(), OL = S.get('optLog', []).filter(o => o.done.length).slice(-3).reverse();
     return `🛠 KENDİNİ ONARMA DURUMU (v${APPV})
 • Sürüm: ${sw ? `çalışan v${sw.pin || sw.cur}${sw.pin ? ` (önceki sürüme SABİTLİ; güncel v${sw.cur})` : ''} · telefonda saklı önceki sürüm: ${sw.prev ? 'v' + sw.prev : 'yok'}` : 'servis çalışanı yok (tarayıcı sekmesi) — sürüm geri dönüşü uygulama kurulunca çalışır'}
-• Son sağlık kontrolü: ${h ? `v${h.v} ${h.ok ? '✓ sağlam' : '⚠ ' + h.bad.join('; ')} (öz-test ${h.st})` : 'henüz yok'}${rb ? `\n• Son geri dönüş: v${rb.from} → v${rb.to} (${new Date(rb.t).toLocaleString('tr-TR')}) — ${rb.why.join('; ')}` : ''}
+• Son sağlık kontrolü: ${h ? `v${h.v} ${h.ok ? '✓ sağlam' : '⚠ ' + h.bad.join('; ')} (öz-test ${h.st})` : 'henüz yok'}${h?.fails?.length ? `\n  Kalan öz-testler: ${h.fails.join(' · ')}` : ''}${h?.errList?.length ? `\n  Açılış hataları: ${h.errList.join(' · ')}` : ''}${rb ? `\n• Son geri dönüş: v${rb.from} → v${rb.to} (${new Date(rb.t).toLocaleString('tr-TR')}) — ${rb.why.join('; ')}` : ''}
 • Araç sigortası: ${B.broken.length ? 'önceki sürüme geçilen: ' + B.broken.join(', ') : 'önceki sürüme geçilen araç yok'}${Object.keys(B.fuse).length ? ' · izlenen/dinlenen: ' + Object.keys(B.fuse).join(', ') : ''}${FL.length ? '\n' + FL.map(f => `  – ${new Date(f.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} ${f.tool}: ${f.olay}`).join('\n') : ''}
 • Bellek: ${leak().replace(/^bellek: /, '')}
 • Otomatik iyileştirme: ${OL.length ? OL.map(o => `${new Date(o.t).toLocaleString('tr-TR')} (${o.why}): ${o.done.join('; ')}`).join(' | ') : 'gerek olmadı'}
