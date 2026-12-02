@@ -46,7 +46,7 @@
   function ledgerText() {
     const L = LEDGER(), act = L.filter(x => !x.geri && x.undo);
     const bk = (store.get('bakim.gunluk', []) || []).filter(l => /evrim|yenilenme|organ nakli|önlem/.test(l.tur)).slice(-4);
-    return `📒 GELİŞİM DEFTERİ — ${L.length} kayıt · ${act.length} geri alınabilir etkin değişiklik\n${L.slice(-12).reverse().map(x => `#${x.id} ${x.geri ? '↩' : x.undo ? '●' : '○'} [${x.tur}] ${x.ne}${x.once != null ? ` · ölçüm ${x.once}→${x.sonra ?? '?'}` : ''} (${ago(x.t)} önce)`).join('\n') || '• Henüz otonom değişiklik yok.'}${bk.length ? `\nBakım katmanı: ${bk.map(l => `[${l.tur}] ${short(l.mesaj, 50)}`).join(' · ')}` : ''}\nGeri al: “değişikliği geri al: <no>” · “son değişikliği geri al”. ● etkin · ↩ geri alındı · ○ bilgi.`;
+    return `📒 GELİŞİM DEFTERİ — ${L.length} kayıt · ${act.length} geri alınabilir etkin değişiklik\n${L.slice(-12).reverse().map(x => `#${x.id} ${x.geri ? '↩' : x.undo ? '●' : '○'} [${x.tur}] ${x.ne}${x.once != null ? ` · ölçüm ${x.once}→${x.sonra ?? '?'}` : ''} (${ago(x.t)} önce)`).join('\n') || '• Henüz otonom değişiklik yok.'}${bk.length ? `\nBakım katmanı: ${bk.map(l => `[${l.tur}] ${short(l.mesaj, 50)}`).join(' · ')}` : ''}\nGeri al: “değişikliği geri al: <no>” · “son otonom değişikliği geri al”. ● etkin · ↩ geri alındı · ○ bilgi.`;
   }
 
   /* ================= 2: DİJİTAL BAĞIŞIKLIK ================= */
@@ -111,7 +111,7 @@
 
   /* ================= 5: YAŞAM OPTİMİZASYONU ================= */
   function load(H, a, b) { const W = H.filter(x => x.t >= a && x.t < b); let sn = 0; for (let i = 0; i < W.length; i++) sn += i + 1 < W.length ? Math.min(180, Math.max(10, (W[i + 1].t - W[i].t) / 1000)) : 30; return { n: W.length, dk: Math.round(sn / 60) }; }
-  async function lifeOpt(apply = true) {
+  function lifeOpt(apply = true) {
     const H = store.get('yasam.kmt', []) || [], now = NOW(), w1 = load(H, now - 7 * DAY, now), w0 = load(H, now - 14 * DAY, now - 7 * DAY);
     const R = B().radarText(apply), made = [];
     if (apply) for (const x of B().radar().filter(x => x.n >= 4 && !x.cozum?.h && x.cozum)) {
@@ -176,7 +176,7 @@
     await T(2, 'Dijital bağışıklık (kalıcı antikor + son sağlam veri)', async () => { const r = kp(); let n = 0; TOOLS.__oz_doviz = { d: 't', run: async () => { n++; if (n === 1) return 'kur 34,10'; throw Error('Failed to fetch'); } }; try { await window.jarvisRunTools(['__oz_doviz|x'], { say: false }); await window.jarvisRunTools(['__oz_doviz|x'], { say: false }); await window.jarvisRunTools(['__oz_doviz|x'], { say: false }); const D = store.get('bakim.dna', {}) || {}; Object.values(D).forEach(x => { if (x.tool === '__oz_doviz') x.n = Math.max(2, x.n); }); store.set('bakim.dna', D); const m = immunize(); const r4 = await window.jarvisRunTools(['__oz_doviz|x'], { say: false }); return { ok: m.some(a => a.tool === '__oz_doviz' && a.sinif === 'ağ') && /DİJİTAL BAĞIŞIKLIK/.test(r4.text) && /kur 34,10/.test(r4.text), k: 'ağ hatası 2. kez → antikor; kesintide son sağlam veri verildi' }; } finally { delete TOOLS.__oz_doviz; r.forEach(f => f()); } });
     await T(3, 'Kesintisiz zekâ (çöken modül sistemi durdurmaz)', async () => { const r = kp(), inner = _inner; try { const boom = () => { throw new TypeError('modül çöktü'); }; /* iç zinciri geçici olarak çökert */ __setInner(boom); const out = localCommand('__otonomi_cokme_testi'); __setInner(inner); const C = S.get('kesinti', []); return { ok: out === null && C.at(-1)?.k === '__otonomi_cokme_testi' && localCommand('gelişim defteri') !== null, k: 'iç modül hata attı → komut yapay zekâya devredildi, sistem çalışmaya devam etti' }; } finally { __setInner(inner); r.forEach(f => f()); } });
     await T(4, 'Evrimsel mimari (kanıt + onay + geri dönüş)', async () => { const d = B().decide([{ m: 'a', ok: 2, ms: 3000, fail: 0 }, { m: 'b', ok: 3, ms: 1200, fail: 0 }], 'a'); return { ok: d.switch && d.best.m === 'b' && typeof B().probation === 'function' && typeof B().renewUndo === 'function', k: 'üstünlük kanıtlanınca öneri; deneme süresi + otomatik geri dönüş bağlı' }; });
-    await T(5, 'Yaşam optimizasyonu (ölçülü)', async () => { const r = kp(), k0 = keep('yasam.kmt'); try { const t0 = NOW() - 6 * DAY, H = []; for (let d = 0; d < 6; d++) H.push({ t: t0 + d * DAY + 3600e3 * (d % 3 + 8), k: 'kasa özeti' }, { t: t0 + d * DAY + 3600e3 * (d % 3 + 8) + 60e3, k: 'ajanda' }); store.set('yasam.kmt', H); const x = await lifeOpt(true); return { ok: /bu hafta \d+ komut ≈ \d+ dk/.test(x.text) && LEDGER().some(l => l.tur === 'yaşam optimizasyonu' && l.sonra != null), k: x.text.split('\n')[0] }; } finally { k0(); r.forEach(f => f()); } });
+    await T(5, 'Yaşam optimizasyonu (ölçülü)', async () => { const r = kp(), k0 = keep('yasam.kmt'); try { const t0 = NOW() - 6 * DAY, H = []; for (let d = 0; d < 6; d++) H.push({ t: t0 + d * DAY + 3600e3 * (d % 3 + 8), k: 'kasa özeti' }, { t: t0 + d * DAY + 3600e3 * (d % 3 + 8) + 60e3, k: 'ajanda' }); store.set('yasam.kmt', H); const x = lifeOpt(true); return { ok: /bu hafta \d+ komut ≈ \d+ dk/.test(x.text) && LEDGER().some(l => l.tur === 'yaşam optimizasyonu' && l.sonra != null), k: x.text.split('\n')[0] }; } finally { k0(); r.forEach(f => f()); } });
     await T(6, 'Evrensel kontrol (tek komut → çok hedef)', async () => { const P0 = splitParts('bilgisayarda spotify aç ve telefonda 7’ye alarm kur, sonra ajanda'); return { ok: P0.length === 3 && targetOf(P0[0]) === 'bilgisayar' && targetOf(P0[1]) === 'telefon' && targetOf(P0[2]) === 'bu cihaz', k: P0.map(p => `[${targetOf(p)}] ${p}`).join(' · ') }; });
     await T(7, 'Üretken otonomi (testsiz/onaysız kurulum yok)', async () => ({ ok: typeof B()?.skillNet === 'function' && typeof E()?.discover === 'function' && typeof window.jarvisGap === 'function', k: 'ihtiyaç kaydı + korumalı üretim + test/onay kapısı bağlı' }));
     await T(8, 'Gelişim defteri (ölçüm + tek tek geri alma)', async () => { const r = kp(); try { const Y = store.get('egemen.yol', {}) || {}; Y.__oz_t = { alt: 'x', until: NOW() + DAY }; store.set('egemen.yol', Y); const id = record('test', 'deneme yönlendirme', { kind: 'yol', k: '__oz_t' }, 80, 90); const t = undoOne(LEDGER().find(x => x.id === id)); return { ok: /Geri alındı/.test(t) && !(store.get('egemen.yol', {}) || {}).__oz_t && LEDGER().find(x => x.id === id).geri, k: 'kayıt → geri alındı → ayar eski haline döndü' }; } finally { r.forEach(f => f()); } });
@@ -202,14 +202,17 @@
     if (/^(otonomi merkezi|guvenli otonomi|otonomi paneli)$/.test(f)) return panel();
     if (/^otonomi testi$/.test(f)) return later(async () => (await selfTest()).text, '🧭 7 otonomi yeteneği + defter sınanıyor…');
     if (/^(gelisim defteri|degisiklik defteri|otonom degisiklikler)$/.test(f)) return ledgerText();
-    if (/^son degisikligi geri al$/.test(f)) return undoOne(LEDGER().filter(x => !x.geri && x.undo).at(-1));
+    if (/^son otonom degisikligi geri al$/.test(f)) return undoOne(LEDGER().filter(x => !x.geri && x.undo).at(-1));
     if ((m = f.match(/^degisikligi geri al\s*:?\s*#?(\d+)$/))) return undoOne(LEDGER().find(x => x.id === +m[1]));
     if (/^(saglik puani|sistem saglik puani)$/.test(f)) return `📈 SAĞLIK PUANI: ${scoreLine(score())}`;
     if (has(/^otonom onarim|hatalari onceden sez|hatalari (bul ve|sezip) duzelt/)) return later(autoRepair, '🔧 Sezme → bulma → düzeltme → doğrulama…');
     if (has(/dijital bagisiklik|kalici koruma gelistir|bagisiklik sistemi/)) return immunityText();
     if (has(/kesintisiz zeka|sistemi durdurmadan degistir/)) return continuityText();
     if (has(/evrimsel mimari|ustun teknolojileri kesfet/)) return later(architecture, '🏛 Teknolojiler keşfediliyor ve test ediliyor…');
-    if (has(/yasam optimizasyonu|is yukumu (analiz et|azalt)|gunluk is yukumu/)) return later(() => lifeOpt(true), '🌿 İş yükün ölçülüyor ve azaltılıyor…');
+    if (has(/yasam optimizasyonu|is yukumu (analiz et|azalt)|gunluk is yukumu/)) { /* dijital ikizin enerji/derin iş analizi korunur, ölçülü azaltma altına eklenir */
+      let old = null; try { old = _inner(t0); } catch {} const x = lifeOpt(true);
+      if (x.buttons.length) setTimeout(() => { const b = [...document.querySelectorAll('#feed .msg.ai')].reverse().find(q => /ölçülen iş yükü/.test(q.textContent)); if (b) b.append(el('div', { class: 'tool' }, ...x.buttons.map(([l, fn]) => el('button', { type: 'button', class: 'btn', onclick: e => { e.target.closest('.tool').remove(); bubble('ai', String(fn() || '')); } }, l)))); }, 60);
+      return (typeof old === 'string' && old ? old + '\n\n' : '') + x.text; }
     if ((m = raw.match(/^(?:tek komutla|evrensel kontrol)\s*:\s*(.{3,400})$/i))) { const q = m[1]; setTimeout(() => universal(q).then(t => bubble('ai', t)).catch(e => bubble('ai', '⚠ ' + e.message)), 20); return '🎛 Tek komut parçalara ayrılıyor…'; }
     if ((m = raw.match(/^her cihazda\s*:?\s+(.{2,300})$/i))) { const q = m[1]; setTimeout(() => universal(q, true).then(t => bubble('ai', t)).catch(e => bubble('ai', '⚠ ' + e.message)), 20); return '🎛 Her cihazda yürütülüyor…'; }
     if (/^(evrensel kontrol|cihazlari tek komutla yonet)$/.test(f)) return controlMap();
