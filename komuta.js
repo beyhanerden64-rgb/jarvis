@@ -354,7 +354,7 @@
     let raw = String(t0 || '').trim().replace(/^(jarvis|satürn|saturn)\s*[,:!]?\s+/i, '');
     const f = fold(raw).replace(/[?!.]+$/, '').trim(), colon = raw.includes(':') ? raw.slice(raw.indexOf(':') + 1).trim() : '', has = re => re.test(f);
     let m;
-    if (/^(komuta merkezi|komuta paneli|jarvis komutlari|yetenek komutlari)$/.test(f)) return panel();
+    if (/^(komuta merkezi|komuta paneli|jarvis komutlari|komutlari|yetenek komutlari|komutlar paneli)$/.test(f) || /^jarvis komutlari$/.test(fold(String(t0 || '')).replace(/[?!.]+$/, '').trim())) return panel();
     if (/^komuta testi$/.test(f)) return later(async () => { const r = await selfTest(); return `🎛 KOMUTA TESTİ: ${r.ok}/${r.n}\n` + r.R.map(x => `${x.ok ? '✓' : '✗'} ${x.ad} — ${x.k}`).join('\n'); }, '🎛 Sınanıyor…');
     if ((m = f.match(/^(einstein|tesla|omega) mod(u|unu ac|una gec)?$/))) return setMode(m[1]);
     if (/^(normal mod|normal moda don|modu kapat|mod kapat)$/.test(f)) return setMode('');
@@ -393,7 +393,8 @@
     if (has(/alternatifimi hazirla|yedek cozum|yedek plan hazirla|basarisiz olmadan once/)) { const t = colon || HIST().filter(x => !META.test(fold(x.k))).at(-1)?.k; try { return planB(need(t, 'alternatifimi hazırla')); } catch (e) { return e.message; } }
     if (/^(yedek planlarim|alternatiflerim)$/.test(f)) { const Y = Object.entries(YEDEK()); return Y.length ? '🛟 YEDEK PLANLAR\n' + Y.map(([k, p]) => `• ${k}: ${p.adimlar.map(a => a.tur).join(' → ')}`).join('\n') + `\nKullanılan: ${S.get('yedekLog', []).length} kez` : 'Yedek plan yok — “alternatifimi hazırla: <işlem>”.'; }
     if (has(/kendine (bir )?beceri ogret|eksik yetenegini gelistir|yeni beceri ogren/)) { if (colon) return run('yeni araç tasarla: ' + colon); return later(async () => { let gap = ''; try { gap = String(localCommand('eksik yeteneklerim') || ''); } catch {} return `${gap}\n\n🧬 Bir beceri öğretmem için ne yapması gerektiğini söyle: “kendine bir beceri öğret: TC kimlik numarası geçerli mi kontrol etsin”. İki algoritma yazar, korumalı ortamda testlerle sınar; kurulum SENİN onayınla olur.`; }, '🧬 Eksik yetenekler inceleniyor…'); }
-    if (/^(kurallarim|olay kurallarim|sensor kurallarim)$/.test(f)) return rulesText();
+    if (/^(olay kurallarim|sensor kurallarim)$/.test(f)) return rulesText();
+    if (/^kurallarim$/.test(f)) { let c = ''; try { c = String(_lc(t0) || ''); } catch {} return rulesText() + (c && !/^Kural yok|Canlı kural yok/i.test(c) ? '\n\n' + c : ''); }
     if ((m = f.match(/^kurali (sil|kapat|ac)\s*:?\s*(\d+)$/))) { const R = S.get('kurallar', []), x = R[+m[2] - 1]; if (!x) return 'Böyle bir kural yok.'; if (m[1] === 'sil') R.splice(+m[2] - 1, 1); else x.acik = m[1] === 'ac'; S.set('kurallar', R); return rulesText(); }
     if (has(/en verimli (islem )?rota|optimum yontem|en iyi yontemi belirle|en verimli yontem/)) { const t = target(colon); const r = routeText(need(t, 'en verimli rotayı hesapla')); setTimeout(() => { const b = bubble('ai', r.text); b.el.append(el('div', { class: 'tool' }, ...r.buttons.map(([l, fn]) => el('button', { type: 'button', class: 'btn', onclick: fn }, l)))); }, 10); return '🧭 Rota hesaplanıyor…'; }
     if (has(/ikizde (dene|test et)/) && /^[\w.]+\s*=/.test(colon)) return _lc(t0);
