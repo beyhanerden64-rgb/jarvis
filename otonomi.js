@@ -159,6 +159,36 @@
     return { text: `🏛 EVRİMSEL MİMARİ — keşfet → test et → onayla entegre et → deneme süresinde izle\n${r.text}\n• Kıyas geçmişi: ${L.length} tarama${x ? ` · ŞU AN DENEMEDE: ${x.yeni} (başarısızsa ${x.onceki || 'varsayılan'} modeline kendiliğinden döner)` : ''}`, buttons: r.buttons };
   }
 
+  /* ================= 46.7: UYUYANLARI UYANDIR — kapalı bayraklar açılır, hedefsiz/kaynaksız işler varsayılanla beslenir, her arka plan işi ŞİMDİ bir kez çalıştırılır ================= */
+  const WAKE_FLAGS = [['set.learn', '0'], ['refleks.acik', '0'], ['egemen.acik', '0'], ['set.bildirimFiltre', '0'], ['kolay.proaktif', '0'], ['set.onerTamamla', '0'], ['set.ultronProactive', '0'], ['set.ultronEvolve', '0'], ['set.picksAuto', '0'], ['set.guardAuto', '0'], ['set.merakOn', '0'], ['bakim.sessiz', '0']];
+  async function wake(run = true) {
+    if (guest()) return 'Misafir modunda çalışmaz.';
+    const R0 = [], seeded = [], ran = [];
+    for (const [k, off] of WAKE_FLAGS) if (String(store.get(k, null)) === off) { store.set(k, '1'); R0.push(k); }
+    if (!(store.get('nesil.kesifHedef', []) || []).length) { store.set('nesil.kesifHedef', ['fizyoterapi ve rehabilitasyon teknolojileri', 'yapay zekâ asistanları ve otomasyon'].map(h => ({ hedef: h, t: NOW() }))); seeded.push('keşif hedefleri (fizyoterapi teknolojileri · yapay zekâ asistanları)'); }
+    if (!(store.get('yasam.ilgi', []) || []).length) { store.set('yasam.ilgi', [{ ad: 'fizyoterapi teknolojileri' }, { ad: 'yapay zekâ araçları' }, { ad: 'kripto ve piyasa' }]); seeded.push('fırsat radarı ilgi alanları (fizyoterapi teknolojileri · yapay zekâ araçları · kripto ve piyasa)'); }
+    if (!(store.get('benlik.kopru', []) || []).length) { try { window.jarvisBenlik?.addBridge?.('kural → telefon'); seeded.push('köprü: canlı kural tetiklenince → telefon bildirimi'); } catch {} }
+    if (R0.length || seeded.length) record('uyandırma', `${R0.length} bayrak açıldı · ${seeded.length} varsayılan`, R0.length ? { kind: 'store', key: R0[0], prev: '0' } : null);
+    if (run) {
+      const job = async (ad, fn) => { try { const r = await withTimeout(Promise.resolve(fn()), 45000); ran.push(`✓ ${ad}${r == null || r === false ? ' (bugün zaten çalıştı / koşulu yok)' : ''}`); } catch (e) { ran.push(`⚠ ${ad}: ${short(e.message, 70)}`); } };
+      try { await window.jarvisRefleks?.activateAll?.(true); ran.push('✓ refleks: tüm sistem aktivasyonu'); } catch (e) { ran.push('⚠ refleks: ' + short(e.message, 60)); }
+      await job('Tam tarama aktivasyonu (anlık görüntü, dünya modeli…)', () => window.jarvisTarama?.activate?.());
+      await job('Fikir fabrikası', () => window.jarvisKolay?.ideas?.(true));
+      await job('Hazır kart (komutsuz yardım)', () => window.jarvisKolay?.tick?.(true));
+      await job('Otonom keşif', () => window.jarvisNesil?.exploreRun?.(true));
+      await job('Fırsat radarı', () => window.jarvisYasam?.radar?.(true));
+      await job('Öz-test (günlük)', async () => { const L = store.get('oztest.last', null); if (L && NOW() - L.t < 20 * HOUR) return null; const r = await window.jarvisOzTest?.run?.(); return r ? `${r.R?.length - r.fail?.length}/${r.R?.length}` : null; });
+      await job('Köprüler', () => window.jarvisBenlik?.pumpBridges?.());
+      await job('Duyusal ağ', () => E()?.senseNow?.());
+      await job('Sessiz bakım', () => B()?.silentRun?.(true));
+      await job('Öngörülü ölçüm', () => B()?.predictText?.(true));
+    }
+    S.set('uyandirT', NOW());
+    let scan = ''; try { const x = window.jarvisTarama?.safeScan?.(); if (x?.bg) scan = `\nArka plan işleri: ${x.bg.filter(b => b.t).length}/${x.bg.length} çalışmış${x.bg.some(b => !b.t) ? ' · bekleyen: ' + x.bg.filter(b => !b.t).map(b => b.ad).join(', ') : ''}`; } catch {}
+    return `⚡ UYUYANLAR UYANDIRILDI\n• Açılan kapalı özellik: ${R0.length ? R0.join(', ') : 'yok (hepsi zaten açıktı)'}\n• Varsayılanla beslenen: ${seeded.join(' · ') || 'gerek yok (hedef/ilgi/köprü zaten var)'}${ran.length ? '\n• Şimdi çalıştırılan:\n  ' + ran.join('\n  ') : ''}${scan}\nDeğiştirmek için: “keşif hedefi: …”, “ilgi alanım: …”, “köprü: whatsapp → görev”. Riskli işler yine onayına gelir.`;
+  }
+  setTimeout(() => { try { if (guest() || S.get('uyandirV', '') === (O()?.APPV || '')) return; S.set('uyandirV', O()?.APPV || ''); wake(document.visibilityState === 'visible' && navigator.onLine !== false).catch(() => {}); } catch {} }, 70000);
+
   /* ================= PANEL ================= */
   const CMDS = [['🔧 Otonom onarım', 'otonom onarım'], ['🛡 Dijital bağışıklık', 'dijital bağışıklık'], ['♾ Kesintisiz zekâ', 'kesintisiz zekâ'], ['🏛 Evrimsel mimari', 'evrimsel mimari'], ['🌿 Yaşam optimizasyonu', 'yaşam optimizasyonu'], ['🎛 Evrensel kontrol', 'evrensel kontrol'], ['✨ Üretken otonomi', 'üretken otonomi'], ['📒 Gelişim defteri', 'gelişim defteri'], ['✔ Otonomi testi', 'otonomi testi']];
   function panel() {
@@ -214,6 +244,8 @@
     if (guest()) return _inner(t0);
     const raw = String(t0 || '').trim().replace(/^(jarvis|satürn|saturn)\s*[,:!]?\s+/i, ''), f = fold(raw).replace(/['’]/g, '').replace(/[?!.]+$/, '').trim(), colon = raw.includes(':') ? raw.slice(raw.indexOf(':') + 1).trim() : '', has = re => re.test(f);
     let m;
+    if (/^(uyuyan(lari)? (modulleri |ozellikleri |kodlari )?(uyandir|aktif et|ac)|uyuyanlari uyandir|hepsini aktif et|tum ozellikleri aktif et|butun ozellikleri aktif et|her seyi aktif et|tum modulleri aktif et)$/.test(f)) return later(() => wake(true), '⚡ Uyuyan modül ve özellikler uyandırılıyor; her arka plan işi şimdi çalıştırılıyor…');
+    if (/^(tum sistemi aktive et|tum sistemi aktif et|her seyi ac)$/.test(f)) { const r0 = _inner(t0); setTimeout(() => wake(true).then(t => bubble('ai', t)).catch(e => bubble('ai', '⚠ ' + e.message)), 1500); return r0; }
     if (/^(otonomi merkezi|guvenli otonomi|otonomi paneli)$/.test(f)) return panel();
     if (/^otonomi testi$/.test(f)) return later(async () => (await selfTest()).text, '🧭 7 otonomi yeteneği + defter sınanıyor…');
     if (/^(gelisim defteri|degisiklik defteri|otonom degisiklikler)$/.test(f)) return ledgerText();
@@ -239,5 +271,5 @@
       return null;
     }
   };
-  window.jarvisOtonomi = { score, scoreLine, record, undoOne, ledgerText, immunize, immunityText, continuityText, autoRepair, lifeOpt, universal, splitParts, targetOf, controlMap, generative, architecture, panel, selfTest };
+  window.jarvisOtonomi = { wake, score, scoreLine, record, undoOne, ledgerText, immunize, immunityText, continuityText, autoRepair, lifeOpt, universal, splitParts, targetOf, controlMap, generative, architecture, panel, selfTest };
 })();
