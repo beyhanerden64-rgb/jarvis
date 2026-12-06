@@ -116,10 +116,9 @@
   async function summary() {
     const O = W('Otonomi'), z = store.get('finans.son', null), D = S.get('dongu', []), pcOn = typeof pcLocal !== 'undefined' && !!pcLocal;
     let skor = '?'; try { skor = O.score().p; } catch {}
-    const hasta = (store.get('patients', []) || []).length, gorev = (typeof items !== 'undefined' ? items : []).filter(i => i.kind === 'task' && !i.done).length;
-    const kagit = (store.get('finans.kagit', []) || []), acik = kagit.filter(t => t.durum === 'açık').length;
+        const kagit = (store.get('finans.kagit', []) || []), acik = kagit.filter(t => t.durum === 'açık').length;
     const L = [
-      `🏥 Klinik — ${hasta} hasta kaydı, seans/randevu, kasa, egzersiz programı, anket, sabah brifingi · “sabah brifingi”`,
+      `🏥 Klinik yönetimi — kayıtlar, randevu, kasa, egzersiz programları, memnuniyet anketi (ayrıntı istersen: “klinik”)`,
       `💹 Finans istihbaratı — kripto, altın, döviz, emtia, endeks, hisse 7/24; yalnız doğrulanmış güçlü fırsatta bildirir · son tarama ${z ? Math.round((NOW() - z.t) / 60000) + ' dk önce, ' + (z.sinyal.length ? z.sinyal.length + ' sinyal' : 'sessiz (kanıt yetersiz)') : 'henüz yok'}${acik ? ` · ${acik} açık sanal işlem` : ''} · “apex”`,
       `🧠 Bilişsel çekirdek — 20 sistem tek döngüde (algıla→öngör→planla→uygula→doğrula) · ${D.length ? D.length + ' döngü' : 'ilk döngü boşta'} · “çekirdek durumu”`,
       `🛠 Bakım + otonomi — 15 onarım/dayanıklılık + 7 güvenli otonomi sistemi · sağlık puanı ${skor}/100 · “bakım merkezi”, “gelişim defteri”`,
@@ -132,7 +131,7 @@
       `🛡 Güvenlik — şifreli kasa, bağışıklık, acil durdurma, onaysız dış işlem yok · “dijital bağışıklık”`
     ];
     const v = W('Omega')?.APPV || '';
-    return `🪐 SATÜRN ${v} — sistem özeti (hepsi aktif)\n${L.join('\n')}\n${gorev ? `📌 Açık görevin: ${gorev} · ` : ''}Kısa yollar listesi: “üretken araçlar” · tüm sistemi sına: “güvenli tarama”`;
+    return `🪐 SATÜRN ${v} — sistem özeti (hepsi aktif)\n${L.join('\n')}\nKısa yollar listesi: “üretken araçlar” · tüm sistemi sına: “güvenli tarama”`;
   }
   const BOOT_N = document.querySelectorAll('#feed .msg').length; /* geçmiş sohbet + açılış anındaki mesajlar */
   async function showSummary() {
@@ -140,9 +139,9 @@
     if (S.get('ozetGun', '') === g && S.get('ozetV', '') === v) return;
     S.set('ozetGun', g); S.set('ozetV', v);
     try { const txt = await summary(), n = bubble('ai', txt); n.el?.classList?.add('ozet'); const feed = document.getElementById('feed'); if (!feed || !n.el) return;
-      /* özet hiçbir zaman “son mesaj” olarak araya girmez: selamın hemen altına, yoksa açılıştan sonra gelen ilk mesajın önüne yerleşir */
+      /* özet hiçbir zaman “son mesaj” olarak araya girmez: selamın hemen ÖNÜNE (selam son ve sohbet eden mesaj kalır), yoksa açılıştan sonra gelen ilk mesajın önüne */
       const greet = document.getElementById('greetChips')?.closest('.msg'), newer = [...feed.querySelectorAll('.msg')].slice(BOOT_N).filter(m => m !== n.el && m !== greet);
-      if (greet && greet !== n.el) greet.after(n.el); else if (newer.length) feed.insertBefore(n.el, newer[0]); } catch {}
+      if (greet && greet !== n.el) greet.before(n.el); else if (newer.length) feed.insertBefore(n.el, newer[0]); } catch {}
   }
   setTimeout(() => { showSummary().catch(() => {}); }, 4000);
 
@@ -163,6 +162,7 @@
     /* bağlam sözcükleri: başka hiçbir modül yanıtlamadıysa DÜRÜST ve İŞLEVSEL yerel yanıt (yapay zekâ tahmin etmesin) */
     if (/^(tekrar|tekrarla|bir daha|yine|aynisi|aynisini yap|ayni seyi yap)$/.test(f)) { const k0 = S.get('sonKomut', ''); if (!k0) return 'Tekrarlanacak bir önceki komut yok.'; const H = { k: k0 }; return `↻ Tekrar: “${H.k}”\n` + String(localCommand(H.k) ?? (typedTurn(H.k, false), '…')); }
     if (/^(devam|devam et|kaldigin yerden devam( et)?|okumaya devam et)$/.test(f)) { const B = W('Bakim'), L = B?.recoverable?.() || []; if (!L.some(x => x.fn)) return 'Devam edilecek yarım bir iş yok. Yarım kalanlar: “evrensel kurtarma”.'; return B.recoverText(true); }
+    if (/^(klinik|klinik ozeti|klinik durumu|klinigim)$/.test(f)) return localCommand('sabah brifingi') ?? 'Klinik brifingi şu an hazırlanamadı.';
     if (/^(ilkini ac|ilk sonucu ac|ilk videoyu ac|ikincisini ac|ilki|ikincisi|birinci|ikinci)$/.test(f)) return 'Açılacak bir sonuç listesi yok — önce bir arama yap (ör. “YouTube’da Tarkan ara”, “araştır: diz protezi”).';
     if (/^(hepsini kapat|hepsini kaldir|her seyi kapat|kaldir|pencereyi gizle)$/.test(f)) return 'Ön ekranda kapatılacak pencere yok.';
     if (/^(her zamankini yap|her zamanki gibi|her zamankini|rutinimi yap)$/.test(f)) { const top = (W('Bakim')?.radar?.() || []).filter(x => x.n >= 3 && !/sil|gonder|öde|ode/.test(fold(x.ornek))), h = new Date().getHours(), pick = top.find(x => Math.abs((x.cozum?.h ?? h) - h) <= 1) || top[0]; if (!pick) return 'Henüz bir rutinini öğrenmedim — birkaç gün kullandıkça “her zamankini” öğrenirim.'; return `↻ Rutinin: “${pick.ornek}”\n` + String(localCommand(pick.ornek) ?? (typedTurn(pick.ornek, false), '…')); }
