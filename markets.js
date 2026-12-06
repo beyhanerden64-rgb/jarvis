@@ -18,8 +18,8 @@
 
   /* ---------- kaynaklar ---------- */
   const usdtry = () => cached('usdtry', 60000, async () => {
-    try { return +(await getJ(BN + 'ticker/price?symbol=USDTTRY')).price; }
-    catch { return +(await window.jarvisFx('USD', ['TRY'])).rates.TRY; }
+    try { const v = +(await getJ(BN + 'ticker/price?symbol=USDTTRY')).price; if (v > 0) return v; throw Error('binance yanıtı geçersiz'); }
+    catch { const v = +(await window.jarvisFx('USD', ['TRY'])).rates.TRY; if (v > 0) return v; throw Error('Dolar/TL kaynağına şu an ulaşılamıyor'); }
   });
   const fx = () => cached('fx', 300000, async () => {
     const u = await usdtry(); let r = {};
@@ -28,9 +28,12 @@
   });
   async function gold() {
     return cached('gold', 60000, async () => {
-      const [p, u] = await Promise.all([getJ(BN + 'ticker/24hr?symbol=PAXGUSDT'), usdtry()]);
-      const ons = +p.lastPrice, gram = ons / OZ * u;
-      const out = { ons, onsCh: +p.priceChangePercent, gram, ceyrek: gram * 1.604, yarim: gram * 3.208, tam: gram * 6.416, kaynak: 'PAXG ons × USDT/TRY (has altın karşılığı)' };
+      const [p, u] = await Promise.all([getJ(BN + 'ticker/24hr?symbol=PAXGUSDT').catch(() => ({})), usdtry()]);
+      let ons = +p.lastPrice, onsCh = +p.priceChangePercent;
+      if (!(ons > 0)) { /* Binance hata nesnesi / erişim yok → Yahoo vadeli altın (GC=F) yedeği */ try { const y = await window.jarvisPicks.yahooChart('GC=F', '5d', '1d'); ons = y.c.at(-1); onsCh = y.c.length > 1 ? (ons / y.c.at(-2) - 1) * 100 : 0; } catch {} }
+      if (!(ons > 0)) throw Error('Altın fiyat kaynaklarına (Binance PAXG, Yahoo GC=F) şu an ulaşılamıyor');
+      const gram = ons / OZ * u;
+      const out = { ons, onsCh: isFinite(onsCh) ? onsCh : 0, gram, ceyrek: gram * 1.604, yarim: gram * 3.208, tam: gram * 6.416, kaynak: 'PAXG ons × USDT/TRY (has altın karşılığı)' };
       try { // Kapalıçarşı/kuyumcu fiyatı (varsa)
         const t = await getJ('https://finans.truncgil.com/v4/today.json?_=' + Math.floor(Date.now() / 60000), 7000);
         const pick = re => { const k = Object.keys(t).find(x => re.test(fold(x))); const v = k && t[k]; const raw = v && (v.Selling ?? v.selling ?? v.Satış ?? ''); const n = v && (typeof raw === 'number' ? raw : +(String(raw).replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'))); return n > 0 ? n : null; };
