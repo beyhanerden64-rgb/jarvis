@@ -142,7 +142,9 @@
     try { const txt = await summary(), n = bubble('ai', txt); n.el?.classList?.add('ozet'); const feed = document.getElementById('feed'); if (!feed || !n.el) return;
       /* özet hiçbir zaman “son mesaj” olarak araya girmez: selamın hemen ÖNÜNE (selam son ve sohbet eden mesaj kalır), yoksa açılıştan sonra gelen ilk mesajın önüne */
       const greet = document.getElementById('greetChips')?.closest('.msg'), newer = [...feed.querySelectorAll('.msg')].slice(BOOT_N).filter(m => m !== n.el && m !== greet);
-      if (greet && greet !== n.el) greet.before(n.el); else if (newer.length) feed.insertBefore(n.el, newer[0]); } catch {}
+      if (greet && greet !== n.el) greet.before(n.el); else if (newer.length) feed.insertBefore(n.el, newer[0]);
+      /* hâlâ en sondaysa ve bu açılışta bir istek varsa (ör. Siri/derin bağlantı) → o isteğin önüne: cevap son mesaj olarak kalsın */
+      const me = [...feed.querySelectorAll('.msg.me')].at(-1); if (feed.lastElementChild === n.el && me) me.before(n.el); } catch {}
   }
   setTimeout(() => { showSummary().catch(() => {}); }, 4000);
 
