@@ -167,6 +167,7 @@
     for (const [k, off] of WAKE_FLAGS) if (String(store.get(k, null)) === off) { store.set(k, '1'); R0.push(k); }
     if (!(store.get('nesil.kesifHedef', []) || []).length) { store.set('nesil.kesifHedef', ['fizyoterapi ve rehabilitasyon teknolojileri', 'yapay zekâ asistanları ve otomasyon'].map(h => ({ hedef: h, t: NOW() }))); seeded.push('keşif hedefleri (fizyoterapi teknolojileri · yapay zekâ asistanları)'); }
     if (!(store.get('yasam.ilgi', []) || []).length) { store.set('yasam.ilgi', [{ ad: 'fizyoterapi teknolojileri' }, { ad: 'yapay zekâ araçları' }, { ad: 'kripto ve piyasa' }]); seeded.push('fırsat radarı ilgi alanları (fizyoterapi teknolojileri · yapay zekâ araçları · kripto ve piyasa)'); }
+    { const KL = store.get('benlik.kopru', []) || []; let fx = false; for (const k of KL) if (k.a === 'kural' && k.b === 'telegram' && !k.n && Math.abs((k.t || 0) - (S.get('uyandirT', 0) || 0)) < 10 * MIN) { k.b = 'telefon'; fx = true; } if (fx) { store.set('benlik.kopru', KL); seeded.push('düzeltme: otomatik köprü Telegram yerine telefon bildirimine çevrildi'); } }
     if (!(store.get('benlik.kopru', []) || []).length) { try { window.jarvisBenlik?.addBridge?.('kural → telefon'); seeded.push('köprü: canlı kural tetiklenince → telefon bildirimi'); } catch {} }
     if (R0.length || seeded.length) record('uyandırma', `${R0.length} bayrak açıldı · ${seeded.length} varsayılan`, R0.length ? { kind: 'store', key: R0[0], prev: '0' } : null);
     if (run) {
@@ -187,7 +188,7 @@
     let scan = ''; try { const x = window.jarvisTarama?.safeScan?.(); if (x?.bg) scan = `\nArka plan işleri: ${x.bg.filter(b => b.t).length}/${x.bg.length} çalışmış${x.bg.some(b => !b.t) ? ' · bekleyen: ' + x.bg.filter(b => !b.t).map(b => b.ad).join(', ') : ''}`; } catch {}
     return `⚡ UYUYANLAR UYANDIRILDI\n• Açılan kapalı özellik: ${R0.length ? R0.join(', ') : 'yok (hepsi zaten açıktı)'}\n• Varsayılanla beslenen: ${seeded.join(' · ') || 'gerek yok (hedef/ilgi/köprü zaten var)'}${ran.length ? '\n• Şimdi çalıştırılan:\n  ' + ran.join('\n  ') : ''}${scan}\nDeğiştirmek için: “keşif hedefi: …”, “ilgi alanım: …”, “köprü: whatsapp → görev”. Riskli işler yine onayına gelir.`;
   }
-  setTimeout(() => { try { if (guest() || S.get('uyandirV', '') === (O()?.APPV || '')) return; S.set('uyandirV', O()?.APPV || ''); wake(document.visibilityState === 'visible' && navigator.onLine !== false).catch(() => {}); } catch {} }, 70000);
+  setTimeout(() => { try { if (guest()) return; if (S.get('uyandirV', '') && S.get('uyandirV', '') === (O()?.APPV || '')) return; S.set('uyandirV', O()?.APPV || ''); wake(document.visibilityState === 'visible' && navigator.onLine !== false).catch(() => {}); } catch {} }, 70000);
 
   /* ================= PANEL ================= */
   const CMDS = [['🔧 Otonom onarım', 'otonom onarım'], ['🛡 Dijital bağışıklık', 'dijital bağışıklık'], ['♾ Kesintisiz zekâ', 'kesintisiz zekâ'], ['🏛 Evrimsel mimari', 'evrimsel mimari'], ['🌿 Yaşam optimizasyonu', 'yaşam optimizasyonu'], ['🎛 Evrensel kontrol', 'evrensel kontrol'], ['✨ Üretken otonomi', 'üretken otonomi'], ['📒 Gelişim defteri', 'gelişim defteri'], ['✔ Otonomi testi', 'otonomi testi']];
