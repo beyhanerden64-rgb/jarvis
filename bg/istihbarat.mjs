@@ -14,6 +14,18 @@ const bnS = K => { const cl = K.filter(k => k[6] <= Date.now() + 1000); return {
 async function yh(f, sym) { const j = await getJ(f, `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=5y&interval=1d`, { headers: { 'user-agent': 'Mozilla/5.0' } }), R = j.chart.result[0], q = R.indicators.quote[0], ix = q.close.map((v, i) => i).filter(i => q.close[i] > 0); return { t: ix.map(i => R.timestamp[i] * 1000), o: ix.map(i => q.open[i] || q.close[i]), h: ix.map(i => q.high[i] || q.close[i]), l: ix.map(i => q.low[i] || q.close[i]), c: ix.map(i => q.close[i]), v: ix.map(i => q.volume[i] || 0) }; }
 const dkey = t => Math.floor(t / DAY);
 function ff(t, v) { const m = new Map(t.map((x, i) => [dkey(x), v[i]])), K = [...m.keys()].sort((a, b) => a - b); return d => { if (m.has(d)) return m.get(d); let r = null; for (const k of K) { if (k <= d) r = k; else break; } return r == null || d - r > 5 ? null : m.get(r); }; }
+const REF = { 'GC=F': ['bn', 'PAXGUSDT', 0.03], PAXGUSDT: ['cb', 'PAXG-USD', 0.01], 'USDTRY=X': ['bn', 'USDTTRY', 0.015], 'EURUSD=X': ['bn', 'EURUSDT', 0.01] };
+async function verify(f, a, x) {
+  try {
+    const live = a.bn ? +(await getJ(f, `${BN}ticker/price?symbol=${a.sym}`)).price : null; let ref = null, tol = 0.01;
+    if (REF[a.sym]) { const [k, s2, t] = REF[a.sym]; tol = t; ref = k === 'bn' ? +(await getJ(f, `${BN}ticker/price?symbol=${s2}`)).price : +(await getJ(f, `https://api.exchange.coinbase.com/products/${s2}/ticker`)).price; }
+    else if (a.bn) ref = +(await getJ(f, `https://api.exchange.coinbase.com/products/${a.ad}-USD/ticker`)).price;
+    if (!(ref > 0)) return { ok: false, neden: 'bağımsız ikinci kaynak yok' };
+    const p = live || x.plan.fiyat, fark = Math.abs(p / ref - 1); if (fark > tol) return { ok: false, neden: `kaynaklar çelişiyor (%${(fark * 100).toFixed(2)})` };
+    if (live && (live < x.plan.giris[0] * 0.995 || live > x.plan.giris[1] * 1.005)) return { ok: false, neden: 'canlı fiyat giriş aralığının dışında (bayat sinyal)' };
+    return { ok: true, live, ref, fark };
+  } catch (e) { return { ok: false, neden: 'ikinci kaynak okunamadı' }; }
+}
 export async function run(f = fetch, now = Date.now()) {
   const topic = cfg.topic, sent = [];
   /* tekrar engeli: son 24 saatte gönderilen istihbarat sinyalleri */
@@ -36,12 +48,17 @@ export async function run(f = fetch, now = Date.now()) {
     const best = R.filter(r => r.x.kapi.gec).sort((p, q) => (q.x.ens.p - q.x.ens.base) - (p.x.ens.p - p.x.ens.base))[0];
     if (!best) { sessiz++; continue; }
     if (seen.has(a.sym)) { log('zaten bildirildi (24s)', a.sym); continue; }
-    if (a.bn) { try { const ob = F.orderbook(await getJ(f, `${BN}depth?symbol=${a.sym}&limit=100`)); best.x.manip = F.manipulation(D, { quoteVol24: a.qv, spread: ob.spread }); best.x.kapi = F.gate(best.x); if (!best.x.kapi.gec) { sessiz++; continue; } } catch {} }
+    if (a.bn) { try { const ob = F.orderbook(await getJ(f, `${BN}depth?symbol=${a.sym}&limit=100`)); best.x.manip = F.manipulation(D, { quoteVol24: a.qv, spread: ob.spread }); } catch {} }
+    /* bağımsız ikinci kaynak: canlı fiyat Coinbase (kripto) / çapraz Binance (altın, kur); teyit yoksa bildirim YOK */
+    best.x.kaynak = await verify(f, a, best.x); best.x.kapi = F.gate(best.x);
+    if (!best.x.kapi.gec) { sessiz++; log('son doğrulamada elendi', a.sym, best.x.kapi.N[0]); continue; }
     const p = best.x.plan, msg = F.alertText({ ad: a.ad, birim: a.bn ? '$' : '' }, best.x, best.vade) + `\nkod: ${a.sym}|${now}|${p.fiyat}|${p.stop}|${p.hedef}|${Math.round(best.ms / HOUR)}|${best.x.ens.p.toFixed(3)}|${a.sinif}`;
     const r = await f(NTFY, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic, title: `SATÜRN fırsat: ${a.ad}`, message: msg.slice(0, 3900), tags: ['istihbarat', 'chart_with_upwards_trend'], priority: 4, click: cfg.click }) });
     if (r.ok) { sent.push(a.sym); seen.add(a.sym); log('BİLDİRİLDİ', a.sym, best.vade, best.x.ens.p.toFixed(2)); }
   }
   log(`${n} varlık analiz edildi · ${sent.length} bildirim · ${sessiz} varlıkta kanıt yetersiz → sessiz`);
+  /* 18 nabız: abone OLUNMAYAN ayrı kanala özet (telefonu rahatsız etmez); uygulama buradan bulutun gerçekten çalıştığını denetler */
+  try { await f(NTFY, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic: topic + '-nabiz', message: JSON.stringify({ n, sinyal: sent.length, hata: U.length - n, t: now }), tags: ['nabiz'] }) }); } catch {}
   return { n, sent, sessiz };
 }
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {

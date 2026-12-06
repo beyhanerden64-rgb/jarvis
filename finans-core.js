@@ -101,8 +101,20 @@
     davranis: (S, e, X) => { const r = rsi(S.c, e), fg = X?.fng?.(S.t?.[e - 1]); let s = (50 - r) / 25; if (fg != null) s += (50 - fg) / 25; return s; },
     makro: (S, e, X) => { if (!X?.macro) return null; const m = X.macro(S.t?.[e - 1]); return m == null ? null : m; },
     akis: (S, e) => flow(S, e).skor,
-    temel: () => null /* ücretsiz, güvenilir temel veri yok → ajan çekimser (dürüst) */
+    temel: () => null, /* ücretsiz, güvenilir temel veri yok → ajan çekimser (dürüst) */
+    benzer: (S, e) => knnScore(S, e) /* makine öğrenmesi: çok değişkenli lojistik regresyon (6 özellik, kayan yeniden eğitim) */
   };
+  /* 4 ML: geçmişte bugüne en çok benzeyen 25 an (5/20/60 g getiri, oynaklık, RSI, 50g ortalamaya uzaklık) → sonraki 5 mumda yükseliş oranı.
+   * Sızıntı yok: komşular yalnız sonucu e anında BİLİNEN mumlardan (j ≤ e−6) seçilir. */
+  const KNN = new WeakMap();
+  function featAt(S, j) { const c = S.c; if (j < 61) return null; const r = (a, b) => Math.log(c[a] / c[b]); let v = 0; for (let i = j - 19; i < j; i++) v += r(i, i - 1) ** 2; return [r(j - 1, j - 6), r(j - 1, j - 21), r(j - 1, j - 61), Math.sqrt(v / 19), rsi(c, j) / 100, c[j - 1] / sma(c, 50, j) - 1]; }
+  function knnScore(S, e) { /* 4 ML: çok değişkenli lojistik regresyon, genişleyen pencere, 20 mumda bir yeniden eğitim (yalnız sonucu bilinen geçmişle) */
+    let F0 = KNN.get(S); if (!F0 || F0.n !== S.c.length) { const f = Array.from({ length: S.c.length + 1 }, (_, j) => featAt(S, j)), ok = f.filter(Boolean), m = [0, 1, 2, 3, 4, 5].map(d => mean(ok.map(x => x[d]))), sd = [0, 1, 2, 3, 4, 5].map(d => std(ok.map(x => x[d])) || 1); F0 = { n: S.c.length, f: f.map(x => x && x.map((v, d) => (v - m[d]) / sd[d])), w: new Map() }; KNN.set(S, F0); }
+    const q0 = F0.f[e]; if (!q0) return null; const key = Math.floor(e / 20) * 20;
+    let w = F0.w.get(key); if (!w) { const X = [], Y = []; for (let j = 61; j <= key - 6; j++) { const x = F0.f[j]; if (x) { X.push(x); Y.push(S.c[j + 4] > S.c[j - 1] ? 1 : 0); } } if (X.length < 100) return null; w = Array(7).fill(0); for (let it = 0; it < 150; it++) { const g = Array(7).fill(0); for (let i = 0; i < X.length; i++) { let z = w[0]; for (let k = 0; k < 6; k++) z += w[k + 1] * X[i][k]; const d = sig(z) - Y[i]; g[0] += d; for (let k = 0; k < 6; k++) g[k + 1] += d * X[i][k]; } for (let k = 0; k < 7; k++) w[k] -= 0.3 * g[k] / X.length + (k ? 0.003 * w[k] : 0); } F0.w.set(key, w); }
+    let z = w[0]; for (let k = 0; k < 6; k++) z += w[k + 1] * q0[k]; return sig(z) - 0.5;
+  }
+
   function fitLogit(X, Y) { let a = 0, b = 0; for (let it = 0; it < 300; it++) { let ga = 0, gb = 0; for (let i = 0; i < X.length; i++) { const p = sig(a + b * X[i]), d = p - Y[i]; ga += d; gb += d * X[i]; } a -= 0.5 * ga / X.length + 0.001 * a; b -= 0.5 * gb / X.length + 0.01 * b; } return [a, b]; }
   function walkForward(S, H, fn, X, o = {}) {
     const n = S.c.length, start = Math.max(o.warm || 210, n - (o.span || 700)), xs = [], ys = [], idx = [];
@@ -116,7 +128,8 @@
     /* Diebold–Mariano: modelin Brier hatası taban orandan anlamlı derecede düşük mü (eşli, örtüşmesiz örnekler) */
     const skill = bb ? 1 - bs / bb : 0, acc = k ? hit / k : 0.5, sd = std(D), z = k > 2 && sd ? mean(D) / (sd / Math.sqrt(k)) : 0, pval = 1 - normCdf(z);
     const [a2, b2] = fitLogit(xs, ys), raw = sig(a2 + b2 * cur), guven = skill > 0 && pval < 0.1 ? clamp(skill * 4, 0, 1) : 0;
-    return { p: base + (raw - base) * guven, base, guven, beceri: skill, isabet: acc, n: k, pval, ham: cur };
+    const oos = []; for (let i = half; i < xs.length; i++) oos.push({ e: idx[i], p: sig(a + b * xs[i]) }); /* yalnız İLK yarıyla eğitilmiş modelin, görmediği günlerdeki tahminleri */
+    return { p: base + (raw - base) * guven, base, guven, beceri: skill, isabet: acc, n: k, pval, ham: cur, oos, bTest };
   }
   function ensemble(R, W = {}) {
     const act = Object.entries(R).filter(([, r]) => r && r.guven > 0), base = mean(Object.values(R).filter(Boolean).map(r => r.base)) || 0.5;
@@ -148,11 +161,14 @@
 
   /* ---------- 18 RİSK + seviye planı ---------- */
   function plan(S, H, pUp, o = {}) {
-    const p = S.c.at(-1), a = atr(S), lowSw = Math.min(...S.l.slice(-10)), entry = [p - 0.5 * a, p + 0.25 * a];
-    const stop = Math.min(p - 2 * a, Math.max(lowSw - 0.25 * a, p - 3.5 * a)), mc0 = monteCarlo(S.c, H, { n: 2000, seed: 3 }), tgt = Math.max(p * (1 + mc0.q75), p + 2 * (p - stop));
-    const mc = monteCarlo(S.c, H, { n: o.n || 5000, target: tgt, stop, seed: 11 }), risk = (p - stop) / p, gain = (tgt - p) / p, rr = gain / risk, cost = o.cost ?? 0.002;
+    /* stop/hedef VADEYE göre ölçeklenir: vade oynaklığı σ_H = σ·√H. 4 stop genişliği (0.75–1.5 σ_H) 2000'er senaryoyla denenir;
+     * hedef = 2 × risk. “Hedefe önce ulaşma ≥ %30 ve stoptan olası” koşulunu sağlayanlardan beklenen net getirisi en yüksek olan seçilir. */
+    const p = S.c.at(-1), a = atr(S), sd = std(rets(S.c).slice(-250)) || 0.02, sH = p * sd * Math.sqrt(H), cost = o.cost ?? 0.002, entry = [p - 0.25 * Math.min(a, sH), p + 0.15 * Math.min(a, sH)];
+    let best = null;
+    for (const m of [0.75, 1, 1.25, 1.5]) { const stop = p - m * sH, tgt = p + 2 * m * sH, mc = monteCarlo(S.c, H, { n: 2000, target: tgt, stop, seed: 3 }), risk = (p - stop) / p, gain = (tgt - p) / p, ev = mc.pHedef * gain - mc.pStop * risk + (1 - mc.pHedef - mc.pStop) * mc.q50 - cost, ok = mc.pHedef >= 0.3 && mc.pHedef > mc.pStop; if (!best || (ok && !best.ok) || (ok === best.ok && ev > best.ev)) best = { m, stop, tgt, ev, ok }; }
+    const stop = best.stop, tgt = best.tgt, mc = monteCarlo(S.c, H, { n: o.n || 5000, target: tgt, stop, seed: 11 }), risk = (p - stop) / p, gain = (tgt - p) / p, rr = gain / risk;
     const pT = mc.pHedef, pS = mc.pStop, ev = pT * gain - pS * risk + (1 - pT - pS) * (mc.q50) - cost, kelly = clamp(pUp - (1 - pUp) / rr, 0, 1);
-    return { fiyat: p, giris: entry, stop, hedef: tgt, rr, risk, kazanc: gain, pHedef: pT, pStop: pS, ev, kelly, kelly4: kelly / 4, mc, atr: a };
+    return { fiyat: p, giris: entry, stop, hedef: tgt, rr, risk, kazanc: gain, pHedef: pT, pStop: pS, ev, kelly, kelly4: kelly / 4, mc, atr: a, sigmaH: sH / p, stopKat: best.m };
   }
 
   /* ---------- 19 SİYAH KUĞU ---------- */
@@ -194,6 +210,44 @@
     return { A, puan, veto: puan >= 4 };
   }
 
+  /* Wilson güven aralığı (isabet oranı için, küçük örneklem dürüstlüğü) */
+  const wilson = (k, n, z = 1.645) => { if (!n) return { alt: 0, ust: 1, oran: null }; const p = k / n, d = 1 + z * z / n, c = p + z * z / (2 * n), w = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)); return { oran: p, alt: (c - w) / d, ust: (c + w) / d }; };
+
+  /* ---------- 11/14 BİLİMSEL PERFORMANS DENETİMİ: bütün sinyal kuralının ÖRNEKLEM DIŞI geçmiş testi (maliyetler düşülerek) ----------
+   * Ajanların görmediği günlerdeki olasılıkları birleştirilir; eşiği geçen her gün sanal işleme dönüştürülür (giriş = kapanış, stop = 2 ATR,
+   * hedef = 2 × risk, süre = vade). Vadeler örtüşmesin diye işlem sonrası vade kadar beklenir. Sonuç: gerçek isabet, Wilson alt sınırı, net getiri. */
+  function oosBacktest(S, H, ajan, o = {}) {
+    const W = o.W || {}, act = Object.entries(ajan).filter(([, r]) => r && r.guven > 0 && r.oos?.length); if (act.length < 2) return { n: 0, neden: 'yeterli bağımsız model yok' };
+    const by = new Map(); for (const [k, r] of act) for (const z of r.oos) { if (!by.has(z.e)) by.set(z.e, []); by.get(z.e).push([k, z.p, r.bTest ?? r.base, r.guven]); }
+    const cost = o.cost ?? 0.002, pMin = o.pMin || 0.58, out = []; let next = 0;
+    for (const e of [...by.keys()].sort((a, b) => a - b)) {
+      if (e < next || e + H > S.c.length) continue; const L = by.get(e); if (L.length < Math.min(3, act.length)) continue;
+      let dev = 0, ws = 0, base = mean(L.map(x => x[2])); for (const [k, p, b, g] of L) { const w = (W[k] ?? 1) * g; dev += w * (logit(p) - logit(b)); ws += w; }
+      const pe = sig(logit(base) + (ws ? dev / ws : 0)), up = L.filter(x => x[1] > x[2] + 0.02).length; if (pe < pMin || up < Math.min(3, act.length)) continue;
+      const en = S.c[e - 1], sdE = std(rets(S.c.slice(Math.max(0, e - 251), e))) || 0.02, st = en * (1 - sdE * Math.sqrt(H)), tg = en + 2 * (en - st); /* canlı planla aynı ölçek: 1 σ_H stop, 2 σ_H hedef */ let ex = S.c[Math.min(S.c.length - 1, e - 1 + H)], why = 'süre';
+      for (let i = e; i < Math.min(S.c.length, e + H); i++) { if (S.l[i] <= st) { ex = st * 0.999; why = 'stop'; break; } if (S.h[i] >= tg) { ex = tg; why = 'hedef'; break; } }
+      out.push({ e, net: ex / en - 1 - cost, why }); next = e + H;
+    }
+    const n = out.length, k = out.filter(x => x.net > 0).length, w = wilson(k, n), ortNet = n ? mean(out.map(x => x.net)) : 0;
+    let eq = 1, pk = 1, mdd = 0; for (const x of out) { eq *= 1 + x.net * 0.1; pk = Math.max(pk, eq); mdd = Math.min(mdd, eq / pk - 1); }
+    return { n, isabet: w.oran, alt: w.alt, ust: w.ust, ortNet, toplam: eq - 1, mdd, stop: out.filter(x => x.why === 'stop').length };
+  }
+
+  /* ---------- 3 NEDENSEL ZEKÂ (istatistiksel ayrıştırma): hareketin ne kadarı piyasa geneli, makro (dolar/faiz) ve varlığa özgü ----------
+   * Son 250 günde regresyon: r = a + b1·piyasa + b2·dolar + b3·faiz + e. Büyük hareket günü katkılar ayrılır. Nedensellik KANITI değildir;
+   * haberle eşleşen özgün kısım “olası neden” olarak sunulur. */
+  function ols(X, y) { const k = X[0].length, A = Array.from({ length: k }, () => Array(k + 1).fill(0)); for (let i = 0; i < y.length; i++) for (let a = 0; a < k; a++) { for (let b = 0; b < k; b++) A[a][b] += X[i][a] * X[i][b]; A[a][k] += X[i][a] * y[i]; } for (let a = 0; a < k; a++) A[a][a] += 1e-8; for (let c = 0; c < k; c++) { let p = c; for (let r = c + 1; r < k; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c], A[p]] = [A[p], A[c]]; for (let r = 0; r < k; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let j = c; j <= k; j++) A[r][j] -= f * A[c][j]; } } return A.map((r, i) => r[k] / r[i]); }
+  function attribution(A, F) { /* A: varlık {t,c}; F: {ad:{t,c}} faktörler */
+    const d = t => Math.floor(t / 864e5), maps = Object.fromEntries(Object.entries(F).map(([k, s]) => [k, new Map(s.t.map((t, i) => [d(t), s.c[i]]))])), keys = Object.keys(F), rows = [];
+    for (let i = 1; i < A.t.length; i++) { const a = d(A.t[i]), b = d(A.t[i - 1]), x = keys.map(k => { const u = maps[k].get(a), v = maps[k].get(b); return u && v ? Math.log(u / v) : null; }); if (x.some(v => v == null)) continue; rows.push({ t: A.t[i], y: Math.log(A.c[i] / A.c[i - 1]), x }); }
+    const R = rows.slice(-251, -1); if (R.length < 120) return null; const beta = ols(R.map(r => [1, ...r.x]), R.map(r => r.y)), fit = R.map(r => beta[0] + r.x.reduce((s, v, j) => s + v * beta[j + 1], 0)), res = R.map((r, i) => r.y - fit[i]), sy = std(R.map(r => r.y)), r2 = 1 - (std(res) ** 2) / (sy ** 2 || 1);
+    const ev = rows.slice(-10).filter(r => Math.abs(r.y) > 2 * sy).map(r => { const parts = keys.map((k, j) => [k, beta[j + 1] * r.x[j]]), sys = parts.reduce((s, p) => s + p[1], 0); return { t: r.t, hareket: Math.exp(r.y) - 1, parca: parts.map(([k, v]) => [k, v]), ozgun: r.y - beta[0] - sys }; });
+    return { beta: Object.fromEntries(keys.map((k, j) => [k, beta[j + 1]])), r2, olaylar: ev };
+  }
+
+  /* ---------- 12 SERMAYE KALKANI: emir defterinden fiyat kayması (belirli tutarda alımın ortalama maliyeti) ---------- */
+  function slippage(book, notional) { const asks = (book.asks || []).map(([p, q]) => [+p, +q]); if (!asks.length) return null; let left = notional, cost = 0, qty = 0; for (const [p, q] of asks) { const take = Math.min(left, p * q); cost += take; qty += take / p; left -= take; if (left <= 0) break; } if (left > 0) return { yeterli: false, kayma: null }; const avg = cost / qty; return { yeterli: true, kayma: avg / asks[0][0] - 1 }; }
+
   /* ---------- 25/26/27 KAPI: yalnız güçlü + doğrulanmış aday geçer; yoksa SESSİZ ---------- */
   function gate(x, o = {}) {
     const N = [], koru = x.rejim?.kod === 'a' || x.rejim?.kod === 'v', pMin = (o.pMin || 0.58) + (koru ? 0.04 : 0), rrMin = (o.rrMin || 2) + (koru ? 0.5 : 0);
@@ -204,9 +258,15 @@
     if (x.ens.p < pMin) N.push(`kalibre yükseliş olasılığı %${(x.ens.p * 100).toFixed(0)} < eşik %${(pMin * 100).toFixed(0)}${koru ? ' (sermaye koruma modu)' : ''}`);
     if (x.plan.rr < rrMin) N.push(`risk-getiri ${x.plan.rr.toFixed(2)} < ${rrMin}`);
     if (!(x.plan.ev > 0)) N.push('simülasyonda beklenen net getiri ≤ 0');
+    if (x.plan.pHedef != null && (x.plan.pHedef < (o.pHedefMin || 0.3) || x.plan.pHedef <= x.plan.pStop)) N.push(`hedefe önce ulaşma olasılığı %${Math.round(x.plan.pHedef * 100)} (stop önce %${Math.round(x.plan.pStop * 100)}) — gerçekçi olmayan hedef`);
     if (x.karsit.veto) N.push('karşıt analiz veto: ' + x.karsit.A.map(a => a.ad).join('; '));
     if (x.kugu.boslukKati > (o.bosluk || 4)) N.push(`siyah kuğu: boşluklu düşüşte kayıp planlanan riskin ${x.kugu.boslukKati.toFixed(1)} katı`);
     if (x.kalib && x.kalib.n >= 20 && x.kalib.ece > 0.15) N.push(`geçmiş sinyaller kötü kalibre (ECE ${x.kalib.ece.toFixed(2)}) → güven düşürüldü`);
+    /* 11 KESKİN SİNYAL FİLTRESİ: aynı kuralın görülmemiş geçmişteki gerçek başarısı kanıtlanmalı */
+    if (x.oos) { const b = x.oos, nMin = o.oosN || 8; if (!(b.n >= nMin)) N.push(`örneklem dışı geçmiş testte yalnız ${b.n || 0} sinyal (en az ${nMin} gerekir) — başarı kanıtlanamıyor`); else { if (!(b.ortNet > 0)) N.push(`örneklem dışı testte maliyet sonrası ortalama getiri ${(b.ortNet * 100).toFixed(2)}% ≤ 0`); if (b.isabet < (o.oosP || 0.55)) N.push(`örneklem dışı isabet %${Math.round(b.isabet * 100)} < %${Math.round((o.oosP || 0.55) * 100)}`); if (b.alt < (o.oosAlt || 0.4)) N.push(`isabetin %90 güven alt sınırı %${Math.round(b.alt * 100)} (az örneklem → kanıt zayıf)`); } }
+    if (x.kapali) N.push('bu model/vade canlı sanal işlemlerde başarısız oldu → DEVRE DIŞI');
+    if (x.kaynak && x.kaynak.ok === false) N.push('bağımsız ikinci kaynak doğrulaması: ' + x.kaynak.neden);
+    if (x.portfoy && x.portfoy.ok === false) N.push('sermaye kalkanı (portföy): ' + x.portfoy.neden);
     return { gec: !N.length, N, koru };
   }
 
@@ -229,8 +289,9 @@
     const ens = ensemble(ajan, o.W), tavan = o.kalib && o.kalib.n >= 50 && o.kalib.ece < 0.05 ? 0.9 : 0.8; /* sahte kesinlik yok: canlı sicil kanıtlayana kadar en çok %80 */
     ens.ham = ens.p; ens.p = clamp(ens.p, 1 - tavan, tavan); ens.tavan = tavan;
     const rejim = regime(S.c), kir = breakout(S), akis = flow(S), manip = manipulation(S, o.meta || {}), pl = plan(S, H, ens.p, { cost: (COST[cls] || COST.hisse).kom * 2 }), kugu = blackSwan(cls, pl, S.c);
+    const oos = oosBacktest(S, H, ajan, { W: o.W, cost: (COST[cls] || COST.hisse).kom * 2 + (COST[cls] || COST.hisse).kay * 2 });
     const makroSkor = X.macro ? X.macro(S.t?.at(-1)) : null, karsit = adversary(S, { flow: akis, rejim, plan: pl, makroSkor, ens });
-    const x = { butunluk, ajan, ens, rejim, kir, flow: akis, manip, plan: pl, kugu, karsit, makroSkor, kalib: o.kalib };
+    const x = { butunluk, ajan, ens, rejim, kir, flow: akis, manip, plan: pl, kugu, karsit, makroSkor, kalib: o.kalib, oos, kapali: !!o.kapali };
     x.kapi = gate(x, o.esik); return x;
   }
 
@@ -240,9 +301,10 @@
   function alertText(a, x, vadeAd) {
     const p = x.plan, aj = Object.entries(x.ajan).filter(([, r]) => r && r.guven > 0).map(([k, r]) => `${k} %${(r.p * 100).toFixed(0)} (ileriye dönük test isabeti %${(r.isabet * 100).toFixed(0)}, n=${r.n})`);
     return `📈 ${a.ad} — ${f2(p.fiyat)} ${a.birim || ''}\n• Alım potansiyeli: ${pc(p.kazanc)} (hedefe kadar)\n• Olası giriş aralığı: ${f2(p.giris[0])} – ${f2(p.giris[1])}\n• Yükseliş olasılığı (kalibre): %${(x.ens.p * 100).toFixed(0)} (taban oran %${(x.ens.base * 100).toFixed(0)}${x.ens.ham > x.ens.tavan ? `; üst sınır %${Math.round(x.ens.tavan * 100)} — canlı sicil kanıtlayana kadar` : ''})\n• Beklenen zaman aralığı: ${vadeAd}\n• Hedef fiyat: ${f2(p.hedef)} · hedefe önce ulaşma olasılığı %${(p.pHedef * 100).toFixed(0)}\n• Zarar durdurma: ${f2(p.stop)} (${pc(-p.risk)})\n• Tahmini risk-getiri: 1 : ${p.rr.toFixed(1)} · beklenen net getiri ${pc(p.ev)} (5000 senaryo)\n` +
+      `• Doğrulanmış başarı (görülmemiş geçmiş veri, maliyet sonrası): ${x.oos?.n ? `${x.oos.n} sinyalde isabet %${Math.round(x.oos.isabet * 100)} (%90 güven %${Math.round(x.oos.alt * 100)}–%${Math.round(x.oos.ust * 100)}) · ortalama net ${pc(x.oos.ortNet)}` : 'yok'}\n` +
       `• Gerekçe: ${aj.join('; ')} · rejim ${x.rejim.ad} · ${x.kir.ad} · akış ${x.flow.durum}${x.flow.notlar.length ? ' (' + x.flow.notlar[0] + ')' : ''} · %95 riske maruz değer ${pc(-p.mc.var95)} · siyah kuğu en kötü ${pc(x.kugu.enKotu)}\n` +
       `• Karşıt görüş: ${x.karsit.A.map(z => z.ad).join('; ') || 'güçlü karşı kanıt yok'}\nBilgi amaçlıdır, kesinlik yoktur; otomatik işlem yapılmaz. Pozisyon boyutu: sermayenin en fazla %${Math.min(1, x.plan.kelly4 * 100).toFixed(1)}’i riske.`;
   }
 
-  G.FinansCore = { mean, std, q, rng, normal, rets, sma, rsi, atr, bbw, er, cmf, obvSlope, integrity, regime, breakout, flow, manipulation, orderbook, AGENTS, walkForward, ensemble, adaptWeights, bayes, monteCarlo, plan, blackSwan, crossAsset, alignByDay, corr, anneal, adversary, gate, calibration, COST, paperOpen, paperResolve, paperStats, HORIZ, analyze, alertText, logit, sig };
+  G.FinansCore = { wilson, oosBacktest, attribution, ols, slippage, knnScore, mean, std, q, rng, normal, rets, sma, rsi, atr, bbw, er, cmf, obvSlope, integrity, regime, breakout, flow, manipulation, orderbook, AGENTS, walkForward, ensemble, adaptWeights, bayes, monteCarlo, plan, blackSwan, crossAsset, alignByDay, corr, anneal, adversary, gate, calibration, COST, paperOpen, paperResolve, paperStats, HORIZ, analyze, alertText, logit, sig };
 })(typeof window !== 'undefined' ? window : globalThis);
