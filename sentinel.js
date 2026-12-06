@@ -41,14 +41,17 @@
     } },
     { id: 'kayit', ad: 'Kayıt bütünlüğü', every: 300000, run: () => {
       let fixed = 0;
-      const RAW = new Set(['jarvisapp.geminiModel', 'jarvisapp.ttsModel']); // düz metin olarak saklanan kayıtlar (bozuk değil)
+      const RAW = new Set(['jarvisapp.geminiModel', 'jarvisapp.geminiModelC', 'jarvisapp.ttsModel']); // düz metin olarak saklanan kayıtlar (bozuk değil)
       const keys = []; for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
       // 7.0'daki hatanın bıraktığı gereksiz yedekleri temizle; bozuk yedekleri en fazla 5 tut
-      const junk = keys.filter(k => /^jarvisapp\.bozuk\.(?:geminiModel|ttsModel)\./.test(k)); junk.forEach(k => localStorage.removeItem(k));
+      /* 46.9: düz metin model kayıtları yanlışlıkla ayrıldıysa geri yükle (geminiModelC dahil) */
+      for (const r of ['geminiModel', 'geminiModelC', 'ttsModel']) { const B = keys.filter(k => k?.startsWith('jarvisapp.bozuk.' + r + '.')).sort(); if (B.length && localStorage.getItem('jarvisapp.' + r) === null) { const v = localStorage.getItem(B.at(-1)); if (v && /^[\w.\-:]{3,80}$/.test(v)) localStorage.setItem('jarvisapp.' + r, v); } }
+      const junk = keys.filter(k => /^jarvisapp\.bozuk\.(?:geminiModelC?|ttsModel)\./.test(k)); junk.forEach(k => localStorage.removeItem(k));
       keys.filter(k => k?.startsWith('jarvisapp.bozuk.') && !junk.includes(k)).sort().slice(0, -5).forEach(k => localStorage.removeItem(k));
       for (const k of keys) {
         if (!k?.startsWith('jarvisapp.') || k.startsWith('jarvisapp.bozuk.') || RAW.has(k)) continue;
         const v = localStorage.getItem(k); if (v === null) continue;
+        if (!/^\s*[[{"]/.test(v)) continue; /* düz metin (model adı vb.) JSON değildir, bozuk sayılmaz */
         try { JSON.parse(v); } catch { try { localStorage.setItem('jarvisapp.bozuk.' + k.slice(10) + '.' + Date.now(), v); localStorage.removeItem(k); fixed++; } catch {} }
       }
       if (fixed) { healLog('Kayıt bütünlüğü', `${fixed} bozuk kayıt ayrıldı (yedeği “bozuk.” adıyla saklandı).`); return 'onarıldı'; }

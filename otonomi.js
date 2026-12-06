@@ -175,7 +175,7 @@
       try { await window.jarvisRefleks?.activateAll?.(true); ran.push('✓ refleks: tüm sistem aktivasyonu'); } catch (e) { ran.push('⚠ refleks: ' + short(e.message, 60)); }
       await job('Tam tarama aktivasyonu (anlık görüntü, dünya modeli…)', () => window.jarvisTarama?.activate?.());
       await job('Fikir fabrikası', () => window.jarvisKolay?.ideas?.(true));
-      await job('Hazır kart (komutsuz yardım)', () => window.jarvisKolay?.tick?.(true));
+      if (run !== 'oto') await job('Hazır kart (komutsuz yardım)', () => window.jarvisKolay?.tick?.(true));
       await job('Otonom keşif', () => window.jarvisNesil?.exploreRun?.(true));
       await job('Fırsat radarı', () => window.jarvisYasam?.radar?.(true));
       await job('Öz-test (günlük)', async () => { const L = store.get('oztest.last', null); if (L && NOW() - L.t < 20 * HOUR) return null; const r = await window.jarvisOzTest?.run?.(); return r ? `${r.R?.length - r.fail?.length}/${r.R?.length}` : null; });
@@ -188,7 +188,10 @@
     let scan = ''; try { const x = window.jarvisTarama?.safeScan?.(); if (x?.bg) scan = `\nArka plan işleri: ${x.bg.filter(b => b.t).length}/${x.bg.length} çalışmış${x.bg.some(b => !b.t) ? ' · bekleyen: ' + x.bg.filter(b => !b.t).map(b => b.ad).join(', ') : ''}`; } catch {}
     return `⚡ UYUYANLAR UYANDIRILDI\n• Açılan kapalı özellik: ${R0.length ? R0.join(', ') : 'yok (hepsi zaten açıktı)'}\n• Varsayılanla beslenen: ${seeded.join(' · ') || 'gerek yok (hedef/ilgi/köprü zaten var)'}${ran.length ? '\n• Şimdi çalıştırılan:\n  ' + ran.join('\n  ') : ''}${scan}\nDeğiştirmek için: “keşif hedefi: …”, “ilgi alanım: …”, “köprü: whatsapp → görev”. Riskli işler yine onayına gelir.`;
   }
-  setTimeout(() => { try { if (guest()) return; if (S.get('uyandirV', '') && S.get('uyandirV', '') === (O()?.APPV || '')) return; S.set('uyandirV', O()?.APPV || ''); wake(document.visibilityState === 'visible' && navigator.onLine !== false).catch(() => {}); } catch {} }, 70000);
+  /* otomatik uyandırma: sürüm başına bir kez, YALNIZ sen 3 dk boştayken (çalışırken ayarları değiştirmez, kart göstermez) */
+  let wLast = Date.now(); ['pointerdown', 'keydown'].forEach(e => addEventListener(e, () => { wLast = Date.now(); }, { passive: true }));
+  const wTry = () => { try { if (guest() || (S.get('uyandirV', '') && S.get('uyandirV', '') === (O()?.APPV || ''))) return; if (document.visibilityState !== 'visible' || Date.now() - wLast < 3 * MIN || Date.now() - (window.__lastUserMsg || 0) < 3 * MIN || (typeof answering !== 'undefined' && answering)) return setTimeout(wTry, 2 * MIN); S.set('uyandirV', O()?.APPV || ''); wake(navigator.onLine !== false ? 'oto' : false).catch(() => {}); } catch {} };
+  setTimeout(wTry, 70000);
 
   /* ================= PANEL ================= */
   const CMDS = [['🔧 Otonom onarım', 'otonom onarım'], ['🛡 Dijital bağışıklık', 'dijital bağışıklık'], ['♾ Kesintisiz zekâ', 'kesintisiz zekâ'], ['🏛 Evrimsel mimari', 'evrimsel mimari'], ['🌿 Yaşam optimizasyonu', 'yaşam optimizasyonu'], ['🎛 Evrensel kontrol', 'evrensel kontrol'], ['✨ Üretken otonomi', 'üretken otonomi'], ['📒 Gelişim defteri', 'gelişim defteri'], ['✔ Otonomi testi', 'otonomi testi']];
