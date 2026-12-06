@@ -238,6 +238,7 @@
   function weeklyAuto() {
     const d = new Date(Date.now() + 3 * 3600000), wk = d.toISOString().slice(0, 10);
     if (d.getUTCDay() !== 0 || d.getUTCHours() < 20 || store.get('weeklyDone') === wk || guest() || document.hidden) return;
+    if (Date.now() - (window.__lastUserMsg || 0) < 2 * 60000 || (typeof answering !== 'undefined' && answering)) return; /* 47.7: konuşmanın ortasına girmez; boşta kalınca gelir */
     store.set('weeklyDone', wk); const t = weekly(); show(t);
     if (opt('ntfyOn') === '1') window.jarvisPushPhone?.(t.split('\n').slice(1, 4).join(' · '), { title: 'SATÜRN haftalık özet', tags: 'bar_chart' }).catch?.(() => {});
   }
