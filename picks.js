@@ -162,16 +162,16 @@
     if (!/^Date,/i.test(t)) throw Error('stooq okunamadı');
     const rows = t.trim().split(/\r?\n/).slice(1).map(l => l.split(',')).filter(r => +r[4] > 0).slice(-260);
     if (rows.length < 30) throw Error('stooq kısa');
-    return { sym, name: sym, cur: '', c: rows.map(r => +r[4]), h: rows.map(r => +r[2]), l: rows.map(r => +r[3]), v: rows.map(r => +r[5] || 0), price: +rows.at(-1)[4] };
+    return { sym, name: sym, cur: '', t: rows.map(r => Date.parse(r[0] + 'T00:00:00Z')), o: rows.map(r => +r[1]), c: rows.map(r => +r[4]), h: rows.map(r => +r[2]), l: rows.map(r => +r[3]), v: rows.map(r => +r[5] || 0), price: +rows.at(-1)[4] };
   }
   async function yahooSeries(sym, range = '1y') {
     try { return await yahooOnly(sym, range); } catch (e) { if (range !== '1y') throw e; try { return await stooqSeries(sym); } catch { throw e; } }
   }
-  async function yahooOnly(sym, range) {
-    const j = await proxied(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=1d`);
+  async function yahooOnly(sym, range, interval = '1d') {
+    const j = await proxied(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=${interval}`);
     const R = j.chart?.result?.[0], q = R?.indicators?.quote?.[0]; if (!q?.close) throw Error('veri yok');
     const idx = q.close.map((v, i) => i).filter(i => q.close[i] > 0);
-    return { sym, name: R.meta?.shortName || sym, cur: R.meta?.currency || '', c: idx.map(i => q.close[i]), h: idx.map(i => q.high?.[i] || q.close[i]), l: idx.map(i => q.low?.[i] || q.close[i]), v: idx.map(i => q.volume?.[i] || 0), price: R.meta?.regularMarketPrice };
+    return { sym, name: R.meta?.shortName || sym, cur: R.meta?.currency || '', t: idx.map(i => (R.timestamp?.[i] || 0) * 1000), o: idx.map(i => q.open?.[i] || q.close[i]), c: idx.map(i => q.close[i]), h: idx.map(i => q.high?.[i] || q.close[i]), l: idx.map(i => q.low?.[i] || q.close[i]), v: idx.map(i => q.volume?.[i] || 0), price: R.meta?.regularMarketPrice };
   }
   const extraSyms = () => String(store.get('set.picksExtra', '') || '').split(/[\s,;]+/).map(s => s.trim().toUpperCase()).filter(s => /^[A-Z0-9.^=\-]{1,15}$/.test(s)).slice(0, 40);
   async function macro() {
@@ -541,5 +541,5 @@ function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setM
     if (/^(seçim sicilim|haftalık sicil|token sicilim|seçimler ne kadar tuttu)$/i.test(t)) return record() || 'Henüz sonuçlanmış seçim yok; ilk sonuç seçimden 7 gün sonra gelir.';
     return _lc(text0);
   };
-  window.jarvisPicks = { bridgeCard, bridgeTest, run, show, text, record, evaluate, backtest, feat, goldView, resolveDue, isPick, kindsOf, isoWeek, live, liveConnect, liveSub, yahooSeries, macro };
+  window.jarvisPicks = { bridgeCard, bridgeTest, run, show, text, record, evaluate, backtest, feat, goldView, resolveDue, isPick, kindsOf, isoWeek, live, liveConnect, liveSub, yahooSeries, yahooChart: (sym, range = '2y', interval = '1d') => yahooOnly(sym, range, interval), macro };
 })();
