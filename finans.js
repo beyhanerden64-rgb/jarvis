@@ -241,9 +241,9 @@
   async function bookText(q) { const s = fold(q).replace(/\s+/g, '').toUpperCase().replace(/USDT$/, '') + 'USDT', ob = await book(s); return `📖 EMİR DEFTERİ — ${s} (Binance, 2 anlık görüntü)\n• Makas %${(ob.spread * 100).toFixed(3)} · ±%1 derinlik ${Math.round(ob.derinlik1).toLocaleString('tr-TR')} $ · ${ob.baski} (dengesizlik ${(ob.dengesizlik * 100).toFixed(0)}%)\n• Büyük duvarlar: ${ob.walls.map(w => `${w.yon} ${w.fiyat} (${Math.round(w.tutar).toLocaleString('tr-TR')} $)`).join(' · ') || 'yok'}\n• Manipülasyon: ${ob.spoof ? 'KAYBOLAN DEV DUVAR → sahte emir (spoofing) şüphesi' : 'sahte emir belirtisi yok'}`; }
 
   /* ================= 30 7/24 çekirdek: uygulama açıkken saatlik; kapalıyken GitHub bulut çalıştırıcısı ================= */
-  let lastAct = NOW(); ['pointerdown', 'keydown'].forEach(e => addEventListener(e, () => { lastAct = NOW(); }, { passive: true }));
+  const BOOT = NOW(); let lastAct = NOW(); ['pointerdown', 'keydown'].forEach(e => addEventListener(e, () => { lastAct = NOW(); }, { passive: true }));
   async function tick() {
-    if (guest() || S.get('oto', '1') !== '1' || stoppedNow() || document.visibilityState !== 'visible' || navigator.onLine === false || NOW() - lastAct < 2 * 60e3 || scan.busy) return;
+    if (guest() || S.get('oto', '1') !== '1' || stoppedNow() || document.visibilityState !== 'visible' || navigator.onLine === false || NOW() - BOOT < 10 * 60e3 || NOW() - lastAct < 2 * 60e3 || NOW() - (window.__lastUserMsg || 0) < 5 * 60e3 || scan.busy) return; /* açılıştan 10 dk sonra, sen boştayken */
     if (NOW() - (S.get('son', null)?.t || 0) < 55 * 60e3) return;
     try { await ingestCloud(); await resolveDue(); await scan({ sessiz: false }); } catch {}
   }
