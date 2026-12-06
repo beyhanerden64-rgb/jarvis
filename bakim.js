@@ -296,6 +296,7 @@
   const _thinkB = think;
   think = async (text, o = {}) => {
     const t0 = performance.now(), q = typeof text === 'string' ? text.trim() : ''; let a;
+    try { const fq = fold(q).replace(/['’]/g, '').replace(/[?!.]+$/, ''); if (q && q.length < 120 && !guest() && !/^(tekrar|tekrarla|bir daha|yine|aynisi|aynisini yap|ayni seyi yap)$/.test(fq) && !/sil|gonder|öde|ode |sifirla|unut|geri al|kapat|kaldir|testi?$/.test(fq)) store.set('cekirdek.sonKomut', q); } catch {} /* “tekrar” için: hangi modül yanıtlarsa yanıtlasın son isteğin */
     try { a = await _thinkB(text, o); } catch (e) { try { const A = S.get('ai', { n: 0, ms: 0, err: 0 }); A.n++; A.err = (A.err || 0) + 1; S.set('ai', A); } catch {} throw e; }
     try {
       if (q && typeof a === 'string' && !guest()) {

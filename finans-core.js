@@ -84,6 +84,7 @@
 
   /* ---------- 13 EMİR DEFTERİ ---------- */
   function orderbook(d, prev) {
+    if (!d || !Array.isArray(d.bids) || !Array.isArray(d.asks)) return null;
     const bids = (d.bids || []).map(([p, q]) => [+p, +q]), asks = (d.asks || []).map(([p, q]) => [+p, +q]); if (!bids.length || !asks.length) return null;
     const mid = (bids[0][0] + asks[0][0]) / 2, spread = (asks[0][0] - bids[0][0]) / mid, within = (L, f) => L.filter(([p]) => Math.abs(p / mid - 1) <= f).reduce((s, [p, q]) => s + p * q, 0);
     const b1 = within(bids, 0.01), a1 = within(asks, 0.01), imb = (b1 - a1) / ((b1 + a1) || 1), sizes = [...bids, ...asks].map(([p, q]) => p * q).sort((a, b) => a - b), med = sizes[sizes.length >> 1] || 1;

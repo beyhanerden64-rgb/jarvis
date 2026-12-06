@@ -128,7 +128,7 @@
     let t = String(t0 || '').trim(); const f = fold(t).replace(/[?!.]+$/, '');
     if (/^(simdi ne yapayim|simdi ne yapmaliyim|ne yapmaliyim|oncelikler|bugun neye oncelik vereyim|siradaki is ne)$/.test(f)) return nowCard();
     if (/^(gider analizi|masraflar|giderlerim|para nereye gidiyor|harcama analizi)$/.test(f)) return expenses();
-    if (/^(aynisi|tekrar|bir daha|yine)$/.test(f) && lastCmd) return localCommand(lastCmd);
+    /* 47.4: “tekrar/aynısı” artık çekirdekte — hangi modül yanıtlarsa yanıtlasın SON isteği tekrarlar (eskisi yalnız kendi yanıtladıklarını hatırlıyordu) */
     const before = t;
     t = resolvePronoun(t);
     const fx = fixName(t); t = fx.t;

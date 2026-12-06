@@ -25,8 +25,11 @@
     ...'AAPL MSFT NVDA AMZN GOOGL META TSLA JPM'.split(' ').map(s => [s, s, 'hisse', '$']), ...'THYAO ASELS GARAN BIMAS TUPRS KCHOL'.split(' ').map(s => [s + '.IS', s, 'hisse', 'TL'])];
   const STABLE = /^(USDC|FDUSD|TUSD|BUSD|DAI|USDP|USDD|PYUSD|USD1|EUR|EURI|AEUR|XUSD|USDE|BFUSD|RLUSD|WBTC|WBETH|BETH|STETH|TRY|BRL|GBP)USDT$|(UP|DOWN|BULL|BEAR)USDT$/;
   const extra = () => String(S.get('ekstra', '') || '').split(/[\s,;]+/).map(s => s.trim().toUpperCase()).filter(s => /^[A-Z0-9.^=\-]{1,15}$/.test(s)).slice(0, 20).map(s => [s, s, /USDT$/.test(s) ? 'kripto' : 'hisse', '']);
+  const YCRYPTO = 'BTC ETH SOL BNB XRP ADA DOGE AVAX LINK TRX'.split(' ');
   async function universe(n = 15) {
-    const T = await getJ(BN + 'ticker/24hr'), U = T.filter(x => /USDT$/.test(x.symbol) && !STABLE.test(x.symbol) && +x.quoteVolume > 0).sort((a, b) => +b.quoteVolume - +a.quoteVolume);
+    let T; try { T = await getJ(BN + 'ticker/24hr'); if (!Array.isArray(T)) throw Error('geçersiz'); } catch (e) { universe.yedek = 'Binance’e ulaşılamadı → kripto Yahoo’dan (emir defteri/alıcı oranı yok)'; return [...YCRYPTO.map(c => ({ sym: c + '-USD', ad: c, sinif: 'kripto', birim: '$', kaynak: 'yahoo' })), ...[...YH, ...extra()].map(([sym, ad, sinif, birim]) => ({ sym, ad, sinif, birim, kaynak: 'yahoo' }))]; }
+    universe.yedek = ''; if (!Array.isArray(T)) throw Error('Binance yanıtı geçersiz (veri listesi değil): ' + short(JSON.stringify(T), 60));
+    const U = T.filter(x => /USDT$/.test(x.symbol) && !STABLE.test(x.symbol) && +x.quoteVolume > 0).sort((a, b) => +b.quoteVolume - +a.quoteVolume);
     const top = U.slice(0, n).map(x => ({ sym: x.symbol, ad: x.symbol.replace(/USDT$/, ''), sinif: 'kripto', birim: '$', qv: +x.quoteVolume, kaynak: 'binance' }));
     if (!top.some(a => a.sym === 'PAXGUSDT')) { const g = T.find(x => x.symbol === 'PAXGUSDT'); if (g) top.push({ sym: 'PAXGUSDT', ad: 'Altın (PAXG)', sinif: 'altin', birim: '$', qv: +g.quoteVolume, kaynak: 'binance' }); }
     return [...top, ...[...YH, ...extra()].map(([sym, ad, sinif, birim]) => ({ sym, ad, sinif, birim, kaynak: 'yahoo' }))];
@@ -36,11 +39,11 @@
   const CACHE = new Map();
   const cached = async (k, ttl, fn) => { const c = CACHE.get(k); if (c && NOW() - c.t < ttl) return c.v; const v = await fn(); CACHE.set(k, { t: NOW(), v }); return v; };
   async function bnSeries(sym, interval = '1d', limit = 1000) {
-    return cached(`b:${sym}:${interval}`, interval === '1d' ? 50 * 60e3 : 15 * 60e3, async () => { const K = await getJ(`${BN}klines?symbol=${sym}&interval=${interval}&limit=${limit}`, 15000), cl = K.filter(k => k[6] <= NOW() + 1000); /* yalnız KAPANMIŞ mumlar */
+    return cached(`b:${sym}:${interval}`, interval === '1d' ? 50 * 60e3 : 15 * 60e3, async () => { const K = await getJ(`${BN}klines?symbol=${sym}&interval=${interval}&limit=${limit}`, 15000); if (!Array.isArray(K) || !K.length) throw Error(`${sym}: mum verisi geçersiz`); const cl = K.filter(k => k[6] <= NOW() + 1000); /* yalnız KAPANMIŞ mumlar */
       return { t: cl.map(k => k[0]), o: cl.map(k => +k[1]), h: cl.map(k => +k[2]), l: cl.map(k => +k[3]), c: cl.map(k => +k[4]), v: cl.map(k => +k[5]), n: cl.map(k => +k[8]), tb: cl.map(k => +k[9]) }; });
   }
   async function yhSeries(sym, interval = '1d') {
-    return cached(`y:${sym}:${interval}`, interval === '1d' ? 50 * 60e3 : 20 * 60e3, async () => { const y = await window.jarvisPicks.yahooChart(sym, interval === '1d' ? '5y' : '730d', interval); if (!y?.c?.length) throw Error('veri yok'); return { t: y.t, o: y.o || y.c, h: y.h, l: y.l, c: y.c, v: y.v, name: y.name }; });
+    return cached(`y:${sym}:${interval}`, interval === '1d' ? 50 * 60e3 : 20 * 60e3, async () => { let y; try { y = await window.jarvisPicks.yahooChart(sym, interval === '1d' ? '5y' : '730d', interval); } catch (e) { throw Error(`${sym}: Yahoo veri kaynağına şu an ulaşılamıyor`); } if (!y?.c?.length) throw Error(`${sym}: veri yok`); return { t: y.t, o: y.o || y.c, h: y.h, l: y.l, c: y.c, v: y.v, name: y.name }; });
   }
   const series = (a, iv = '1d') => a.kaynak === 'binance' ? bnSeries(a.sym, iv) : yhSeries(a.sym, iv === '1h' ? '60m' : iv);
 
@@ -62,7 +65,7 @@
   async function fundingMap() { return cached('fund', 30 * 60e3, async () => { try { const a = await getJ('https://fapi.binance.com/fapi/v1/premiumIndex', 9000); return Object.fromEntries(a.map(x => [x.symbol, +x.lastFundingRate])); } catch { return {}; } }); }
 
   /* ================= 13 emir defteri (iki anlık görüntü → sahte duvar) ================= */
-  async function book(sym) { const a = await getJ(`${BN}depth?symbol=${sym}&limit=100`, 8000), A = F().orderbook(a); await new Promise(r => setTimeout(r, 4000)); const b = await getJ(`${BN}depth?symbol=${sym}&limit=100`, 8000); const ob = F().orderbook(b, A) || A; ob.raw = b; return ob; }
+  async function book(sym) { const a = await getJ(`${BN}depth?symbol=${sym}&limit=100`, 8000), A = F().orderbook(a); await new Promise(r => setTimeout(r, 4000)); const b = await getJ(`${BN}depth?symbol=${sym}&limit=100`, 8000); const ob = F().orderbook(b, A) || A; if (!ob) throw Error(`${sym}: emir defteri boş ya da geçersiz`); ob.raw = b; return ob; }
 
   /* ================= 12 zincir üstü (Bitcoin; ücretsiz kaynak) ================= */
   async function onchain() {
@@ -174,7 +177,7 @@
         rejim: res.reduce((m, r) => { const k = r.R[0]?.x.rejim.ad || '?'; m[k] = (m[k] || 0) + 1; return m; }, {}),
         yakin: res.map(r => ({ r, b: bestOf(r.R) })).filter(z => z.b && !z.b.x.kapi.gec && z.b.x.butunluk.ok).sort((p, q) => (q.b.x.ens.p - q.b.x.ens.base) - (p.b.x.ens.p - p.b.x.ens.base)).slice(0, 5).map(z => ({ ad: z.r.a.ad, vade: z.b.ad, p: z.b.x.ens.p, base: z.b.x.ens.base, neden: z.b.x.kapi.N.slice(0, 2) })),
         kir: res.filter(r => /KIRILIM/.test(r.R[0]?.x.kir.ad || '')).map(r => `${r.a.ad}: ${r.R[0].x.kir.ad}`), akis: res.filter(r => r.R[0]?.x.flow.durum !== 'nötr').map(r => `${r.a.ad} ${r.R[0].x.flow.durum}`).slice(0, 8), ca: ca.map(c => `${c.a}↔${c.b} 90g ${c.c90?.toFixed(2)} (1y ${c.c365?.toFixed(2)})`), dag };
-      ozet.reddedilen = scan.reddedilen.slice(0, 6); ozet.kaynakHata = fail.length; ozet.evren = U.length;
+      ozet.reddedilen = scan.reddedilen.slice(0, 6); ozet.yedek = universe.yedek; ozet.kaynakHata = fail.length; ozet.evren = U.length;
       const H = S.get('saglik', []); H.push({ t: NOW(), n: U.length, hata: fail.length }); S.set('saglik', H.slice(-48));
       if (fail.length > U.length / 2 && H.length >= 2 && H.at(-2).hata > H.at(-2).n / 2 && NOW() - S.get('arizaNot', 0) > 6 * HOUR) { S.set('arizaNot', NOW()); try { note(`⚠ Piyasa veri akışı arızası: son iki taramada kaynakların yarısından fazlası yanıt vermedi (${fail.length}/${U.length}). Bu sürede öneri üretilmez; bağlantı gelince kendiliğinden düzelir.`); } catch {} }
       S.set('son', ozet); scan.last = res; return ozet;
@@ -186,7 +189,7 @@
       `${z.sinyal.length ? `🔔 GÜÇLÜ + DOĞRULANMIŞ FIRSAT: ${z.sinyal.map(s => `${s.ad} (${s.vade}, ${pp(s.p)})`).join(' · ')} — ayrıntılar bildirimde${z.dag ? `\n📐 Risk dengeli dağılım (tavlama optimizasyonu): ${z.dag}` : ''}` : '🤫 SESSİZ: kapıların hepsini geçen fırsat YOK — zorunlu aday üretilmedi (sermaye koruma önceliği).'}\n` +
       `• Rejim dağılımı: ${Object.entries(z.rejim).map(([k, v]) => `${k} ${v}`).join(' · ')}\n` +
       `${z.yakin.length ? `• En yakın adaylar ve NEDEN önerilmedikleri:\n${z.yakin.map(y => `  – ${y.ad} (${y.vade}): olasılık ${pp(y.p)} (taban ${pp(y.base)}) · ${y.neden.join('; ')}`).join('\n')}\n` : ''}` +
-      `${z.reddedilen?.length ? `• Kapıyı geçip SON doğrulamada elenenler: ${z.reddedilen.join(' · ')}\n` : ''}${z.kir.length ? `• Kırılım: ${z.kir.join(' · ')}\n` : ''}${z.akis.length ? `• Akış (borsa verisinden vekil ölçü): ${z.akis.join(' · ')}\n` : ''}` +
+      `${z.yedek ? `• ⚠ ${z.yedek}\n` : ''}${z.reddedilen?.length ? `• Kapıyı geçip SON doğrulamada elenenler: ${z.reddedilen.join(' · ')}\n` : ''}${z.kir.length ? `• Kırılım: ${z.kir.join(' · ')}\n` : ''}${z.akis.length ? `• Akış (borsa verisinden vekil ölçü): ${z.akis.join(' · ')}\n` : ''}` +
       `${z.bozuk.length ? `• Veri bütünlüğü nedeniyle dışarıda: ${z.bozuk.slice(0, 6).join(', ')}\n` : ''}${z.manip.length ? `• Manipülasyon kalkanı eledi: ${z.manip.slice(0, 5).join(' · ')}\n` : ''}${z.hata.length ? `• Veri alınamadı: ${z.hata.slice(0, 5).join(', ')}\n` : ''}` +
       `${z.ca.length ? `• Varlıklar arası ilişki değişimi: ${z.ca.join(' · ')}\n` : ''}` +
       `📊 Ölçüm: sanal işlem ${P.kapali} kapalı / ${P.acik} açık · isabet ${pp(P.isabet)} · yanlış sinyal ${pp(P.yanlis)} · net ${pc(P.toplam)} · maks. düşüş ${pc(P.mdd)} · kalibrasyon ${K.n ? `Brier ${K.brier.toFixed(3)}, ECE ${K.ece.toFixed(3)} (n=${K.n})` : 'henüz sonuçlanan tahmin yok'}\nOtomatik alım-satım yapılmaz. Bilgi amaçlıdır.`;
@@ -334,7 +337,9 @@
     if (/^piyasa istihbaratini (kapat|durdur)$/.test(f)) { S.set('oto', '0'); return '💹 Otomatik piyasa izleme KAPALI (bulut bekçisi ayrıca GitHub’dan kapatılır).'; }
     if (/^piyasa istihbaratini (ac|baslat)$/.test(f)) { S.set('oto', '1'); return '💹 Otomatik piyasa izleme AÇIK: uygulama açıkken saatte bir; güçlü + doğrulanmış fırsatta bildirim.'; }
     if ((m = raw.match(/^finans (?:izleme listesine ekle|ekle)\s*:\s*(.+)$/i))) { const L = [...new Set([...String(S.get('ekstra', '')).split(/[\s,;]+/).filter(Boolean), ...m[1].toUpperCase().split(/[\s,;]+/)])].slice(0, 20); S.set('ekstra', L.join(' ')); return `💹 İzleme evrenine eklendi: ${L.join(', ')}`; }
-    return _lcF(t0);
+    const r0 = _lcF(t0); if (r0 != null) return r0; /* yalın varlık adı: YALNIZ başka modül yanıtlamadıysa (piyasalar modülünün zengin yanıtı korunur) */
+    if (/^(usdt|tether|btc|bitcoin|eth|ethereum|sol|solana|bnb|xrp|ripple|ada|cardano|doge|dogecoin|dot|avax|ltc|link|trx|ton|paxg|xau|ons|ons altin|altin|gram altin|ceyrek altin|gold|dolar|usd|amerikan dolari|euro|eur|avro|sterlin|pound|gbp|frank|chf|isvicre frangi|usdtry|bist|bist 100|thyao|aselsan|garan|bimas)( fiyati| kac| ne kadar| kac tl| kac dolar)?$/.test(f)) { const q = raw.replace(/\s+(fiyatı|fiyati|kaç|kac|ne kadar|kaç tl|kac tl|kaç dolar|kac dolar)$/i, ''); return later(async () => { try { const r = await window.jarvisMarkets.quote(q); return `💱 ${r.text}\nDerin analiz (9 vade, kalibre olasılık): “piyasa tahmini: ${q}” · neden hareket etti: “hareket nedeni: ${q}”`; } catch (e) { return `💱 “${q}” fiyatı şu an alınamadı (${short(e.message, 60)}). Bağlantı gelince tekrar dene.`; } }, `💱 ${q} canlı fiyatı alınıyor…`); }
+    return null;
   };
   window.jarvisFinans = { apexText, causeCmd, healthText, verifySource, registry, portfolioCheck, causes, cloudPulse, universe, bnSeries, yhSeries, macroCtx, analyzeAsset, scan, scanText, alertSignal, resolveDue, ingestCloud, paperText, karneText, assetText, onchain, newsIntel, centralBanks, book, selfTest, SYS, tick };
 })();

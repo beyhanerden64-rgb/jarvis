@@ -10,7 +10,7 @@ const STABLE = /^(USDC|FDUSD|TUSD|BUSD|DAI|USDP|USDD|PYUSD|USD1|EUR|EURI|AEUR|XU
 const YH = [['GC=F', 'Altın (ons)', 'altin'], ['SI=F', 'Gümüş', 'emtia'], ['CL=F', 'Ham petrol WTI', 'emtia'], ['^GSPC', 'S&P 500', 'hisse'], ['^IXIC', 'Nasdaq', 'hisse'], ['XU100.IS', 'BIST 100', 'hisse'], ['USDTRY=X', 'USD/TRY', 'doviz'], ['EURUSD=X', 'EUR/USD', 'doviz']];
 const log = (...a) => console.log('[istihbarat]', ...a);
 export async function getJ(f, url, o) { const r = await f(url, o); if (!r.ok) throw Error(url.slice(0, 60) + ' HTTP ' + r.status); return r.json(); }
-const bnS = K => { const cl = K.filter(k => k[6] <= Date.now() + 1000); return { t: cl.map(k => k[0]), o: cl.map(k => +k[1]), h: cl.map(k => +k[2]), l: cl.map(k => +k[3]), c: cl.map(k => +k[4]), v: cl.map(k => +k[5]), n: cl.map(k => +k[8]), tb: cl.map(k => +k[9]) }; };
+const bnS = K => { if (!Array.isArray(K) || !K.length) throw Error('mum verisi geçersiz'); const cl = K.filter(k => k[6] <= Date.now() + 1000); return { t: cl.map(k => k[0]), o: cl.map(k => +k[1]), h: cl.map(k => +k[2]), l: cl.map(k => +k[3]), c: cl.map(k => +k[4]), v: cl.map(k => +k[5]), n: cl.map(k => +k[8]), tb: cl.map(k => +k[9]) }; };
 async function yh(f, sym) { const j = await getJ(f, `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=5y&interval=1d`, { headers: { 'user-agent': 'Mozilla/5.0' } }), R = j.chart.result[0], q = R.indicators.quote[0], ix = q.close.map((v, i) => i).filter(i => q.close[i] > 0); return { t: ix.map(i => R.timestamp[i] * 1000), o: ix.map(i => q.open[i] || q.close[i]), h: ix.map(i => q.high[i] || q.close[i]), l: ix.map(i => q.low[i] || q.close[i]), c: ix.map(i => q.close[i]), v: ix.map(i => q.volume[i] || 0) }; }
 const dkey = t => Math.floor(t / DAY);
 function ff(t, v) { const m = new Map(t.map((x, i) => [dkey(x), v[i]])), K = [...m.keys()].sort((a, b) => a - b); return d => { if (m.has(d)) return m.get(d); let r = null; for (const k of K) { if (k <= d) r = k; else break; } return r == null || d - r > 5 ? null : m.get(r); }; }
@@ -35,7 +35,8 @@ export async function run(f = fetch, now = Date.now()) {
   const macro = parts.length ? t => { const v = parts.map(p => p(dkey(t))).filter(x => x != null); return v.length ? -F.mean(v) : null; } : null;
   let fng = null; try { const g = await getJ(f, 'https://api.alternative.me/fng/?limit=0&format=json'), D = g.data.map(x => [x.timestamp * 1000, +x.value]).reverse(), m = ff(D.map(x => x[0]), D.map(x => x[1])); fng = t => m(dkey(t)); } catch {}
   /* evren: hacmi en yüksek 12 kripto + PAXG + Yahoo varlıkları */
-  const T = await getJ(f, BN + 'ticker/24hr'), U = T.filter(x => /USDT$/.test(x.symbol) && !STABLE.test(x.symbol)).sort((a, b) => +b.quoteVolume - +a.quoteVolume).slice(0, 12).map(x => ({ sym: x.symbol, ad: x.symbol.replace(/USDT$/, ''), sinif: 'kripto', qv: +x.quoteVolume, bn: true }));
+  const T = await getJ(f, BN + 'ticker/24hr'); if (!Array.isArray(T)) throw Error('Binance yanıtı geçersiz: ' + JSON.stringify(T).slice(0, 80));
+  const U = T.filter(x => /USDT$/.test(x.symbol) && !STABLE.test(x.symbol)).sort((a, b) => +b.quoteVolume - +a.quoteVolume).slice(0, 12).map(x => ({ sym: x.symbol, ad: x.symbol.replace(/USDT$/, ''), sinif: 'kripto', qv: +x.quoteVolume, bn: true }));
   const pg = T.find(x => x.symbol === 'PAXGUSDT'); if (pg && !U.some(a => a.sym === 'PAXGUSDT')) U.push({ sym: 'PAXGUSDT', ad: 'Altın (PAXG)', sinif: 'altin', qv: +pg.quoteVolume, bn: true });
   for (const [sym, ad, sinif] of YH) U.push({ sym, ad, sinif, bn: false });
   let n = 0, sessiz = 0;
