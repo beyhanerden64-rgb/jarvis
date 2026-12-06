@@ -134,13 +134,15 @@
     const v = W('Omega')?.APPV || '';
     return `🪐 SATÜRN ${v} — sistem özeti (hepsi aktif)\n${L.join('\n')}\n${gorev ? `📌 Açık görevin: ${gorev} · ` : ''}Kısa yollar listesi: “üretken araçlar” · tüm sistemi sına: “güvenli tarama”`;
   }
+  const BOOT_N = document.querySelectorAll('#feed .msg').length; /* geçmiş sohbet + açılış anındaki mesajlar */
   async function showSummary() {
     if (guest()) return; const v = W('Omega')?.APPV || '', g = new Date().toDateString();
     if (S.get('ozetGun', '') === g && S.get('ozetV', '') === v) return;
     S.set('ozetGun', g); S.set('ozetV', v);
-    try { const txt = await summary(), n = bubble('ai', txt); n.el?.classList?.add('ozet'); const feed = document.getElementById('feed');
-      /* sen zaten yazmaya başladıysan özet araya girmesin: sohbetin en başına taşınır */
-      if (window.__lastUserMsg && feed && n.el && feed.firstChild !== n.el) feed.insertBefore(n.el, feed.firstChild); } catch {}
+    try { const txt = await summary(), n = bubble('ai', txt); n.el?.classList?.add('ozet'); const feed = document.getElementById('feed'); if (!feed || !n.el) return;
+      /* özet hiçbir zaman “son mesaj” olarak araya girmez: selamın hemen altına, yoksa açılıştan sonra gelen ilk mesajın önüne yerleşir */
+      const greet = document.getElementById('greetChips')?.closest('.msg'), newer = [...feed.querySelectorAll('.msg')].slice(BOOT_N).filter(m => m !== n.el && m !== greet);
+      if (greet && greet !== n.el) greet.after(n.el); else if (newer.length) feed.insertBefore(n.el, newer[0]); } catch {}
   }
   setTimeout(() => { showSummary().catch(() => {}); }, 4000);
 
