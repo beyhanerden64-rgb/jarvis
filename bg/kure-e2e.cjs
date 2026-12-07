@@ -6,7 +6,7 @@ const URL0 = process.env.SATURN_URL || 'https://beyhanerden64-rgb.github.io/jarv
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
   const ctx = await b.newContext({ viewport: { width: 1280, height: 860 }, permissions: ['geolocation'], geolocation: { latitude: 37.3253, longitude: 42.1903, accuracy: 15 }, locale: 'tr-TR', timezoneId: 'Europe/Istanbul' });
   await ctx.route('https://generativelanguage.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
-  const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('requestfailed', r => { if (/maplibre|overpass|seismicportal/.test(r.url())) console.log('İSTEK BAŞARISIZ:', r.url().slice(0, 110), '→', r.failure()?.errorText); }); p.on('console', m => { if (/maplibre|overpass|CSP|Content Security|blocked/i.test(m.text())) console.log('KONSOL:', m.text().slice(0, 200)); });
   await p.addInitScript(() => { localStorage.setItem('jarvisapp.key', JSON.stringify('AIza' + 'x'.repeat(35))); for (const [k, v] of Object.entries({ 'set.openGreet': '0', 'set.omegaAuto': '0', 'set.proLevel': 'kapali', 'kure.uyari': false, 'set.eodOn': '0' })) localStorage.setItem('jarvisapp.' + k, JSON.stringify(v)); sessionStorage.setItem('jarvis.booted', '1'); });
   await p.goto(URL0 + '?e2e=' + Date.now()); await p.waitForTimeout(5000);
   console.log('SÜRÜM', await p.evaluate(() => window.jarvisOmega?.APPV || document.title));
@@ -28,6 +28,8 @@ const URL0 = process.env.SATURN_URL || 'https://beyhanerden64-rgb.github.io/jarv
   await p.evaluate(() => { window.jarvisKure.K.sel = [37.3253, 42.1903]; });
   R.push(await run('bölge araştırması (4 gerçek kaynak)', 'burayı araştır', 'Kaynaklar: Nominatim', 40000));
   R.push(await run('uçuşlar (tarayıcıya kapalı kaynak — dürüst hata beklenir)', 'uçuşlar', 'tarayıcıdan erişilemiyor|uçak haritada', 30000));
+  console.log('TANI fetch:', await p.evaluate(async () => { const o = []; for (const u of ['https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js', 'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent('[out:json];node(1);out;'), 'https://overpass.kumi.systems/api/interpreter?data=' + encodeURIComponent('[out:json];node(1);out;')]) { const t0 = performance.now(); try { const r = await fetch(u); o.push(u.slice(8, 40) + ' ' + r.status + ' ' + Math.round(performance.now() - t0) + 'ms ' + (r.headers.get('content-type') || '')); } catch (e) { o.push(u.slice(8, 40) + ' HATA ' + e.message + ' ' + Math.round(performance.now() - t0) + 'ms'); } } return o.join(' | '); }));
+  console.log('TANI webgl:', await p.evaluate(() => { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); }));
   R.push(await run('3B küre (MapLibre GL, WebGL gerçek)', '3b dünya', '3B küre açıldı|3B küre:', 60000));
   R.push(await run('kaynak durumu', 'kaynak durumu', 'KÜRESEL VERİ KAYNAKLARI', 5000));
   await p.evaluate(() => window.jarvisKure.close());
