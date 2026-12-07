@@ -46,7 +46,8 @@
     catch (e) {
       if (e?.name === 'AbortError' || o?.__kurtar) throw e;
       rec('düşünme zinciri: ' + e.message, srcOf(e));
-      if (feedN() === n0 && typeof text === 'string' && text && B.think && B.think !== inner.th) {
+      const kod = e instanceof TypeError || e instanceof ReferenceError || e instanceof SyntaxError || /is not a function|Cannot read|is not defined|undefined/.test(String(e?.message)); /* yalnız KOD hatası kurtarılır; 429/ağ hataları kendi yolunda kalır */
+      if (kod && !e?.status && feedN() === n0 && typeof text === 'string' && text && B.think && B.think !== inner.th) {
         stat.dusunmeKurtarma++;
         return B.think(text, { ...o, __kurtar: 1 });
       }
@@ -68,7 +69,7 @@
     try { return await inner.tt(text, voiceTurn); }
     catch (e) {
       rec('komut: ' + e.message, srcOf(e));
-      if (!rescued && feedN() === n0 && B.typedTurn && q.trim()) { stat.komutKurtarma++; rescued = true; return B.typedTurn(q, voiceTurn); }
+      if (!rescued && !e?.status && feedN() === n0 && B.typedTurn && q.trim()) { stat.komutKurtarma++; rescued = true; return B.typedTurn(q, voiceTurn); }
       try { bubble('ai', '⚠ Komut çalışırken hata: ' + short(e.message, 160) + ' — “neden cevap vermiyorsun” ile ayrıntı.'); } catch {}
     } finally { done = true; clearTimeout(guard); }
   };
@@ -182,10 +183,10 @@
   const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', String(t)); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
   const _lc2 = localCommand;
   localCommand = text => {
-    let f = fold(text); try { const v = window.jarvisKomutlar?.variants?.(text)?.[0]; if (v && fold(v) !== f && !/^_/.test(String(text).trim())) { const fv = fold(v); if (/^(neden|niye|nicin|cevap|yanit|sistem tanisi|tani koy|ariza tespiti|kurtarma modu|sistemi kurtar|takildin|takilmayi gider|mikrofon|beni duyuyor|hata kaydi|son hatalar|hata gunlugu|hata kaydini temizle|hatalari temizle)/.test(fv)) f = fv; } } catch {}
+    const f0 = fold(text); let f = f0; try { const v = window.jarvisKomutlar?.variants?.(text)?.[0]; if (v && fold(v) !== f && !/^_/.test(String(text).trim())) { const fv = fold(v); if (/^(neden|niye|nicin|cevap|yanit|sistem tanisi|tani koy|ariza tespiti|kurtarma modu|sistemi kurtar|takildin|takilmayi gider|mikrofon|beni duyuyor|hata kaydi|son hatalar|hata gunlugu|hata kaydini temizle|hatalari temizle)/.test(fv)) f = fv; } } catch {}
     if (/^(neden|niye|niçin|nicin) (cevap|yanit) vermiyorsun$|^(cevap|yanit) vermiyor(sun)?$|^(sistem tanisi|tani koy|ariza tespiti|neden calismiyorsun|neden calismiyor)$/.test(f)) return later(diagText, '🩺 Tanı yapılıyor…');
     if (/^(kurtarma modu|sistemi kurtar|takildin|takildin mi|takilmayi gider)$/.test(f)) return later(() => repair(false), '🛠 Onarılıyor…');
-    if (/^(mikrofonu test et|mikrofon testi|mikrofonum calisiyor mu|beni duyuyor musun)$/.test(f)) return later(async () => { const r = await micSignal(1500); return r.ok ? `🎙 Mikrofon ses veriyor ✓ (${r.etiket}).` : r.muted ? micAdvice(r.etiket) : '🎙 Mikrofon açılamadı (' + (r.neden || '?') + ') — adres çubuğundaki kilit → Mikrofon: İzin ver.'; }, '🎙 Mikrofon dinleniyor…');
+    if (/^(mikrofonu test et|mikrofon testi|mikrofonum calisiyor mu|beni duyuyor musun|beni duyuyor|mikrofonum calisiyor)$/.test(f) || /^(mikrofonum calisiyor mu|beni duyuyor musun)$/.test(f0)) return later(async () => { const r = await micSignal(1500); return r.ok ? `🎙 Mikrofon ses veriyor ✓ (${r.etiket}).` : r.muted ? micAdvice(r.etiket) : '🎙 Mikrofon açılamadı (' + (r.neden || '?') + ') — adres çubuğundaki kilit → Mikrofon: İzin ver.'; }, '🎙 Mikrofon dinleniyor…');
     if (/^(hata kaydi|son hatalar|hata gunlugu)$/.test(f)) return errs.length ? '🧾 SON HATALAR\n' + errs.slice(-10).reverse().map(e => `• ${new Date(e.t).toLocaleString('tr-TR')} ${e.m}${e.src ? ` (${e.src})` : ''}`).join('\n') : '🧾 Kayıtlı hata yok.';
     if (/^(hata kaydini temizle|hatalari temizle)$/.test(f)) { errs.length = 0; S.set('hatalar', []); return '🧾 Hata kaydı temizlendi.'; }
     return _lc2(text);

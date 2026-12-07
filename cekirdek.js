@@ -159,7 +159,7 @@
     if (/^(bilissel cekirdek|cekirdek durumu|hyper autonomous intelligence|jarvis hyper|hiper otonom( zeka)?|merkezi zeka)$/.test(f)) return later(quick, '🧠 Çekirdek durumu okunuyor…');
     if (/^(bilissel dongu(yu)? calistir|cekirdegi calistir|dongu calistir)$/.test(f)) return later(async () => { const r = await cycle(true); return r ? `🔁 BİLİŞSEL DÖNGÜ: ${r.adim.join('\n• ')}` : 'Döngü şu an çalışıyor ya da misafir modu açık.'; }, '🔁 Algıla → öngör → planla → simüle et → karşıt sorgu → uygula → doğrula → öğren…');
     if (/^(cekirdek testi|bilissel cekirdek testi)$/.test(f)) return later(async () => (await selfTest()).text, '🧠 Çekirdek sınanıyor…');
-    if (/^(sistem ozeti|saturn ozeti|tum sistemler|butun sistemler|neler yapabilirsin|ne yapabilirsin|yeteneklerin neler|tum moduller|butun moduller)$/.test(f)) return later(summary, '🪐 Bütün sistemlerin canlı durumu toplanıyor…');
+    if (/^(saturn|satürn) ozeti$|^satürn özeti$/i.test(String(t0 || "").trim()) || /^(sistem ozeti|saturn ozeti|tum sistemler|butun sistemler|neler yapabilirsin|ne yapabilirsin|yeteneklerin neler|tum moduller|butun moduller)$/.test(f)) return later(summary, '🪐 Bütün sistemlerin canlı durumu toplanıyor…');
     if (/^(dongu gunlugu|cekirdek gunlugu)$/.test(f)) { const D = S.get('dongu', []); return `🔁 DÖNGÜ GÜNLÜĞÜ — ${D.length} döngü\n${D.slice(-10).reverse().map(d => `• ${ago(d.t)} önce · ${d.ms} ms · puan ${d.s0}→${d.s1} · ${d.eylem} eylem · ${d.onay} onaya · ${d.geri} geri`).join('\n') || '• henüz yok'}`; }
     const r0 = _lcC(t0); if (r0 != null) return r0;
     /* bağlam sözcükleri: başka hiçbir modül yanıtlamadıysa DÜRÜST ve İŞLEVSEL yerel yanıt (yapay zekâ tahmin etmesin) */

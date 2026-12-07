@@ -330,7 +330,7 @@
     if ((m = t.match(/^yorum (?:linki|bağlantısı)[: ]+(https:\/\/\S+)$/i))) { store.set('set.reviewLink', m[1]); return '✓ Google yorum bağlantısı kaydedildi. Artık “yorum iste Ayşe Yılmaz” ve “yorum QR” kullanabilirsin.'; }
     if ((m = t.match(/^(?:yorum iste|google yorumu iste) (.{2,40})$/i)) || (m = t.match(/^(.{2,40}?)(?:'?(?:dan|den|tan|ten))? yorum iste$/i))) return out(review(m[1]));
     if ((m = t.match(/^(?:wifi|wi-fi) qr (\S+) (\S+)$/i))) return qr('wifi', m[1], m[2]);
-    if (/^(yorum qr|qr yorum)$/i.test(t)) return qr('yorum');
+    if (/^(yorum qr|qr yorum)$/i.test(t)) { try { return qr('yorum'); } catch (e) { return '🔳 ' + e.message + '.'; } }
     if ((m = t.match(/^qr(?: kod)?[: ]+(.{1,300})$/i))) return qr(m[1]);
     if ((m = t.match(/^(?:(.{2,40}?) için )?(onam formu|kvkk(?: aydınlatma)?(?: metni)?|aydınlatma metni|bilgilendirme(?: formu)?|seans kuralları|randevu kartı)(?: hazırla| oluştur| yap)?$/i))) return doc(m[2], m[1] || '');
     if (/^(haftalık özet|haftanın özeti|bu hafta nasıl geçti)$/i.test(t)) return weekly();
