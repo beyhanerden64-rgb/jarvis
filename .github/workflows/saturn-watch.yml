@@ -13,7 +13,7 @@ on:
         description: 'watch (hareket taraması), brief (özet gönder), istihbarat (30 sistemli fırsat taraması) ya da kure (küresel veri kaynaklarını gerçek istekle sına)'
         default: watch
         type: choice
-        options: [watch, brief, istihbarat, kure, kure2, kure-e2e]
+        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e]
 permissions:
   contents: read
 concurrency:
@@ -51,8 +51,8 @@ jobs:
         timeout-minutes: 4
         continue-on-error: true
         env:
-          KURE_TEST: ${{ (inputs.mode == 'kure' || inputs.mode == 'kure2') && '1' || '0' }}
-          KURE_ONLY: ${{ inputs.mode == 'kure2' && '1' || '' }}
+          KURE_TEST: ${{ (inputs.mode == 'kure' || inputs.mode == 'kure2' || inputs.mode == 'kure-yer') && '1' || '0' }}
+          KURE_ONLY: ${{ inputs.mode == 'kure2' && '1' || (inputs.mode == 'kure-yer' && 'yer' || '') }}
           SATURN_NTFY: ${{ secrets.SATURN_NTFY }}
         run: node bg/kure.mjs
   kure-e2e:

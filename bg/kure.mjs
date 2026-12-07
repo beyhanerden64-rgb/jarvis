@@ -7,14 +7,19 @@ const day = (d = 0) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 1
 const hav = (a, b, c, d) => { const r = x => x * Math.PI / 180, x = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
 async function probe(ad, url, pick, opt = {}) {
   const t0 = Date.now(); try {
-    const r = await fetch(url, { headers: { Origin: ORIGIN, 'User-Agent': 'SATURN-kisisel-asistan/1.0 (github.com/beyhanerden64-rgb/jarvis)', ...(opt.h || {}) }, signal: AbortSignal.timeout(20000) });
+    const r = await fetch(url, { headers: { Origin: ORIGIN, 'User-Agent': 'SATURN-kisisel-asistan/1.0 (github.com/beyhanerden64-rgb/jarvis)', ...(opt.h || {}) }, signal: AbortSignal.timeout(40000) });
     const ms = Date.now() - t0, cors = r.headers.get('access-control-allow-origin'), ct = r.headers.get('content-type') || '';
     let n = null, ornek = null; if (r.ok && pick) { const body = ct.includes('json') || opt.json ? await r.json() : await r.text(); [n, ornek] = pick(body); }
     return { ad, ok: r.ok, durum: r.status, ms, cors: cors || 'YOK', n, ornek };
   } catch (e) { return { ad, ok: false, hata: e.message, ms: Date.now() - t0 }; }
 }
 async function test() {
-  const P = process.env.KURE_ONLY ? [
+  const P = process.env.KURE_ONLY === 'yer' ? [
+    ['Overpass eczane Cizre 4 km', 'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(`[out:json][timeout:25];(node["amenity"="pharmacy"](around:4000,${LAT},${LON});way["amenity"="pharmacy"](around:4000,${LAT},${LON}););out center 40;`), j => [j.elements?.length, (j.elements || []).slice(0, 3).map(e => e.tags?.name)], { json: true }],
+    ['Photon eczane', `https://photon.komoot.io/api/?q=pharmacy&lat=${LAT}&lon=${LON}&osm_tag=amenity:pharmacy&limit=20&lang=default`, j => [j.features?.length, (j.features || []).slice(0, 5).map(f => [f.properties.name, f.properties.city, f.geometry.coordinates.join(',')])]],
+    ['Photon eczane (q=eczane)', `https://photon.komoot.io/api/?q=eczane&lat=${LAT}&lon=${LON}&limit=20`, j => [j.features?.length, (j.features || []).slice(0, 5).map(f => [f.properties.name, f.properties.city, f.properties.osm_value])]],
+    ['Overpass hastane Cizre 4 km', 'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(`[out:json][timeout:25];(node["amenity"="hospital"](around:4000,${LAT},${LON});way["amenity"="hospital"](around:4000,${LAT},${LON}););out center 40;`), j => [j.elements?.length, (j.elements || []).slice(0, 3).map(e => e.tags?.name)], { json: true }],
+  ] : process.env.KURE_ONLY ? [
     ['EONET ham', 'https://eonet.gsfc.nasa.gov/api/v3/events?status=open&days=20&limit=300', j => [Object.keys(j).join(','), JSON.stringify(j).slice(0, 1500)], { json: true }],
     ['EONET kategori', 'https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=50', j => [j.events?.length, (j.events || []).slice(0, 2)], { json: true }],
     ['GIBS d2 Terra', `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${day(2)}/GoogleMapsCompatible_Level9/3/3/4.jpg`, b => [String(b).length, null]],
