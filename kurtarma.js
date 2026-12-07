@@ -1,5 +1,5 @@
 'use strict';
-/* SATÜRN 49.0 — KURTARMA AĞI (bilgisayarda “hiç cevap vermiyor” sorununa karşı)
+/* SATÜRN 49.1 — KURTARMA AĞI (bilgisayarda “hiç cevap vermiyor” sorununa karşı)
  * Neden: 97 modül yerel komutları (localCommand), 20+ modül düşünmeyi (think) ve yazılı komutu (typedTurn) zincirleme sarıyor.
  * Zincirdeki TEK bir modül o cihaza özgü bir veriyle hata atarsa, think() “senin mesajın” balonu çıkmadan düşüyor ve
  * temel typedTurn hatayı yutup yalnız küçük durum satırına “Yanıt alınamadı” yazıyordu → ekranda HİÇBİR cevap görünmüyordu.
@@ -10,7 +10,7 @@
  *  4 bir yanıt 4 dakikadan uzun “düşünüyorum”da takılırsa → durdurulur, yeni komut verilebilir
  *  5 “neden cevap vermiyorsun” / “sistem tanısı”: ölçülen durum (anahtar, internet, sürüm sabitleme, acil durdurma, misafir,
  *    konuşmacı kilidi, CANLI ses, mikrofon izni, son hatalar ve hangi dosyadan geldikleri)
- *  6 “kendini onar” ve adres çubuğunda ?kurtar=1 → takılı durumları temizler (aşağıda tek tek yazılır, hepsi geri alınabilir) */
+ *  6 “sistemi kurtar” ve adres çubuğunda ?kurtar=1 → takılı durumları temizler (aşağıda tek tek yazılır, hepsi geri alınabilir) */
 (() => {
   const S = { get: (k, d) => store.get('kurtar.' + k, null) ?? d, set: (k, v) => store.set('kurtar.' + k, v) };
   const NOW = () => Date.now();
@@ -108,9 +108,9 @@
     const P = [];
     if (!F.anahtar) P.push(['KRİTİK', 'Bu cihazda yapay zekâ anahtarı yok → yalnız yerel komutlar yanıtlanır', 'Ayarlar → Gemini anahtarı (anahtarı sen girersin)']);
     if (!F.internet) P.push(['KRİTİK', 'İnternet yok', 'bağlantıyı kontrol et; yerel komutlar çalışır']);
-    if (F.sw?.pin) P.push(['YÜKSEK', `Uygulama eski sürüme SABİTLENMİŞ (${F.sw.pin}) — yeni düzeltmeler gelmiyor`, '“kendini onar” ya da adrese ?surum=son']);
-    if (F.yanitliyor) P.push(['YÜKSEK', 'Bir önceki yanıt hâlâ sürüyor görünüyor', '“kendini onar” (durdurur)']);
-    if (F.onayBekliyor) P.push(['YÜKSEK', 'Cevaplanmamış bir onay sorusu bekliyor', '“evet” / “hayır” de ya da “kendini onar”']);
+    if (F.sw?.pin) P.push(['YÜKSEK', `Uygulama eski sürüme SABİTLENMİŞ (${F.sw.pin}) — yeni düzeltmeler gelmiyor`, '“sistemi kurtar” ya da adrese ?surum=son']);
+    if (F.yanitliyor) P.push(['YÜKSEK', 'Bir önceki yanıt hâlâ sürüyor görünüyor', '“sistemi kurtar” (durdurur)']);
+    if (F.onayBekliyor) P.push(['YÜKSEK', 'Cevaplanmamış bir onay sorusu bekliyor', '“evet” / “hayır” de ya da “sistemi kurtar”']);
     if (F.kilit && F.kilitRed >= 3 && F.kilitRed > F.kilitKabul) P.push(['YÜKSEK', `Konuşmacı kilidi sesli komutları reddediyor (ret ${F.kilitRed} · kabul ${F.kilitKabul}) — farklı mikrofonda ses imzası tutmayabilir`, '“konuşmacı kilidini kapat” ya da bu bilgisayarda “sesimi öğren”']);
     if (F.mik === 'denied') P.push(['YÜKSEK', 'Mikrofon izni tarayıcıda REDDEDİLMİŞ → sesli komut duyulamaz', 'adres çubuğundaki kilit simgesi → Mikrofon: İzin ver']);
     if (!F.tanima && F.konusma === 'klasik') P.push(['ORTA', 'Bu tarayıcıda konuşma tanıma yok', 'Chrome veya Edge kullan; ya da CANLI mod']);
@@ -123,7 +123,7 @@
   async function diagText() {
     const F = await facts(), P = problems(F), son = errs.slice(-6).reverse();
     const files = {}; for (const e of errs) if (e.src) { const f = e.src.split(':')[0]; files[f] = (files[f] || 0) + 1; }
-    return `🩺 SİSTEM TANISI (bu cihazda ölçüldü)\n• Sürüm ${F.surum}${F.sw ? ` · önbellek ${F.sw.cur}${F.sw.pin ? ` · ⚠ SABİT: ${F.sw.pin}` : ''}` : ' · servis çalışanı yok'}\n• Yapay zekâ anahtarı: ${F.anahtar ? 'var' : 'YOK'} · internet: ${F.internet ? 'var' : 'YOK'} · bilgisayar yardımcısı: ${F.pc ? 'bağlı' : 'yok'}\n• Konuşma: ${F.konusma === 'klasik' ? 'klasik' : 'CANLI'}${F.canli ? ' (açık)' : ''} · konuşma tanıma: ${F.tanima ? 'var' : 'yok'} · mikrofon izni: ${F.mik}\n• Konuşmacı kilidi: ${F.kilit ? `AÇIK (ret ${F.kilitRed}, kabul ${F.kilitKabul})` : 'kapalı'} · alkışla uyanma: ${F.alkis ? 'açık' : 'kapalı'}\n• Acil durdurma: ${F.estop ? 'açık' : 'kapalı'} · misafir: ${F.misafir ? 'açık' : 'kapalı'} · bekleyen onay: ${F.onayBekliyor ? 'VAR' : 'yok'} · depolama ${F.depoKB} KB\n• Kurtarma ağı (bu oturum): ${stat.tur} komut · yerel zincir hatası ${stat.yerelHata} · düşünme kurtarma ${stat.dusunmeKurtarma} · komut kurtarma ${stat.komutKurtarma} · takılma ${stat.takilma} · uzun yanıt ${stat.uzunYanit}\n${P.length ? 'SORUNLAR:\n' + P.map(([s, t, f]) => `• [${s}] ${t}${f ? ` → ${f}` : ''}`).join('\n') : '✓ Ölçülen bir engel yok.'}\nSON HATALAR:${son.length ? '\n' + son.map(e => `• ${new Date(e.t).toLocaleString('tr-TR')} ${e.m}${e.src ? ` (${e.src})` : ''}`).join('\n') : ' yok'}${Object.keys(files).length ? `\nHata kaynağı dosyalar: ${Object.entries(files).sort((a, b) => b[1] - a[1]).map(([f, n]) => `${f} ×${n}`).join(', ')}` : ''}\nOnarmak için: “kendini onar”. Hiç yazı giremiyorsan adres: …/jarvis/?kurtar=1`;
+    return `🩺 SİSTEM TANISI (bu cihazda ölçüldü)\n• Sürüm ${F.surum}${F.sw ? ` · önbellek ${F.sw.cur}${F.sw.pin ? ` · ⚠ SABİT: ${F.sw.pin}` : ''}` : ' · servis çalışanı yok'}\n• Yapay zekâ anahtarı: ${F.anahtar ? 'var' : 'YOK'} · internet: ${F.internet ? 'var' : 'YOK'} · bilgisayar yardımcısı: ${F.pc ? 'bağlı' : 'yok'}\n• Konuşma: ${F.konusma === 'klasik' ? 'klasik' : 'CANLI'}${F.canli ? ' (açık)' : ''} · konuşma tanıma: ${F.tanima ? 'var' : 'yok'} · mikrofon izni: ${F.mik}\n• Konuşmacı kilidi: ${F.kilit ? `AÇIK (ret ${F.kilitRed}, kabul ${F.kilitKabul})` : 'kapalı'} · alkışla uyanma: ${F.alkis ? 'açık' : 'kapalı'}\n• Acil durdurma: ${F.estop ? 'açık' : 'kapalı'} · misafir: ${F.misafir ? 'açık' : 'kapalı'} · bekleyen onay: ${F.onayBekliyor ? 'VAR' : 'yok'} · depolama ${F.depoKB} KB\n• Kurtarma ağı (bu oturum): ${stat.tur} komut · yerel zincir hatası ${stat.yerelHata} · düşünme kurtarma ${stat.dusunmeKurtarma} · komut kurtarma ${stat.komutKurtarma} · takılma ${stat.takilma} · uzun yanıt ${stat.uzunYanit}\n${P.length ? 'SORUNLAR:\n' + P.map(([s, t, f]) => `• [${s}] ${t}${f ? ` → ${f}` : ''}`).join('\n') : '✓ Ölçülen bir engel yok.'}\nSON HATALAR:${son.length ? '\n' + son.map(e => `• ${new Date(e.t).toLocaleString('tr-TR')} ${e.m}${e.src ? ` (${e.src})` : ''}`).join('\n') : ' yok'}${Object.keys(files).length ? `\nHata kaynağı dosyalar: ${Object.entries(files).sort((a, b) => b[1] - a[1]).map(([f, n]) => `${f} ×${n}`).join(', ')}` : ''}\nOnarmak için: “sistemi kurtar”. Hiç yazı giremiyorsan adres: …/jarvis/?kurtar=1`;
   }
 
   /* ---------- 6 onarım ---------- */
@@ -138,7 +138,7 @@
     if (hard && F.alkis) { store.set('elsiz.alkis', false); done.push('alkışla uyanma kapatıldı (geri: “alkışla uyanmayı aç”)'); }
     if (F.misafir) done.push('ℹ misafir modu açık — kimlik doğrulamasıyla kapatılır: “misafir modunu kapat” (güvenlik gereği kendiliğinden kapatmıyorum)');
     S.set('sonOnarim', { t: NOW(), done });
-    return `🛠 KENDİNİ ONAR${hard ? ' (kurtarma adresi)' : ''}\n${done.length ? done.map(d => '✓ ' + d).join('\n') : '✓ Temizlenecek takılı bir durum yoktu.'}\nAyrıntılı tanı: “neden cevap vermiyorsun”.${F.anahtar ? '' : '\n⚠ Bu cihazda yapay zekâ anahtarı yok — yalnız yerel komutlar yanıtlanır (anahtarı Ayarlar’dan sen girersin).'}`;
+    return `🛠 SİSTEMİ KURTAR${hard ? ' (kurtarma adresi)' : ''}\n${done.length ? done.map(d => '✓ ' + d).join('\n') : '✓ Temizlenecek takılı bir durum yoktu.'}\nAyrıntılı tanı: “neden cevap vermiyorsun”.${F.anahtar ? '' : '\n⚠ Bu cihazda yapay zekâ anahtarı yok — yalnız yerel komutlar yanıtlanır (anahtarı Ayarlar’dan sen girersin).'}`;
   }
 
   /* ?kurtar=1 → açılışta onar ve tanıyı göster */
@@ -156,7 +156,7 @@
   localCommand = text => {
     const f = fold(text);
     if (/^(neden|niye|niçin|nicin) (cevap|yanit) vermiyorsun$|^(cevap|yanit) vermiyor(sun)?$|^(sistem tanisi|tani koy|ariza tespiti|neden calismiyorsun|neden calismiyor)$/.test(f)) return later(diagText, '🩺 Tanı yapılıyor…');
-    if (/^(kendini onar|kurtarma modu|sistemi kurtar|takildin|takildin mi)$/.test(f)) return later(() => repair(false), '🛠 Onarılıyor…');
+    if (/^(kurtarma modu|sistemi kurtar|takildin|takildin mi|takilmayi gider)$/.test(f)) return later(() => repair(false), '🛠 Onarılıyor…');
     if (/^(hata kaydi|son hatalar|hata gunlugu)$/.test(f)) return errs.length ? '🧾 SON HATALAR\n' + errs.slice(-10).reverse().map(e => `• ${new Date(e.t).toLocaleString('tr-TR')} ${e.m}${e.src ? ` (${e.src})` : ''}`).join('\n') : '🧾 Kayıtlı hata yok.';
     if (/^(hata kaydini temizle|hatalari temizle)$/.test(f)) { errs.length = 0; S.set('hatalar', []); return '🧾 Hata kaydı temizlendi.'; }
     return _lc2(text);
