@@ -77,7 +77,12 @@
   }
 
   /* ================= 3 EL HAREKETİ KAPISI (saf) ================= */
-  const GEST = { Open_Palm: ['dinle', '✋ açık avuç'], Closed_Fist: ['dur', '✊ yumruk'], Victory: ['oku', '✌ zafer'], Pointing_Up: ['duraklat', '☝ yukarı parmak'], Thumb_Up: ['devam', '👍 başparmak'] };
+  const GEST = { Open_Palm: ['dinle', '✋ açık avuç'], Closed_Fist: ['dur', '✊ yumruk'], Victory: ['oku', '✌ zafer'], Pointing_Up: ['duraklat', '☝ yukarı parmak'], Thumb_Up: ['devam', '👍 başparmak'], Thumb_Down: ['hayir', '👎 başparmak aşağı'], ILoveYou: ['ozel', '🤟 seni seviyorum işareti'] };
+  /* 49.9: onay sorusu açıkken 👍 = evet, 👎 = hayır; kişisel eşleme (“el hareketi: zafer = kasa raporu”); havada kaydırma (sola = kapat/geri, sağa = en yeniye in) */
+  const JNAME = { avuc: 'Open_Palm', 'acik avuc': 'Open_Palm', yumruk: 'Closed_Fist', zafer: 'Victory', 'v isareti': 'Victory', parmak: 'Pointing_Up', 'yukari parmak': 'Pointing_Up', basparmak: 'Thumb_Up', 'basparmak yukari': 'Thumb_Up', 'basparmak asagi': 'Thumb_Down', 'seni seviyorum': 'ILoveYou', rock: 'ILoveYou' };
+  const JMAP = () => S.get('jestHarita', {}) || {};
+  const confirmOpen = () => { try { return typeof confirmResolver !== 'undefined' && !!confirmResolver; } catch { return false; } };
+  function swipeCheck(lm, t) { if (!lm) { gs.sw = []; return null; } const x = lm[0].x; (gs.sw ||= []).push({ x, t }); gs.sw = gs.sw.filter(p => t - p.t < 500); if (gs.sw.length < 3 || t - (gs.swLast || 0) < 1200) return null; const dx = gs.sw.at(-1).x - gs.sw[0].x; if (Math.abs(dx) < 0.28) return null; gs.swLast = t; gs.sw = []; return dx < 0 ? 'kaydir_sag' : 'kaydir_sol'; /* ön kamera ayna: görüntüde sola = kullanıcının sağına */ }
   class GestureGate { constructor({ hold = 600, cool = 1800, min = 0.6 } = {}) { Object.assign(this, { hold, cool, min, cur: null, since: 0, last: -1e12 }); }
     push(label, score, t) { if (!GEST[label] || score < this.min) { this.cur = null; return null; } if (label !== this.cur) { this.cur = label; this.since = t; return null; } if (t - this.since >= this.hold && t - this.last >= this.cool) { this.last = t; this.since = t + 1e9; return GEST[label][0]; } return null; } }
 
@@ -131,13 +136,19 @@
     gs.rec = await mk('GPU').catch(() => mk('CPU'));
     gs.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 320, height: 240 } }).catch(e => { throw Error(e.name === 'NotAllowedError' ? 'Kamera izni verilmedi.' : 'Kamera bulunamadı.'); });
     const v = gs.video = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = gs.stream; await v.play(); gs.on = true; gs.idleT = NOW(); badge();
-    const loop = () => { if (!gs.on) return; try { if (v.readyState >= 2 && !document.hidden) { const r = gs.rec.recognizeForVideo(v, performance.now()), g = r?.gestures?.[0]?.[0]; const a = g ? gs.gate.push(g.categoryName, g.score, NOW()) : gs.gate.push('None', 0, NOW()); if (g) gs.idleT = NOW(); if (a) doGesture(a); } } catch {} if (NOW() - gs.idleT > 10 * 60e3) { gestureOff(); try { note('📷 10 dakikadır el görmedim — kamera kapatıldı (gizlilik). Yeniden: “el hareketiyle kontrolü aç”.'); } catch {} return; } gs.timer = setTimeout(loop, 140); };
+    const loop = () => { if (!gs.on) return; try { if (v.readyState >= 2 && !document.hidden) { const r = gs.rec.recognizeForVideo(v, performance.now()), g = r?.gestures?.[0]?.[0]; const a = g ? gs.gate.push(g.categoryName, g.score, NOW()) : gs.gate.push('None', 0, NOW()); if (g) gs.idleT = NOW(); if (a) doGesture(a, g.categoryName); else { const sw = swipeCheck(r?.landmarks?.[0], NOW()); if (sw) doGesture(sw, sw); } } } catch {} if (NOW() - gs.idleT > 10 * 60e3) { gestureOff(); try { note('📷 10 dakikadır el görmedim — kamera kapatıldı (gizlilik). Yeniden: “el hareketiyle kontrolü aç”.'); } catch {} return; } gs.timer = setTimeout(loop, 140); };
     loop();
   }
   function gestureOff() { gs.on = false; clearTimeout(gs.timer); try { gs.stream?.getTracks().forEach(t => t.stop()); } catch {} gs.stream = null; badge(); }
-  function doGesture(a) {
+  function doGesture(a, label) {
     inc('hareket'); verify('hareket'); gs.last = a; const L = S.get('hareketLog', []); L.push({ t: NOW(), a }); S.set('hareketLog', L.slice(-30));
     try {
+      if (confirmOpen() && (a === 'devam' || a === 'hayir')) { window.jarvisConfirmAnswer?.(a === 'devam' ? 'evet' : 'hayır'); inc('jestOnay'); return; }
+      if (a === 'kaydir_sol') { const top = [...document.querySelectorAll('.camera,.satov,.bdnov,.bd2ov,.bd2obj,.mw-win')].filter(x => !x.hidden && x.offsetParent !== null).at(-1); if (top) top.remove(); else document.getElementById('feed')?.scrollBy({ top: -400, behavior: 'smooth' }); inc('kaydirma'); return; }
+      if (a === 'kaydir_sag') { const f = document.getElementById('feed'); f?.scrollTo({ top: f.scrollHeight, behavior: 'smooth' }); inc('kaydirma'); return; }
+      const cmd = label && JMAP()[label]; if (cmd) { inc('jestKomut'); typedTurn(cmd); return; }
+      if (a === 'hayir') { stopAll(); return; }
+      if (a === 'ozel') { activate('el hareketi'); return; }
       if (a === 'dinle') activate('el hareketi');
       else if (a === 'dur') stopAll();
       else if (a === 'oku') { const t = lastAnswer(); if (t) { stopAll(); voiceSession.read(t); } }
@@ -266,6 +277,8 @@
       if (/^(alkis ritmini ogret|alkis ritmini ogren|ritmimi ogren)$/.test(f)) { S.set('ritimOgren', { t: NOW(), ornek: [] }); return later(async () => { await micOn(); const D = new ClapDetector({ rate: st.rate, pattern: { iv: [9, 9, 9, 9], tol: 9, min: 0.05, max: 1.2 } }), C = []; const t0 = NOW(); st.learning = true; await new Promise(res => { const cap = window.AudioHub.capture(window.AudioHub.stream, f2 => { for (const e of D.push(f2)) if (e.tip === 'alkis') C.push(e.t); if (NOW() - t0 > 6000) { cap.stop(); st.learning = false; res(); } }); }); if (C.length < 2 || C.length > 5) throw Error(`${C.length} alkış duydum — 2 ile 5 arası alkışlık bir ritim çal ve tekrar dene.`); const iv = C.slice(1).map((t, i) => +(t - C[i]).toFixed(2)); S.set('ritim', { iv, tol: 0.35, min: 0.1, max: Math.min(1.5, Math.max(...iv) * 1.5) }); if (st.det) st.det.pattern = S.get('ritim', null); return `👏 Ritim öğrenildi: ${C.length} alkış, aralıklar ${iv.map(x => x + ' sn').join(' · ')}. Artık yalnız bu ritimle uyanırım.`; }, '👏 6 saniye içinde ritmini alkışla…'); }
       if (/^(ritmi sifirla|cift alkisa don)$/.test(f)) { S.set('ritim', null); if (st.det) st.det.pattern = { iv: [0.35], tol: 0.5, min: 0.12, max: 0.8 }; return '👏 Varsayılan ritim: çift alkış.'; }
       if (/^(el hareketiyle kontrolu ac|el hareketini ac|el hareketleri(ni)? ac|hareketle kontrol)$/.test(f)) return later(async () => { await gestureOn(); return '✋ El hareketi kontrolü AÇIK (kamera cihazda işler, görüntü kaydedilmez):\n• ✋ açık avuç (yarım sn tut) → dinlerim\n• ✊ yumruk → dururum\n• ✌ zafer → son cevabı okurum\n• ☝ yukarı parmak → duraklatırım · 👍 → devam\n10 dk el görmezsem kamera kendiliğinden kapanır.'; }, '✋ El hareketi motoru yükleniyor (ilk seferde ~8 MB)…');
+      { const mm = f.match(/^el hareketi\s*:?\s*(.+?)\s*=\s*(.+)$/); if (mm) { const k = JNAME[mm[1].trim()]; if (!k) return `✋ Bilinen hareketler: ${Object.keys(JNAME).join(', ')}. Örnek: “el hareketi: zafer = kasa raporu”.`; const raw = String(t0).split('=').slice(1).join('=').trim(); const H = JMAP(); H[k] = raw; S.set('jestHarita', H); return `✋ ${GEST[k][1]} artık → “${raw}”. (Onay sorusu açıkken 👍 evet, 👎 hayır olarak kalır.) Liste: “el hareketlerim”.`; } }
+      if (/^(el hareketlerim|el hareketi listesi)$/.test(f)) { const H = JMAP(); return `✋ EL HAREKETLERİ (kamera cihazda işler)\n${Object.entries(GEST).map(([k, [a, ad]]) => `• ${ad} → ${H[k] ? '“' + H[k] + '”' : { dinle: 'dinlemeye başla', dur: 'her şeyi durdur', oku: 'son cevabı oku', duraklat: 'okumayı duraklat', devam: 'devam et (onayda: EVET)', hayir: 'durdur (onayda: HAYIR)', ozel: 'dinlemeye başla' }[a]}`).join('\n')}\n• 👋 elini hızla sola kaydır → üstteki paneli kapat / yukarı\n• 👋 sağa kaydır → en yeni mesaja in\nDeğiştir: “el hareketi: zafer = kasa raporu” · aç: “el hareketiyle kontrolü aç”`; }
       if (/^(el hareketini kapat|el hareketiyle kontrolu kapat|kamerayi kapat)$/.test(f) && gs.on) { gestureOff(); return '✋ El hareketi kontrolü kapalı, kamera kapandı.'; }
       if (/^(sesimi ogren|ses imzami olustur|sesimi tani)$/.test(f)) return later(enrollStep, '🎙 Sesini dinliyorum — 4 saniye normal konuş…');
       if (/^(konusmaci kilidini ac|sadece benim sesimi dinle|yalniz beni dinle)$/.test(f)) { if (!profile()) return '🔐 Önce ses imzan gerekli: “sesimi öğren” (3 kez, her seferinde birkaç cümle konuş).'; S.set('kilit', true); return later(async () => { await micOn(); return '🔐 Konuşmacı kilidi AÇIK — sesli komutlar yalnız senin sesinle eşleşirse uygulanır. Yazılı komutlar etkilenmez. Kapatmak: “konuşmacı kilidini kapat”.'; }, '🔐 Açılıyor…'); }
