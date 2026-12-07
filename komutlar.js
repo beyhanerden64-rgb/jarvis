@@ -70,9 +70,24 @@
   };
 
   /* ---------- 3 yapay zekâ + CANLI ses için arama aracı ---------- */
-  TOOLS.komut_bul = { d: 'komut_bul|Beyhan’ın isteği (ör. “beden analizi”, “deprem haritası”, “mikrofon testi”) — SATÜRN’ün modüllerindeki GERÇEK komut cümlelerini arar; bulunanı komut|<cümle> ile çalıştır. “Böyle bir özelliğim yok” demeden ÖNCE mutlaka bununla ara', run: ([q]) => { const R = find(q || '', 8); return R.length ? 'Bulunan SATÜRN komutları (çalıştırmak için komut|<cümle>):\n' + R.map(r => `• ${r.k}  (${r.f}, uyum %${Math.round(r.s * 100)})`).join('\n') : `“${q}” için katalogda komut bulunamadı (${KAT.length} komut tarandı).`; } };
+  TOOLS.komut_bul = { d: 'komut_bul|Beyhan’ın isteği (ör. “beden analizi”, “deprem haritası”, “mikrofon testi”) — SATÜRN’ün modüllerindeki GERÇEK komut cümlelerini arar; bulunanı komut|<cümle> ile çalıştır. “Böyle bir özelliğim yok” demeden ÖNCE mutlaka bununla ara', run: ([q]) => { const R = find(q || '', 8); return R.length ? 'Bulunan SATÜRN komutları — Beyhan bir iş istiyorsa uygun olanı ⟦ARAC|komut|<cümle>⟧ ile ÇALIŞTIR; özellik soruyorsa bu GERÇEK komut cümlelerini söyle (uydurma araç adı söyleme):\n' + R.map(r => `• ${r.k}  (${r.f}, uyum %${Math.round(r.s * 100)})`).join('\n') : `“${q}” için katalogda komut bulunamadı (${KAT.length} komut tarandı).`; } };
   TOOL_GROUPS.push([/.*/, /^(komut_bul|komut)$/]);
   const _tp = toolsPrompt; toolsPrompt = () => _tp() + `\nKOMUT KATALOĞU: SATÜRN’ün ${KAT.length} hazır komutu ve ${new Set(KAT.map(k => k[1])).size} modülü var. Beyhan bir özellik/panel/ölçüm/test isterse ve araç listesinde açık karşılığı yoksa ÖNCE komut_bul|<istek>, sonra komut|<bulunan cümle>. Aramadan “yapamam / böyle bir özelliğim yok” DEME.`;
+
+  /* yapay zekâya giden her yazılı/sesli soruda: katalogda güçlü aday varsa GERÇEK komut cümleleri soruyla birlikte veri olarak verilir
+   * (sistem istemindeki uzun listede gözden kaçıyordu: “alkışla uyandırma var mı?” → “eller_serbest aracıyla…” gibi uydurma ad) */
+  try {
+    const _th = think;
+    think = async (text, o = {}) => {
+      try {
+        if (typeof text === 'string' && !o?.image && !o?.__kurtar && !window.jarvisUltra?.guest?.() && typeof turnPre !== 'undefined' && !turnPre && text.length <= 200) {
+          const c = find(text, 5).filter(x => x.cov >= 0.66 && x.s >= 0.5);
+          if (c.length) { turnPre = ['komut_bul|' + text]; inc('istemIpucu'); }
+        }
+      } catch {}
+      return _th(text, o);
+    };
+  } catch {}
 
   function stats() { const by = {}; for (const [, f] of KAT) by[f] = (by[f] || 0) + 1; return { n: KAT.length, mod: Object.keys(by).length, by }; }
   async function selfTest() {

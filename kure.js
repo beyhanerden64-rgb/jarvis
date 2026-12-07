@@ -226,6 +226,10 @@
       if (/^(ucuslar|ucuslari goster|ustumdeki ucaklar|yakindaki ucaklar|ucus haritasi)$/.test(f)) return later(async () => { await toggle('ucus'); return `✈ ${K.data.ucus.length} uçak haritada (250 deniz mili) · ${SRC['adsb.lol uçuşlar'].yol}.`; }, '✈ Uçuş verisi çekiliyor…');
       if (/^(uydu goruntusu|uydudan goster|uydu haritasi|uydu)$/.test(f)) { panel(); setBase('s2'); return '🛰 Uydu altlığı: Sentinel-2 bulutsuz mozaik (2023 — ARŞİV, canlı değil). “🗺 Altlık”a tekrar dokun: NASA günlük uydu (~1 gün gecikmeli).'; }
       if (/^(3b dunya|3d dunya|3b kure|uc boyutlu dunya)$/.test(f)) return later(async () => { panel(); return (await globe3d()).replace(/<[^>]+>/g, ''); }, '🌐 3B küre yükleniyor (MapLibre GL)…');
+      if (/\bharita/.test(f) && !/^haritada goster\s*:/.test(f) && !/kapat|gizle|kaldir|katman/.test(f)) { /* “yakınlarda deprem olmuş mu, haritada göster” bir yer adı değil, katman isteği */
+        const L = /deprem|sarsinti/.test(f) ? 'deprem radarı' : /afet|yangin|sel\b|firtina|kasirga|volkan/.test(f) ? 'afetler' : /yagis|yagmur|radar/.test(f) ? 'yağış radarı' : /ucus|ucak/.test(f) ? 'uçuşlar' : null;
+        if (L && fold(L) !== f) return localCommand(L);
+      }
       if ((m = raw.match(/^haritada göster\s*:\s*(.{2,80})$/i)) || (m = raw.match(/^haritada goster\s*:\s*(.{2,80})$/i)) || (m = raw.match(/^(.{2,60}?)['’]?(?:yı|yi|yu|yü|ı|i|u|ü|nı|ni|nu|nü)\s+haritada göster$/i)) || (m = raw.match(/^(.{2,60}?)\s+haritada göster$/i))) return later(() => showPlace(m[1].trim()), `🌍 “${m[1].trim()}” bulunuyor…`);
       if (/^(burayi arastir|bu bolgeyi arastir|bolge raporu)$/.test(f) && K.el) return later(async () => { const [la, lo] = K.sel || K.map.c; const t = await area(la, lo); info(t); return t.replace(/<br>/g, '\n').replace(/<[^>]+>/g, ''); }, '📍 Bölge araştırılıyor…');
       if (/^(kaynak durumu|veri kaynaklari|kuresel kaynaklar|kaynaklarin durumu)$/.test(f)) return sourcesText();
