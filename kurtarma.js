@@ -182,7 +182,7 @@
   const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', String(t)); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
   const _lc2 = localCommand;
   localCommand = text => {
-    const f = fold(text);
+    let f = fold(text); try { const v = window.jarvisKomutlar?.variants?.(text)?.[0]; if (v && fold(v) !== f && !/^_/.test(String(text).trim())) { const fv = fold(v); if (/^(neden|niye|nicin|cevap|yanit|sistem tanisi|tani koy|ariza tespiti|kurtarma modu|sistemi kurtar|takildin|takilmayi gider|mikrofon|beni duyuyor|hata kaydi|son hatalar|hata gunlugu|hata kaydini temizle|hatalari temizle)/.test(fv)) f = fv; } } catch {}
     if (/^(neden|niye|niçin|nicin) (cevap|yanit) vermiyorsun$|^(cevap|yanit) vermiyor(sun)?$|^(sistem tanisi|tani koy|ariza tespiti|neden calismiyorsun|neden calismiyor)$/.test(f)) return later(diagText, '🩺 Tanı yapılıyor…');
     if (/^(kurtarma modu|sistemi kurtar|takildin|takildin mi|takilmayi gider)$/.test(f)) return later(() => repair(false), '🛠 Onarılıyor…');
     if (/^(mikrofonu test et|mikrofon testi|mikrofonum calisiyor mu|beni duyuyor musun)$/.test(f)) return later(async () => { const r = await micSignal(1500); return r.ok ? `🎙 Mikrofon ses veriyor ✓ (${r.etiket}).` : r.muted ? micAdvice(r.etiket) : '🎙 Mikrofon açılamadı (' + (r.neden || '?') + ') — adres çubuğundaki kilit → Mikrofon: İzin ver.'; }, '🎙 Mikrofon dinleniyor…');
