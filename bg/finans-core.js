@@ -33,7 +33,7 @@
     if (n < (o.minLen || 120)) P.push(`geçmiş kısa (${n} mum)`);
     if (S.c?.some(x => !(x > 0) || !isFinite(x))) P.push('sıfır/negatif/geçersiz fiyat');
     if (S.t?.length) { const age = now - S.t.at(-1); if (age > (o.maxAge || step * (o.stock ? 4.2 : 2.2))) P.push(`veri ESKİ (${Math.round(age / 36e5)} saat)`); const dt = S.t.slice(1).map((t, i) => t - S.t[i]).filter(d => d > 0).sort((a, b) => a - b), md = dt[dt.length >> 1] || step; if (dt.some(d => d > md * (o.stock ? 6 : 3.5))) P.push('veride boşluk'); }
-    if (n > 30) { const r = rets(S.c), s = std(r.slice(-250)), big = r.slice(-250).filter(x => Math.abs(x) > 12 * s).length; if (s && big) P.push(`${big} aşırı sıçrama (12σ+)`); const flat = S.c.slice(-20).every(x => x === S.c.at(-1)); if (flat) P.push('fiyat donmuş (20 mum aynı)'); }
+    if (n > 30) { /* 48.3: sıçramanın kendisi std'yi şişirip kendini gizliyordu (maskeleme) → dayanıklı σ (MAD), son 60 getiride 20σ+ = veri hatası şüphesi */ const r = rets(S.c), w = r.slice(-250), md = q(w, 0.5), s = 1.4826 * q(w.map(x => Math.abs(x - md)), 0.5), big = r.slice(-60).filter(x => Math.abs(x - md) > 20 * s).length; if (s && big) P.push(`${big} aşırı sıçrama (20σ+, dayanıklı ölçüm)`); const flat = S.c.slice(-20).every(x => x === S.c.at(-1)); if (flat) P.push('fiyat donmuş (20 mum aynı)'); }
     if (o.ref && S.c?.length) { const d = Math.abs(S.c.at(-1) / o.ref - 1); if (d > (o.refTol || 0.02)) P.push(`kaynaklar çelişiyor (%${(d * 100).toFixed(1)} fark)`); }
     return { ok: !P.length, P };
   }
@@ -190,7 +190,7 @@
   function anneal(RS, o = {}) {
     const n = RS.length; if (!n) return null; const R = rng(o.seed || 9), T0 = 1, mx = o.max || 0.4, lam = o.lam ?? 2, L = Math.min(...RS.map(r => r.length));
     const port = w => { const pr = []; for (let t = 0; t < L; t++) { let s = 0; for (let i = 0; i < n; i++) s += w[i] * RS[i][RS[i].length - L + t]; pr.push(s); } const m = mean(pr), sd = std(pr) || 1e-9, p05 = q(pr, 0.05), cv = -mean(pr.filter(x => x <= p05)); return { f: m / sd - lam * cv, m, sd, cv }; };
-    const norm = w => { let s = w.reduce((a, b) => a + b, 0) || 1; w = w.map(x => x / s); for (let k = 0; k < 5; k++) { w = w.map(x => Math.min(x, mx)); s = w.reduce((a, b) => a + b, 0); w = w.map(x => x / s); } return w; };
+    const norm = w => { let s = w.reduce((a, b) => a + b, 0) || 1; w = w.map(x => x / s); if (n * mx < 1) return w; for (let k = 0; k < 60; k++) { const over = w.reduce((a, x) => a + Math.max(0, x - mx), 0); if (over < 1e-12) break; const free = w.filter(x => x < mx).reduce((a, b) => a + b, 0); w = w.map(x => x >= mx ? mx : free ? x + over * x / free : x); } return w; }; /* 48.3: tavan (max) eskiden 5 turda tam sağlanmıyordu (%60 sınırı %60,6 oluyordu) → taşan pay sınır altındakilere orantılı dağıtılır */
     let w = norm(Array(n).fill(1)), cur = port(w), best = { w, ...cur };
     for (let it = 0; it < (o.iter || 3000); it++) { const T = T0 * (1 - it / (o.iter || 3000)) + 1e-3, i = Math.floor(R() * n), cand = norm(w.map((x, k) => k === i ? Math.max(0, x + (R() - 0.5) * 0.2) : x)), c2 = port(cand); if (c2.f > cur.f || R() < Math.exp((c2.f - cur.f) / T)) { w = cand; cur = c2; if (c2.f > best.f) best = { w: cand, ...c2 }; } }
     return best;
@@ -307,5 +307,5 @@
       `• Karşıt görüş: ${x.karsit.A.map(z => z.ad).join('; ') || 'güçlü karşı kanıt yok'}\nBilgi amaçlıdır, kesinlik yoktur; otomatik işlem yapılmaz. Pozisyon boyutu: sermayenin en fazla %${Math.min(1, x.plan.kelly4 * 100).toFixed(1)}’i riske.`;
   }
 
-  G.FinansCore = { wilson, oosBacktest, attribution, ols, slippage, knnScore, mean, std, q, rng, normal, rets, sma, rsi, atr, bbw, er, cmf, obvSlope, integrity, regime, breakout, flow, manipulation, orderbook, AGENTS, walkForward, ensemble, adaptWeights, bayes, monteCarlo, plan, blackSwan, crossAsset, alignByDay, corr, anneal, adversary, gate, calibration, COST, paperOpen, paperResolve, paperStats, HORIZ, analyze, alertText, logit, sig };
+  G.FinansCore = { normCdf, pctRank, studentT, wilson, oosBacktest, attribution, ols, slippage, knnScore, mean, std, q, rng, normal, rets, sma, rsi, atr, bbw, er, cmf, obvSlope, integrity, regime, breakout, flow, manipulation, orderbook, AGENTS, walkForward, ensemble, adaptWeights, bayes, monteCarlo, plan, blackSwan, crossAsset, alignByDay, corr, anneal, adversary, gate, calibration, COST, paperOpen, paperResolve, paperStats, HORIZ, analyze, alertText, logit, sig };
 })(typeof window !== 'undefined' ? window : globalThis);

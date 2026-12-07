@@ -117,6 +117,7 @@
   /* ================= 5) klinik: randevular, eksik programlar, kasa, envanter ================= */
   let ledger = store.get('ledger', []), stock = store.get('stock', []);
   const saveLedger = () => { store.set('ledger', ledger); renderKasa(); }, saveStock = () => { store.set('stock', stock); renderStock(); };
+  window.jarvisKasaReload = () => { ledger = store.get('ledger', []) || []; stock = store.get('stock', []) || []; try { renderKasa(); renderStock(); } catch {} }; /* 48.3 eşitleme birleştirmesinden sonra bellekteki kopyayı tazele */
   const tl = n => Number(n || 0).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + ' TL';
   function monthSum(m = day().slice(0, 7)) { const e = ledger.filter(x => x.d.startsWith(m)); const g = e.filter(x => x.type === 'gelir').reduce((s, x) => s + x.amt, 0), c = e.filter(x => x.type === 'gider').reduce((s, x) => s + x.amt, 0); return { m, g, c, net: g - c, n: e.length }; }
   Object.assign(TOOLS, {

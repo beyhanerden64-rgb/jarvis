@@ -569,22 +569,46 @@ const sync = {
 const snapshot = () => ({ items, chat: { messages: chat.messages.slice(-28), summary: chat.summary }, archive: archive.slice(-400), patients, oplog: opLog.slice(-100), activeProject: store.get('activeProject', ''), ledger: store.get('ledger', []), stock: store.get('stock', []), updated }); // kasa ve stok da yedeğe girer
 window.jarvisSync = {
   enabled: () => sync.ready(),
-  async push() { await sync.writeFile('jarvis.enc', await sync.encrypt(snapshot())); },
+  async push() { const sn = snapshot(); await sync.writeFile('jarvis.enc', await sync.encrypt(sn)); try { store.set('syncBase', crdtBase({ ...sn, archive, oplog: opLog })); } catch {} }, /* 48.3: gönderilen = karşı tarafla ortak taban */
   async pull() {
     const raw = await sync.readFile('jarvis.enc'); if (!raw) return;
     const d = await sync.decrypt(raw);
-    if (d.updated > updated) {
-      items = d.items || items; chat.messages = d.chat?.messages || chat.messages; chat.summary = d.chat?.summary || chat.summary;
-      archive = d.archive || archive; patients = d.patients || patients; opLog = d.oplog || opLog; updated = d.updated;
-      store.set('items', items); store.set('history', chat.messages); store.set('summary', chat.summary); store.set('archive', archive); store.set('patients', patients); store.set('oplog', opLog); store.set('updated', updated);
-      if (d.activeProject) store.set('activeProject', d.activeProject);
-      if (d.ledger?.length && !store.get('ledger', []).length) store.set('ledger', d.ledger); // yeni/boş cihaza kasa ve stok geri gelir
-      if (d.stock?.length && !store.get('stock', []).length) store.set('stock', d.stock);
+    /* 48.3 CRDT benzeri ÜÇ YOLLU BİRLEŞTİRME: iki cihaz çevrimdışıyken ikisi de kayıt eklediyse ikisi de korunur (eskiden yeni anlık görüntü eskisini EZİYORDU).
+       Taban = son başarılı eşitlemede bilinen kimlikler → tabanda olup bir tarafta olmayan = o tarafta SİLİNMİŞ; tabanda olmayan = YENİ. Çakışmada görevlerde son değişiklik (mt) kazanır. */
+    const L = { ...snapshot(), archive, oplog: opLog }, M = crdtMerge(store.get('syncBase', null), L, d, d.updated > updated);
+    const changedLocal = JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive.length, M.oplog.length]) !== JSON.stringify([L.items, L.patients, L.ledger, L.stock, L.archive.length, L.oplog.length]);
+    const remoteBehind = JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive.length]) !== JSON.stringify([d.items || [], d.patients || [], d.ledger || [], d.stock || [], (d.archive || []).length]);
+    if (changedLocal || d.updated > updated) {
+      items = M.items; patients = M.patients; archive = M.archive; opLog = M.oplog;
+      if (d.updated > updated) { chat.messages = d.chat?.messages || chat.messages; chat.summary = d.chat?.summary || chat.summary; if (d.activeProject) store.set('activeProject', d.activeProject); }
+      store.set('items', items); store.set('history', chat.messages); store.set('summary', chat.summary); store.set('archive', archive); store.set('patients', patients); store.set('oplog', opLog);
+      store.set('ledger', M.ledger); store.set('stock', M.stock); try { window.jarvisKasaReload?.(); } catch {}
+      updated = Math.max(updated, d.updated || 0); store.set('updated', updated);
       renderItems(); renderChat(); renderProjects(); renderPatients(); renderOps(); $('summary').textContent = chat.summary || $('summary').textContent;
-      return 'pulled';
-    } else if (d.updated < updated) { await this.push(); return 'pushed'; }
-  }
+    }
+    store.set('syncBase', crdtBase(M));
+    if (remoteBehind) { updated = Date.now(); store.set('updated', updated); await this.push(); return changedLocal ? 'merged' : 'pushed'; }
+    return changedLocal ? 'pulled' : undefined;
+  },
+  merge: (...a) => crdtMerge(...a), base: m => crdtBase(m)
 };
+const CRDT_KEY = { items: x => x.id, patients: x => x.id, ledger: x => x.id || JSON.stringify(x), stock: x => fold(String(x.n || '')), archive: x => x.t + '|' + String(x.q || '').slice(0, 60), oplog: x => x.id };
+function crdtBase(M) { const b = {}; for (const k of Object.keys(CRDT_KEY)) b[k] = (M[k] || []).map(CRDT_KEY[k]); return b; }
+function crdtMerge(base, L, R, remoteNewer) {
+  const out = {};
+  for (const [k, key] of Object.entries(CRDT_KEY)) {
+    const B = new Set((base && base[k]) || []), lm = new Map((L[k] || []).map(x => [key(x), x])), rm = new Map((R[k] || []).map(x => [key(x), x])), res = [];
+    for (const id of new Set([...lm.keys(), ...rm.keys()])) {
+      const l = lm.get(id), r = rm.get(id);
+      if (l && r) { if (k === 'items') res.push((r.mt || 0) > (l.mt || 0) ? r : (l.mt || 0) > (r.mt || 0) ? l : remoteNewer ? r : l); else res.push(JSON.stringify(l) === JSON.stringify(r) ? l : remoteNewer ? r : l); }
+      else if (l) { if (!B.has(id)) res.push(l); }   /* yerelde var, uzakta yok: tabanda yoksa YENİ (koru), varsa uzakta SİLİNMİŞ */
+      else if (r) { if (!B.has(id)) res.push(r); }
+    }
+    if (k === 'archive' || k === 'oplog') res.sort((a, b) => (a.t || 0) - (b.t || 0));
+    out[k] = k === 'archive' ? res.slice(-600) : k === 'oplog' ? res.slice(-200) : res;
+  }
+  return out;
+}
 
 /* ================= kilit: Face ID / Windows Hello veya PIN ================= */
 const lock = {

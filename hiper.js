@@ -73,7 +73,7 @@
   const fx = (n, f) => { try { const w = W(n); return !!(w && (f ? typeof w[f] === 'function' || w[f] : true)); } catch { return false; } };
   const T_ = n => !!TOOLS[n];
   const MUT = '__MUT__';
-  const MUTRES = {"t":1796600064078,"n":80,"olen":19};
+  const MUTRES = {"t":1796610904237,"n":200,"olen":105};
 
   /* [ad, test, durum: v=var, y=yeni, k=kısmi, x=yapılamaz, açıklama] */
   const OMEGA = [
