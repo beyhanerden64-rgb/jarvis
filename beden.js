@@ -113,6 +113,23 @@
     return worst;
   }
   const visTag = v => v >= 0.8 ? 'iyi' : v >= 0.5 ? 'orta' : 'ZAYIF';
+  /* MODEL KARARLILIĞI (test-zamanı çeşitleme): görüntü ±4° döndürülüp %70 küçültülerek YENİDEN algılanır; noktalar ters dönüşümle asıl
+   * görüntüye taşınır ve her ölçüm yeniden hesaplanır → yarı-aralık = ± kararlılık. Gerçek fotoğraf sınamasında (Actions) büyük hata veren
+   * ölçümleri bu değer işaretledi; nokta duyarlılığından farklı olarak modelin kendi tutarsızlığını ölçer. */
+  async function stability(eng, src, W, H, view, base) {
+    const runs = [base]; 
+    for (const [deg, sc] of [[4, 1], [-4, 1], [0, 0.7]]) {
+      const a = deg / R2D, w = W * sc, h = H * sc, cw = Math.ceil(Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))), ch = Math.ceil(Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a)));
+      const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cw, ch); x.translate(cw / 2, ch / 2); x.rotate(a); x.drawImage(src, -w / 2, -h / 2, w, h);
+      let r = null; try { r = await eng.detect(cv); } catch {} if (!r) continue;
+      const ca = Math.cos(-a), sa = Math.sin(-a);
+      runs.push(r.lm.map(p => { const px = p.x * cw - cw / 2, py = p.y * ch - ch / 2; return { ...p, x: ((px * ca - py * sa) / sc + W / 2) / W, y: ((px * sa + py * ca) / sc + H / 2) / H }; }));
+    }
+    const out = {}; if (runs.length < 3) return out;
+    const all = runs.map(L => metrics(L, W, H, view));
+    for (const m of all[0]) { const v = all.map(A => A.find(x => x.k === m.k)?.deger).filter(isFinite); if (v.length >= 3) out[m.k] = (Math.max(...v) - Math.min(...v)) / 2; }
+    out._n = runs.length; return out;
+  }
   const personalErr = () => { const C = S.get('dogrulama', []) || []; if (C.length < 3) return null; const e = C.map(c => Math.abs(c.kamera - c.gonyo)); return { n: C.length, mae: e.reduce((a, b) => a + b, 0) / e.length, max: Math.max(...e) }; };
 
   /* ================= ÖLÇÜLEN VÜCUT VERİSİ → hesaplanan tahminler ================= */
@@ -157,7 +174,7 @@
     const pos = ['postür-ön', 'postür-arka', 'postür-yan'].map(last).filter(Boolean), an = last('vücut'), rom = last('rom');
     const A = [], E = [], X = new Set(['Kilo, kas, yağ ve su oranı fotoğraftan ölçülemez', 'Cobb açısı (skolyoz derecesi) — röntgen gerekir', 'Q açısı — SİAS ve patella merkezi kamera noktası değil', 'Ayak kemeri / pronasyon — ayak tabanı görünmez', 'SMPL-X 3B gövde ağı, OpenSim kas-iskelet benzetimi, LiDAR — bu web uygulamasında yok']);
     if (an) { const r = anthro(an.girdi || {}); A.push(...r.olculen); E.push(...r.hesap.map(h => h.metin)); r.olculemez.forEach(x => X.add(x)); }
-    for (const p of pos) A.push(`${p.tur} (${new Date(p.t).toLocaleDateString('tr-TR')}, 2B kamera): ` + (p.ozet || []).map(o => `${o.ad} ${nf(o.deger)}${o.birim}${o.pm != null ? ` ±${nf(o.pm)}` : ''}`).join(' · '));
+    for (const p of pos) A.push(`${p.tur} (${new Date(p.t).toLocaleDateString('tr-TR')}, 2B kamera): ` + (p.ozet || []).map(o => `${o.ad} ${nf(o.deger)}${o.birim}${o.pm != null ? ` ±${nf(o.pm)}` : ''}${o.guvenilmez ? ' (GÜVENİLMEZ)' : ''}`).join(' · '));
     if (rom) A.push(`Eklem açıları (${new Date(rom.t).toLocaleDateString('tr-TR')}, canlı kamera, en büyük/en küçük): ` + Object.entries(rom.deger || {}).slice(0, 8).map(([k, v]) => `${k} ${nf(v, 0)}°`).join(' · '));
     const pe = personalErr();
     return `📋 BEDEN RAPORU — ${kim === 'ben' ? 'Beyhan' : kim}\nA) ÖLÇÜLEN (mezura/terazi/cihaz + 2B kamera ölçümü):\n${A.map(x => '• ' + x).join('\n') || '• kayıt yok'}\nB) HESAPLANAN TAHMİN (formül; hata payıyla):\n${E.map(x => '• ' + x).join('\n') || '• yok (önce “vücut ölçümü: boy … kilo … bel … boyun … erkek/kadın”)'}\nC) ÖLÇÜLEMEYEN / DOĞRULANAMAYAN:\n${[...X].map(x => '• ' + x).join('\n')}\nGüvenilirlik: 2B kamera açıları kameranın kişiye dik ve bel hizasında olmasını varsayar; ± değerleri nokta duyarlılığından hesaplandı.${pe ? ` Kişisel doğrulama: ${pe.n} gonyometre karşılaştırmasında ortalama hata ${nf(pe.mae)}° (en çok ${nf(pe.max)}°).` : ' Kişisel doğrulama yok (“kamera açısı 42 gonyometre 45 diz” ile ekle).'}\nTarama amaçlıdır; klinik muayene ve görüntülemenin yerini tutmaz.`;
@@ -197,28 +214,29 @@
       const eng = await engine('full'); const r = await eng.detect(e.src); inc('foto');
       cv.getContext('2d').drawImage(img, 0, 0, e.W, e.H);
       if (!r) { st.lm = null; out.textContent = '✗ Kişi bulunamadı. Tüm vücut kadrajda, iyi ışıkta tekrar dene.'; return; }
-      st.lm = r.lm; render(e.fix ? `ℹ Görüntü karanlıktı (ort. parlaklık ${Math.round(e.lum)}): algılama için YALNIZ parlaklık/kontrast artırıldı; geometri değişmedi.` : '');
+      st.lm = r.lm; out.textContent = '🔎 Model kararlılığı ölçülüyor (3 ek algılama)…'; st.stab = await stability(eng, e.src, e.W, e.H, st.view, r.lm.map(p => ({ ...p }))); st.stabView = st.view; render(e.fix ? `ℹ Görüntü karanlıktı (ort. parlaklık ${Math.round(e.lum)}): algılama için YALNIZ parlaklık/kontrast artırıldı; geometri değişmedi.` : '');
     }
     function render(extra = '') {
       if (!st.lm) return; const x = cv.getContext('2d'); if (st.img) x.drawImage(st.img, 0, 0, st.W, st.H); draw(cv, st.lm, st.W, st.H, st.sel != null ? [st.sel] : []);
       const ms = metrics(st.lm, st.W, st.H, st.view), js = joints(st.lm, st.W, st.H);
-      const rows = ms.map(m => { const pm = sensitivity(st.lm, st.W, st.H, st.view, m.k); m.pm = pm; const cm = st.cal && /% (boy|gövde)/.test(m.birim) ? '' : ''; return `• ${m.ad}: ${nf(m.deger)}${m.birim === '°' ? '°' : ' ' + m.birim}${pm != null ? ` ±${nf(pm)}` : ''} — ${m.aciklama} · görünürlük ${visTag(m.v)}${cm}`; });
+      const stab = st.stabView === st.view ? st.stab || {} : {};
+      const rows = ms.map(m => { const pm = sensitivity(st.lm, st.W, st.H, st.view, m.k); m.pm = pm; const k = stab[m.k]; m.kar = k; const bad = k != null && (m.birim === '°' ? k > 3 : k > 4); m.guvenilmez = bad || m.v < 0.5; return `• ${m.ad}: ${nf(m.deger)}${m.birim === '°' ? '°' : ' ' + m.birim}${pm != null ? ` ±${nf(pm)}` : ''}${k != null ? ` · kararlılık ±${nf(k)}` : ''} — ${m.aciklama} · görünürlük ${visTag(m.v)}${bad ? ' · ⚠ GÜVENİLMEZ (model tutarsız: noktayı elle düzelt ya da yeniden çek)' : ''}`; });
       st.last = ms;
-      out.textContent = `🧍 OTOMATİK DURUŞ (${st.view}, ${ENG.info || 'motor'}) — [2B KAMERA ÖLÇÜMÜ]\n${rows.join('\n')}\nEklem açıları: ${js.filter(j => j.v >= 0.5).map(j => `${j.ad} ${nf(j.deger, 0)}°`).join(' · ') || '—'}\n± = noktaların boyun %1’i kadar oynamasıyla açının değişebildiği en büyük aralık (hesaplandı).${st.cal ? `\nKalibrasyon: 1 cm = ${nf(st.cal, 2)} piksel (yalnız ölçek; derinlik farkı hatası içerir) · omuz genişliği ≈ ${nf(dist(P(st.lm, 11, st.W, st.H), P(st.lm, 12, st.W, st.H)) / st.cal)} cm [TAHMİN]` : ''}\nYanlış nokta? Noktaya dokun, sonra doğru yere dokun.${extra ? '\n' + extra : ''}`;
+      out.textContent = `🧍 OTOMATİK DURUŞ (${st.view}, ${ENG.info || 'motor'}) — [2B KAMERA ÖLÇÜMÜ]\n${rows.join('\n')}\nEklem açıları: ${js.filter(j => j.v >= 0.5).map(j => `${j.ad} ${nf(j.deger, 0)}°`).join(' · ') || '—'}\n± = noktaların boyun %1’i kadar oynamasıyla değişebildiği en büyük aralık; kararlılık = görüntü ±4° döndürülüp küçültülerek yeniden algılandığında ölçümün yarı-aralığı (ikisi de hesaplandı).${st.cal ? `\nKalibrasyon: 1 cm = ${nf(st.cal, 2)} piksel (yalnız ölçek; derinlik farkı hatası içerir) · omuz genişliği ≈ ${nf(dist(P(st.lm, 11, st.W, st.H), P(st.lm, 12, st.W, st.H)) / st.cal)} cm [TAHMİN]` : ''}\nYanlış nokta? Noktaya dokun, sonra doğru yere dokun.${extra ? '\n' + extra : ''}`;
     }
     /* elle düzeltme + kalibrasyon dokunuşları */
     cv.addEventListener('pointerdown', ev => {
       if (!st.lm || st.live) return; const r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
       if (st.calMode) { st.calPts.push({ x: x * st.W, y: y * st.H }); if (st.calPts.length === 2) { const len = parseFloat(String(calLen.value).replace(',', '.')) || 29.7; st.cal = dist(st.calPts[0], st.calPts[1]) / len; st.calMode = false; st.calPts = []; inc('kalibrasyon'); render('📏 Kalibre edildi.'); } else out.textContent = '📏 İkinci uca dokun.'; return; }
       if (st.sel == null) { let best = -1, bd = 1e9; st.lm.forEach((p, i) => { if (i < 11 && ![0, 7, 8].includes(i)) return; const d = Math.hypot((p.x - x) * r.width, (p.y - y) * r.height); if (d < bd) { bd = d; best = i; } }); if (bd < 28) { st.sel = best; render(`✋ Seçildi: ${Object.keys(IDX).find(k => IDX[k] === best) || best} — doğru yere dokun.`); } }
-      else { st.lm[st.sel] = { ...st.lm[st.sel], x, y, v: 1, elle: true }; st.sel = null; inc('elleDuzeltme'); render('✓ Nokta elle düzeltildi (görünürlük “elle” = 1).'); }
+      else { st.lm[st.sel] = { ...st.lm[st.sel], x, y, v: 1, elle: true }; st.sel = null; st.stab = null; inc('elleDuzeltme'); render('✓ Nokta elle düzeltildi (görünürlük “elle” = 1).'); }
     });
     const calLen = el('input', { id: 'bdnCalLen', value: '29,7', style: 'width:60px', title: 'bilinen uzunluk (cm)' });
     file.onchange = () => { const f = file.files[0]; file.value = ''; if (!f) return; const im = new Image(); im.onload = () => analyzeImage(im).catch(e => out.textContent = '⚠ ' + e.message); im.src = URL.createObjectURL(f); };
     viewSel.onchange = () => { st.view = viewSel.value; render(); };
     async function saveIt() {
       if (!st.last) return note('Önce bir analiz yap.');
-      const ozet = st.last.map(m => ({ k: m.k, ad: m.ad, deger: +nf(m.deger).replace(',', '.'), birim: m.birim === '°' ? '°' : ' ' + m.birim, pm: m.pm != null ? +m.pm.toFixed(1) : null }));
+      const ozet = st.last.map(m => ({ k: m.k, ad: m.ad, deger: +nf(m.deger).replace(',', '.'), birim: m.birim === '°' ? '°' : ' ' + m.birim, pm: m.pm != null ? +m.pm.toFixed(1) : null, kar: m.kar != null ? +m.kar.toFixed(1) : null, guvenilmez: !!m.guvenilmez }));
       const deger = Object.fromEntries(st.last.map(m => [m.k, +m.deger.toFixed(1)]));
       const q = pIn.value.trim(), p = findP(q);
       if (q && !p) return note(`“${q}” adlı hasta bulunamadı.`);
@@ -226,7 +244,7 @@
         if (!consent.checked) return note('Hasta dosyasına kayıt için “hasta onamı alındı” kutusunu işaretle.');
         const ok = await confirmAction(`Fizyoterapist onayı: ${nm(p)} için otomatik postür ölçümü (${st.view}) FİZYOVİTA hasta dosyasına kaydedilsin mi? (Görüntü kaydedilmez, yalnız sayılar.)`);
         if (!ok) return note('Kaydedilmedi.');
-        (p.olcumler ||= []).push({ t: NOW(), tur: 'postur', gorunum: st.view, oto: true, rapor: ozet.map(o => `${o.ad}: ${nf(o.deger)}${o.birim}${o.pm != null ? ' ±' + nf(o.pm) : ''}`).join('\n') }); p.olcumler = p.olcumler.slice(-200); if (typeof savePatients === 'function') savePatients();
+        (p.olcumler ||= []).push({ t: NOW(), tur: 'postur', gorunum: st.view, oto: true, rapor: ozet.map(o => `${o.ad}: ${nf(o.deger)}${o.birim}${o.pm != null ? ' ±' + nf(o.pm) : ''}${o.guvenilmez ? ' (GÜVENİLMEZ)' : ''}`).join('\n') }); p.olcumler = p.olcumler.slice(-200); if (typeof savePatients === 'function') savePatients();
         save({ kim: p.ad, tur: 'postür-' + st.view, deger, ozet }); inc('hastaKayit'); note(`✓ ${nm(p)} dosyasına kaydedildi (fizyoterapist onaylı).`);
       } else { save({ kim: 'ben', tur: 'postür-' + st.view, deger, ozet }); note('✓ Kişisel beden kaydına eklendi.'); }
     }
@@ -378,5 +396,5 @@
     return _lc(t0);
   };
 
-  window.jarvisBeden = { panel, metrics, joints, angle3, fppa, tilt, sensitivity, anthro, parseAnthro, coach, report, compare, save, kayit, mapText, MAP45, selfTest, synth, engine, IDX, _setEngine: f => { ENG.fake = f; }, info: () => ({ motor: ENG.info, hata: ENG.err }) };
+  window.jarvisBeden = { panel, stability, metrics, joints, angle3, fppa, tilt, sensitivity, anthro, parseAnthro, coach, report, compare, save, kayit, mapText, MAP45, selfTest, synth, engine, IDX, _setEngine: f => { ENG.fake = f; }, info: () => ({ motor: ENG.info, hata: ENG.err }) };
 })();

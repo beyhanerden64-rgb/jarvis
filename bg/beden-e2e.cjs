@@ -43,9 +43,9 @@ async function candidates() {
   const t0 = Date.now(); const eng = await p.evaluate(async () => { try { const e = await window.jarvisBeden.engine('full'); return e.info; } catch (e) { return 'HATA ' + e.message; } });
   ok('MediaPipe Pose gerçek modeli yüklendi', !/^HATA/.test(eng), `${eng} · ${((Date.now() - t0) / 1000).toFixed(1)} sn`);
   const C = await candidates(); console.log('Commons aday fotoğraf:', C.length);
-  let used = 0;
+  let used = 0; const BELIR = [];
   for (const c of C) {
-    if (used >= 3) break;
+    if (used >= 5) break;
     let buf; try { const r = await fetch(c.url, { headers: { 'User-Agent': UA } }); if (!r.ok) continue; buf = Buffer.from(await r.arrayBuffer()); } catch { continue; }
     const dataUrl = 'data:image/jpeg;base64,' + buf.toString('base64');
     const res = await p.evaluate(async src => {
@@ -56,7 +56,8 @@ async function candidates() {
       const v0 = variant(0); const m0 = await meas(v0); if (!m0) return { yok: true, W0, H0 };
       /* referans: orijinal noktaların aynı dönüşümle geometrik olarak döndürülmesi */
       const refRot = (deg) => { const v = variant(deg), ca = Math.cos(v.a), sa = Math.sin(v.a); const L = m0.lm.map(p => { const x = p.x * W0 - W0 / 2, y = p.y * H0 - H0 / 2; return { ...p, x: (x * ca - y * sa + v.cw / 2) / v.cw, y: (x * sa + y * ca + v.ch / 2) / v.ch }; }); const m = B.metrics(L, v.cw, v.ch, 'ön'); return { v, omuz: m.find(x => x.k === 'omuz').deger, pelvis: m.find(x => x.k === 'pelvis').deger }; };
-      const out = { W0, H0, m0: { omuz: m0.omuz, pelvis: m0.pelvis, vis: m0.vis, pmO: m0.pmO, pmP: m0.pmP }, rot: [] };
+      const st = await B.stability(eng, v0.cv, v0.cw, v0.ch, 'ön', m0.lm.map(p => ({ ...p })));
+      const out = { W0, H0, m0: { omuz: m0.omuz, pelvis: m0.pelvis, vis: m0.vis, pmO: m0.pmO, pmP: m0.pmP }, stab: { omuz: st.omuz, pelvis: st.pelvis, n: st._n }, rot: [] };
       for (const d of [6, -6]) { const ref = refRot(d), m = await meas(ref.v); out.rot.push({ d, refO: ref.omuz, refP: ref.pelvis, olcO: m?.omuz, olcP: m?.pelvis }); }
       const s = await meas(variant(0, 0.5)); out.scale = { omuz: s?.omuz, pelvis: s?.pelvis };
       const rep = []; for (let i = 0; i < 3; i++) rep.push((await meas(v0))?.omuz); out.rep = rep;
@@ -66,6 +67,9 @@ async function candidates() {
     used++;
     console.log(`\nFOTOĞRAF ${used}: ${c.title} (${c.lic}) ${c.src} · ${res.W0}×${res.H0}`);
     console.log(`  orijinal: omuz ${res.m0.omuz.toFixed(2)}° ±${res.m0.pmO.toFixed(2)} · pelvis ${res.m0.pelvis.toFixed(2)}° ±${res.m0.pmP.toFixed(2)} · en düşük görünürlük ${res.m0.vis.toFixed(2)}`);
+    console.log(`  model kararlılığı (uygulamanın kendi ± değeri): omuz ±${res.stab.omuz?.toFixed(2)} · pelvis ±${res.stab.pelvis?.toFixed(2)} (${res.stab.n} algılama)`);
+    const worst = { omuz: Math.max(...res.rot.map(r => Math.abs(r.olcO - r.refO))), pelvis: Math.max(...res.rot.map(r => Math.abs(r.olcP - r.refP))) };
+    for (const k of ['omuz', 'pelvis']) { const flagged = res.stab[k] > 3; if (worst[k] > 2) ok(`foto ${used}: ${k} gerçek hatası büyük (${worst[k].toFixed(1)}°) → uygulama GÜVENİLMEZ işaretledi`, flagged, `kararlılık ±${res.stab[k]?.toFixed(2)}`); else BELIR.push([worst[k], res.stab[k]]); }
     for (const r of res.rot) {
       const eO = Math.abs(r.olcO - r.refO), eP = Math.abs(r.olcP - r.refP);
       console.log(`  döndürme ${r.d > 0 ? '+' : ''}${r.d}°: omuz referans ${r.refO.toFixed(2)} ölçülen ${r.olcO?.toFixed(2)} (hata ${eO.toFixed(2)}°) · pelvis referans ${r.refP.toFixed(2)} ölçülen ${r.olcP?.toFixed(2)} (hata ${eP.toFixed(2)}°)`);
@@ -77,6 +81,8 @@ async function candidates() {
     ok(`foto ${used}: aynı görüntü 3 kez → tekrarlanabilir (≤0,1°)`, dR <= 0.1, `aralık ${dR.toFixed(3)}°`);
   }
   ok('en az 2 gerçek fotoğrafla sınandı', used >= 2, `${used} fotoğraf`);
+  console.log('Doğru ölçümlerde (hata ≤2°) kararlılık değerleri:', BELIR.map(([e, k]) => `hata ${e.toFixed(2)} / ±${k?.toFixed(2)}`).join(' · '));
+  await p.evaluate(() => { location.reload(); }); await p.waitForTimeout(6000); /* kurtarma sınamasındaki bozuk zinciri temizle */
 
   /* ---- 3) öz-test ve tarama canlı sitede ---- */
   await p.evaluate(() => typedTurn('beden zekası testi')); await p.waitForTimeout(3000);
