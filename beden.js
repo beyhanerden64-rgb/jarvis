@@ -28,7 +28,7 @@
 
   /* ================= MOTOR (MediaPipe Pose, cihazda) ================= */
   const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-  const MODEL = { lite: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', full: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task' };
+  const MODEL = { heavy: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task', lite: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', full: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task' };
   const timeout = (p, ms, what) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(Error(what + ' zaman aşımı (internet yavaş olabilir)')), ms))]);
   const ENG = { lm: {}, mode: {}, err: '', fake: null, info: '' };
   async function engine(kind = 'full') {
@@ -211,7 +211,7 @@
     const fit = (W, H) => { cv.width = W; cv.height = H; };
     async function analyzeImage(img) {
       out.textContent = '🔎 Noktalar aranıyor…'; const e = enhanced(img); st.img = img; st.W = e.W; st.H = e.H; fit(e.W, e.H);
-      const eng = await engine('full'); const r = await eng.detect(e.src); inc('foto');
+      const eng = await engine(S.get('model', 'full')); const r = await eng.detect(e.src); inc('foto');
       cv.getContext('2d').drawImage(img, 0, 0, e.W, e.H);
       if (!r) { st.lm = null; out.textContent = '✗ Kişi bulunamadı. Tüm vücut kadrajda, iyi ışıkta tekrar dene.'; return; }
       st.lm = r.lm; out.textContent = '🔎 Model kararlılığı ölçülüyor (3 ek algılama)…'; st.stab = await stability(eng, e.src, e.W, e.H, st.view, r.lm.map(p => ({ ...p }))); st.stabView = st.view; render(e.fix ? `ℹ Görüntü karanlıktı (ort. parlaklık ${Math.round(e.lum)}): algılama için YALNIZ parlaklık/kontrast artırıldı; geometri değişmedi.` : '');
@@ -249,15 +249,15 @@
       } else { save({ kim: 'ben', tur: 'postür-' + st.view, deger, ozet }); note('✓ Kişisel beden kaydına eklendi.'); }
     }
     /* ---------- canlı kamera: eklem açısı / egzersiz koçu / denge / yürüyüş ---------- */
-    const exSel = el('select', { id: 'bdnEx' }, new Option('Canlı eklem açısı (ROM)', 'rom'), new Option('Squat koçu', 'squat'), new Option('Omuz abdüksiyonu koçu', 'abd'), new Option('Tek ayak denge (30 sn)', 'denge'), new Option('Yürüyüş (adım/dk, yandan)', 'yuru'));
+    const exSel = el('select', { id: 'bdnEx' }, new Option('Canlı eklem açısı (ROM)', 'rom'), new Option('Squat koçu', 'squat'), new Option('Omuz abdüksiyonu koçu', 'abd'), new Option('Tek ayak denge (30 sn)', 'denge'), new Option('Yürüyüş (adım/dk, yandan)', 'yuru')); for (const [k, v] of Object.entries(EXTRA)) exSel.append(new Option(v.ad, k));
     let raf = 0, lastSay = 0;
     const say = t => { if (NOW() - lastSay < 3500) return; lastSay = NOW(); try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'tr-TR'; speechSynthesis.speak(u); } catch {} };
     function stopLive() { st.live = false; cancelAnimationFrame(raf); try { st.stream?.getTracks().forEach(t => t.stop()); } catch {} st.stream = null; vid.srcObject = null; }
     async function startLive() {
       stopLive(); out.textContent = '🎥 Kamera açılıyor…';
-      try { st.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 } }, audio: false }); } catch (e) { out.textContent = '✗ Kamera açılamadı: ' + e.message + ' (tarayıcı iznini kontrol et)'; return; }
+      try { st.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: S.get('kamera', 'user'), width: { ideal: 960 } }, audio: false }); } catch (e) { out.textContent = '✗ Kamera açılamadı: ' + e.message + ' (tarayıcı iznini kontrol et)'; return; }
       vid.srcObject = st.stream; await vid.play().catch(() => {}); const eng = await engine('lite').catch(e => { out.textContent = '⚠ ' + e.message; return null; }); if (!eng) return stopLive();
-      st.live = true; st.img = null; const kind = exSel.value; st.ex = coach(kind); inc('canli_' + kind);
+      st.live = true; st.img = null; const kind = exSel.value; st.ex = EXTRA[kind] ? EXTRA[kind].make() : coach(kind); inc('canli_' + kind);
       const loop = async () => {
         if (!st.live) return;
         if (vid.readyState >= 2) { const W = vid.videoWidth, H = vid.videoHeight; if (cv.width !== W) fit(W, H); const x = cv.getContext('2d'); x.drawImage(vid, 0, 0, W, H); try { const r = await eng.detect(vid); if (r) { draw(cv, r.lm, W, H); const fb = st.ex.step(r.lm, W, H, performance.now()); out.textContent = fb.text; if (fb.say) say(fb.say); } } catch {} }
@@ -278,6 +278,7 @@
   }
 
   /* ---------- canlı mantık (saf: kare kare nokta alır; test edilebilir) ---------- */
+  const EXTRA = {}; /* beden2 vb. ek koç türleri: { ad, make() → {step, summary} } */
   function coach(kind) {
     const jit = {}, rom = {}, push = (k, v) => { (jit[k] ||= []).push(v); if (jit[k].length > 30) jit[k].shift(); if (isFinite(v)) { const r = rom[k] ||= { min: v, max: v }; r.min = Math.min(r.min, v); r.max = Math.max(r.max, v); } };
     const sd = a => { if (!a || a.length < 5) return null; const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length); };
@@ -396,5 +397,5 @@
     return _lc(t0);
   };
 
-  window.jarvisBeden = { panel, stability, metrics, joints, angle3, fppa, tilt, sensitivity, anthro, parseAnthro, coach, report, compare, save, kayit, mapText, MAP45, selfTest, synth, engine, IDX, _setEngine: f => { ENG.fake = f; }, info: () => ({ motor: ENG.info, hata: ENG.err }) };
+  window.jarvisBeden = { EXTRA, S, panel, stability, metrics, joints, angle3, fppa, tilt, sensitivity, anthro, parseAnthro, coach, report, compare, save, kayit, mapText, MAP45, selfTest, synth, engine, IDX, _setEngine: f => { ENG.fake = f; }, info: () => ({ motor: ENG.info, hata: ENG.err }) };
 })();

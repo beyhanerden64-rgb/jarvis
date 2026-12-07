@@ -89,10 +89,40 @@ async function candidates() {
   ok('en az 2 gerçek fotoğrafla sınandı', used >= 2, `${used} fotoğraf`);
   await p.evaluate(() => { location.reload(); }); await p.waitForTimeout(6000); /* kurtarma sınamasındaki bozuk zinciri temizle */
 
+  /* ---- 2b) 3B açılar gerçek fotoğrafta + gerçek yürüyüş videosu ---- */
+  const C2 = C.slice(0, 6);
+  for (const c of C2) {
+    let buf; try { const r = await fetch(c.url, { headers: { 'User-Agent': UA } }); if (!r.ok) continue; buf = Buffer.from(await r.arrayBuffer()); } catch { continue; }
+    const j = await p.evaluate(async src => { const im = new Image(); im.src = src; await im.decode(); const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; cv.getContext('2d').drawImage(im, 0, 0); const r = await (await window.jarvisBeden.engine('full')).detect(cv); if (!r?.world) return null; return window.jarvisBeden2.joints3D(r.world).map(x => [x.ad, x.deger]); }, 'data:image/jpeg;base64,' + buf.toString('base64')).catch(() => null);
+    if (!j) continue;
+    const dz = j.filter(x => /Diz fleksiyonu/.test(x[0])).map(x => x[1]);
+    console.log('3B açılar (ayakta duran kişi):', j.map(x => `${x[0]} ${x[1].toFixed(0)}°`).join(' · '));
+    ok('gerçek fotoğrafta 3B diz fleksiyonu ayakta duruşla uyumlu (<25°)', dz.length === 2 && dz.every(d => d >= 0 && d < 25), dz.map(d => d.toFixed(1)).join(' / '));
+    break;
+  }
+  let vids = [];
+  for (const q of ['walking gait side view', 'person walking treadmill', 'human gait walking']) {
+    try { const j = await (await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=20&prop=imageinfo&iiprop=url|size|mime|extmetadata&gsrsearch=' + encodeURIComponent(q + ' filetype:video'), { headers: { 'User-Agent': UA } })).json();
+      for (const pg of Object.values(j.query?.pages || {})) { const ii = pg.imageinfo?.[0]; if (!ii || !/webm/.test(ii.mime) || ii.size > 25e6 || !(ii.duration > 4)) continue; const lic = ii.extmetadata?.LicenseShortName?.value || ''; if (!/^(CC0|Public domain|CC BY)/i.test(lic)) continue; vids.push({ title: pg.title, url: ii.url, lic, src: ii.descriptionurl }); } } catch {}
+  }
+  vids = [...new Map(vids.map(v => [v.url, v])).values()]; console.log('Commons yürüyüş videosu adayı:', vids.length);
+  let gdone = 0;
+  for (const v of vids.slice(0, 6)) {
+    let buf; try { const r = await fetch(v.url, { headers: { 'User-Agent': UA } }); if (!r.ok) continue; buf = Buffer.from(await r.arrayBuffer()); } catch { continue; }
+    const g = await p.evaluate(async b64 => { const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); try { const g = await window.jarvisBeden2.gaitVideo(new File([bin], 'v.webm', { type: 'video/webm' })); return { adim: g.adim, kadans: g.kadans, simetri: g.simetri, yan: g.yan, kareler: g.kareler, dizSol: g.dizSol, dizSag: g.dizSag }; } catch (e) { return { hata: e.message }; } }, buf.toString('base64'));
+    console.log(`VİDEO: ${v.title} (${v.lic}) ${v.src} →`, JSON.stringify(g));
+    if (g.hata) continue;
+    gdone++; ok(`gerçek video ${gdone}: kadans fizyolojik aralıkta (60–150 adım/dk), en az 4 adım`, g.adim >= 4 && g.kadans >= 60 && g.kadans <= 150, `kadans ${g.kadans?.toFixed(0)} · ${g.adim} adım · simetri %${g.simetri?.toFixed(1)} · diz ${g.dizSol?.toFixed(0)}/${g.dizSag?.toFixed(0)}`);
+    if (gdone >= 2) break;
+  }
+  if (!gdone) console.log('UYARI: uygun özgür lisanslı yürüyüş videosu işlenemedi — video sınaması yapılamadı (başarılı sayılmadı).');
+
   /* ---- 3) öz-test ve tarama canlı sitede ---- */
-  await p.evaluate(() => typedTurn('beden zekası testi')); await p.waitForTimeout(3000);
+  await p.evaluate(() => typedTurn('beden zekası testi')); await p.evaluate(() => typedTurn('beden zekası 2 testi')); await p.waitForTimeout(3500);
   a = await p.evaluate(() => [...document.querySelectorAll('#feed .msg.ai')].map(m => m.innerText).filter(t => /BEDEN ZEKÂSI TESTİ/.test(t)).at(-1) || '');
   ok('canlı site: beden zekâsı öz-testi 8/8', /8\/8/.test(a), a.split('\n')[0]);
+  const a2 = await p.evaluate(() => [...document.querySelectorAll('#feed .msg.ai')].map(m => m.innerText).filter(t => /BEDEN ZEKÂSI 2 TESTİ/.test(t)).at(-1) || '');
+  ok('canlı site: beden zekâsı 2 öz-testi 8/8', /8\/8/.test(a2), a2.split('\n')[0]);
   console.log('\nSAYFA HATALARI:', errs.filter(e => !/modül arızası/.test(e)).slice(0, 5).join(' | ') || 'yok');
   console.log(`\nSONUÇ: ${R.filter(r => r[1]).length}/${R.length} geçti`);
   await b.close(); process.exit(0);
