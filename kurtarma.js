@@ -97,7 +97,7 @@
   const keyOK = () => { try { return !!JSON.parse(localStorage.getItem('jarvisapp.key') || '""'); } catch { return false; } };
   const E = () => store.get('elsiz.olcum', {}) || {};
   async function facts() {
-    const sw = await swAsk('surum'), m = E(); let sig = null; try { if ((await micPerm()) === 'granted') sig = await micSignal(1200); } catch {}
+    const sekme = await countTabs(); const sw = await swAsk('surum'), m = E(); let sig = null; try { if ((await micPerm()) === 'granted') sig = await micSignal(1200); } catch {}
     let estop = null; try { estop = store.get('omega.estop', null); } catch {}
     let pendingConfirm = false; try { pendingConfirm = typeof confirmResolver !== 'undefined' && !!confirmResolver; } catch {}
     return {
@@ -106,7 +106,7 @@
       kilit: !!store.get('elsiz.kilit', false), imza: !!store.get('elsiz.sesImza', null), kilitRed: m.kilitRed || 0, kilitKabul: m.kilitKabul || 0,
       alkis: !!store.get('elsiz.alkis', false), konusma: store.get('set.talkMode', 'canli'), canli: !!window.jarvisLive?.active?.(),
       tanima: !!(window.SpeechRecognition || window.webkitSpeechRecognition), mik: await micPerm(), sinyal: sig, yanitliyor: busy(),
-      onayBekliyor: pendingConfirm, pc: (() => { try { return typeof pcLocal !== 'undefined' && !!pcLocal; } catch { return false; } })(),
+      onayBekliyor: pendingConfirm, sekme, dinleyen: owner, kesilme: aborts.length, pc: (() => { try { return typeof pcLocal !== 'undefined' && !!pcLocal; } catch { return false; } })(),
       depoKB: (() => { let kb = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); kb += (k.length + (localStorage.getItem(k) || '').length) * 2 / 1024; } } catch {} return Math.round(kb); })(),
       dolu: !!window.__storeFull,
     };
@@ -120,6 +120,8 @@
     if (F.onayBekliyor) P.push(['YÜKSEK', 'Cevaplanmamış bir onay sorusu bekliyor', '“evet” / “hayır” de ya da “sistemi kurtar”']);
     if (F.kilit && F.kilitRed >= 3 && F.kilitRed > F.kilitKabul) P.push(['YÜKSEK', `Konuşmacı kilidi sesli komutları reddediyor (ret ${F.kilitRed} · kabul ${F.kilitKabul}) — farklı mikrofonda ses imzası tutmayabilir`, '“konuşmacı kilidini kapat” ya da bu bilgisayarda “sesimi öğren”']);
     if (F.sinyal && !F.sinyal.ok) P.push(['KRİTİK', `Mikrofon izni var ama sistemden SIFIR ses geliyor (${F.sinyal.etiket || 'mikrofon'} sessizde) → SATÜRN seni duyamaz`, 'klavyedeki mikrofon tuşu / Windows Gizlilik → Mikrofon / Ses → Giriş']);
+    if (F.sekme > 1) P.push(['YÜKSEK', `${F.sekme} SATÜRN sekmesi/penceresi açık — Chrome tek tanıyıcı çalıştırır; yalnız en son dokunulan dinler${F.dinleyen ? ' (bu sekme)' : ' (bu sekme DİNLEMİYOR)'}`, 'fazla sekmeleri kapat']);
+    if (F.kesilme >= 5) P.push(['YÜKSEK', `Konuşma tanıma son 20 sn’de ${F.kesilme} kez kesildi (başka sekme/uygulama dinliyor)`, 'diğer sesli uygulamaları/sekmeleri kapat']);
     if (F.mik === 'denied') P.push(['YÜKSEK', 'Mikrofon izni tarayıcıda REDDEDİLMİŞ → sesli komut duyulamaz', 'adres çubuğundaki kilit simgesi → Mikrofon: İzin ver']);
     if (!F.tanima && F.konusma === 'klasik') P.push(['ORTA', 'Bu tarayıcıda konuşma tanıma yok', 'Chrome veya Edge kullan; ya da CANLI mod']);
     if (F.konusma !== 'klasik' && !F.anahtar) P.push(['ORTA', 'Konuşma modu CANLI ama anahtar yok → mikrofon klasik dinlemeye döner', '']);
@@ -131,7 +133,7 @@
   async function diagText() {
     const F = await facts(), P = problems(F), son = errs.slice(-6).reverse();
     const files = {}; for (const e of errs) if (e.src) { const f = e.src.split(':')[0]; files[f] = (files[f] || 0) + 1; }
-    return `🩺 SİSTEM TANISI (bu cihazda ölçüldü)\n• Sürüm ${F.surum}${F.sw ? ` · önbellek ${F.sw.cur}${F.sw.pin ? ` · ⚠ SABİT: ${F.sw.pin}` : ''}` : ' · servis çalışanı yok'}\n• Yapay zekâ anahtarı: ${F.anahtar ? 'var' : 'YOK'} · internet: ${F.internet ? 'var' : 'YOK'} · bilgisayar yardımcısı: ${F.pc ? 'bağlı' : 'yok'}\n• Konuşma: ${F.konusma === 'klasik' ? 'klasik' : 'CANLI'}${F.canli ? ' (açık)' : ''} · konuşma tanıma: ${F.tanima ? 'var' : 'yok'} · mikrofon izni: ${F.mik}${F.sinyal ? (F.sinyal.ok ? ' · ses sinyali: VAR' : ' · ses sinyali: YOK (sistem sessize almış)') : ''}\n• Konuşmacı kilidi: ${F.kilit ? `AÇIK (ret ${F.kilitRed}, kabul ${F.kilitKabul})` : 'kapalı'} · alkışla uyanma: ${F.alkis ? 'açık' : 'kapalı'}\n• Acil durdurma: ${F.estop ? 'açık' : 'kapalı'} · misafir: ${F.misafir ? 'açık' : 'kapalı'} · bekleyen onay: ${F.onayBekliyor ? 'VAR' : 'yok'} · depolama ${F.depoKB} KB\n• Kurtarma ağı (bu oturum): ${stat.tur} komut · yerel zincir hatası ${stat.yerelHata} · düşünme kurtarma ${stat.dusunmeKurtarma} · komut kurtarma ${stat.komutKurtarma} · takılma ${stat.takilma} · uzun yanıt ${stat.uzunYanit}\n${P.length ? 'SORUNLAR:\n' + P.map(([s, t, f]) => `• [${s}] ${t}${f ? ` → ${f}` : ''}`).join('\n') : '✓ Ölçülen bir engel yok.'}\nSON HATALAR:${son.length ? '\n' + son.map(e => `• ${new Date(e.t).toLocaleString('tr-TR')} ${e.m}${e.src ? ` (${e.src})` : ''}`).join('\n') : ' yok'}${Object.keys(files).length ? `\nHata kaynağı dosyalar: ${Object.entries(files).sort((a, b) => b[1] - a[1]).map(([f, n]) => `${f} ×${n}`).join(', ')}` : ''}\nOnarmak için: “sistemi kurtar”. Hiç yazı giremiyorsan adres: …/jarvis/?kurtar=1`;
+    return `🩺 SİSTEM TANISI (bu cihazda ölçüldü)\n• Sürüm ${F.surum}${F.sw ? ` · önbellek ${F.sw.cur}${F.sw.pin ? ` · ⚠ SABİT: ${F.sw.pin}` : ''}` : ' · servis çalışanı yok'}\n• Yapay zekâ anahtarı: ${F.anahtar ? 'var' : 'YOK'} · internet: ${F.internet ? 'var' : 'YOK'} · bilgisayar yardımcısı: ${F.pc ? 'bağlı' : 'yok'}\n• Konuşma: ${F.konusma === 'klasik' ? 'klasik' : 'CANLI'}${F.canli ? ' (açık)' : ''} · konuşma tanıma: ${F.tanima ? 'var' : 'yok'} · mikrofon izni: ${F.mik} · SATÜRN sekmesi: ${F.sekme}${F.dinleyen ? '' : ' (bu sekme dinlemiyor)'}${F.sinyal ? (F.sinyal.ok ? ' · ses sinyali: VAR' : ' · ses sinyali: YOK (sistem sessize almış)') : ''}\n• Konuşmacı kilidi: ${F.kilit ? `AÇIK (ret ${F.kilitRed}, kabul ${F.kilitKabul})` : 'kapalı'} · alkışla uyanma: ${F.alkis ? 'açık' : 'kapalı'}\n• Acil durdurma: ${F.estop ? 'açık' : 'kapalı'} · misafir: ${F.misafir ? 'açık' : 'kapalı'} · bekleyen onay: ${F.onayBekliyor ? 'VAR' : 'yok'} · depolama ${F.depoKB} KB\n• Kurtarma ağı (bu oturum): ${stat.tur} komut · yerel zincir hatası ${stat.yerelHata} · düşünme kurtarma ${stat.dusunmeKurtarma} · komut kurtarma ${stat.komutKurtarma} · takılma ${stat.takilma} · uzun yanıt ${stat.uzunYanit}\n${P.length ? 'SORUNLAR:\n' + P.map(([s, t, f]) => `• [${s}] ${t}${f ? ` → ${f}` : ''}`).join('\n') : '✓ Ölçülen bir engel yok.'}\nSON HATALAR:${son.length ? '\n' + son.map(e => `• ${new Date(e.t).toLocaleString('tr-TR')} ${e.m}${e.src ? ` (${e.src})` : ''}`).join('\n') : ' yok'}${Object.keys(files).length ? `\nHata kaynağı dosyalar: ${Object.entries(files).sort((a, b) => b[1] - a[1]).map(([f, n]) => `${f} ×${n}`).join(', ')}` : ''}\nOnarmak için: “sistemi kurtar”. Hiç yazı giremiyorsan adres: …/jarvis/?kurtar=1`;
   }
 
   /* ---------- 6 onarım ---------- */
@@ -151,6 +153,21 @@
 
   /* açılışta (bilgisayar/Android, izin önceden verilmişse): mikrofon sistemden sessize alınmışsa görünür uyar */
   if (!/iphone|ipad|ipod/i.test(navigator.userAgent)) setTimeout(async () => { try { if (document.hidden || (await micPerm()) !== 'granted') return; const r = await micSignal(1500); stat.mikSessiz = r.muted ? 1 : 0; if (r.muted) { rec('mikrofon sistemden sessize alınmış: ' + (r.etiket || '')); note(micAdvice(r.etiket)); } } catch {} }, 7000);
+
+  /* TEK DİNLEYİCİ: Chrome aynı anda yalnız BİR konuşma tanıyıcı çalıştırır. İki SATÜRN sekmesi/penceresi açıksa (ör. bilgisayar yardımcısı
+   * “Hey Jarvis”te yeni sekme açtığında) ikisi 1,5 sn’de bir birbirinin dinlemesini KESİYOR (“aborted”) → ikisi de hiçbir şey duymuyordu.
+   * Çözüm: en son açılan / dokunulan / öne gelen sekme dinler, diğerleri dinlemeyi bırakır. */
+  const TAB = Math.random().toString(36).slice(2); let owner = true, peers = {};
+  let bc = null; try { bc = new BroadcastChannel('saturn-dinleme'); } catch {}
+  const claim = () => { if (!owner) { owner = true; } try { bc?.postMessage({ t: 'claim', id: TAB }); } catch {} };
+  const yieldMic = () => { if (!owner) return; owner = false; stat.dinlemeDevri = (stat.dinlemeDevri || 0) + 1; try { wake.stop(); } catch {} try { setPhase('idle', 'Dinleme başka SATÜRN penceresinde — burada konuşmak için bir kez dokun.'); } catch {} };
+  if (bc) bc.onmessage = e => { const d = e.data || {}; if (d.id === TAB) return; if (d.t === 'claim') yieldMic(); if (d.t === 'ping') bc.postMessage({ t: 'pong', id: TAB, owner }); if (d.t === 'pong') peers[d.id] = d.owner; };
+  try { const oe = wake.enabled.bind(wake); wake.enabled = () => owner && oe(); } catch {}
+  addEventListener('focus', claim); document.addEventListener('visibilitychange', () => { if (!document.hidden && document.hasFocus()) claim(); }); document.addEventListener('pointerdown', claim, true);
+  claim();
+  const countTabs = async () => { peers = {}; try { bc?.postMessage({ t: 'ping', id: TAB }); } catch {} await new Promise(r => setTimeout(r, 400)); return 1 + Object.keys(peers).length; };
+  /* tanıyıcı sürekli kesiliyorsa (başka sekme/uygulama) görünür uyar */
+  let aborts = []; try { const SR = window.SpeechRecognition || window.webkitSpeechRecognition, P = SR?.prototype, os = P?.start; if (os) P.start = function () { try { this.addEventListener?.('error', ev => { if (ev.error !== 'aborted' || !owner) return; const n = NOW(); aborts = aborts.filter(t => n - t < 20000); aborts.push(n); if (aborts.length === 8) { rec('konuşma tanıma sürekli kesiliyor (başka bir sekme/uygulama mikrofonu tanıma için kullanıyor)'); try { note('🎙 Konuşma tanıma sürekli kesiliyor: başka bir SATÜRN sekmesi ya da sesli uygulama (ör. başka bir sitenin sesli yazması) aynı anda dinliyor. Fazla SATÜRN sekmelerini kapat; bu sekmeye bir kez dokun.'); } catch {} } }); } catch {} return os.apply(this, arguments); }; } catch {}
 
   /* ?kurtar=1 → açılışta onar ve tanıyı göster */
   try {
@@ -188,5 +205,5 @@
     return { R, ok, n: R.length, text: `🛟 KURTARMA AĞI ÖZ-SINAMA ${ok}/${R.length}\n` + R.map(r => `${r.ok ? '✓' : '✗'} ${r.ad} — ${r.k}`).join('\n') };
   }
 
-  window.jarvisKurtarma = { diagText, repair, facts, problems, selfTest, stat, errs, inner, rec };
+  window.jarvisKurtarma = { countTabs, owner: () => owner, diagText, repair, facts, problems, selfTest, stat, errs, inner, rec };
 })();
