@@ -10,10 +10,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'watch (hareket taraması), brief (özet gönder) ya da istihbarat (30 sistemli fırsat taraması)'
+        description: 'watch (hareket taraması), brief (özet gönder), istihbarat (30 sistemli fırsat taraması) ya da kure (küresel veri kaynaklarını gerçek istekle sına)'
         default: watch
         type: choice
-        options: [watch, brief, istihbarat]
+        options: [watch, brief, istihbarat, kure]
 permissions:
   contents: read
 concurrency:
@@ -45,3 +45,11 @@ jobs:
           SATURN_NTFY: ${{ secrets.SATURN_NTFY }}
           GH_TOKEN: ${{ github.token }}
         run: node bg/gorev.mjs
+      - name: Küresel görüş (7/24 bölgesel deprem bekçisi · kure modunda bütün kaynakların gerçek sınaması)
+        if: ${{ always() && (github.event.schedule == '*/10 * * * *' || github.event_name == 'workflow_dispatch') }}
+        timeout-minutes: 4
+        continue-on-error: true
+        env:
+          KURE_TEST: ${{ inputs.mode == 'kure' && '1' || '0' }}
+          SATURN_NTFY: ${{ secrets.SATURN_NTFY }}
+        run: node bg/kure.mjs
