@@ -103,7 +103,7 @@
   localCommand = text => {
     const f = fold(variants(text)[0] || text);
     let m;
-    if ((m = f.match(/^(?:komut bul|komut ara|hangi komut|nasil derim)\s+(.+)$/))) return TOOLS.komut_bul.run([m[1]]);
+    if ((m = f.match(/^(?:komut bul|komut ara|hangi komut|nasil derim)\s+(.+)$/))) { if (/^\s*\S+\s+\S+\s*:/.test(String(text))) return _lc3(text); /* “komut bul: …” (iki nokta) = var olan ikiz.js sıfır menü */ return TOOLS.komut_bul.run([m[1]]); }
     if (/^(komut katalogu|komut bilgisi|kac komutun var|tum komutlar)$/.test(f)) { const s = stats(), m2 = M(); return `🗂 KOMUT KATALOĞU: ${s.n} hazır komut · ${s.mod} modül (kaynak koddan derlemede çıkarıldı)\nDoğal söyleyişten kurtarılan: ${m2.dogalKurtarma || 0} · yakın eşleşmeyle çalıştırılan: ${m2.yakinEslesme || 0}\nEn çok komutu olan: ${Object.entries(s.by).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${k} ${n}`).join(', ')}\nAra: “komut bul deprem”.`; }
     if (/^(komut bilgisi testi|komut katalogu testi)$/.test(f)) { setTimeout(async () => bubble('ai', (await selfTest()).text), 10); return '🗂 Sınanıyor…'; }
     return _lc3(text);
