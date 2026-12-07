@@ -783,6 +783,9 @@ async function typedTurn(text, voiceTurn = false) {
   } catch (e) { stream && voiceSession.stop(); setPhase('error', e.status === 429 ? 'Kullanım sınırı; biraz bekle.' : 'Yanıt alınamadı. Bağlantını kontrol et.'); }
 }
 
+/* kurtarma ağı (kurtarma.js) için: modüller sarmadan ÖNCEKİ temel işlevler */
+window.__base = { typedTurn, think, localCommand };
+
 /* ================= wake word: listen from the moment the app opens ================= */
 const wake = {
   rec: null, blocked: false, gate: new JarvisWakeGate({ windowMs: 10000 }),

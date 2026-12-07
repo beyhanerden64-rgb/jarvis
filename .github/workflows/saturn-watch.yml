@@ -13,7 +13,7 @@ on:
         description: 'watch (hareket taraması), brief (özet gönder), istihbarat (30 sistemli fırsat taraması) ya da kure (küresel veri kaynaklarını gerçek istekle sına)'
         default: watch
         type: choice
-        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e]
+        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e]
 permissions:
   contents: read
 concurrency:
@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   watch:
-    if: ${{ inputs.mode != 'kure-e2e' }}
+    if: ${{ inputs.mode != 'kure-e2e' && inputs.mode != 'beden-e2e' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -67,3 +67,15 @@ jobs:
         run: |
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
           node kure-e2e.cjs
+  beden-e2e:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'beden-e2e' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bg
+      - name: Gerçek model + gerçek fotoğrafla beden zekâsı ve kurtarma ağı sınaması (yayındaki SATÜRN)
+        run: |
+          cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+          node beden-e2e.cjs

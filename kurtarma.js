@@ -1,0 +1,180 @@
+'use strict';
+/* SATÜRN 49.0 — KURTARMA AĞI (bilgisayarda “hiç cevap vermiyor” sorununa karşı)
+ * Neden: 97 modül yerel komutları (localCommand), 20+ modül düşünmeyi (think) ve yazılı komutu (typedTurn) zincirleme sarıyor.
+ * Zincirdeki TEK bir modül o cihaza özgü bir veriyle hata atarsa, think() “senin mesajın” balonu çıkmadan düşüyor ve
+ * temel typedTurn hatayı yutup yalnız küçük durum satırına “Yanıt alınamadı” yazıyordu → ekranda HİÇBİR cevap görünmüyordu.
+ * Bu modül EN DIŞ katmandır (en son yüklenir):
+ *  1 yerel komut zinciri hata atarsa → hata kaydedilir, temel yerel komutlarla devam edilir (yoksa yapay zekâya geçilir)
+ *  2 düşünme zinciri ekrana hiçbir şey koymadan hata atarsa → temel düşünme yolundan yanıtlanır
+ *  3 yazılı/sesli komut 9 sn içinde ekranda hiçbir iz bırakmazsa (takılma) → görünür uyarı + temel yoldan yanıt
+ *  4 bir yanıt 4 dakikadan uzun “düşünüyorum”da takılırsa → durdurulur, yeni komut verilebilir
+ *  5 “neden cevap vermiyorsun” / “sistem tanısı”: ölçülen durum (anahtar, internet, sürüm sabitleme, acil durdurma, misafir,
+ *    konuşmacı kilidi, CANLI ses, mikrofon izni, son hatalar ve hangi dosyadan geldikleri)
+ *  6 “kendini onar” ve adres çubuğunda ?kurtar=1 → takılı durumları temizler (aşağıda tek tek yazılır, hepsi geri alınabilir) */
+(() => {
+  const S = { get: (k, d) => store.get('kurtar.' + k, null) ?? d, set: (k, v) => store.set('kurtar.' + k, v) };
+  const NOW = () => Date.now();
+  const short = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+  const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/[’'?!.]/g, '').replace(/\s+/g, ' ').trim();
+  const B = window.__base || {};
+  const stat = { tur: 0, yerelHata: 0, dusunmeKurtarma: 0, komutKurtarma: 0, takilma: 0, uzunYanit: 0 };
+
+  /* ---------- hata kaydı (yeniden açılışta da okunur) ---------- */
+  const errs = (S.get('hatalar', []) || []).slice(-15);
+  const srcOf = e => { const m = String(e?.stack || '').match(/\/([\w\-]+\.js)(?:\?[^:\s)]*)?:(\d+)/); return m ? m[1] + ':' + m[2] : ''; };
+  function rec(m, src) { errs.push({ t: NOW(), m: short(m || '?', 180), src: String(src || '').slice(0, 60) }); while (errs.length > 25) errs.shift(); try { S.set('hatalar', errs.slice(-15)); } catch {} }
+  addEventListener('error', e => { if (!e.message) return; rec(e.message, (String(e.filename || '').split('/').pop().split('?')[0]) + (e.lineno ? ':' + e.lineno : '')); });
+  addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError') return; rec(r?.message || r, srcOf(r)); });
+  const feedN = () => document.querySelectorAll('#feed .msg').length;
+  const busy = () => { try { return (typeof answering !== 'undefined' && answering) || (typeof phase !== 'undefined' && (phase === 'thinking' || phase === 'speaking')); } catch { return false; } };
+
+  /* ---------- 1 yerel komut zinciri ---------- */
+  const inner = { lc: localCommand, th: think, tt: typedTurn };
+  localCommand = text => {
+    try { return inner.lc(text); }
+    catch (e) {
+      stat.yerelHata++; rec('yerel komut zinciri: ' + e.message, srcOf(e));
+      if (B.localCommand && B.localCommand !== inner.lc) { try { return B.localCommand(text); } catch (e2) { rec('temel yerel komut: ' + e2.message, srcOf(e2)); } }
+      return null; /* null → yapay zekâ yanıtlar */
+    }
+  };
+
+  /* ---------- 2 düşünme zinciri ---------- */
+  think = async (text, o = {}) => {
+    const n0 = feedN();
+    try { return await inner.th(text, o); }
+    catch (e) {
+      if (e?.name === 'AbortError' || o?.__kurtar) throw e;
+      rec('düşünme zinciri: ' + e.message, srcOf(e));
+      if (feedN() === n0 && typeof text === 'string' && text && B.think && B.think !== inner.th) {
+        stat.dusunmeKurtarma++;
+        return B.think(text, { ...o, __kurtar: 1 });
+      }
+      throw e;
+    }
+  };
+
+  /* ---------- 3 yazılı/sesli komut: hata + takılma koruması ---------- */
+  typedTurn = async (text, voiceTurn = false) => {
+    stat.tur++; const n0 = feedN(); let done = false, rescued = false;
+    const q = String(text ?? '');
+    const guard = setTimeout(() => {
+      if (done || feedN() !== n0 || busy() || !q.trim() || !B.typedTurn) return;
+      if (document.querySelector('.mw-root:not([hidden]) .mw-win, .sheet:not([hidden])')) return; /* bir panel/onay açıldıysa iş görülüyor */
+      stat.takilma++; rescued = true; rec('komut 9 sn yanıtsız kaldı: “' + short(q, 40) + '”');
+      try { bubble('ai', '⚠ Bu komut iç zincirde takıldı; temel yoldan yanıtlıyorum. (Ayrıntı: “neden cevap vermiyorsun”)'); } catch {}
+      B.typedTurn(q, voiceTurn).catch(() => {});
+    }, 9000);
+    try { return await inner.tt(text, voiceTurn); }
+    catch (e) {
+      rec('komut: ' + e.message, srcOf(e));
+      if (!rescued && feedN() === n0 && B.typedTurn && q.trim()) { stat.komutKurtarma++; rescued = true; return B.typedTurn(q, voiceTurn); }
+      try { bubble('ai', '⚠ Komut çalışırken hata: ' + short(e.message, 160) + ' — “neden cevap vermiyorsun” ile ayrıntı.'); } catch {}
+    } finally { done = true; clearTimeout(guard); }
+  };
+
+  /* ---------- 4 uzun takılma bekçisi ---------- */
+  let ansSince = 0;
+  setInterval(() => {
+    let a = false; try { a = typeof answering !== 'undefined' && answering; } catch {}
+    if (!a || window.jarvisUltron?.running?.()) { ansSince = 0; return; }
+    if (!ansSince) ansSince = NOW();
+    if (NOW() - ansSince > 240e3) { ansSince = 0; stat.uzunYanit++; rec('yanıt 4 dk takılı kaldı → durduruldu'); try { stopAll(); } catch {} try { note('⏱ Bir yanıt 4 dakikadır takılıydı; durdurdum. Yeni komut verebilirsin.'); } catch {} }
+  }, 5000);
+
+  /* ---------- 5 tanı ---------- */
+  const swAsk = type => new Promise(res => {
+    try { const c = navigator.serviceWorker?.controller; if (!c) return res(null); const ch = new MessageChannel(); const t = setTimeout(() => res(null), 2500); ch.port1.onmessage = e => { clearTimeout(t); res(e.data); }; c.postMessage({ type }, [ch.port2]); } catch { res(null); }
+  });
+  const micPerm = async () => { try { return (await navigator.permissions.query({ name: 'microphone' })).state; } catch { return 'bilinmiyor'; } };
+  const keyOK = () => { try { return !!JSON.parse(localStorage.getItem('jarvisapp.key') || '""'); } catch { return false; } };
+  const E = () => store.get('elsiz.olcum', {}) || {};
+  async function facts() {
+    const sw = await swAsk('surum'), m = E();
+    let estop = null; try { estop = store.get('omega.estop', null); } catch {}
+    let pendingConfirm = false; try { pendingConfirm = typeof confirmResolver !== 'undefined' && !!confirmResolver; } catch {}
+    return {
+      surum: (document.querySelector('script[src*="app.js?v="]')?.src.match(/v=([\d.]+)/) || [])[1] || '?',
+      sw, anahtar: keyOK(), internet: navigator.onLine, estop: !!estop, misafir: !!window.jarvisUltra?.guest?.(),
+      kilit: !!store.get('elsiz.kilit', false), imza: !!store.get('elsiz.sesImza', null), kilitRed: m.kilitRed || 0, kilitKabul: m.kilitKabul || 0,
+      alkis: !!store.get('elsiz.alkis', false), konusma: store.get('set.talkMode', 'canli'), canli: !!window.jarvisLive?.active?.(),
+      tanima: !!(window.SpeechRecognition || window.webkitSpeechRecognition), mik: await micPerm(), yanitliyor: busy(),
+      onayBekliyor: pendingConfirm, pc: (() => { try { return typeof pcLocal !== 'undefined' && !!pcLocal; } catch { return false; } })(),
+      depoKB: (() => { let kb = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); kb += (k.length + (localStorage.getItem(k) || '').length) * 2 / 1024; } } catch {} return Math.round(kb); })(),
+      dolu: !!window.__storeFull,
+    };
+  }
+  function problems(F) {
+    const P = [];
+    if (!F.anahtar) P.push(['KRİTİK', 'Bu cihazda yapay zekâ anahtarı yok → yalnız yerel komutlar yanıtlanır', 'Ayarlar → Gemini anahtarı (anahtarı sen girersin)']);
+    if (!F.internet) P.push(['KRİTİK', 'İnternet yok', 'bağlantıyı kontrol et; yerel komutlar çalışır']);
+    if (F.sw?.pin) P.push(['YÜKSEK', `Uygulama eski sürüme SABİTLENMİŞ (${F.sw.pin}) — yeni düzeltmeler gelmiyor`, '“kendini onar” ya da adrese ?surum=son']);
+    if (F.yanitliyor) P.push(['YÜKSEK', 'Bir önceki yanıt hâlâ sürüyor görünüyor', '“kendini onar” (durdurur)']);
+    if (F.onayBekliyor) P.push(['YÜKSEK', 'Cevaplanmamış bir onay sorusu bekliyor', '“evet” / “hayır” de ya da “kendini onar”']);
+    if (F.kilit && F.kilitRed >= 3 && F.kilitRed > F.kilitKabul) P.push(['YÜKSEK', `Konuşmacı kilidi sesli komutları reddediyor (ret ${F.kilitRed} · kabul ${F.kilitKabul}) — farklı mikrofonda ses imzası tutmayabilir`, '“konuşmacı kilidini kapat” ya da bu bilgisayarda “sesimi öğren”']);
+    if (F.mik === 'denied') P.push(['YÜKSEK', 'Mikrofon izni tarayıcıda REDDEDİLMİŞ → sesli komut duyulamaz', 'adres çubuğundaki kilit simgesi → Mikrofon: İzin ver']);
+    if (!F.tanima && F.konusma === 'klasik') P.push(['ORTA', 'Bu tarayıcıda konuşma tanıma yok', 'Chrome veya Edge kullan; ya da CANLI mod']);
+    if (F.konusma !== 'klasik' && !F.anahtar) P.push(['ORTA', 'Konuşma modu CANLI ama anahtar yok → mikrofon klasik dinlemeye döner', '']);
+    if (F.misafir) P.push(['ORTA', 'Misafir modu açık → kişisel komutlar kısıtlı', '“misafir modunu kapat”']);
+    if (F.estop) P.push(['BİLGİ', 'Acil durdurma açık (yalnız otonom döngüler durur; komutların çalışır)', '“acil durdurmayı kaldır”']);
+    if (F.dolu) P.push(['ORTA', 'Tarayıcı hafızası dolmuştu', '“hafızayı temizle” ya da eski sohbet arşivini sil']);
+    return P;
+  }
+  async function diagText() {
+    const F = await facts(), P = problems(F), son = errs.slice(-6).reverse();
+    const files = {}; for (const e of errs) if (e.src) { const f = e.src.split(':')[0]; files[f] = (files[f] || 0) + 1; }
+    return `🩺 SİSTEM TANISI (bu cihazda ölçüldü)\n• Sürüm ${F.surum}${F.sw ? ` · önbellek ${F.sw.cur}${F.sw.pin ? ` · ⚠ SABİT: ${F.sw.pin}` : ''}` : ' · servis çalışanı yok'}\n• Yapay zekâ anahtarı: ${F.anahtar ? 'var' : 'YOK'} · internet: ${F.internet ? 'var' : 'YOK'} · bilgisayar yardımcısı: ${F.pc ? 'bağlı' : 'yok'}\n• Konuşma: ${F.konusma === 'klasik' ? 'klasik' : 'CANLI'}${F.canli ? ' (açık)' : ''} · konuşma tanıma: ${F.tanima ? 'var' : 'yok'} · mikrofon izni: ${F.mik}\n• Konuşmacı kilidi: ${F.kilit ? `AÇIK (ret ${F.kilitRed}, kabul ${F.kilitKabul})` : 'kapalı'} · alkışla uyanma: ${F.alkis ? 'açık' : 'kapalı'}\n• Acil durdurma: ${F.estop ? 'açık' : 'kapalı'} · misafir: ${F.misafir ? 'açık' : 'kapalı'} · bekleyen onay: ${F.onayBekliyor ? 'VAR' : 'yok'} · depolama ${F.depoKB} KB\n• Kurtarma ağı (bu oturum): ${stat.tur} komut · yerel zincir hatası ${stat.yerelHata} · düşünme kurtarma ${stat.dusunmeKurtarma} · komut kurtarma ${stat.komutKurtarma} · takılma ${stat.takilma} · uzun yanıt ${stat.uzunYanit}\n${P.length ? 'SORUNLAR:\n' + P.map(([s, t, f]) => `• [${s}] ${t}${f ? ` → ${f}` : ''}`).join('\n') : '✓ Ölçülen bir engel yok.'}\nSON HATALAR:${son.length ? '\n' + son.map(e => `• ${new Date(e.t).toLocaleString('tr-TR')} ${e.m}${e.src ? ` (${e.src})` : ''}`).join('\n') : ' yok'}${Object.keys(files).length ? `\nHata kaynağı dosyalar: ${Object.entries(files).sort((a, b) => b[1] - a[1]).map(([f, n]) => `${f} ×${n}`).join(', ')}` : ''}\nOnarmak için: “kendini onar”. Hiç yazı giremiyorsan adres: …/jarvis/?kurtar=1`;
+  }
+
+  /* ---------- 6 onarım ---------- */
+  async function repair(hard = false) {
+    const done = [];
+    try { if (busy()) { stopAll(); done.push('takılı yanıt durduruldu'); } } catch {}
+    try { if (typeof confirmResolver !== 'undefined' && confirmResolver) { confirmResolver(false); done.push('bekleyen onay sorusu “hayır” ile kapatıldı'); } } catch {}
+    const sw = await swAsk('surum'); if (sw?.pin) { const r = await swAsk('coz'); if (r?.ok) done.push(`eski sürüm sabitlemesi kaldırıldı (${sw.pin} → ${r.cur}); sayfayı yenile`); }
+    const F = await facts();
+    if (F.konusma !== 'klasik' && (!F.anahtar || hard)) { store.set('set.talkMode', 'klasik'); const d = document.getElementById('talkMode'); if (d) d.value = 'klasik'; done.push('konuşma modu klasik dinlemeye alındı (geri: “canlı modu varsayılan yap”)'); }
+    if (F.kilit && (hard || (F.kilitRed >= 3 && F.kilitRed > F.kilitKabul))) { store.set('elsiz.kilit', false); done.push('konuşmacı kilidi kapatıldı (geri: “konuşmacı kilidini aç”)'); }
+    if (hard && F.alkis) { store.set('elsiz.alkis', false); done.push('alkışla uyanma kapatıldı (geri: “alkışla uyanmayı aç”)'); }
+    if (F.misafir) done.push('ℹ misafir modu açık — kimlik doğrulamasıyla kapatılır: “misafir modunu kapat” (güvenlik gereği kendiliğinden kapatmıyorum)');
+    S.set('sonOnarim', { t: NOW(), done });
+    return `🛠 KENDİNİ ONAR${hard ? ' (kurtarma adresi)' : ''}\n${done.length ? done.map(d => '✓ ' + d).join('\n') : '✓ Temizlenecek takılı bir durum yoktu.'}\nAyrıntılı tanı: “neden cevap vermiyorsun”.${F.anahtar ? '' : '\n⚠ Bu cihazda yapay zekâ anahtarı yok — yalnız yerel komutlar yanıtlanır (anahtarı Ayarlar’dan sen girersin).'}`;
+  }
+
+  /* ?kurtar=1 → açılışta onar ve tanıyı göster */
+  try {
+    const u = new URL(location.href);
+    if (u.searchParams.get('kurtar') === '1') {
+      u.searchParams.delete('kurtar'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+      setTimeout(async () => { try { bubble('ai', await repair(true)); bubble('ai', await diagText()); } catch (e) { rec('kurtarma adresi: ' + e.message, srcOf(e)); } }, 1500);
+    }
+  } catch {}
+
+  /* ---------- komutlar ---------- */
+  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', String(t)); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
+  const _lc2 = localCommand;
+  localCommand = text => {
+    const f = fold(text);
+    if (/^(neden|niye|niçin|nicin) (cevap|yanit) vermiyorsun$|^(cevap|yanit) vermiyor(sun)?$|^(sistem tanisi|tani koy|ariza tespiti|neden calismiyorsun|neden calismiyor)$/.test(f)) return later(diagText, '🩺 Tanı yapılıyor…');
+    if (/^(kendini onar|kurtarma modu|sistemi kurtar|takildin|takildin mi)$/.test(f)) return later(() => repair(false), '🛠 Onarılıyor…');
+    if (/^(hata kaydi|son hatalar|hata gunlugu)$/.test(f)) return errs.length ? '🧾 SON HATALAR\n' + errs.slice(-10).reverse().map(e => `• ${new Date(e.t).toLocaleString('tr-TR')} ${e.m}${e.src ? ` (${e.src})` : ''}`).join('\n') : '🧾 Kayıtlı hata yok.';
+    if (/^(hata kaydini temizle|hatalari temizle)$/.test(f)) { errs.length = 0; S.set('hatalar', []); return '🧾 Hata kaydı temizlendi.'; }
+    return _lc2(text);
+  };
+
+  /* ---------- öz-sınama ---------- */
+  async function selfTest() {
+    const R = [], T = async (ad, fn) => { try { const r = await fn(); R.push({ ad, ok: !!r.ok, k: r.k || '' }); } catch (e) { R.push({ ad, ok: false, k: e.message }); } };
+    await T('temel işlevler yakalandı', async () => ({ ok: typeof B.localCommand === 'function' && typeof B.think === 'function' && typeof B.typedTurn === 'function' && B.localCommand !== localCommand, k: 'modüller sarmadan önceki yol saklı' }));
+    await T('yerel zincir hatası yutulmaz, temel yola düşer', async () => {
+      const o = inner.lc; inner.lc = t => { if (t === '__kurtar_test__') throw Error('sınama hatası'); return o(t); };
+      try { const r = localCommand('__kurtar_test__'); const last = errs[errs.length - 1]; return { ok: r === null || typeof r === 'string', k: 'hata kaydı: ' + short(last?.m, 40) }; } finally { inner.lc = o; errs.pop(); S.set('hatalar', errs.slice(-15)); stat.yerelHata--; }
+    });
+    await T('tanı ölçülen alanları içerir', async () => { const t = await diagText(); return { ok: /SİSTEM TANISI/.test(t) && /anahtarı/.test(t) && /mikrofon izni/.test(t) && /Konuşmacı kilidi/.test(t), k: short(t.split('\n')[1], 60) }; });
+    await T('sorun kuralları', async () => { const P = problems({ anahtar: false, internet: true, sw: { pin: '48.1' }, yanitliyor: false, onayBekliyor: false, kilit: true, kilitRed: 5, kilitKabul: 0, mik: 'denied', tanima: true, konusma: 'canli', misafir: false, estop: false, dolu: false }); const s = P.map(p => p[1]).join('|'); return { ok: /anahtarı yok/.test(s) && /SABİTLENMİŞ/.test(s) && /Konuşmacı kilidi/.test(s) && /REDDEDİLMİŞ/.test(s), k: P.length + ' sorun bulundu' }; });
+    const ok = R.filter(r => r.ok).length;
+    return { R, ok, n: R.length, text: `🛟 KURTARMA AĞI ÖZ-SINAMA ${ok}/${R.length}\n` + R.map(r => `${r.ok ? '✓' : '✗'} ${r.ad} — ${r.k}`).join('\n') };
+  }
+
+  window.jarvisKurtarma = { diagText, repair, facts, problems, selfTest, stat, errs, inner, rec };
+})();
