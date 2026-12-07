@@ -63,8 +63,8 @@
   }
 
   /* ================= 4 HIZ ÖLÇÜMÜ ================= */
-  const H = () => S.get('hiz', { yerel: [], yz: [], acilis: [] });
-  let hz = null; const hsave = () => { clearTimeout(hsave.t); hsave.t = setTimeout(() => S.set('hiz', hz), 600); };
+  const H = () => S.get('hizLog', { yerel: [], yz: [], acilis: [] });
+  let hz = null; const hsave = () => { clearTimeout(hsave.t); hsave.t = setTimeout(() => S.set('hizLog', hz), 600); };
   const push = (k, v) => { hz ||= H(); (hz[k] ||= []).push(Math.round(v)); hz[k] = hz[k].slice(-200); hsave(); };
   const q = (a, p) => { if (!a?.length) return null; const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
   addEventListener('load', () => setTimeout(() => push('acilis', performance.now()), 50));
@@ -108,7 +108,7 @@
   localCommand = t0 => {
     if (guest()) return _lc(t0);
     const raw = String(t0 || '').trim().replace(/^(jarvis|satürn|saturn)\s*[,:!–-]?\s+/i, ''), f = fold(raw); let m;
-    if ((m = raw.match(/^(?:aynısını|aynisini|aynı şeyi|ayni seyi)\s+(.+?)\s+için\s*(?:de\s+)?(?:yap|tekrarla)?\s*$/i)) || (m = raw.match(/^(.+?)\s+için\s+de(?:\s+(?:yap|aynısı))?\s*$/i)) || (m = raw.match(/^(?:aynisini|ayni seyi)\s+(.+?)\s+icin(?:\s+de)?(?:\s+yap)?$/i))) { const r = sameFor(m[1].trim()); if (!/bulunamadı/.test(r) || /^(aynısını|aynisini|aynı|ayni)/i.test(raw)) return r; }
+    if ((m = raw.match(/^(?:aynısını|aynisini|aynı şeyi|ayni seyi)\s+(.+?)\s+için\s*(?:de\s+)?(?:yap|tekrarla)?\s*$/i)) || (m = raw.match(/^(.+?)\s+için\s+de(?:\s+(?:yap|aynısı))?\s*$/i)) || (m = raw.match(/^(?:aynisini|ayni seyi)\s+(.+?)\s+icin(?:\s+de)?(?:\s+yap)?$/i))) { const nmX = m[1].trim(); if (typeof findPatient === 'function' && findPatient(nmX)) return sameFor(nmX); /* hasta adı değilse (“aynısını yarın için de yap”) var olan modüllere bırak */ }
     if ((m = f.match(/^(1|birinci|ilk|2|ikinci|3|ucuncu)(?:inci|nci|i|yi|yu|u)? ?(?:oneriyi )?(?:yap|calistir|sec)$/)) && chipSet.length && NOW() - chipT < 5 * 60e3) { const i = { 1: 0, birinci: 0, ilk: 0, 2: 1, ikinci: 1, 3: 2, ucuncu: 2 }[m[1]]; if (chipSet[i]) { inc('cipSoz'); setTimeout(() => typedTurn(chipSet[i]), 30); return `▶ ${chipSet[i]}`; } }
     if ((m = raw.match(/^tuş ata\s*:?\s*alt\s*\+\s*([1-9])\s*=\s*(.+)$/i) || raw.match(/^tus ata\s*:?\s*alt\s*\+\s*([1-9])\s*=\s*(.+)$/i))) { const K = KEYS(); K[m[1]] = m[2].trim(); S.set('tuslar', K); return `⌨ Alt+${m[1]} → “${m[2].trim()}”. Liste: “tuşlarım”.`; }
     if ((m = f.match(/^tus sil\s*:?\s*alt\s*\+\s*([1-9])$/))) { const K = KEYS(); delete K[m[1]]; S.set('tuslar', K); return `⌨ Alt+${m[1]} silindi.`; }
