@@ -14,7 +14,17 @@ async function probe(ad, url, pick, opt = {}) {
   } catch (e) { return { ad, ok: false, hata: e.message, ms: Date.now() - t0 }; }
 }
 async function test() {
-  const P = [
+  const P = process.env.KURE_ONLY ? [
+    ['EONET ham', 'https://eonet.gsfc.nasa.gov/api/v3/events?status=open&days=20&limit=300', j => [Object.keys(j).join(','), JSON.stringify(j).slice(0, 1500)], { json: true }],
+    ['EONET kategori', 'https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=50', j => [j.events?.length, (j.events || []).slice(0, 2)], { json: true }],
+    ['GIBS d2 Terra', `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${day(2)}/GoogleMapsCompatible_Level9/3/3/4.jpg`, b => [String(b).length, null]],
+    ['GIBS d1 VIIRS', `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${day(1)}/GoogleMapsCompatible_Level9/3/3/4.jpg`, b => [String(b).length, null]],
+    ['GIBS d1 Terra 4/6/9', `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${day(1)}/GoogleMapsCompatible_Level9/4/6/9.jpg`, b => [String(b).length, null]],
+    ['GIBS default', `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/default/GoogleMapsCompatible_Level9/3/3/4.jpg`, b => [String(b).length, null]],
+    ['GDELT DOC tr', 'https://api.gdeltproject.org/api/v2/doc/doc?query=deprem%20sourcelang:turkish&mode=artlist&maxrecords=5&format=json&timespan=48h', j => [j.articles?.length, (j.articles || []).slice(0, 2)], { json: true }],
+    ['GDELT DOC en', 'https://api.gdeltproject.org/api/v2/doc/doc?query=turkey&mode=artlist&maxrecords=5&format=json&timespan=24h', j => [j.articles?.length, (j.articles || []).slice(0, 2)], { json: true }],
+    ['EMSC Türkiye', 'https://www.seismicportal.eu/fdsnws/event/1/query?format=json&limit=5&minlat=35&maxlat=43&minlon=25&maxlon=45', j => [j.features.length, j.features.slice(0, 3).map(f => f.properties)]],
+  ] : [
     ['USGS deprem (24 sa)', 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson', j => [j.features.length, { metadata: { generated: j.metadata.generated }, features: j.features.slice(0, 2) }]],
     ['EMSC deprem', 'https://www.seismicportal.eu/fdsnws/event/1/query?format=json&limit=30&minmag=3', j => [j.features.length, { features: j.features.slice(0, 2) }]],
     ['AFAD deprem', `https://deprem.afad.gov.tr/apiv2/event/filter?start=${day(2)}T00:00:00&end=${day(-1)}T00:00:00&minmag=3&format=json`, j => [j.length, j.slice(0, 2)]],
