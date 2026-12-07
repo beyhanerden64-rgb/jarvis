@@ -51,7 +51,8 @@
   }
 
   /* ================= rota servisleri ================= */
-  const PROF = { arac: ['https://router.project-osrm.org/route/v1/driving/', '🚗', 'araçla'], yaya: ['https://routing.openstreetmap.de/routed-foot/route/v1/driving/', '🚶', 'yürüyerek'], bisiklet: ['https://routing.openstreetmap.de/routed-bike/route/v1/driving/', '🚲', 'bisikletle'] };
+  const PROF = { arac: ['https://router.project-osrm.org/route/v1/driving/', '🚗', 'araçla'], yaya: ['https://routing.openstreetmap.de/routed-foot/route/v1/driving/', '🚶', 'yürüyerek'], bisiklet: ['https://routing.openstreetmap.de/routed-bike/route/v1/driving/', '🚲', 'bisikletle'], ekonomik: ['https://valhalla1.openstreetmap.de/route?json=', '💰', 'ekonomik'] };
+  const CAR = p => p === 'arac' || p === 'ekonomik';
   async function geocode(q) {
     const f = fold(q).trim(), fav = (S.get('yerler', []) || []).find(y => fold(y.ad) === f || fold(y.ad) === f.replace(/['’]/g, ''));
     if (fav) return { lat: fav.lat, lon: fav.lon, ad: fav.ad };
@@ -69,7 +70,11 @@
     steps.sort((a, b) => a.d - b.d);
     return { prof, coords, cum, steps, dist: r.distance, dur: r.duration, toplam: cum.at(-1) };
   }
+  function poly6(str) { const out = []; let i = 0, lat = 0, lon = 0; while (i < str.length) { for (const k of [0, 1]) { let r = 0, sh = 0, b; do { b = str.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); const d = r & 1 ? ~(r >> 1) : r >> 1; if (k) lon += d; else lat += d; } out.push([lat / 1e6, lon / 1e6]); } return out; }
+  const VT = { 1: '🚩', 2: '🚩', 3: '🚩', 4: '🏁', 5: '🏁', 6: '🏁', 8: '⬆', 9: '↗', 10: '↱', 11: '↱', 12: '⮌', 13: '⮌', 14: '↰', 15: '↰', 16: '↖', 17: '⬆', 18: '↗', 19: '↖', 20: '↘', 21: '↙', 22: '⬆', 23: '↗', 24: '↖', 25: '⬆', 26: '⟳', 27: '⟳' };
+  function buildValhalla(j) { /* Valhalla (FOSSGIS): Türkçe talimatlar sunucudan gelir */ const lg = j.trip.legs[0], coords = poly6(lg.shape), cum = [0]; for (let i = 1; i < coords.length; i++) cum.push(cum[i - 1] + hav(coords[i - 1], coords[i])); const steps = lg.maneuvers.map(m => ({ d: cum[Math.min(m.begin_shape_index, cum.length - 1)], loc: coords[Math.min(m.begin_shape_index, coords.length - 1)], ok: VT[m.type] || '⬆', tx: String(m.instruction || '').replace(/\.$/, ''), type: [1, 2, 3].includes(m.type) ? 'depart' : [4, 5, 6].includes(m.type) ? 'arrive' : 'turn', len: (m.length || 0) * 1000, name: (m.street_names || [])[0] || '' })); return { prof: 'ekonomik', coords, cum, steps, dist: j.trip.summary.length * 1000, dur: j.trip.summary.time, toplam: cum.at(-1), gise: j.trip.summary.has_toll, otoyol: j.trip.summary.has_highway }; }
   async function routeFetch(A, B, prof = 'arac') {
+    if (prof === 'ekonomik') { const q = { locations: [{ lat: A.lat, lon: A.lon }, { lat: B.lat, lon: B.lon }], costing: 'auto', costing_options: { auto: { use_tolls: 0, use_highways: 0.2, shortest: true } }, directions_options: { language: 'tr-TR', units: 'kilometers' } }; const j = await getJ(PROF.ekonomik[0] + encodeURIComponent(JSON.stringify(q)), 15000, 'ekonomik rota servisi geç yanıt verdi'); if (!j.trip?.legs?.length) throw Error('Ekonomik rota bulunamadı.'); inc('rota'); return [buildValhalla(j)]; }
     const u = `${PROF[prof][0]}${A.lon},${A.lat};${B.lon},${B.lat}?overview=full&geometries=geojson&steps=true&alternatives=true`;
     const d = await getJ(u, 15000, 'rota servisi geç yanıt verdi'); if (d.code !== 'Ok' || !d.routes?.length) throw Error('Bu iki nokta arasında rota bulunamadı.');
     inc('rota'); return d.routes.slice(0, 3).map(r => buildRoute(r, prof));
@@ -77,7 +82,7 @@
 
   /* ================= NAVİGASYON MOTORU (saf, test edilebilir) ================= */
   class Nav {
-    constructor(route) { this.r = route; this.said = new Set(); this.off = 0; this.prog = 0; this.done = false; this.th = route.prof === 'arac' ? [1500, 500, 150] : [200, 50]; this.now = route.prof === 'arac' ? 40 : 15; }
+    constructor(route) { this.r = route; this.said = new Set(); this.off = 0; this.prog = 0; this.done = false; this.th = CAR(route.prof) ? [1500, 500, 150] : [200, 50]; this.now = CAR(route.prof) ? 40 : 15; }
     update(lat, lon, acc = 10, t = NOW()) {
       const p = [lat, lon], C = this.r.coords; let best = { d: Infinity, s: 0, t: 0 };
       for (let i = 0; i < C.length - 1; i++) { const n = nearestOnSeg(p, C[i], C[i + 1]); if (n.d < best.d) best = { d: n.d, s: i, t: n.t }; }
@@ -102,23 +107,25 @@
       this.tl = document.createElement('div'); this.tl.style.cssText = 'position:absolute;inset:0'; this.sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); this.sv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
       const at = document.createElement('div'); at.textContent = '© OpenStreetMap katkıda bulunanlar'; at.style.cssText = 'position:absolute;right:4px;bottom:2px;font:10px sans-serif;background:rgb(255 255 255 / .75);color:#333;padding:0 4px;border-radius:3px';
       el.append(this.tl, this.sv, at); this.ptr = new Map();
-      el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); this.ptr.set(e.pointerId, [e.clientX, e.clientY]); if (this.ptr.size === 2) this.pinch = this.spread(); });
+      el.addEventListener('pointerdown', e => { if (e.target.closest?.('button')) return; el.setPointerCapture(e.pointerId); this.ptr.set(e.pointerId, [e.clientX, e.clientY]); this.down = [e.clientX, e.clientY, this.ptr.size]; if (this.ptr.size === 2) this.pinch = this.spread(); });
       el.addEventListener('pointermove', e => { if (!this.ptr.has(e.pointerId)) return; const o = this.ptr.get(e.pointerId); this.ptr.set(e.pointerId, [e.clientX, e.clientY]); if (this.ptr.size === 1) { this.follow = false; const [cx, cy] = wpx(this.c[0], this.c[1], this.z); this.c = unpx(cx - (e.clientX - o[0]), cy - (e.clientY - o[1]), this.z); this.draw(); } else if (this.ptr.size === 2 && this.pinch) { const s = this.spread(); if (s / this.pinch > 1.6) { this.zoom(1); this.pinch = s; } else if (this.pinch / s > 1.6) { this.zoom(-1); this.pinch = s; } } });
-      const up = e => { this.ptr.delete(e.pointerId); if (this.ptr.size < 2) this.pinch = 0; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+      const up = e => { if (this.down && this.down[2] === 1 && e.type === 'pointerup' && Math.hypot(e.clientX - this.down[0], e.clientY - this.down[1]) < 7) { const r = el.getBoundingClientRect(); this.tap(e.clientX - r.left, e.clientY - r.top); } this.ptr.delete(e.pointerId); if (this.ptr.size < 2) this.pinch = 0; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
       el.addEventListener('wheel', e => { e.preventDefault(); this.zoom(e.deltaY < 0 ? 1 : -1); }, { passive: false });
     }
+    tap(x, y) { let best = null, bd = 22; for (const m of this.layers.marks) { if (!m.click) continue; const [mx, my] = this.xy(m.lat, m.lon), d = Math.hypot(mx - x, my - (m.pin ? y + 14 : y)); if (d < bd) { bd = d; best = m; } } if (best) best.click(best); else this.onTap?.(...unpx(...(() => { const W = this.el.clientWidth || 360, H = this.el.clientHeight || 480, [cx, cy] = wpx(this.c[0], this.c[1], this.z); return [cx - W / 2 + x, cy - H / 2 + y]; })(), this.z)); }
     spread() { const [a, b] = [...this.ptr.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; }
-    zoom(d) { this.z = Math.max(4, Math.min(19, this.z + d)); this.draw(); }
+    zoom(d) { this.z = Math.max(this.minZ ?? 4, Math.min(this.base?.max ?? 19, this.z + d)); this.draw(); }
     view(lat, lon, z) { this.c = [lat, lon]; if (z) this.z = z; this.draw(); }
     fit(pts) { if (!pts.length) return; const la = pts.map(p => p[0]), lo = pts.map(p => p[1]), W = this.el.clientWidth || 360, H = this.el.clientHeight || 480; let z = 17; for (; z > 4; z--) { const a = wpx(Math.max(...la), Math.min(...lo), z), b = wpx(Math.min(...la), Math.max(...lo), z); if (b[0] - a[0] < W * 0.85 && b[1] - a[1] < H * 0.7) break; } this.view((Math.max(...la) + Math.min(...la)) / 2, (Math.max(...lo) + Math.min(...lo)) / 2, z); }
     xy(lat, lon) { const W = this.el.clientWidth || 360, H = this.el.clientHeight || 480, [cx, cy] = wpx(this.c[0], this.c[1], this.z), [x, y] = wpx(lat, lon, this.z); return [x - cx + W / 2, y - cy + H / 2]; }
     draw() {
       const W = this.el.clientWidth || 360, H = this.el.clientHeight || 480, z = this.z, [cx, cy] = wpx(this.c[0], this.c[1], z), n = 2 ** z, x0 = Math.floor((cx - W / 2) / 256), x1 = Math.floor((cx + W / 2) / 256), y0 = Math.floor((cy - H / 2) / 256), y1 = Math.floor((cy + H / 2) / 256), keep = new Set();
-      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { if (y < 0 || y >= n) continue; const xx = ((x % n) + n) % n, k = `${z}/${xx}/${y}`; keep.add(k); let im = this.tiles.get(k); if (!im) { im = new Image(256, 256); im.alt = ''; im.draggable = false; im.style.cssText = 'position:absolute;width:256px;height:256px;user-select:none'; im.onerror = () => { im.style.visibility = 'hidden'; }; im.src = `https://tile.openstreetmap.org/${k}.png`; this.tiles.set(k, im); this.tl.append(im); } im.style.left = (x * 256 - cx + W / 2) + 'px'; im.style.top = (y * 256 - cy + H / 2) + 'px'; }
+      const L = [this.base || { u: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, id: 'osm' }, ...(this.over || [])];
+      L.forEach((lay, li) => { if (lay.max && z > lay.max) return; for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { if (y < 0 || y >= n) continue; const xx = ((x % n) + n) % n, k = `${lay.id || li}|${z}/${xx}/${y}`; keep.add(k); let im = this.tiles.get(k); if (!im) { im = new Image(256, 256); im.alt = ''; im.draggable = false; im.style.cssText = `position:absolute;width:256px;height:256px;user-select:none;z-index:${li};opacity:${lay.op ?? 1}`; im.onerror = () => { im.style.visibility = 'hidden'; lay.err = (lay.err || 0) + 1; }; im.onload = () => { lay.ok = (lay.ok || 0) + 1; }; im.src = lay.u(z, xx, y); this.tiles.set(k, im); this.tl.append(im); } im.style.left = (x * 256 - cx + W / 2) + 'px'; im.style.top = (y * 256 - cy + H / 2) + 'px'; } });
       for (const [k, im] of this.tiles) if (!keep.has(k)) { im.remove(); this.tiles.delete(k); }
       const path = (pts, col, w, op = 1) => pts.length > 1 ? `<polyline points="${pts.map(p => this.xy(p[0], p[1]).map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>` : '';
       let h = this.layers.alt.map(a => path(a, '#7a8ca3', 6, 0.7)).join('') + path(this.layers.route, '#1a73e8', 7);
-      for (const m of this.layers.marks) { const [x, y] = this.xy(m.lat, m.lon); if (x < -40 || y < -40 || x > W + 40 || y > H + 40) continue; h += m.me ? `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><circle r="${Math.max(9, Math.min(60, (m.acc || 0) / (156543 * Math.cos(rad(m.lat)) / 2 ** z)))}" fill="#1a73e8" opacity=".15"/>${m.hd != null ? `<path d="M0,-15 L6,-4 L-6,-4 Z" fill="#1a73e8" transform="rotate(${m.hd})"/>` : ''}<circle r="8" fill="#1a73e8" stroke="#fff" stroke-width="3"/></g>` : `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><path d="M0,0 C-9,-12 -9,-24 0,-28 C9,-24 9,-12 0,0Z" fill="${m.col || '#d93025'}" stroke="#fff" stroke-width="1.5"/><text y="-15" text-anchor="middle" font-size="11" fill="#fff">${m.t || ''}</text></g>`; }
+      for (const m of this.layers.marks) { const [x, y] = this.xy(m.lat, m.lon); if (x < -40 || y < -40 || x > W + 40 || y > H + 40) continue; if (m.dot) { h += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><circle r="${m.r || 6}" fill="${m.col || '#e8710a'}" fill-opacity="${m.op ?? 0.75}" stroke="${m.ring || '#fff'}" stroke-width="${m.sw ?? 1.2}"/>${m.t ? `<text y="${(m.r || 6) * 0.35 + 3}" text-anchor="middle" font-size="${m.fs || 10}" fill="#fff" font-weight="700">${m.t}</text>` : ''}${m.hd != null ? `<path d="M0,-${(m.r || 6) + 7} L4,-${(m.r || 6) + 1} L-4,-${(m.r || 6) + 1} Z" fill="${m.col}" transform="rotate(${m.hd})"/>` : ''}</g>`; continue; } h += m.me ? `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><circle r="${Math.max(9, Math.min(60, (m.acc || 0) / (156543 * Math.cos(rad(m.lat)) / 2 ** z)))}" fill="#1a73e8" opacity=".15"/>${m.hd != null ? `<path d="M0,-15 L6,-4 L-6,-4 Z" fill="#1a73e8" transform="rotate(${m.hd})"/>` : ''}<circle r="8" fill="#1a73e8" stroke="#fff" stroke-width="3"/></g>` : `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><path d="M0,0 C-9,-12 -9,-24 0,-28 C9,-24 9,-12 0,0Z" fill="${m.col || '#d93025'}" stroke="#fff" stroke-width="1.5"/><text y="-15" text-anchor="middle" font-size="11" fill="#fff">${m.t || ''}</text></g>`; }
       this.sv.innerHTML = h;
     }
   }
@@ -157,7 +164,7 @@
   function showRoutes() {
     const r = P.routes[P.sel]; P.map.layers.route = r.coords; P.map.layers.alt = P.routes.filter((_, i) => i !== P.sel).map(x => x.coords); marks();
     $p('#navSum').textContent = `${PROF[r.prof][1]} ${fmtT(r.dur)} · ${fmtD(r.dist)} · varış ≈ ${clock(NOW() + r.dur * 1000)}`;
-    sub(`${P.from?.ad || 'Konumun'} → ${P.dest.ad} · trafiksiz tahmin${r.prof !== 'arac' ? '' : ' (trafik verisi yok)'}`);
+    sub(`${P.from?.ad || 'Konumun'} → ${P.dest.ad} · trafiksiz tahmin${CAR(r.prof) ? ' (trafik verisi yok)' : ''}${r.prof === 'ekonomik' ? ` · ${r.gise ? 'gişeli yol VAR' : 'gişesiz'}${r.otoyol ? ', otoyol kısmen' : ', otoyolsuz'} (Valhalla)` : ''}`);
     $p('#navAlt').innerHTML = P.routes.length > 1 ? P.routes.map((x, i) => `<button type="button" data-a="${i}" style="padding:6px 10px;border-radius:14px;border:1px solid ${i === P.sel ? '#1a73e8' : '#2a3340'};background:${i === P.sel ? '#1a73e8' : '#18202a'};color:#fff">${i ? 'Alternatif ' + i : 'En hızlı'}: ${fmtT(x.dur)} · ${fmtD(x.dist)}</button>`).join('') : '';
     $p('#navAlt').querySelectorAll('[data-a]').forEach(b => b.onclick = () => { P.sel = +b.dataset.a; showRoutes(); });
     $p('#navList').innerHTML = r.steps.map(s => `<li>${s.ok} ${s.tx}${s.len > 0 ? ` <span style="opacity:.6">· ${fmtD(s.len)}</span>` : ''}</li>`).join('');
@@ -175,7 +182,7 @@
     if (!P.routes.length) throw Error('Önce bir hedef söyle (ör. “Mardin’e götür”).');
     if (P.from) { P.from = null; const B = P.dest; await planTo(B, P.prof); }
     const r = P.routes[P.sel]; P.nav = new Nav(r); P.reroute = 0; inc('navigasyon');
-    $p('#navTop').style.display = 'flex'; $p('#navGo').textContent = '■ Durdur'; P.map.follow = true; P.map.view(P.me?.lat ?? r.coords[0][0], P.me?.lon ?? r.coords[0][1], P.prof === 'arac' ? 17 : 18);
+    $p('#navTop').style.display = 'flex'; $p('#navGo').textContent = '■ Durdur'; P.map.follow = true; P.map.view(P.me?.lat ?? r.coords[0][0], P.me?.lon ?? r.coords[0][1], CAR(P.prof) ? 17 : 18);
     try { P.wake = await navigator.wakeLock?.request('screen'); } catch {}
     P.watch = navigator.geolocation.watchPosition(p => onFix(p.coords), e => sub('⚠ Konum: ' + (e.code === 1 ? 'izin yok' : 'alınamıyor')), { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
     return 'Navigasyon başladı.';
@@ -238,6 +245,7 @@
     await T('GPS sıçraması geri sardırmaz (30 m tolerans)', () => { const s = synthRoute(), r = buildRoute(s.raw, 'arac'), N = new Nav(r); N.update(s.a[0] + 400 / 111320, s.a[1], 8); const u = N.update(s.a[0] + 100 / 111320, s.a[1], 8); return { ok: u.prog >= 369, k: Math.round(u.prog) + ' m' }; });
     await T('yakındaki yerler: mesafeye göre sıralama, adsız ve merkez noktalı yollar', () => { const me = { lat: 37.33, lon: 42.19 }, L = parsePlaces({ elements: [{ lat: 37.34, lon: 42.19, tags: { name: 'Uzak Eczane' } }, { type: 'way', center: { lat: 37.331, lon: 42.19 }, tags: { name: 'Yakın Eczane', opening_hours: 'Mo-Sa 08:30-19:00' } }, { lat: 37.335, lon: 42.19, tags: {} }] }, me); return { ok: L[0].ad === 'Yakın Eczane' && L[1].ad === 'adsız' && L[2].ad === 'Uzak Eczane' && Math.abs(L[0].d - 111) < 3, k: L.map(x => x.ad + ' ' + Math.round(x.d)).join(', ') }; });
     await T('kayıtlı yer: “eve götür” ev kaydını kullanır', async () => { const keep = localStorage.getItem('jarvisapp.harita.yerler'); try { savePlace('ev', { lat: 37.32, lon: 42.2 }); const g = await geocode('ev'); return { ok: g.lat === 37.32 && ALIAS.eve === 'ev', k: g.ad }; } finally { keep === null ? localStorage.removeItem('jarvisapp.harita.yerler') : localStorage.setItem('jarvisapp.harita.yerler', keep); } });
+    await T('ekonomik rota (Valhalla): gerçek yanıt çözümü, Türkçe talimat', () => { const j = { trip: { summary: { length: 157.25, time: 7023.4, has_toll: false, has_highway: false }, legs: [{ shape: 'o{cefAk}anoAJvAeB|OkA|J_CdGW`B}@~F{B~]XfE`QxT~@tBvJhHlJpG`I~JrLdJnIdG`DbAfGjBtLrGjGhB|UpCjPbDl[lDz_@xL', maneuvers: [{ type: 1, instruction: 'Şen Caddesi üzerinde batı yönüne doğru sürün.', street_names: ['Şen Caddesi'], length: 0.559, begin_shape_index: 0 }, { type: 10, instruction: 'Mir Abdal Caddesi yönüne sağa dönün.', length: 1.2, begin_shape_index: 5 }, { type: 4, instruction: 'Varış noktanıza ulaştınız.', length: 0, begin_shape_index: 23 }] }] } }; const r = buildValhalla(j); return { ok: Math.abs(r.coords[0][0] - 37.325) < 0.01 && Math.abs(r.coords[0][1] - 42.193) < 0.01 && r.steps[1].ok === '↱' && r.steps[1].tx === 'Mir Abdal Caddesi yönüne sağa dönün' && r.steps.at(-1).type === 'arrive' && r.dist === 157250 && r.prof === 'ekonomik', k: `${r.coords.length} nokta · ${r.coords[0].map(v => v.toFixed(4)).join(',')} · ${r.steps[1].tx}` }; });
     const ok = R.filter(r => r.ok).length;
     return { R, ok, n: R.length, text: `🗺 HARİTA/NAVİGASYON TESTİ: ${ok}/${R.length}\n` + R.map(r => `${r.ok ? '✓' : '✗'} ${r.ad} — ${r.k}`).join('\n') };
   }
@@ -251,7 +259,7 @@
     if (guest()) return _lc(t0);
     const raw = String(t0 || '').trim().replace(/^(jarvis|satürn|saturn)\s*[,:!–-]?\s+/i, '').replace(/[?!.]+$/, ''), f = fold(raw).replace(/['’]/g, '').trim(); let m;
     try {
-      let prof = 'arac', r2 = raw; const pm = r2.match(/^(yürüyerek|yuruyerek|yaya|bisikletle|arabayla|araçla|aracla)\s*[,:]?\s+/i); if (pm) { prof = /yür|yur|yaya/i.test(pm[1]) ? 'yaya' : /bisik/i.test(pm[1]) ? 'bisiklet' : 'arac'; r2 = r2.slice(pm[0].length); }
+      let prof = 'arac', r2 = raw; const pm = r2.match(/^(yürüyerek|yuruyerek|yaya|bisikletle|arabayla|araçla|aracla|gişesiz yoldan|gisesiz yoldan|gişesiz|gisesiz|ekonomik yoldan|ekonomik rota(?:yla)?|en kısa yoldan|en kisa yoldan|otoyolsuz|ücretsiz yoldan|ucretsiz yoldan)\s*[,:]?\s+/i); if (pm) { prof = /yür|yur|yaya/i.test(pm[1]) ? 'yaya' : /bisik/i.test(pm[1]) ? 'bisiklet' : /gi[sş]e|ekonomik|k[ıi]sa|otoyol|[uü]cretsiz/i.test(pm[1]) ? 'ekonomik' : 'arac'; r2 = r2.slice(pm[0].length); }
       const f2 = fold(r2).replace(/['’]/g, '').trim();
       if (/^(harita|haritayi ac|haritami ac|haritada beni goster|haritada neredeyim|harita ac)$/.test(f2)) return later(async () => { const me = await here(); panel(); P.dest = null; P.routes = []; P.places = []; P.me = { lat: me.lat, lon: me.lon, acc: me.acc }; P.map.layers.route = []; P.map.layers.alt = []; P.map.view(me.lat, me.lon, 16); marks(); $p('#navSum').textContent = '📍 Konumun'; sub(`±${Math.round(me.acc || 0)} m doğruluk · hedef söyle: “X’e götür”`); return `🗺 Harita açıldı — konumun ±${Math.round(me.acc || 0)} m.`; }, '🗺 Konumun alınıyor…');
       if (/^(navigasyonu baslat|yonlendirmeyi baslat|basla|navigasyon baslat|yola cik)$/.test(f2) && P.routes.length) return later(startNav, '🧭 Başlatılıyor…');
@@ -275,5 +283,5 @@
     } catch (e) { return '⚠ ' + e.message; }
     return _lc(t0);
   };
-  window.jarvisHarita = { hav, bearing, wpx, unpx, nearestOnSeg, instr, buildRoute, routeFetch, geocode, Nav, MiniMap, planTo, startNav, stopNav, closePanel, nearby, parsePlaces, savePlace, shareLoc, selfTest, synthRoute, P, onFix };
+  window.jarvisHarita = { poly6, buildValhalla, PROF, CAR, here, fmtD, fmtT, clock, hav, bearing, wpx, unpx, nearestOnSeg, instr, buildRoute, routeFetch, geocode, Nav, MiniMap, planTo, startNav, stopNav, closePanel, nearby, parsePlaces, savePlace, shareLoc, selfTest, synthRoute, P, onFix };
 })();
