@@ -32,8 +32,13 @@
     const open = items.filter(i => i.kind === 'task' && !i.done);
     const fixed = open.filter(i => (i.due || '').startsWith(dateStr) && /T\d{2}:\d{2}/.test(i.due)).map(i => ({ s: toMin(i.due.slice(11)), e: toMin(i.due.slice(11)) + 45, text: i.text, fixed: true })).sort((a, b) => a.s - b.s);
     const late = i => i.due && i.due.slice(0, 10) < dateStr;
-    const flex = open.filter(i => !fixed.some(f => f.text === i.text) && (!i.due || i.due.slice(0, 10) <= dateStr))
-      .sort((a, b) => (late(b) - late(a)) || String(a.due || '9').localeCompare(String(b.due || '9')) || a.created - b.created).slice(0, 8);
+    let flex = open.filter(i => !fixed.some(f => f.text === i.text) && (!i.due || i.due.slice(0, 10) <= dateStr))
+      .sort((a, b) => (late(b) - late(a)) || String(a.due || '9').localeCompare(String(b.due || '9')) || a.created - b.created);
+    try { /* 48.2 zaman kısıtı: görev bağımlılığı (“bağımlılık: B → A”) — önkoşulu bitmemiş iş önkoşulundan ÖNCE yerleşmez; önkoşulu bugün yoksa bugüne konmaz */
+      const E = (store.get('ustun.bag', []) || []).filter(e => open.some(t => t.id === e.a) && open.some(t => t.id === e.b));
+      if (E.length) { const out = [], done = new Set(), pend = [...flex]; let moved = true; while (pend.length && moved) { moved = false; for (let k = 0; k < pend.length; k++) { const t = pend[k], need = E.filter(e => e.b === t.id).map(e => e.a); if (need.every(a => done.has(a))) { out.push(t); done.add(t.id); pend.splice(k, 1); moved = true; break; } } } flex = out; }
+    } catch {}
+    flex = flex.slice(0, 8);
     const busy = [...fixed.map(f => [f.s, f.e]), lunch].sort((a, b) => a[0] - b[0]);
     const nowM = dateStr === today() ? (() => { const d = isoLocal(now()); return toMin(d.slice(11)); })() : 0;
     let cur = Math.max(start, Math.ceil(nowM / 15) * 15);

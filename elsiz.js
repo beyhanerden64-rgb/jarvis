@@ -39,7 +39,7 @@
     const mean = F[0].map((_, q) => F.reduce((a, f) => a + f[q], 0) / F.length), sd = mean.map((m, q) => Math.sqrt(F.reduce((a, f) => a + (f[q] - m) ** 2, 0) / F.length));
     return { m: mean, s: sd, n: F.length };
   }
-  function vpSim(a, b) { if (!a || !b) return 0; const v1 = [...a.m, ...a.s.map(x => x * 0.5)], v2 = [...b.m, ...b.s.map(x => x * 0.5)]; let d = 0, n1 = 0, n2 = 0; for (let i = 0; i < v1.length; i++) { d += v1[i] * v2[i]; n1 += v1[i] ** 2; n2 += v2[i] ** 2; } const cos = d / Math.sqrt(n1 * n2 + 1e-12); let e = 0; for (let i = 0; i < a.m.length; i++) e += (a.m[i] - b.m[i]) ** 2; return 0.5 * (cos + 1 / (1 + Math.sqrt(e) / 8)); }
+  function vpSim(a, b) { if (!a || !b) return 0; const v1 = [...a.m, ...a.s.map(x => x * 0.5)], v2 = [...b.m, ...b.s.map(x => x * 0.5)]; let d = 0, n1 = 0, n2 = 0; for (let i = 0; i < v1.length; i++) { d += v1[i] * v2[i]; n1 += v1[i] ** 2; n2 += v2[i] ** 2; } const cos = Math.max(0, d / Math.sqrt(n1 * n2 + 1e-12)); /* 48.2: özellik testi negatif benzerlik buldu → [0,1] */ let e = 0; for (let i = 0; i < a.m.length; i++) e += (a.m[i] - b.m[i]) ** 2; return 0.5 * (cos + 1 / (1 + Math.sqrt(e) / 8)); }
 
   /* ================= 2 ALKIŞ DEDEKTÖRÜ (saf; test edilebilir) ================= */
   class ClapDetector {
