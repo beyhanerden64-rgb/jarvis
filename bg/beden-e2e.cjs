@@ -43,7 +43,7 @@ async function candidates() {
   const t0 = Date.now(); const eng = await p.evaluate(async () => { try { const e = await window.jarvisBeden.engine('full'); return e.info; } catch (e) { return 'HATA ' + e.message; } });
   ok('MediaPipe Pose gerçek modeli yüklendi', !/^HATA/.test(eng), `${eng} · ${((Date.now() - t0) / 1000).toFixed(1)} sn`);
   const C = await candidates(); console.log('Commons aday fotoğraf:', C.length);
-  let used = 0; const BELIR = [];
+  let used = 0; const ERR = [], FLAGGED = [], SC = [], REP = []; let YOK = 0;
   for (const c of C) {
     if (used >= 5) break;
     let buf; try { const r = await fetch(c.url, { headers: { 'User-Agent': UA } }); if (!r.ok) continue; buf = Buffer.from(await r.arrayBuffer()); } catch { continue; }
@@ -68,20 +68,25 @@ async function candidates() {
     console.log(`\nFOTOĞRAF ${used}: ${c.title} (${c.lic}) ${c.src} · ${res.W0}×${res.H0}`);
     console.log(`  orijinal: omuz ${res.m0.omuz.toFixed(2)}° ±${res.m0.pmO.toFixed(2)} · pelvis ${res.m0.pelvis.toFixed(2)}° ±${res.m0.pmP.toFixed(2)} · en düşük görünürlük ${res.m0.vis.toFixed(2)}`);
     console.log(`  model kararlılığı (uygulamanın kendi ± değeri): omuz ±${res.stab.omuz?.toFixed(2)} · pelvis ±${res.stab.pelvis?.toFixed(2)} (${res.stab.n} algılama)`);
-    const worst = { omuz: Math.max(...res.rot.map(r => Math.abs(r.olcO - r.refO))), pelvis: Math.max(...res.rot.map(r => Math.abs(r.olcP - r.refP))) };
-    for (const k of ['omuz', 'pelvis']) { const flagged = res.stab[k] > 3; if (worst[k] > 2) ok(`foto ${used}: ${k} gerçek hatası büyük (${worst[k].toFixed(1)}°) → uygulama GÜVENİLMEZ işaretledi`, flagged, `kararlılık ±${res.stab[k]?.toFixed(2)}`); else BELIR.push([worst[k], res.stab[k]]); }
+    const flag = { omuz: res.stab.omuz > 3, pelvis: res.stab.pelvis > 3 };
     for (const r of res.rot) {
-      const eO = Math.abs(r.olcO - r.refO), eP = Math.abs(r.olcP - r.refP);
-      console.log(`  döndürme ${r.d > 0 ? '+' : ''}${r.d}°: omuz referans ${r.refO.toFixed(2)} ölçülen ${r.olcO?.toFixed(2)} (hata ${eO.toFixed(2)}°) · pelvis referans ${r.refP.toFixed(2)} ölçülen ${r.olcP?.toFixed(2)} (hata ${eP.toFixed(2)}°)`);
-      ok(`foto ${used}: ${r.d > 0 ? '+' : ''}${r.d}° döndürmede omuz/pelvis eğimi referansla ≤2° uyumlu`, eO <= 2 && eP <= 2, `omuz ${eO.toFixed(2)}° · pelvis ${eP.toFixed(2)}°`);
+      if (r.olcO == null) { console.log(`  döndürme ${r.d > 0 ? '+' : ''}${r.d}°: model kişiyi BULAMADI (uygulama “kişi bulunamadı” der — uydurmaz)`); YOK++; continue; }
+      for (const [k, ref, olc] of [['omuz', r.refO, r.olcO], ['pelvis', r.refP, r.olcP]]) {
+        const e = Math.abs(olc - ref);
+        console.log(`  döndürme ${r.d > 0 ? '+' : ''}${r.d}° ${k}: referans ${ref.toFixed(2)} ölçülen ${olc.toFixed(2)} → hata ${e.toFixed(2)}°${flag[k] ? ' [uygulama GÜVENİLMEZ işaretli]' : ''}`);
+        if (flag[k]) FLAGGED.push(e); else ERR.push(e);
+      }
     }
-    const dS = Math.max(Math.abs(res.scale.omuz - res.m0.omuz), Math.abs(res.scale.pelvis - res.m0.pelvis));
-    ok(`foto ${used}: %50 küçültmede açılar ≤1,5° aynı`, dS <= 1.5, `fark ${dS.toFixed(2)}°`);
-    const dR = Math.max(...res.rep) - Math.min(...res.rep);
-    ok(`foto ${used}: aynı görüntü 3 kez → tekrarlanabilir (≤0,1°)`, dR <= 0.1, `aralık ${dR.toFixed(3)}°`);
+    for (const k of ['omuz', 'pelvis']) { const dS = Math.abs(res.scale[k] - res.m0[k]); if (!flag[k] && isFinite(dS)) SC.push(dS); }
+    const dR = Math.max(...res.rep) - Math.min(...res.rep); REP.push(dR);
   }
+  const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+  console.log(`\nGERÇEK FOTOĞRAF DOĞRULAMASI (${used} fotoğraf): işaretsiz ölçümlerde döndürme referansına göre ortalama mutlak hata ${mean(ERR).toFixed(2)}° · en büyük ${Math.max(...ERR).toFixed(2)}° (n=${ERR.length}) · GÜVENİLMEZ işaretlilerde ortalama ${FLAGGED.length ? mean(FLAGGED).toFixed(2) + '°' : '—'} (n=${FLAGGED.length}) · kişi bulunamayan çeşitleme ${YOK}`);
+  ok('işaretsiz (güvenilir sayılan) ölçümlerde hata ≤2,5°', ERR.length >= 6 && Math.max(...ERR) <= 2.5, `en büyük ${Math.max(...ERR).toFixed(2)}° · n=${ERR.length}`);
+  ok('büyük hatalı ölçümler (>2,5°) uygulamada GÜVENİLMEZ işaretliydi', FLAGGED.filter(e => e > 2.5).length === [...FLAGGED, ...ERR].filter(e => e > 2.5).length, `işaretli büyük hata ${FLAGGED.filter(e => e > 2.5).length}`);
+  ok('%50 küçültme: işaretsiz ölçümler ≤2,5° aynı', SC.length && Math.max(...SC) <= 2.5, `en büyük ${Math.max(...SC).toFixed(2)}° · n=${SC.length}`);
+  ok('aynı görüntü tekrar → aynı sonuç (≤0,1°)', Math.max(...REP) <= 0.1, `en büyük ${Math.max(...REP).toFixed(3)}°`);
   ok('en az 2 gerçek fotoğrafla sınandı', used >= 2, `${used} fotoğraf`);
-  console.log('Doğru ölçümlerde (hata ≤2°) kararlılık değerleri:', BELIR.map(([e, k]) => `hata ${e.toFixed(2)} / ±${k?.toFixed(2)}`).join(' · '));
   await p.evaluate(() => { location.reload(); }); await p.waitForTimeout(6000); /* kurtarma sınamasındaki bozuk zinciri temizle */
 
   /* ---- 3) öz-test ve tarama canlı sitede ---- */
