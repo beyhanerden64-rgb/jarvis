@@ -87,10 +87,17 @@
     try { const c = navigator.serviceWorker?.controller; if (!c) return res(null); const ch = new MessageChannel(); const t = setTimeout(() => res(null), 2500); ch.port1.onmessage = e => { clearTimeout(t); res(e.data); }; c.postMessage({ type }, [ch.port2]); } catch { res(null); }
   });
   const micPerm = async () => { try { return (await navigator.permissions.query({ name: 'microphone' })).state; } catch { return 'bilinmiyor'; } };
+  /* mikrofon GERÇEKTEN ses veriyor mu? (izin “verildi” olsa da Windows gizlilik ayarı / klavyedeki mikrofon-kapat tuşu / sürücü sesi sıfırlayabilir) */
+  async function micSignal(ms = 1500) {
+    let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { return { ok: false, neden: 'açılamadı: ' + e.name }; }
+    const t = s.getAudioTracks()[0]; await new Promise(r => setTimeout(r, ms)); const r = { ok: !t.muted && t.readyState === 'live', muted: t.muted, etiket: t.label };
+    s.getTracks().forEach(x => x.stop()); return r;
+  }
+  const micAdvice = l => `🎙 MİKROFON SES VERMİYOR — tarayıcı izni var ama “${l || 'mikrofon'}” sistemden SIFIR ses alıyor (işletim sistemi sessize almış). SATÜRN bu yüzden seni duyamıyor. Çözüm:\n1) Klavyedeki mikrofon kapatma tuşuna bas (genelde F4/F8, üstünde 🎙 ve ışık var)\n2) Windows Ayarlar → Gizlilik ve güvenlik → Mikrofon → “Mikrofon erişimi” ve “Masaüstü uygulamalarının erişimi” AÇIK\n3) Ayarlar → Sistem → Ses → Giriş → doğru mikrofonu seç, “Mikrofonu test et” çubuğu oynamalı\nSonra sayfayı yenile ya da “mikrofonu test et” yaz.`;
   const keyOK = () => { try { return !!JSON.parse(localStorage.getItem('jarvisapp.key') || '""'); } catch { return false; } };
   const E = () => store.get('elsiz.olcum', {}) || {};
   async function facts() {
-    const sw = await swAsk('surum'), m = E();
+    const sw = await swAsk('surum'), m = E(); let sig = null; try { if ((await micPerm()) === 'granted') sig = await micSignal(1200); } catch {}
     let estop = null; try { estop = store.get('omega.estop', null); } catch {}
     let pendingConfirm = false; try { pendingConfirm = typeof confirmResolver !== 'undefined' && !!confirmResolver; } catch {}
     return {
@@ -98,7 +105,7 @@
       sw, anahtar: keyOK(), internet: navigator.onLine, estop: !!estop, misafir: !!window.jarvisUltra?.guest?.(),
       kilit: !!store.get('elsiz.kilit', false), imza: !!store.get('elsiz.sesImza', null), kilitRed: m.kilitRed || 0, kilitKabul: m.kilitKabul || 0,
       alkis: !!store.get('elsiz.alkis', false), konusma: store.get('set.talkMode', 'canli'), canli: !!window.jarvisLive?.active?.(),
-      tanima: !!(window.SpeechRecognition || window.webkitSpeechRecognition), mik: await micPerm(), yanitliyor: busy(),
+      tanima: !!(window.SpeechRecognition || window.webkitSpeechRecognition), mik: await micPerm(), sinyal: sig, yanitliyor: busy(),
       onayBekliyor: pendingConfirm, pc: (() => { try { return typeof pcLocal !== 'undefined' && !!pcLocal; } catch { return false; } })(),
       depoKB: (() => { let kb = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); kb += (k.length + (localStorage.getItem(k) || '').length) * 2 / 1024; } } catch {} return Math.round(kb); })(),
       dolu: !!window.__storeFull,
@@ -112,6 +119,7 @@
     if (F.yanitliyor) P.push(['YÜKSEK', 'Bir önceki yanıt hâlâ sürüyor görünüyor', '“sistemi kurtar” (durdurur)']);
     if (F.onayBekliyor) P.push(['YÜKSEK', 'Cevaplanmamış bir onay sorusu bekliyor', '“evet” / “hayır” de ya da “sistemi kurtar”']);
     if (F.kilit && F.kilitRed >= 3 && F.kilitRed > F.kilitKabul) P.push(['YÜKSEK', `Konuşmacı kilidi sesli komutları reddediyor (ret ${F.kilitRed} · kabul ${F.kilitKabul}) — farklı mikrofonda ses imzası tutmayabilir`, '“konuşmacı kilidini kapat” ya da bu bilgisayarda “sesimi öğren”']);
+    if (F.sinyal && !F.sinyal.ok) P.push(['KRİTİK', `Mikrofon izni var ama sistemden SIFIR ses geliyor (${F.sinyal.etiket || 'mikrofon'} sessizde) → SATÜRN seni duyamaz`, 'klavyedeki mikrofon tuşu / Windows Gizlilik → Mikrofon / Ses → Giriş']);
     if (F.mik === 'denied') P.push(['YÜKSEK', 'Mikrofon izni tarayıcıda REDDEDİLMİŞ → sesli komut duyulamaz', 'adres çubuğundaki kilit simgesi → Mikrofon: İzin ver']);
     if (!F.tanima && F.konusma === 'klasik') P.push(['ORTA', 'Bu tarayıcıda konuşma tanıma yok', 'Chrome veya Edge kullan; ya da CANLI mod']);
     if (F.konusma !== 'klasik' && !F.anahtar) P.push(['ORTA', 'Konuşma modu CANLI ama anahtar yok → mikrofon klasik dinlemeye döner', '']);
@@ -123,7 +131,7 @@
   async function diagText() {
     const F = await facts(), P = problems(F), son = errs.slice(-6).reverse();
     const files = {}; for (const e of errs) if (e.src) { const f = e.src.split(':')[0]; files[f] = (files[f] || 0) + 1; }
-    return `🩺 SİSTEM TANISI (bu cihazda ölçüldü)\n• Sürüm ${F.surum}${F.sw ? ` · önbellek ${F.sw.cur}${F.sw.pin ? ` · ⚠ SABİT: ${F.sw.pin}` : ''}` : ' · servis çalışanı yok'}\n• Yapay zekâ anahtarı: ${F.anahtar ? 'var' : 'YOK'} · internet: ${F.internet ? 'var' : 'YOK'} · bilgisayar yardımcısı: ${F.pc ? 'bağlı' : 'yok'}\n• Konuşma: ${F.konusma === 'klasik' ? 'klasik' : 'CANLI'}${F.canli ? ' (açık)' : ''} · konuşma tanıma: ${F.tanima ? 'var' : 'yok'} · mikrofon izni: ${F.mik}\n• Konuşmacı kilidi: ${F.kilit ? `AÇIK (ret ${F.kilitRed}, kabul ${F.kilitKabul})` : 'kapalı'} · alkışla uyanma: ${F.alkis ? 'açık' : 'kapalı'}\n• Acil durdurma: ${F.estop ? 'açık' : 'kapalı'} · misafir: ${F.misafir ? 'açık' : 'kapalı'} · bekleyen onay: ${F.onayBekliyor ? 'VAR' : 'yok'} · depolama ${F.depoKB} KB\n• Kurtarma ağı (bu oturum): ${stat.tur} komut · yerel zincir hatası ${stat.yerelHata} · düşünme kurtarma ${stat.dusunmeKurtarma} · komut kurtarma ${stat.komutKurtarma} · takılma ${stat.takilma} · uzun yanıt ${stat.uzunYanit}\n${P.length ? 'SORUNLAR:\n' + P.map(([s, t, f]) => `• [${s}] ${t}${f ? ` → ${f}` : ''}`).join('\n') : '✓ Ölçülen bir engel yok.'}\nSON HATALAR:${son.length ? '\n' + son.map(e => `• ${new Date(e.t).toLocaleString('tr-TR')} ${e.m}${e.src ? ` (${e.src})` : ''}`).join('\n') : ' yok'}${Object.keys(files).length ? `\nHata kaynağı dosyalar: ${Object.entries(files).sort((a, b) => b[1] - a[1]).map(([f, n]) => `${f} ×${n}`).join(', ')}` : ''}\nOnarmak için: “sistemi kurtar”. Hiç yazı giremiyorsan adres: …/jarvis/?kurtar=1`;
+    return `🩺 SİSTEM TANISI (bu cihazda ölçüldü)\n• Sürüm ${F.surum}${F.sw ? ` · önbellek ${F.sw.cur}${F.sw.pin ? ` · ⚠ SABİT: ${F.sw.pin}` : ''}` : ' · servis çalışanı yok'}\n• Yapay zekâ anahtarı: ${F.anahtar ? 'var' : 'YOK'} · internet: ${F.internet ? 'var' : 'YOK'} · bilgisayar yardımcısı: ${F.pc ? 'bağlı' : 'yok'}\n• Konuşma: ${F.konusma === 'klasik' ? 'klasik' : 'CANLI'}${F.canli ? ' (açık)' : ''} · konuşma tanıma: ${F.tanima ? 'var' : 'yok'} · mikrofon izni: ${F.mik}${F.sinyal ? (F.sinyal.ok ? ' · ses sinyali: VAR' : ' · ses sinyali: YOK (sistem sessize almış)') : ''}\n• Konuşmacı kilidi: ${F.kilit ? `AÇIK (ret ${F.kilitRed}, kabul ${F.kilitKabul})` : 'kapalı'} · alkışla uyanma: ${F.alkis ? 'açık' : 'kapalı'}\n• Acil durdurma: ${F.estop ? 'açık' : 'kapalı'} · misafir: ${F.misafir ? 'açık' : 'kapalı'} · bekleyen onay: ${F.onayBekliyor ? 'VAR' : 'yok'} · depolama ${F.depoKB} KB\n• Kurtarma ağı (bu oturum): ${stat.tur} komut · yerel zincir hatası ${stat.yerelHata} · düşünme kurtarma ${stat.dusunmeKurtarma} · komut kurtarma ${stat.komutKurtarma} · takılma ${stat.takilma} · uzun yanıt ${stat.uzunYanit}\n${P.length ? 'SORUNLAR:\n' + P.map(([s, t, f]) => `• [${s}] ${t}${f ? ` → ${f}` : ''}`).join('\n') : '✓ Ölçülen bir engel yok.'}\nSON HATALAR:${son.length ? '\n' + son.map(e => `• ${new Date(e.t).toLocaleString('tr-TR')} ${e.m}${e.src ? ` (${e.src})` : ''}`).join('\n') : ' yok'}${Object.keys(files).length ? `\nHata kaynağı dosyalar: ${Object.entries(files).sort((a, b) => b[1] - a[1]).map(([f, n]) => `${f} ×${n}`).join(', ')}` : ''}\nOnarmak için: “sistemi kurtar”. Hiç yazı giremiyorsan adres: …/jarvis/?kurtar=1`;
   }
 
   /* ---------- 6 onarım ---------- */
@@ -141,6 +149,9 @@
     return `🛠 SİSTEMİ KURTAR${hard ? ' (kurtarma adresi)' : ''}\n${done.length ? done.map(d => '✓ ' + d).join('\n') : '✓ Temizlenecek takılı bir durum yoktu.'}\nAyrıntılı tanı: “neden cevap vermiyorsun”.${F.anahtar ? '' : '\n⚠ Bu cihazda yapay zekâ anahtarı yok — yalnız yerel komutlar yanıtlanır (anahtarı Ayarlar’dan sen girersin).'}`;
   }
 
+  /* açılışta (bilgisayar/Android, izin önceden verilmişse): mikrofon sistemden sessize alınmışsa görünür uyar */
+  if (!/iphone|ipad|ipod/i.test(navigator.userAgent)) setTimeout(async () => { try { if (document.hidden || (await micPerm()) !== 'granted') return; const r = await micSignal(1500); stat.mikSessiz = r.muted ? 1 : 0; if (r.muted) { rec('mikrofon sistemden sessize alınmış: ' + (r.etiket || '')); note(micAdvice(r.etiket)); } } catch {} }, 7000);
+
   /* ?kurtar=1 → açılışta onar ve tanıyı göster */
   try {
     const u = new URL(location.href);
@@ -157,6 +168,7 @@
     const f = fold(text);
     if (/^(neden|niye|niçin|nicin) (cevap|yanit) vermiyorsun$|^(cevap|yanit) vermiyor(sun)?$|^(sistem tanisi|tani koy|ariza tespiti|neden calismiyorsun|neden calismiyor)$/.test(f)) return later(diagText, '🩺 Tanı yapılıyor…');
     if (/^(kurtarma modu|sistemi kurtar|takildin|takildin mi|takilmayi gider)$/.test(f)) return later(() => repair(false), '🛠 Onarılıyor…');
+    if (/^(mikrofonu test et|mikrofon testi|mikrofonum calisiyor mu|beni duyuyor musun)$/.test(f)) return later(async () => { const r = await micSignal(1500); return r.ok ? `🎙 Mikrofon ses veriyor ✓ (${r.etiket}).` : r.muted ? micAdvice(r.etiket) : '🎙 Mikrofon açılamadı (' + (r.neden || '?') + ') — adres çubuğundaki kilit → Mikrofon: İzin ver.'; }, '🎙 Mikrofon dinleniyor…');
     if (/^(hata kaydi|son hatalar|hata gunlugu)$/.test(f)) return errs.length ? '🧾 SON HATALAR\n' + errs.slice(-10).reverse().map(e => `• ${new Date(e.t).toLocaleString('tr-TR')} ${e.m}${e.src ? ` (${e.src})` : ''}`).join('\n') : '🧾 Kayıtlı hata yok.';
     if (/^(hata kaydini temizle|hatalari temizle)$/.test(f)) { errs.length = 0; S.set('hatalar', []); return '🧾 Hata kaydı temizlendi.'; }
     return _lc2(text);
