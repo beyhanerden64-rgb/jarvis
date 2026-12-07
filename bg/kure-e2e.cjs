@@ -36,7 +36,7 @@ const URL0 = process.env.SATURN_URL || 'https://beyhanerden64-rgb.github.io/jarv
   R.push(await run('yol tarifi (OSRM gerçek)', "Mardin'e yol tarifi", 'Mardin.* — \\d', 40000)); await p.evaluate(() => window.jarvisHarita.closePanel());
   R.push(await run('ekonomik rota (Valhalla gerçek, Türkçe)', "gişesiz yoldan Mardin'e yol tarifi", '💰 .* — \\d', 40000));
   console.log('Valhalla adımları:', await p.evaluate(() => [...document.querySelectorAll('#navList li')].slice(0, 5).map(l => l.innerText).join(' | ')), '·', await p.evaluate(() => document.getElementById('navSub')?.innerText)); await p.evaluate(() => window.jarvisHarita.closePanel());
-  R.push(await run('en yakın eczane (Overpass gerçek)', 'en yakın eczane', 'YAKINDAKİ ECZANE|bulunamadı', 45000)); await p.evaluate(() => window.jarvisHarita.closePanel());
+  R.push(await run('en yakın eczane (Overpass/Photon gerçek)', 'en yakın eczane', 'YAKINDAKİ ECZANE|bulunamadı', 45000)); await p.evaluate(() => window.jarvisHarita.closePanel());
   console.log('\nSAYFA HATALARI:', errs.length ? errs.join(' | ') : 'yok');
   console.log(`\n=== SONUÇ: ${R.filter(Boolean).length}/${R.length} gerçek veri sınaması başarılı ===`);
   await b.close();
