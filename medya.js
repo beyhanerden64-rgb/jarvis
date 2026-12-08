@@ -385,6 +385,35 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
     verifyLog({ tur: 'site-' + kind, ad: q + ' @ ' + host, ok: !!best, ayrinti: best ? 'sayfa bulundu: ' + url : 'sitede bulunamadı, ana sayfa açıldı' });
     return `🎬 ${q} — ${host}\n${best && best.sc >= 0.5 ? `✓ Sitede bulunan sayfa ön ekranda açıldı: ${url}` : `⚠ Sitede bu adla bir sayfa bulamadım; sitenin ana sayfası açıldı (orada arayabilirsin).`}\nSite kendi oynatıcısını çerçevede göstermeye izin vermiyorsa sayfa boş görünür → ↗ “gerçek sekmede aç”. Oynatma ve reklamlar sitenin kendisine aittir.`;
   }
+  /* ================= ESNEK FİLM İSTEĞİ ================= */
+  // “X sitesinden Y filminin tamamını Türkçe dublaj ön ekranda göster”, “Y filmini türkçe dublajlı tam izlet” …
+  function parseFilm(raw) {
+    const W = (x, fl = 'giu') => new RegExp(`(?<![\\p{L}\\p{N}])(?:${x})(?![\\p{L}\\p{N}])`, fl);
+    const t = String(raw).trim().replace(/[.!?]+$/, '');
+    if (!/(film|dizi|bölüm)/iu.test(t) || !W('aç|göster|oynat|izlet|izle|getir|başlat', 'iu').test(t.split(/\s+/).at(-1))) return null;
+    let site = null, rest = t, m;
+    if ((m = t.match(/^(.{2,40}?)(?:['’](?:da|de|ta|te|dan|den|tan|ten)|\s+(?:sitesinde|sitesinden|adresinde|adresinden|üzerinden))\s+(.+)$/iu))) { site = m[1].replace(/^(?:jarvis|satürn)\s+/iu, '').trim(); rest = m[2]; }
+    const dub = /dublaj/iu.test(rest), alt = /altyaz/iu.test(rest), full = W('tamamını|tamamı|full|tek parça|tam film|tam hali|baştan sona', 'iu').test(rest);
+    const kind = /dizi|bölüm/iu.test(rest) ? 'dizi' : 'film';
+    const ep = rest.match(/(\d{1,3})\s*\.?\s*(?:sezon)[^\d]{0,12}(\d{1,3})\s*\.?\s*bölüm/iu) || rest.match(/(\d{1,3})\s*\.?\s*bölüm/iu);
+    let q = rest.replace(/(\d{1,3})\s*\.?\s*sezon(?:un|unun)?/giu, ' ').replace(/(\d{1,3})\s*\.?\s*bölüm\p{L}*/giu, ' ')
+      .replace(W('film\\p{L}*|dizi\\p{L}*|bölüm\\p{L}*'), ' ')
+      .replace(W('türkçe dublajlı|türkçe dublaj|dublajlı|dublaj|türkçe altyazılı|altyazılı|altyazı|tamamını|tamamı|full|hd|tek parça|tam hali|baştan sona|ön ekranda|ekranda|burada|bana|lütfen|tam|olarak|şu|bu'), ' ')
+      .replace(W('aç|göster|oynat|izlet|izle|getir|başlat'), ' ').replace(/\s+/g, ' ').trim();
+    if (ep) q += ep[2] ? ` ${ep[1]}. sezon ${ep[2]}. bölüm` : ` ${ep[1]}. bölüm`;
+    if (q.replace(/\d|\.|sezon|bölüm|\s/giu, '').length < 2) return null;
+    return { site, q, kind, dub, alt, full };
+  }
+  // Site söylenmediyse: YouTube’da (ön ekranda gömülebilen) 60 dk’dan uzun, istenen dilde tam video
+  async function ytFull(q, { dub, alt, kind }) {
+    const ek = dub ? ' türkçe dublaj' : alt ? ' türkçe altyazılı' : '';
+    const L = await ytSearch(`${q}${ek} ${kind === 'dizi' ? 'bölüm' : 'full film'}`), Q = toks(q), minSec = kind === 'dizi' ? 20 * 60 : 60 * 60;
+    const C = L.filter(v => (v.sec || 0) >= minSec).map(v => { const T = toks(v.title); return { v, sc: Q.filter(x => T.includes(x)).length / Math.max(1, Q.length) + (dub && /dublaj/i.test(v.title) ? 0.5 : 0) + (alt && /altyaz/i.test(v.title) ? 0.5 : 0) }; }).filter(x => x.sc >= 0.5).sort((a, b) => b.sc - a.sc);
+    if (!C.length) return `🎬 “${q}”${ek}: YouTube’da ${kind === 'dizi' ? '20' : '60'} dakikadan uzun, adı eşleşen bir video bulamadım.\nBelirli bir sitede aratmak için: “<site> sitesinden ${q} filmini${ek} ön ekranda göster”.`;
+    const v = C[0].v, r = await playYT(v, { kind: 'film', q, list: C.map(x => x.v) });
+    const L2 = S.get('gecmis', []); L2.push({ t: Date.now(), q, kind: 'film', id: v.id, title: v.title, ok: r.ok }); S.set('gecmis', L2.slice(-60));
+    return `🎬 ${v.title} — ${v.ch || 'YouTube'} (${fmtT(v.sec)})\n${r.ok ? '✓ Ön ekranda oynatılıyor.' : r.blocked ? '⏯ Ekrandaki ▶’e bir kez dokun.' : '⚠ Oynatma doğrulanamadı.'}${dub && !/dublaj/i.test(v.title) ? '\n⚠ Başlıkta “dublaj” geçmiyor; dil farklı olabilir.' : ''}${C.length > 1 ? `\nDiğer adaylar: ${C.slice(1, 4).map((x, i) => `${i + 2}. ${short(x.v.title, 50)} (${fmtT(x.v.sec)})`).join(' · ')}` : ''}`;
+  }
   async function resolveOpen(q) {
     const r = await resolve(q); const { w, ok, words } = await openWeb(r.url);
     return { text: `🔗 “${q}” → ${r.url}\n${ok ? `✓ Erişilebilir, ön ekranda açıldı (${words} kelime okundu).` : '⚠ Adres bulundu ama içerik alınamadı — ↗ ile gerçek sekmede deneyebilirsin.'}${r.alt?.length ? '\nDiğer adaylar: ' + r.alt.map(a => a.url).join(' · ') : ''}`, links: [{ url: r.url, title: '↗ ' + new URL(r.url).hostname }] };
@@ -484,6 +513,7 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
     if (/^(dogrulama raporu|acilislar dogrulandi mi|son acilanlar)$/.test(f)) return verifyText();
     if ((m = f.match(/^dosyayi (goster|ac|onizle)\s*:?\s*(\d+)$/))) { const x = store.get('belge.sonListe', [])[+m[2] - 1]; if (!x) return 'Önce “dosyalarım” de, sonra numarayla aç.'; setTimeout(async () => { try { const d = x.uzak ? await window.jarvisBelge.fetchRemote(x.id) : await window.jarvisBelge.getFile(x.id); const w = await viewFile(d, d.blob); const b = bubble('ai', `🗂 ${d.ad} ön ekranda açıldı${w.verified ? ' (doğrulandı)' : ''} — indir/paylaş:`); window.jarvisBelge.offer(b, d, d.blob); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 10); return '🗂 Dosya açılıyor…'; }
     // film / dizi
+    { const pf = parseFilm(raw); if (pf && (pf.site || pf.dub || pf.alt || pf.full)) { if (pf.site && !/^(ön ekran|ekran|burada|satürn|youtube|yt)$/i.test(pf.site)) return later(() => filmOnSite(pf.site, pf.q + (pf.dub ? ' türkçe dublaj' : pf.alt ? ' türkçe altyazılı' : ''), pf.kind), `🎬 ${pf.site} sitesinde “${pf.q}” aranıyor…`); return later(() => ytFull(pf.q, pf), `🎬 “${pf.q}”${pf.dub ? ' (Türkçe dublaj)' : ''} aranıyor…`); } }
     { const fs = raw.match(/^(.{2,40}?)(?:['’](?:da|de|ta|te|dan|den|tan|ten)|\s+(?:sitesinde|sitesinden|adresinde))\s+(.{2,80}?)\s+(film(?:in)?i|filmini|dizisini|dizi(?:si)?ni|videosunu|bölümünü)\s+(?:aç|oynat|izle|göster)$/i) || raw.match(/^(?:film|dizi)\s+(?:aç|izle)\s*:\s*(.+?)\s+(?:site(?:si)?|sitesinde)\s*:?\s*(\S.{1,40})$/i);
       if (fs) { const [site, q, kind] = fs[3] !== undefined ? [fs[1], fs[2], /dizi|bölüm/i.test(fs[3]) ? 'dizi' : 'film'] : [fs[2], fs[1], 'film']; if (!/^(ön ekran|ekran|burada|satürn)$/i.test(site.trim())) return later(() => filmOnSite(site.trim(), q.trim(), kind), `🎬 ${site.trim()} sitesinde aranıyor…`); } }
     if ((m = raw.match(/^(.{2,60}?)\s+(film(?:in)?i|filmini|dizisini|dizi(?:si)?ni)\s+(?:aç|oynat|izle|göster|bul)$/i)) || (m = raw.match(/^(?:film|dizi)\s+(?:aç|izle)\s*:\s*(.+)$/i))) return later(() => filmOpen(m[1], /dizi/i.test(m[2] || raw) ? 'dizi' : 'film'), '🎬 Yasal platformlar aranıyor, fragman hazırlanıyor…');
@@ -505,5 +535,5 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
     if ((m = raw.match(/^(.{3,80}?)\s+(?:sitesini|sayfasını|web sitesini|adresini)\s+(?:bul ve\s+)?aç$/i))) return later(() => resolveOpen(m[1]), '🔗 Adres bulunuyor, erişilebilirlik denetleniyor…');
     return _lc(t0);
   };
-  window.jarvisMedya = { filmOnSite, soundFix, ytHome, openWin, closeWin, focus, maximize, minimize, fullscreen, tile, W, cur, openWeb, readerLoad, md2html, clickLink, scroll, parseYT, ytSearch, choose, score, playYT, playQuery, media, duck, enqueue, nextInQueue, saveProgress, resumeList, resumeLast, filmFind, filmOpen, transcript, understand, unzip, officeView, viewFile, resolve, resolveOpen, verifyLog, handoffCmd, handoff, openHandoff, selfTest, takeover, manualNow };
+  window.jarvisMedya = { parseFilm, ytFull, filmOnSite, soundFix, ytHome, openWin, closeWin, focus, maximize, minimize, fullscreen, tile, W, cur, openWeb, readerLoad, md2html, clickLink, scroll, parseYT, ytSearch, choose, score, playYT, playQuery, media, duck, enqueue, nextInQueue, saveProgress, resumeList, resumeLast, filmFind, filmOpen, transcript, understand, unzip, officeView, viewFile, resolve, resolveOpen, verifyLog, handoffCmd, handoff, openHandoff, selfTest, takeover, manualNow };
 })();
