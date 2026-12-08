@@ -38,7 +38,7 @@
     for (const d of IDX.docs) { let dot = 0; for (const [x, v] of qw) { const w = d.w.get(x); if (w) dot += v * w; } const cos = dot / (qn * d.n); if (cos < 0.25) continue; let inter = 0; for (const s of st) if (d.st.has(s)) inter++; const jac = inter / (st.size + d.st.size - inter || 1); R.push({ k: d.k, s: 0.6 * cos + 0.4 * jac, cos, jac }); }
     return R.sort((a, b) => b.s - a.s).slice(0, 5);
   }
-  const looksCmd = q => { const t = fold(q).split(' '); return t.length <= 8 && !/\?$/.test(q.trim()) && !/^(ne|neden|niye|nasil|kim|kac|hangi|nerede|nedir)\b/.test(fold(q)); };
+  const looksCmd = q => { const t = fold(q).split(' '); return t.length <= 8 && !/\?$/.test(q.trim()) && !/^(ne|neden|niye|nasil|kim|kac|hangi|nerede|nedir)\b/.test(fold(q)) && !/\b(oner|onerir|oneri|anlat|acikla|yaz|nedir|neden|nasil|icin|sorum|soru|merak)\b/.test(fold(q)); };
   const stat = { run: 0, sor: 0, ogren: 0 };
   function learn(q, k) { const L = S.get('ogren', {}); L[fold(q)] = k; const keys = Object.keys(L); if (keys.length > 300) delete L[keys[0]]; S.set('ogren', L); stat.ogren++; }
   function suggest(q, cands) {
@@ -63,7 +63,7 @@
     const best = R[0], second = R.find(x => fold(x.k) !== fold(best.k)), gap = best.s - (second?.s || 0);
     const risky = RISK.test(fold(best.k));
     if (best.s >= ESIK_RUN && gap >= FARK && !risky) { const r = _lc(best.k); if (r != null) { stat.run++; try { logOp('anlam', [q, best.k], 'başarılı', best.s.toFixed(2)); } catch {} return typeof r === 'string' ? `↪ “${best.k}” olarak anladım.\n` + r : r; } }
-    if (best.s >= ESIK_SOR && looksCmd(q)) return suggest(q, R.filter(x => x.s >= ESIK_SOR - 0.05).slice(0, 3));
+    if (best.s >= ESIK_SOR && looksCmd(q)) { const C = R.filter(x => x.s >= ESIK_SOR - 0.05 && fold(x.k) !== f).slice(0, 3); /* cümlenin kendisini önermek işe yaramaz: zaten denendi, karşılanmadı */ if (C.length) return suggest(q, C); }
     return null;
   }
   async function selfTest() {

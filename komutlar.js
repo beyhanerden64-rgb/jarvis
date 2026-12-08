@@ -57,6 +57,7 @@
   localCommand = text => {
     const r = _lc(text); if (r != null || depth) return r;
     const raw = String(text || '').trim(); if (!raw || raw.length > 140 || /^_/.test(raw)) return r; /* “_” ile başlayan: iç sınama komutu */
+    if (/\b(sorum var|soru soracağım|bir şey soracağım|bir şey sorabilir miyim|sorabilir miyim|konuşabilir miyiz|konuşalım|sohbet edelim|anlatmak istiyorum)\b/i.test(raw)) return r; /* sohbet açılışı: komut sanılıp “sorun taraması”na gidiyordu */
     depth++;
     try {
       for (const v of variants(raw)) { if (v === raw.toLocaleLowerCase('tr-TR')) continue; const x = _lc(v); if (x != null) { stat.kurtarilan++; inc('dogalKurtarma'); return x; } }

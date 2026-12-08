@@ -323,7 +323,7 @@
     if (/^(hareket aktarimi|hareketimi modele aktar|hareketimi aktar)( ac)?$/.test(f)) return later(retargetOn, '🦵 Poz modeli yükleniyor…');
     if (/^hareket aktarimini kapat$/.test(f)) { retargetOff(); return 'Hareket aktarımı kapalı; model düz duruşa döndü.'; }
     if (!open()) {
-      if (/^(coklu secim|coklu gorunum|eklem araligi|lif|kas lifleri|buraya not koy|notlarim|kesit yonu|dilim kalinligi|elle kesit)/.test(f)) return 'Önce “anatomiyi aç” de.';
+      if (/^(coklu secim|coklu gorunum|eklem araligi|lif|kas lifleri|buraya not koy|kesit yonu|dilim kalinligi|elle kesit)/.test(f)) return 'Önce “anatomiyi aç” de.';
       if (/^(yuzey gorunumu|izo yuzey|mip gorunumu|maksimum yogunluk|esik yuzde \d{1,3})$/.test(f)) return 'Önce bir hacim yükle: “hacim aç” (MR/BT .nii dosyası). Bu ayar yalnız hacim açıkken çalışır.';
       return _lc(t0);
     }
