@@ -9,7 +9,7 @@ import urllib.parse
 import base64, ctypes, datetime, hashlib, hmac, json, os, platform, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = '9.3.0'
+VERSION = '9.4.0'
 PORT = 8765
 ORIGINS = {'https://beyhanerden64-rgb.github.io', 'http://localhost:8080', 'http://127.0.0.1:8080'}
 HOME = os.path.expanduser('~')
@@ -164,6 +164,94 @@ def key_press(vk):
     if not WIN:
         raise RuntimeError('Yalnız Windows')
     ctypes.windll.user32.keybd_event(vk, 0, 0, 0); ctypes.windll.user32.keybd_event(vk, 0, 2, 0)
+
+
+BROWSERS = ('chrome.exe', 'msedge.exe', 'firefox.exe', 'brave.exe', 'opera.exe')
+
+
+def _windows():
+    """Görünür üst düzey pencereler: (hwnd, başlık, süreç adı)."""
+    if not WIN:
+        return []
+    u, k = ctypes.windll.user32, ctypes.windll.kernel32
+    out = []
+    PROTO = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+
+    def cb(h, _):
+        if not u.IsWindowVisible(h):
+            return True
+        n = u.GetWindowTextLengthW(h)
+        if n <= 0:
+            return True
+        b = ctypes.create_unicode_buffer(n + 1); u.GetWindowTextW(h, b, n + 1)
+        pid = ctypes.c_ulong(); u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        exe = ''
+        hp = k.OpenProcess(0x1000, False, pid.value)
+        if hp:
+            buf = ctypes.create_unicode_buffer(520); sz = ctypes.c_ulong(520)
+            if k.QueryFullProcessImageNameW(hp, 0, buf, ctypes.byref(sz)):
+                exe = os.path.basename(buf.value).lower()
+            k.CloseHandle(hp)
+        out.append((h, b.value, exe))
+        return True
+    u.EnumWindows(PROTO(cb), 0)
+    return out
+
+
+def force_front(h):
+    """Windows'un 'odak çalma engeli'ni aşıp pencereyi gerçekten öne getirir (arka plandaki yardımcı normalde bunu yapamaz)."""
+    if not WIN or not h:
+        return False
+    u = ctypes.windll.user32
+    if u.IsIconic(h):
+        u.ShowWindow(h, 9)
+    u.keybd_event(0x12, 0, 0, 0); u.keybd_event(0x12, 0, 2, 0)  # ALT dokunuşu: ön plan kilidini açar
+    fg = u.GetForegroundWindow()
+    t1 = u.GetWindowThreadProcessId(fg, None); t2 = ctypes.windll.kernel32.GetCurrentThreadId()
+    if t1 and t1 != t2:
+        u.AttachThreadInput(t2, t1, True)
+    u.BringWindowToTop(h); u.ShowWindow(h, 5); ok = bool(u.SetForegroundWindow(h))
+    if t1 and t1 != t2:
+        u.AttachThreadInput(t2, t1, False)
+    return ok or u.GetForegroundWindow() == h
+
+
+def find_win(q, exes=None):
+    q = fold(q)
+    for h, t, e in _windows():
+        if (not exes or e in exes) and (not q or q in fold(t) or q == fold(e).replace('.exe', '')):
+            return h, t, e
+    return None
+
+
+def front_after_open(q='', exes=None, wait=6.0):
+    """Açılan pencere gelene kadar bekler ve öne getirir; başlığını döndürür ('' = bulunamadı)."""
+    end = time.time() + wait
+    while time.time() < end:
+        w = find_win(q, exes) if q else None
+        if not w and exes:
+            w = find_win('', exes)
+        if w:
+            force_front(w[0])
+            return w[1]
+        time.sleep(0.4)
+    return ''
+
+
+def close_by_title(q):
+    """Başlığında q geçen pencereyi kapatır. Tarayıcıdaysa yalnız o sekmeyi (Ctrl+W), değilse pencereyi."""
+    w = find_win(q)
+    if not w:
+        return ''
+    h, t, e = w
+    if e in BROWSERS:
+        force_front(h); time.sleep(0.25)
+        u = ctypes.windll.user32
+        u.keybd_event(0x11, 0, 0, 0); u.keybd_event(0x57, 0, 0, 0); u.keybd_event(0x57, 0, 2, 0); u.keybd_event(0x11, 0, 2, 0)
+    else:
+        ctypes.windll.user32.PostMessageW(h, 0x0010, 0, 0)  # WM_CLOSE
+    time.sleep(0.8)
+    return t
 
 
 def screenshot():
@@ -402,7 +490,8 @@ def tool(name, args, onay):
         if not cmd:
             raise ValueError(f'“{a0}” adlı program bulunamadı. Kurulu programları görmek için: programlar')
         if cmd.startswith(('http://', 'https://')):
-            webbrowser.open(cmd); return {'text': f'{a0} tarayıcıda açıldı'}
+            webbrowser.open(cmd); front = front_after_open('', BROWSERS, 5.0) if WIN else ''
+            return {'text': f'{a0} ' + ('ön ekranda açıldı' if front else 'tarayıcıda açıldı'), 'on': bool(front)}
         if cmd.endswith(':'):
             try:
                 open_target(cmd)
@@ -415,7 +504,10 @@ def tool(name, args, onay):
             subprocess.Popen(['cmd', '/c', 'start', '', cmd], creationflags=NO_WINDOW)
         else:
             raise RuntimeError('Yalnız Windows')
-        time.sleep(1.5)
+        exe0 = (PROC.get(cmd) or '').lower()
+        front = front_after_open('', (exe0,), 6.0) if WIN and exe0 else ''
+        if not front:
+            time.sleep(1.0)
         running = proc_running(PROC.get(cmd)) if PROC.get(cmd) else None
         return {'text': f'{a0} açıldı' + (' (çalıştığı doğrulandı)' if running else ' (komut verildi; pencere birkaç saniyede gelir)' if running is None else ' komutu verildi ama süreç görünmüyor; program kurulu olmayabilir')}
     if name == 'programlar':
@@ -448,8 +540,12 @@ def tool(name, args, onay):
     if name == 'kapat':
         k = fold(a0); cmd = next((v for n, v in APPS.items() if fold(n) == k), None)
         exe = PROC.get(cmd or '', None) or (a0 if a0.lower().endswith('.exe') else None)
-        if not exe:
-            raise ValueError('Bu program için kapatma tanımlı değil')
+        if not exe:  # YouTube, Instagram gibi web uygulamaları ya da listede olmayan program: başlığından pencere/sekme kapatılır
+            label = {'youtube': 'YouTube', 'youtube studio': 'YouTube Studio', 'gmail': 'Gmail', 'instagram': 'Instagram', 'whatsapp web': 'WhatsApp'}.get(k, a0)
+            t = close_by_title(label) if WIN else ''
+            if not t:
+                raise ValueError(f'“{a0}” adlı açık bir pencere/sekme bulunamadı (sekme arkadaysa önce onu öne al)')
+            return {'text': f'“{t}” kapatıldı'}
         subprocess.run(['taskkill', '/IM', exe], capture_output=True, creationflags=NO_WINDOW)
         time.sleep(1.2)
         return {'text': f'{a0} ' + ('kapandı (doğrulandı)' if not proc_running(exe) else 'kapatma isteği gönderildi; kaydedilmemiş belge sorusu açık olabilir')}
@@ -538,7 +634,9 @@ def tool(name, args, onay):
     if name == 'url':
         if not a0.startswith(('http://', 'https://')):
             raise ValueError('Adres http(s) ile başlamalı')
-        webbrowser.open(a0); return {'text': 'Tarayıcıda açıldı: ' + a0}
+        webbrowser.open(a0)
+        front = front_after_open('', BROWSERS, 5.0) if WIN else ''
+        return {'text': ('Ön ekranda açıldı: ' if front else 'Tarayıcıda açıldı: ') + a0, 'on': bool(front)}
     if name == 'pano':
         text = '|'.join(a)
         ps("Set-Clipboard -Value '" + text.replace("'", "''") + "'", 10)
@@ -826,7 +924,9 @@ def tool(name, args, onay):
     if name == 'web_al':  # takvim (iCal) gibi tarayıcının CORS yüzünden okuyamadığı metni getirir; yalnız https, en fazla 3 MB
         if not a0.lower().startswith('https://'):
             raise ValueError('Yalnız https adresleri okunabilir')
-        req = urllib.request.Request(a0, headers={'User-Agent': 'JARVIS-PC/' + VERSION})
+        yt = urllib.parse.urlparse(a0).hostname in ('www.youtube.com', 'youtube.com', 'm.youtube.com')
+        hd = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', 'Accept-Language': 'tr-TR,tr;q=0.9', 'Cookie': 'CONSENT=YES+1; SOCS=CAI'} if yt else {'User-Agent': 'JARVIS-PC/' + VERSION}
+        req = urllib.request.Request(a0, headers=hd)
         data = urllib.request.urlopen(req, timeout=25).read(3_000_001)
         if len(data) > 3_000_000:
             raise ValueError('Sayfa çok büyük (3 MB üstü)')

@@ -154,14 +154,38 @@
     if (!out.length) for (const m of String(html).matchAll(/watch\?v=([\w-]{11})[^"'<>]*["'][^>]*?title=["']([^"']{3,200})/g)) { if (seen.has(m[1])) continue; seen.add(m[1]); out.push({ id: m[1], title: m[2], ch: '', sec: 0, views: 0 }); }
     return out.slice(0, 15);
   }
-  const INV = ['https://inv.nadeko.net', 'https://invidious.nerdvpn.de', 'https://yewtu.be'];
+  /* YouTube araması: tek bir geçide bağlı kalmasın diye 5 ayrı yol yarışır; ilk dolu sonuç kazanır.
+   *  1) bilgisayar yardımcısı (masaüstünde, gerçek youtube.com) 2) r.jina.ai 3) Piped 4) Invidious 5) Gemini + Google Arama (son çare, kimlikler oynatıcıda doğrulanır) */
+  const INV = ['https://inv.nadeko.net', 'https://invidious.nerdvpn.de', 'https://yewtu.be', 'https://invidious.f5.si', 'https://iv.melmac.space', 'https://invidious.privacyredirect.com'];
+  const PIPED = ['https://pipedapi.kavin.rocks', 'https://api.piped.private.coffee', 'https://pipedapi.adminforge.de', 'https://pipedapi.leptons.xyz'];
+  const ytOK = S.get('ytGecit', {}); /* hangi geçit en son çalıştı — önce o denenir */
+  const mark = (ad, ok) => { ytOK[ad] = ok ? Date.now() : -Date.now(); S.set('ytGecit', ytOK); };
+  async function viaGemini(q) {
+    const key = (() => { try { return JSON.parse(localStorage.getItem('jarvisapp.key') || '""'); } catch { return ''; } })(); if (!key) throw Error('anahtar yok');
+    const models = (window.jarvisGeminiModels?.('quick') || ['gemini-flash-latest', 'gemini-flash-lite-latest']).filter(m => !/^gemma/.test(m)).slice(0, 3);
+    for (const m of models) {
+      try {
+        const r = await withTimeout(fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: `Google'da ara: YouTube'da "${q}" için en uygun 6 video. Yalnız satır satır şu biçimde yaz: https://www.youtube.com/watch?v=KİMLİK | başlık | kanal. Kimlik uydurma; bulamadığını yazma.` }] }], tools: [{ google_search: {} }] }) }), 15000, 'zaman aşımı');
+        if (!r.ok) continue; const j = await r.json(); const t = (j.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join('\n');
+        const out = [], seen = new Set();
+        for (const l of t.split('\n')) { const id = (l.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/) || [])[1]; if (!id || seen.has(id)) continue; seen.add(id); const p2 = l.split('|').map(x => x.replace(/[*_`]/g, '').trim()); out.push({ id, title: p2[1] || q, ch: p2[2] || '', sec: 0, views: 0 }); }
+        if (out.length) return out;
+      } catch {}
+    }
+    throw Error('boş');
+  }
   async function ytSearch(q) {
     const u = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + '&sp=EgIQAQ%253D%253D';
-    const viaJina = fmt => jina(u, fmt, 12000).then(t => { const r = parseYT(t); if (!r.length) throw Error('boş'); return r; });
-    const viaInv = b => withTimeout(fetch(`${b}/api/v1/search?type=video&q=${encodeURIComponent(q)}`), 9000).then(r => r.json()).then(j => { if (!Array.isArray(j) || !j.length) throw Error('boş'); return j.slice(0, 15).map(v => ({ id: v.videoId, title: v.title, ch: v.author, sec: v.lengthSeconds, views: v.viewCount })); });
-    try { return await Promise.any([viaJina('html'), ...INV.map(viaInv)]); } catch {}
-    try { return await viaJina('markdown'); } catch {}
-    throw Error('YouTube araması şu an yanıt vermedi (internet ya da arama geçidi). Gerçek YouTube uygulamasında açmak için “youtube aç” bağlantısına dokunabilirsin.');
+    const need = r => { if (!r?.length) throw Error('boş'); return r; };
+    const viaPc = async () => { if (P().mobile || typeof pcLocal === 'undefined' || !pcLocal || typeof pcLocalCall !== 'function') throw Error('yok'); const d = await pcLocalCall('web_al', [u], false); return need(parseYT(d.text || d.data || '')); };
+    const viaJina = fmt => jina(u, fmt, 12000).then(t => need(parseYT(t)));
+    const viaInv = b => withTimeout(fetch(`${b}/api/v1/search?type=video&q=${encodeURIComponent(q)}`), 9000).then(r => r.json()).then(j => need(Array.isArray(j) ? j.filter(v => v.videoId).slice(0, 15).map(v => ({ id: v.videoId, title: v.title, ch: v.author, sec: v.lengthSeconds, views: v.viewCount })) : []));
+    const viaPiped = b => withTimeout(fetch(`${b}/search?q=${encodeURIComponent(q)}&filter=videos`), 9000).then(r => r.json()).then(j => need((j.items || []).filter(v => /watch\?v=/.test(v.url || '')).slice(0, 15).map(v => ({ id: v.url.split('v=')[1].slice(0, 11), title: v.title, ch: v.uploaderName || '', sec: v.duration > 0 ? v.duration : 0, views: v.views || 0 }))));
+    const tag = (ad, pr) => pr.then(r => { mark(ad, true); return r; }, e => { mark(ad, false); throw e; });
+    try { return await Promise.any([tag('pc', viaPc()), tag('jina', viaJina('html')), ...PIPED.map(b => tag(b, viaPiped(b))), ...INV.map(b => tag(b, viaInv(b)))]); } catch {}
+    try { return await tag('jina-md', viaJina('markdown')); } catch {}
+    try { return await tag('gemini', viaGemini(q)); } catch {}
+    throw Error('YouTube araması şu an yanıt vermedi (internet ya da arama geçitleri). Gerçek YouTube uygulamasında açmak için “youtube aç” bağlantısına dokunabilirsin.');
   }
   /* YouTube ön ekran paneli: arama kutusu + sonuçlar + geçmiş; seçilen video aynı pencerede oynar */
   function ytHome(q = '', w0 = null) {
@@ -203,8 +227,14 @@
   }
   const LV = () => S.get('ses', 80);
   async function playYT(v, { kind = 'video', start = 0, list = [], q = '', w = null } = {}) {
-    const YT = await ytApi();
+    let YT = null; try { YT = await ytApi(); } catch {}
     w = w && !w.closed ? w : openWin({ type: 'yt', title: v.title });
+    if (!YT) { /* oynatıcı API'si yüklenemese de video yine ön ekranda açılsın: düz gömülü oynatıcı */
+      w.type = 'yt'; w.vid = v.id; w.kind = kind; w.cands = list; w.q = q; w.title = v.title; w.tl.textContent = short(v.title, 80); w.url = 'https://www.youtube.com/watch?v=' + v.id; w.yt = null;
+      w.body.replaceChildren(el('iframe', { src: `https://www.youtube.com/embed/${v.id}?autoplay=1&playsinline=1&rel=0&start=${Math.floor(start)}`, allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', allowfullscreen: '' }));
+      w.stat.replaceChildren(el('span', { class: 'b' }, 'basit oynatıcı'));
+      return { ok: false, plain: true, w };
+    }
     w.type = 'yt'; w.vid = v.id; w.kind = kind; w.cands = list; w.q = q; w.title = v.title; w.tl.textContent = short(v.title, 80); w.verified = false; w.url = 'https://www.youtube.com/watch?v=' + v.id;
     try { w.yt?.destroy?.(); } catch {} clearInterval(w.tick);
     const holder = el('div', { class: 'ytp' }); w.body.replaceChildren(holder); w.stat.replaceChildren(el('span', { class: 'b' }, '⏳ yükleniyor'));
@@ -231,7 +261,7 @@
     if (ask && C.ask) { S.set('secim', { q, kind, a: C.ask[0], b: C.ask[1], R: C.R.slice(0, 6), t: Date.now() }); return { ask: true, text: `🎯 “${q}” için iki güçlü aday var — hangisi?\n1. ${C.ask[0].title} — ${C.ask[0].ch} (${fmtT(C.ask[0].sec)})\n2. ${C.ask[1].title} — ${C.ask[1].ch} (${fmtT(C.ask[1].sec)})\n“1” ya da “2” de (ya da “ilkini aç”).` }; }
     const r = await playYT(C.best, { kind, start, list: C.R, q, w });
     const L = S.get('gecmis', []); L.push({ t: Date.now(), q, kind, id: C.best.id, title: C.best.title, ok: r.ok }); S.set('gecmis', L.slice(-60));
-    return { ...r, v: C.best, text: `▶ ${C.best.title} — ${C.best.ch || 'YouTube'}${C.best.sec ? ' (' + fmtT(C.best.sec) + ')' : ''}\n${r.ok ? '✓ Ön ekranda oynatılıyor — doğrulandı (süre ilerliyor).' : r.blocked ? '⏯ Tarayıcı otomatik oynatmayı durdurdu — ekrandaki ▶’e bir kez dokun.' : '⚠ Oynatma doğrulanamadı.'}\nKomutlar: durdur · devam · 30 saniye ileri · sesi kıs · sonraki · tam ekran · videoyu özetle` };
+    return { ...r, v: C.best, text: `▶ ${C.best.title} — ${C.best.ch || 'YouTube'}${C.best.sec ? ' (' + fmtT(C.best.sec) + ')' : ''}\n${r.ok ? '✓ Ön ekranda oynatılıyor — doğrulandı (süre ilerliyor).' : r.plain ? '▶ Ön ekranda açıldı (basit oynatıcı; başlamazsa ▶’e bir kez dokun).' : r.blocked ? '⏯ Tarayıcı otomatik oynatmayı durdurdu — ekrandaki ▶’e bir kez dokun.' : '⚠ Oynatma doğrulanamadı.'}\nKomutlar: durdur · devam · 30 saniye ileri · sesi kıs · sonraki · tam ekran · videoyu özetle` };
   }
 
   /* ================= SESLİ MEDYA KONTROLÜ ================= */
@@ -458,12 +488,61 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
     throw Error('Aktarım biçimi tanınmadı');
   }
 
+  /* ===== AÇ / KAPAT: hedefe göre (ön ekran penceresi → bilgisayar programı/sekmesi) — 52.1 =====
+   * Eskiden “youtube kapat” pencere yokken boş dönüyor, anlam yönlendirici bunu “YouTube”a benzetip AÇIYORDU;
+   * “not defterini aç / chrome’u kapat” ise yapay zekâya gidip çoğu kez hiç çalışmıyordu. */
+  const normV = f => f.replace(/['’]/g, '')
+    .replace(/\s+(kapatir misin|kapatir misiniz|kapatabilir misin|kapatsana|kapativer|kapatin|kapativer|kapa)(\s+lutfen)?$/, ' kapat')
+    .replace(/\s+(acar misin|acar misiniz|acabilir misin|acsana|aciver|acin)(\s+lutfen)?$/, ' ac')
+    .replace(/\s+(kapat|ac|kaldir)\s+lutfen$/, ' $1').replace(/^lutfen\s+/, '');
+  const PC_APPS = ['not defteri', 'notepad', 'hesap makinesi', 'chrome', 'edge', 'word', 'excel', 'powerpoint', 'paint', 'dosya gezgini', 'vscode', 'gorev yoneticisi', 'firefox', 'teams', 'zoom', 'obs', 'spotify', 'whatsapp', 'telegram', 'instagram', 'gmail', 'tiktok', 'facebook', 'linkedin', 'youtube studio'];
+  const stem = x => { x = String(x || '').replace(/^(bilgisayarda|pcde|bilgisayardaki)\s+/, '').replace(/\s+(uygulamasini|uygulamasi|programini|programi|sekmesini|sekmesi|penceresini|penceresi)$/, '').trim(); return [x, x.replace(/(n|y|s)?[iu]$/, ''), x.replace(/[iu]$/, '')]; };
+  const appOf = x => { const c = stem(x); return PC_APPS.find(a => c.includes(a)) || null; };
+  const isYT = x => stem(x).some(c => /^(youtube|yt|youtube videosu|video|videoyu|youtube penceresi)$/.test(c));
+  const pcOn = async () => !P().mobile && typeof pcCall === 'function' && !!opt('pcToken') && ((typeof pcLocal !== 'undefined' && pcLocal) || (typeof pcPing === 'function' && await pcPing().catch(() => false)));
+  const winFor = x => { const c = stem(x); return W.filter(w => !w.closed).sort((a, b) => b.z - a.z).find(w => c.some(k => k.length > 2 && fold(w.title).includes(k))) || null; };
+  function openClose(f) {
+    let m = f.match(/^(.{2,40}?)\s+(kapat|kaldir|sonlandir)$/);
+    if (m) {
+      const T = m[1];
+      if (/^(pencereyi|videoyu|sayfayi|bunu|onu|sunu|ekrani|on ekrani|oynaticiyi|muzigi|sarkiyi|filmi|tarayiciyi|dosyayi|hepsini|tum pencereleri|pencereleri)$/.test(T)) return null; // eski genel kapatma kuralları
+      if (isYT(T)) {
+        const L = W.filter(w => !w.closed && /^yth?$/.test(w.type));
+        if (L.length) { L.forEach(w => closeWin(w)); return `✕ YouTube ön ekrandan kapatıldı${L.length > 1 ? ` (${L.length} pencere)` : ''}.`; }
+        return later(async () => (await pcOn()) ? '💻 ' + ((await pcCall('kapat', ['youtube'], true)).text || 'YouTube sekmesi kapatıldı') : '▶ Ön ekranda açık YouTube yok — kapatılacak bir şey bulunmadı.', '✕ YouTube kapatılıyor…');
+      }
+      const w = winFor(T); if (w) { const ad = w.title; closeWin(w); return `✕ “${short(ad, 50)}” ön ekrandan kapatıldı.`; }
+      const app = appOf(T);
+      if (app) return later(async () => {
+        if (await pcOn()) return '💻 ' + ((await pcCall('kapat', [app], true)).text || app + ' kapatıldı');
+        return P().ios ? `📱 iPhone başka bir uygulamayı (${app}) kapatmaya izin vermez — Apple kuralı. Bilgisayardaysa, yardımcı açıkken “${app} kapat” de.` : `Bilgisayar yardımcısı bağlı değil; ${app} kapatılamadı.`;
+      }, `✕ ${app} kapatılıyor…`);
+      return null;
+    }
+    m = f.match(/^(?:bilgisayarda\s+)?(.{2,40}?)\s+(ac|calistir|baslat)$/);
+    if (m && !isYT(m[1]) && !P().mobile) {
+      const app = appOf(m[1]); if (!app || /^(spotify|whatsapp|instagram|gmail|tiktok|facebook|linkedin)$/.test(app) && !/^bilgisayarda/.test(f)) return null;
+      return later(async () => { if (!(await pcOn())) return `💻 Bilgisayar yardımcısı bağlı değil — ${app} açılamadı. Bilgisayarda SATÜRN yardımcısını başlat.`; return '💻 ' + ((await pcCall('ac', [app], false)).text || app + ' açıldı'); }, `💻 ${app} açılıyor…`);
+    }
+    return null;
+  }
+  /* CANLI modda modelin karar vermesini beklemeden doğrudan çalıştırılacak istekler */
+  function directCmd(t) {
+    const f = normV(fold(String(t || '')).replace(/[?!.,]+$/, '').replace(/^(hey\s+)?(satu?rn|jarvis)[,\s]+/, '').trim());
+    if (/^(.{2,40}?)\s+(kapat|kaldir|sonlandir)$/.test(f)) { const T = f.replace(/\s+(kapat|kaldir|sonlandir)$/, ''); return isYT(T) || !!winFor(T) || !!appOf(T) || /^(pencereyi|videoyu|sayfayi|bunu|onu|ekrani|on ekrani|oynaticiyi|muzigi|sarkiyi|filmi|hepsini)$/.test(T); }
+    if (/^(youtube|youtubeu|youtubeyu)( on ekranda| ekranda| burada| saturnde)? ac$/.test(f) || /^youtube(da|de)\s.+\s(ac|oynat|izle|cal|ara)$/.test(f)) return true;
+    if (/\s(sarkisini|muzigini|videosunu|klibini)\s(ac|oynat|cal|dinle|izle)$/.test(f) || /^.{2,60}\s(cal|oynat)$/.test(f) && !NOTM.test(f.replace(/\s(cal|oynat)$/, ''))) return true;
+    if (/^(durdur|duraklat|devam et|oynat|sonraki|onceki|sesi ac|sesi kis)$/.test(f) && players().length) return true;
+    if (!P().mobile && /^(?:bilgisayarda\s+)?(.{2,40}?)\s+(ac|calistir|baslat)$/.test(f)) { const x = f.replace(/\s+(ac|calistir|baslat)$/, ''); return !!appOf(x) && !isYT(x); }
+    return false;
+  }
   const NOTM = /^(alarm|zil|telefon|saat|sayac|zamanlayici|kapi|siren|tavla|okey|zar|bunu|sunu|onu|sesi|muzigi kapat|kaydi|kaydı|sesli mesaji)$/;
   const _lc = localCommand;
   localCommand = t0 => {
-    const raw = String(t0 || '').trim(), f = fold(raw).replace(/[?!.,]+$/, '').replace(/^(satu?rn|jarvis)\s+/, '').trim(); let m;
+    const raw = String(t0 || '').trim(), f = normV(fold(raw).replace(/[?!.,]+$/, '').replace(/^(hey\s+)?(satu?rn|jarvis)[,\s]+/, '').trim()); let m;
     if (guest()) return _lc(t0);
     if (/^bilgisayarda\s/.test(f) || /^tarayicida\s/.test(f) || store.get('set.medyaKaynak', 'youtube') === 'spotify' && /\s(cal|oynat)$/.test(f)) return _lc(t0);
+    { const r = openClose(f); if (r) return r; }
     if (/^medya testi$/.test(f)) return later(async () => { const r = await selfTest(); return `🎬 MEDYA VE ÖN EKRAN TESTİ: ${r.ok}/${r.n}\n` + r.R.map(x => `${x.ok ? '✓' : '✗'} ${x.ad} — ${x.k}`).join('\n'); }, '🎬 Sınanıyor…');
     if ((m = raw.match(/^medyay[ıi] aç\s*:\s*(.+)$/i))) return later(() => openHandoff(m[1].trim()), '📲 Aktarılan içerik açılıyor…');
     // seçim cevabı (belirsizlikte sorulan)
@@ -535,5 +614,5 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
     if ((m = raw.match(/^(.{3,80}?)\s+(?:sitesini|sayfasını|web sitesini|adresini)\s+(?:bul ve\s+)?aç$/i))) return later(() => resolveOpen(m[1]), '🔗 Adres bulunuyor, erişilebilirlik denetleniyor…');
     return _lc(t0);
   };
-  window.jarvisMedya = { parseFilm, ytFull, filmOnSite, soundFix, ytHome, openWin, closeWin, focus, maximize, minimize, fullscreen, tile, W, cur, openWeb, readerLoad, md2html, clickLink, scroll, parseYT, ytSearch, choose, score, playYT, playQuery, media, duck, enqueue, nextInQueue, saveProgress, resumeList, resumeLast, filmFind, filmOpen, transcript, understand, unzip, officeView, viewFile, resolve, resolveOpen, verifyLog, handoffCmd, handoff, openHandoff, selfTest, takeover, manualNow };
+  window.jarvisMedya = { directCmd, openClose, parseFilm, ytFull, filmOnSite, soundFix, ytHome, openWin, closeWin, focus, maximize, minimize, fullscreen, tile, W, cur, openWeb, readerLoad, md2html, clickLink, scroll, parseYT, ytSearch, choose, score, playYT, playQuery, media, duck, enqueue, nextInQueue, saveProgress, resumeList, resumeLast, filmFind, filmOpen, transcript, understand, unzip, officeView, viewFile, resolve, resolveOpen, verifyLog, handoffCmd, handoff, openHandoff, selfTest, takeover, manualNow };
 })();

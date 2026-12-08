@@ -77,9 +77,10 @@
 
   /* ---------- sohbet balonları ---------- */
   const filmReq = t => { try { const pf = window.jarvisMedya?.parseFilm?.(t); return pf && !/film önerisi|film öner|ne izlesem/iu.test(t) ? pf : null; } catch { return null; } };
+  const directReq = t => { try { return !!window.jarvisMedya?.directCmd?.(t); } catch { return false; } };
   const flushUser = () => { if (S?.userText.trim()) { const t = S.userText.trim(); bubble('me', t); S.lastUser = t;
       // FİLM/DİZİ: modelin kendi (ret) cevabını bekleme — SATÜRN komutunu doğrudan çalıştır, modelin bu turdaki sesini bastır
-      if (filmReq(t)) { S.filmGuard = Date.now(); stopPlayback(); S.aiText = ''; try { const r = localCommand(t); if (r) bubble('ai', typeof r === 'string' ? r : r.text || ''); logOp('canlı film', [t], 'başarılı', 'yerel komut'); } catch (e) { bubble('ai', '⚠ ' + e.message); } } if (/canlı mod(?:u|dan)? (?:kapat|çık|bitir)|canlıyı kapat/i.test(t)) setTimeout(() => stop('Canlı mod kapandı.'), 300); } if (S) S.userText = ''; };
+      if (filmReq(t) || directReq(t)) { S.filmGuard = Date.now(); stopPlayback(); S.aiText = ''; try { const r = localCommand(t); if (r) bubble('ai', typeof r === 'string' ? r : r.text || ''); logOp('canlı film', [t], 'başarılı', 'yerel komut'); } catch (e) { bubble('ai', '⚠ ' + e.message); } } if (/canlı mod(?:u|dan)? (?:kapat|çık|bitir)|canlıyı kapat/i.test(t)) setTimeout(() => stop('Canlı mod kapandı.'), 300); } if (S) S.userText = ''; };
   const flushAi = () => { if (S?.aiText.trim()) { const t = S.aiText.trim(); bubble('ai', t); try { archiveTurn(S.lastUser || '(sesli)', t); } catch {} } if (S) S.aiText = ''; };
 
   async function onMessage(ev) {
@@ -101,7 +102,7 @@
       for (const fc of m.toolCall.functionCalls) {
         let result = '';
         const kc = String(fc.args?.komut || ''), kt = kc.replace(/^komut\s*\|\s*/i, '');
-        if (S.filmGuard && Date.now() - S.filmGuard < 20000 && /^komut\s*\|/i.test(kc) && filmReq(kt)) { responses.push({ id: fc.id, name: fc.name, response: { result: 'Film/dizi isteği SATÜRN tarafından zaten ön ekranda açıldı; tekrar çalıştırma, kısaca onayla.' } }); continue; }
+        if (S.filmGuard && Date.now() - S.filmGuard < 20000 && (/^komut\s*\|/i.test(kc) && (filmReq(kt) || directReq(kt)) || directReq(S.lastUser || '') && /youtube|video|medya|film|muzik|müzik|^pc\||kapat|on_ekran|ac\|/i.test(kc))) { responses.push({ id: fc.id, name: fc.name, response: { result: 'Bu istek SATÜRN tarafından zaten doğrudan yapıldı; tekrar çalıştırma, kısaca onayla.' } }); continue; }
         try { const r = await window.jarvisRunTools([kc], { say: false }); result = r?.text || 'tamam'; } catch (e) { result = 'HATA: ' + e.message; }
         responses.push({ id: fc.id, name: fc.name, response: { result: short(result, 4000) } });
         logOp('canlı araç', [fc.args?.komut || ''], /BAŞARISIZ|HATA/.test(result) ? 'başarısız' : 'başarılı', short(result, 200));
