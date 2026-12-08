@@ -38,7 +38,7 @@
     for (const d of IDX.docs) { let dot = 0; for (const [x, v] of qw) { const w = d.w.get(x); if (w) dot += v * w; } const cos = dot / (qn * d.n); if (cos < 0.25) continue; let inter = 0; for (const s of st) if (d.st.has(s)) inter++; const jac = inter / (st.size + d.st.size - inter || 1); R.push({ k: d.k, s: 0.6 * cos + 0.4 * jac, cos, jac }); }
     return R.sort((a, b) => b.s - a.s).slice(0, 5);
   }
-  const looksCmd = q => { const t = fold(q).split(' '); return t.length <= 8 && !/\?$/.test(q.trim()) && !/^(ne|neden|niye|nasil|kim|kac|hangi|nerede|nedir)\b/.test(fold(q)) && !/\b(oner|onerir|oneri|anlat|acikla|yaz|nedir|neden|nasil|icin|sorum|soru|merak)\b/.test(fold(q)); };
+  const looksCmd = q => { const t = fold(q).split(' '); return t.length <= 8 && !/\?$/.test(q.trim()) && !/^(ne|neden|niye|nasil|kim|kac|hangi|nerede|nedir)\b/.test(fold(q)) && !/\b(oner|onerir|oneri|anlat|acikla|yaz|nedir|neden|nasil|icin|sorum|soru|merak)\b/.test(fold(q)) && !/^(bu|su|o) (ne|nedir|kim)$/.test(fold(q)); };
   const stat = { run: 0, sor: 0, ogren: 0 };
   function learn(q, k) { const L = S.get('ogren', {}); L[fold(q)] = k; const keys = Object.keys(L); if (keys.length > 300) delete L[keys[0]]; S.set('ogren', L); stat.ogren++; }
   function suggest(q, cands) {
