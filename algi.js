@@ -21,7 +21,7 @@
   const timeout = (p, ms, what) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(Error(what + ' zaman aşımı (internet yavaş olabilir)')), ms))]);
 
   /* ---------------- motorlar (ilk kullanımda bir kez indirilir, sonra tarayıcı önbelleğinde) ---------------- */
-  const CDN = 'https://cdn.jsdelivr.net/npm/', MP = '0.10.14', FA = '1.7.15';
+  const CDN = 'https://cdn.jsdelivr.net/npm/', MP = '0.10.35', FA = '1.7.15';
   const URLS = {
     vision: `${CDN}@mediapipe/tasks-vision@${MP}/vision_bundle.mjs`, visionWasm: `${CDN}@mediapipe/tasks-vision@${MP}/wasm`,
     audio: `${CDN}@mediapipe/tasks-audio@${MP}/audio_bundle.mjs`, audioWasm: `${CDN}@mediapipe/tasks-audio@${MP}/wasm`,

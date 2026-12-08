@@ -29,6 +29,14 @@ const URL0 = process.env.SATURN_URL || 'https://beyhanerden64-rgb.github.io/jarv
   const t0 = Date.now(); r = await p.evaluate(() => window.jarvisPiton.run('while True:\n  pass', 45000).then(x => 'bitti', e => e.message));
   ok('sonsuz döngü süre sınırında durduruldu', /bitmedi — durduruldu/.test(r) && Date.now() - t0 < 60000, r);
 
+
+  /* PDF.js 6.5.438 (güvenlik yükseltmesi) — gerçek PDF çizimi */
+  const PDF = await p.evaluate(async () => {
+    const pdf = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length 44>>stream\nBT /F1 24 Tf 40 100 Td (SATURN PDF) Tj ET\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF';
+    try { const w = await window.jarvisMedya.viewFile({ ad: 'test.pdf' }, new Blob([pdf], { type: 'application/pdf' })); const c = w.body.querySelector('canvas'); return { ok: !!w.verified, canvas: !!c, w: c?.width, text: (w.text || '').slice(0, 40), lib: window.pdfjsLib?.version }; } catch (e) { return { err: e.message }; }
+  });
+  ok('PDF.js 6.5 gerçek PDF’i çizdi (güvenlik yükseltmesi)', PDF.canvas && /6\.5/.test(PDF.lib || '') && /SATURN PDF/.test(PDF.text || ''), JSON.stringify(PDF));
+
   /* Dünya verisi (canlı) */
   await say('ülke göstergeleri: Türkiye'); a = await waitAI('ÜLKE GÖSTERGELERİ', 90000); ok('Dünya Bankası canlı (Türkiye)', /Enflasyon \(TÜFE\): [\d.]+% \(20\d\d\)/.test(a) && /Nüfus: [\d.]+ \(20\d\d\)/.test(a), a);
   await say('uzay havası'); a = await waitAI('UZAY HAVASI —|⚠', 60000); ok('NOAA Kp canlı', /Kp [\d.]+ →/.test(a), a);

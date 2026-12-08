@@ -27,7 +27,7 @@
   const M = () => S.get('olcum', {}) || {}, inc = k => { const m = M(); m[k] = (m[k] || 0) + 1; S.set('olcum', m); };
 
   /* ================= MOTOR (MediaPipe Pose, cihazda) ================= */
-  const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+  const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35';
   const MODEL = { heavy: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task', lite: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', full: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task' };
   const timeout = (p, ms, what) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(Error(what + ' zaman aşımı (internet yavaş olabilir)')), ms))]);
   const ENG = { lm: {}, mode: {}, err: '', fake: null, info: '' };

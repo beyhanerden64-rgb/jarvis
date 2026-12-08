@@ -156,7 +156,7 @@
     if (guest()) return _lcC(t0);
     const raw = String(t0 || '').trim().replace(/^(jarvis|satürn|saturn)\s*[,:!–-]?\s+/i, ''), f = fold(raw).replace(/['’]/g, '').replace(/[?!.]+$/, '').trim();
     if (/^(cekirdek raporu|bilissel cekirdek raporu|hyper (autonomous )?(intelligence )?rapor(u)?|20 sistem raporu|hiper otonom rapor(u)?)$/.test(f)) return later(async () => reportText(await report(true)), '🧠 20 sistemin canlı testleri çalışıyor (~1-2 dk)…');
-    if (/^(bilissel cekirdek|cekirdek durumu|hyper autonomous intelligence|jarvis hyper|hiper otonom( zeka)?|merkezi zeka)$/.test(f)) return later(quick, '🧠 Çekirdek durumu okunuyor…');
+    if (/^(bilissel cekirdek|cekirdek durumu|hyper autonomous intelligence|jarvis hyper|hyper|hiper otonom( zeka)?|merkezi zeka)$/.test(f)) return later(quick, '🧠 Çekirdek durumu okunuyor…');
     if (/^(bilissel dongu(yu)? calistir|cekirdegi calistir|dongu calistir)$/.test(f)) return later(async () => { const r = await cycle(true); return r ? `🔁 BİLİŞSEL DÖNGÜ: ${r.adim.join('\n• ')}` : 'Döngü şu an çalışıyor ya da misafir modu açık.'; }, '🔁 Algıla → öngör → planla → simüle et → karşıt sorgu → uygula → doğrula → öğren…');
     if (/^(cekirdek testi|bilissel cekirdek testi)$/.test(f)) return later(async () => (await selfTest()).text, '🧠 Çekirdek sınanıyor…');
     if (/^(saturn|satürn) ozeti$|^satürn özeti$/i.test(String(t0 || "").trim()) || /^(sistem ozeti|saturn ozeti|tum sistemler|butun sistemler|neler yapabilirsin|ne yapabilirsin|yeteneklerin neler|tum moduller|butun moduller)$/.test(f)) return later(summary, '🪐 Bütün sistemlerin canlı durumu toplanıyor…');

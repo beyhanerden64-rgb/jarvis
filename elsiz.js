@@ -129,7 +129,7 @@
   const gs = { on: false, rec: null, video: null, stream: null, gate: new GestureGate(), last: '', timer: 0, idleT: 0 };
   async function gestureOn() {
     if (!navigator.mediaDevices?.getUserMedia) throw Error('Bu cihazda kamera erişimi yok.');
-    const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35';
     const m = await Promise.race([import(CDN + '/vision_bundle.mjs'), new Promise((_, j) => setTimeout(() => j(Error('zaman aşımı')), 40000))]).catch(e => { throw Error('El hareketi motoru indirilemedi (' + e.message + '). İnternet gerekli; ilk kullanımda ~8 MB.'); });
     const fs = await m.FilesetResolver.forVisionTasks(CDN + '/wasm');
     const mk = d => m.GestureRecognizer.createFromOptions(fs, { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task', delegate: d }, runningMode: 'VIDEO', numHands: 1 });

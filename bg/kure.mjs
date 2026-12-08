@@ -46,7 +46,7 @@ async function test() {
     ['Valhalla rota (gişesiz)', 'https://valhalla1.openstreetmap.de/route?json=' + encodeURIComponent(JSON.stringify({ locations: [{ lat: 37.3253, lon: 42.1903 }, { lat: 37.3212, lon: 40.7245 }], costing: 'auto', costing_options: { auto: { use_tolls: 0, use_highways: 0.3 } }, directions_options: { language: 'tr-TR', units: 'kilometers' } })), j => [j.trip?.legs?.[0]?.maneuvers?.length, { trip: { summary: j.trip.summary, legs: [{ shape: j.trip.legs[0].shape.slice(0, 120), maneuvers: j.trip.legs[0].maneuvers.slice(0, 3) }] } }]],
     ['Vikipedi konum araması', `https://tr.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${LAT}|${LON}&gsradius=10000&gslimit=10&format=json&origin=*`, j => [j.query?.geosearch?.length, j.query?.geosearch?.slice(0, 2)]],
     ['Open-Meteo olasılıklı hava', `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m&hourly=precipitation_probability,wind_gusts_10m&forecast_days=1&timezone=auto`, j => [j.hourly?.time?.length, { current: j.current }]],
-    ['MapLibre GL (3B harita kütüphanesi)', 'https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js', b => [String(b).length, null]],
+    ['MapLibre GL (3B harita kütüphanesi)', 'https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js', b => [String(b).length, null]],
     ['Nominatim adres', 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=Japonya', j => [j.length, j.slice(0, 1)]],
   ];
   const out = []; for (const [a, u, f, o] of P) { const r = await probe(a, u, f, o); out.push(r); console.log(`${r.ok ? 'OK ' : 'ERR'} | ${a} | ${r.durum || r.hata} | ${r.ms} ms | CORS=${r.cors} | n=${r.n}`); }

@@ -2,7 +2,7 @@
 /* SATÜRN Python kum havuzu (Web Worker) — OpenSandbox/OpenHands’ın “kodu yalıtılmış ortamda çalıştır” fikrinin tarayıcı karşılığı.
  * Pyodide (MPL-2.0, CPython’un WebAssembly derlemesi) jsDelivr’den yüklenir; paketler (numpy, pandas, matplotlib…) koddaki import’lardan otomatik
  * yüklenir, SONRA ağ kapatılır: kod internete, ana sayfanın verisine (hasta, kasa, anahtarlar) erişemez. Her çalıştırma yeni işçide; süre aşımında öldürülür. */
-const VERS = ['v0.29.3', 'v0.28.3', 'v0.27.7'];
+const VERS = ['v314.0.8', 'v0.29.3', 'v0.28.3'];
 self.onmessage = async e => {
   const { code } = e.data || {}, out = [], post = o => self.postMessage(o);
   try {

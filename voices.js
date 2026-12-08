@@ -58,7 +58,7 @@
     if (/^(daha )?(enerjik|neseli|canli) konus$/.test(t)) { set('ttsStyle', 'enerjik'); return 'Tamam, daha enerjik!'; }
     if (/^(daha )?(resmi|ciddi) konus$/.test(t)) { set('ttsStyle', 'resmi'); return 'Bundan sonra daha resmî konuşacağım.'; }
     if (/^(daha )?(sicak|samimi) konus$/.test(t)) { set('ttsStyle', 'sicak'); return 'Daha sıcak bir tonla konuşacağım.'; }
-    if (/^(normal|jarvis) (ton|uslup)(la konus|a don)?$/.test(t)) { set('ttsStyle', 'jarvis'); return 'Normal SATÜRN üslubuma döndüm.'; }
+    if (/^(normal|jarvis|saturn) (ton|uslup)(la konus|a don)?$|^(normal |saturn )?(tona|tonuna|usluba|uslubuna) don$|^(normal )?uslup$/.test(t)) { set('ttsStyle', 'jarvis'); return 'Normal SATÜRN üslubuma döndüm.'; }
     return _local(text);
   };
 

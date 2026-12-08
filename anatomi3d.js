@@ -4,7 +4,7 @@
  *  • 3B model: BodyParts3D, Copyright© 2008 Life Science Integrated Database Center (DBCLS), CC BY-SA 2.1 JP — gerçek bir yetişkin erkeğin
  *    MR/BT verisinden üretilmiş, FMA kimlikli 297 yapı (github.com/Kevin-Mattheus-Moerman/BodyParts3D aynasından). SATÜRN için “vertex clustering”
  *    ile azaltıldı (türev eser, aynı lisans; anatomi/BODYPARTS3D-LICENSE.txt). Azaltma sapması her parça için ÖLÇÜLDÜ (ortanca 0,49 mm).
- *  • Three.js r170 (MIT, github.com/mrdoob/three.js) — kendi sunucumuzda (anatomi/three-r170.min.js).
+ *  • Three.js r187 (MIT, github.com/mrdoob/three.js) — kendi sunucumuzda (anatomi/three-r187.*.min.js, esbuild ile küçültüldü).
  *  • MediaPipe Hand Landmarker (Apache-2.0, google-ai-edge/mediapipe) — iki el, 21 nokta, CİHAZ İÇİNDE çalışır; görüntü hiçbir yere gönderilmez.
  *  • One Euro filtresi (Casiez, Roussel, Vogel, CHI 2012) ve parmak-uzanım tabanlı jest sınıflandırıcı fikri + eşikleri:
  *    hand-gesture-3d (MIT © 2026 Leonardo Carnevalli) — SATÜRN’e yeniden yazıldı. HoloHand (MIT © 2026 Tuba Khan) mimarisinden “jest → doğrulanmış
@@ -231,7 +231,7 @@
     if (A.meta) return;
     const c = await (window.caches?.open('saturn-anatomi-r1').catch(() => null));
     const get = async (u, type) => { let r = c && await c.match(BASE + u).catch(() => null); if (!r) { r = await fetch(BASE + u); if (!r.ok) throw Error(u + ' indirilemedi (' + r.status + ')'); try { await c?.put(BASE + u, r.clone()); } catch {} } return type === 'json' ? r.json() : r.arrayBuffer(); };
-    const [T, meta, bin] = await Promise.all([import('./' + BASE + 'three-r170.min.js'), get('anatomi.json', 'json'), get('anatomi.bin')]);
+    const [T, meta, bin] = await Promise.all([import('./' + BASE + 'three-r187.module.min.js'), get('anatomi.json', 'json'), get('anatomi.bin')]);
     A.T = T; A.meta = meta; A.bin = bin;
     const mn = meta.mn, q = meta.q;
     let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
@@ -402,7 +402,7 @@
   async function handOn() {
     if (HT.on) return;
     if (!navigator.mediaDevices?.getUserMedia) throw Error('Bu cihazda kamera erişimi yok.');
-    const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35';
     status('el modeli yükleniyor (ilk sefer ~8 MB)…');
     if (!HT.lm) {
       const m = await Promise.race([import(CDN + '/vision_bundle.mjs'), new Promise((_, j) => setTimeout(() => j(Error('zaman aşımı')), 40000))]).catch(e => { throw Error('El modeli indirilemedi (' + e.message + ').'); });
@@ -493,7 +493,7 @@
     const K = window.jarvisKure; if (!K) throw Error('Küre modülü yok.'); if (!K.K.map) { await K.panel?.(); await new Promise(r => setTimeout(r, 1500)); }
     const map = K.K.map; if (!map) throw Error('Harita açılamadı.');
     const ctl = new HandController({ rotate: (dx, dy, roll) => { map.setBearing(map.getBearing() + dx * 180 + roll * 57.3); map.setPitch(clamp(map.getPitch() + dy * 120, 0, 80)); }, scale: f => map.setZoom(clamp(map.getZoom() + Math.log2(f), 0, 20)), pan: (dx, dy) => { const c = map.getCanvas(); map.panBy([-dx * c.clientWidth, -dy * c.clientHeight], { duration: 0 }); }, reset: () => map.easeTo({ bearing: 0, pitch: 0 }) });
-    const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35';
     if (!HT.lm) { const m = await import(CDN + '/vision_bundle.mjs'), fs = await m.FilesetResolver.forVisionTasks(CDN + '/wasm'); const mk = d => m.HandLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: d }, runningMode: 'VIDEO', numHands: 2 }); HT.lm = await mk('GPU').catch(() => mk('CPU')); }
     MAPC.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } }); const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = MAPC.stream; await v.play(); MAPC.on = true; MAPC.ctl = ctl;
     let lt = -1; const step = () => { if (!MAPC.on) return; if (v.currentTime !== lt && v.readyState >= 2) { lt = v.currentTime; try { const r = HT.lm.detectForVideo(v, PN()); ctl.update((r.landmarks || []).map((lm, i) => ({ lm: lm.map(p => ({ x: 1 - p.x, y: p.y, z: p.z })), side: r.handedness?.[i]?.[0]?.categoryName })), PN()); } catch {} } requestAnimationFrame(step); }; step();

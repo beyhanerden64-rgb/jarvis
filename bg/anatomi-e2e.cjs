@@ -30,7 +30,7 @@ const IMGS = [['fist', 'fist', g => g === 'fist'], ['pointing_up', 'point', g =>
 
   /* gerçek el modeli + MediaPipe’ın kendi test fotoğrafları */
   const H = await p.evaluate(async (IM) => {
-    const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14', m = await import(CDN + '/vision_bundle.mjs'), fs = await m.FilesetResolver.forVisionTasks(CDN + '/wasm');
+    const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35', m = await import(CDN + '/vision_bundle.mjs'), fs = await m.FilesetResolver.forVisionTasks(CDN + '/wasm');
     const mk = d => m.HandLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: d }, runningMode: 'IMAGE', numHands: 2 });
     const lm = await mk('GPU').catch(() => mk('CPU')); const out = [];
     for (const [n] of IM) { const img = new Image(); img.crossOrigin = 'anonymous'; img.src = 'https://storage.googleapis.com/mediapipe-assets/tasks/testdata/vision/' + n + '.jpg'; try { await img.decode(); } catch (e) { out.push({ n, err: 'indirilemedi' }); continue; }

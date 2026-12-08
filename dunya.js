@@ -38,8 +38,8 @@
     const raw = String(t0 || '').trim().replace(/^(jarvis|satürn|saturn)\s*[,:!–-]?\s+/i, ''), f = fold(raw).replace(/[.!?]+$/, ''); let m;
     if ((m = raw.match(/^(?:ülke göstergeleri|ulke gostergeleri|ülke ekonomisi|ulke ekonomisi|ülke verisi)\s*:?\s*(.{2,40})$/i))) return later(() => country(m[1].trim()), '🌍 Dünya Bankası verisi alınıyor…');
     if ((m = f.match(/^(.{3,30}?) (?:ekonomik gostergeleri|ekonomisi nasil|gostergeleri)$/)) && ISO[m[1].replace(/(nin|nun|in|un)$/, '')]) return later(() => country(m[1]), '🌍 Dünya Bankası verisi alınıyor…');
-    if (/^(uzay havasi|jeomanyetik firtina|kp indeksi|gunes firtinasi var mi)$/.test(f)) return later(space, '🌌 NOAA verisi alınıyor…');
-    if (/^(salgin haberleri|dso salgin haberleri|who salgin|salgin var mi)$/.test(f)) return later(outbreaks, '🦠 DSÖ verisi alınıyor…');
+    if (/^(uzay havasi|jeomanyetik firtina|kp indeksi|gunes firtinasi var mi)$/.test(f)) return later(() => space().catch(e => { throw Error('NOAA uzay havası verisine ulaşılamadı (' + e.message + '). İnternet bağlantısını kontrol et.'); }), '🌌 NOAA verisi alınıyor…');
+    if (/^(salgin haberleri|dso salgin haberleri|who salgin|salgin var mi)$/.test(f)) return later(() => outbreaks().catch(e => { throw Error('DSÖ salgın haberlerine ulaşılamadı (' + e.message + '). İnternet bağlantısını kontrol et.'); }), '🦠 DSÖ verisi alınıyor…');
     if (/^(dunya verisi testi|dunya kaynaklari testi)$/.test(f)) return later(async () => (await selfTest()).text, '🌍 Sınanıyor…');
     return _lc(t0);
   };
