@@ -37,7 +37,7 @@ const IMGS = [['fist', 'fist', g => g === 'fist'], ['pointing_up', 'point', g =>
       const t = performance.now(), r = lm.detect(img), ms = performance.now() - t; const L = r.landmarks?.[0]; if (!L) { out.push({ n, ms, hands: 0 }); continue; }
       const f = jarvisAnatomi.features(L, img.naturalWidth / img.naturalHeight); const g = jarvisAnatomi.classify(f, 'none').g; out.push({ n, ms, hands: r.landmarks.length, g, ext: f.ext.map(x => +x.toFixed(2)), pinch: +f.pinch.toFixed(2) }); }
     return out;
-  }, IMGS);
+  }, IMGS.map(x => [x[0]]));
   for (const [n, beklenen, test] of IMGS) { const h = H.find(x => x.n === n) || {}; ok(`gerçek foto “${n}” → ${beklenen}`, h.hands > 0 && test(h.g), JSON.stringify(h)); }
   const ims = H.filter(h => h.ms).map(h => h.ms).sort((a, b) => a - b); console.log('El çıkarımı (IMAGE kipi, CI CPU) ortanca', ims[ims.length >> 1]?.toFixed(0), 'ms');
 
