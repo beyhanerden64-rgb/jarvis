@@ -44,7 +44,8 @@
   addEventListener('resize', resize); resize();
   addEventListener('pointermove', e => { pointerY = (e.clientY / innerHeight - 0.5); }, { passive: true });
 
-  const centre = () => [W / 2, H * (small ? 0.34 : 0.4)];
+  const sadeOn = () => document.body.classList.contains('sade');
+  const centre = () => [W / 2, H * (sadeOn() ? 0.47 : small ? 0.34 : 0.4)];
 
   function frame() {
     requestAnimationFrame(frame);
@@ -62,7 +63,7 @@
     listen = mix(listen, ph === 'listening' || ph === 'starting' ? 1 : 0, 0.08);
 
     const [cx, cy] = centre();
-    if (bgMode() === 'ikili') { drawBinary(ph, cx, cy); drawHud(ph, cx, cy); return; }
+    if (bgMode() === 'ikili') { drawBinary(ph, cx, cy); if (!sadeOn()) drawHud(ph, cx, cy); return; }
     const band = H * (small ? 0.2 : 0.26);              // vertical spread of the beams
     const speedK = (reduce ? 0.25 : 1) * (1 + level * 2.2 + think * 1.6);
     g.clearRect(0, 0, W, H);
@@ -189,8 +190,8 @@
     g.globalAlpha = 0.85 + level * 0.15; g.drawImage(neb, -W * 0.1 + Math.sin(t * 0.03) * W * 0.03 - px * 30 * dpr, -H * 0.1 + Math.cos(t * 0.025) * H * 0.03 - py * 30 * dpr); g.globalAlpha = 1;
     g.globalCompositeOperation = 'lighter';
     for (const s of sky) { const tw = 0.55 + 0.45 * Math.sin(t * s.f * 3 + s.ph) * (1 + level * 0.8); const x = (s.x - px * 0.02 * s.z) * W, y = (s.y - py * 0.02 * s.z) * H, r = s.s * dpr * (1 + level * 0.3 * s.z); g.fillStyle = `rgba(${s.c},${Math.min(1, Math.max(0, tw) * (0.6 + s.z * 0.6))})`; g.fillRect(x, y, r, r); if (s.s > 1.5) { g.fillStyle = `rgba(${s.c},${0.22 * tw})`; g.beginPath(); g.arc(x + r / 2, y + r / 2, r * 2.2, 0, 6.283); g.fill(); g.fillStyle = `rgba(${s.c},${0.2 * tw})`; g.fillRect(x - r * 3, y + r / 2 - dpr / 2, r * 7, dpr); g.fillRect(x + r / 2 - dpr / 2, y - r * 3, dpr, r * 7); } }
-    const base = Math.min(W, H), pr = base * (small ? 0.102 : 0.092) * (1 + level * 0.04 + Math.sin(t * 40) * level * 0.012);
-    const rx = Math.min(W * 0.42, base * (small ? 0.5 : 0.46)), ry = rx * 0.26, tilt = -0.18 + Math.sin(t * 0.07) * 0.04;
+    const base = Math.min(W, H), sz = sadeOn() ? (W < H ? 1.22 : 1.12) : 1, pr = base * (small ? 0.102 : 0.092) * sz * (1 + level * 0.04 + Math.sin(t * 40) * level * 0.012);
+    const rx = Math.min(W * (sadeOn() ? 0.46 : 0.42), base * (small ? 0.5 : 0.46) * sz), ry = rx * 0.26, tilt = -0.18 + Math.sin(t * 0.07) * 0.04;
     const jit = () => (Math.random() - 0.5) * level * 3 * dpr; // ses titreşimi
     const S = [0, Math.PI].map((o, i) => { const a = orbit + o, ex = Math.cos(a) * rx * (i ? 1.08 : 0.92), ey = Math.sin(a) * ry * (i ? 1.08 : 0.92), z = Math.sin(a); return { x: cx + ex * Math.cos(tilt) - ey * Math.sin(tilt) + jit(), y: cy + ex * Math.sin(tilt) + ey * Math.cos(tilt) + jit(), z, i }; });
     const LIGHT = [[255, 176, 90], [130, 185, 255]], CORE = [[255, 240, 205], [225, 240, 255]];

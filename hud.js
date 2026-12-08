@@ -243,6 +243,10 @@
     { t: 'Bas-konuş modu', d: 'Ses', run: () => $('mPush').click() },
     { t: 'Tema değiştir (açık/koyu)', d: 'Görünüm', run: () => { $('theme').value = opt('theme') === 'light' ? 'dark' : 'light'; $('theme').dispatchEvent(new Event('change')); } },
     { t: 'Arayüz seslerini aç/kapat', d: 'Görünüm', run: () => { $('sfx').value = opt('sfx') === '0' ? '1' : '0'; $('sfx').dispatchEvent(new Event('change')); note('Arayüz sesleri ' + (opt('sfx') === '0' ? 'kapalı' : 'açık') + '.'); } },
+    { t: 'Yazım modu (klavyeyi aç/kapat)', d: 'Görünüm', run: () => window.jarvisSade?.yazim() },
+    { t: 'Canlı sohbet (Gemini Live) aç/kapat', d: 'Ses', run: () => { window.jarvisUnlock?.(); $('liveBtn')?.click(); } },
+    { t: 'Sohbet geçmişi ve cevaplar', d: 'Panel', run: () => openDrawer('log') },
+    { t: 'Sade görünüm / tam görünüm', d: 'Görünüm', run: () => window.jarvisSade?.toggle() },
     { t: 'Tam ekran / odak', d: 'Görünüm', run: () => $('fullBtn').click() },
     { t: 'Acil dur', d: 'Güvenlik', run: () => $('estop').click() },
     { t: 'Son depremler', d: 'Bilgi', run: () => typedTurn('Türkiye ve çevresindeki son depremler neler? deprem aracını kullan.', false) },
@@ -259,13 +263,14 @@
   let palSel = 0, palItems = [];
   function palRender() {
     const q = fold($('palIn').value);
-    palItems = cmds().filter(c => !q || fold(c.t + ' ' + c.d).includes(q)).slice(0, 12);
+    palItems = cmds().filter(c => !q || fold(c.t + ' ' + c.d).includes(q)).slice(0, q ? 12 : 400); // aramasız: hepsi (kaydırılabilir)
     if (q) palItems.push({ t: 'Jarvis’e sor: “' + $('palIn').value + '”', d: 'Sohbet', run: () => typedTurn($('palIn').value, false) });
     palSel = Math.min(palSel, palItems.length - 1);
     $('palList').replaceChildren(...palItems.map((c, i) => el('li', { class: i === palSel ? 'on' : '', onclick: () => palRun(i) }, el('span', {}, c.t), el('small', {}, c.d))));
   }
   function palOpen() { pal.hidden = false; $('palIn').value = ''; palSel = 0; palRender(); setTimeout(() => $('palIn').focus(), 20); }
   function palClose() { pal.hidden = true; }
+  window.jarvisPalette = { open: palOpen, close: palClose, isOpen: () => !pal.hidden };
   function palRun(i) { const c = palItems[i]; palClose(); window.jarvisUnlock?.(); c?.run(); }
   $('palIn').oninput = () => { palSel = 0; palRender(); };
   $('palIn').onkeydown = e => {
@@ -384,5 +389,5 @@
     n.addEventListener('change', () => store.set('set.' + id, n.value));
   }
   window.jarvisRunRoutine = runRoutine;
-  $('edgeR').textContent = `ARAÇ ${Object.keys(TOOLS).length} · AJAN ${Object.keys(AGENTS).length} · v51.2`;
+  $('edgeR').textContent = `ARAÇ ${Object.keys(TOOLS).length} · AJAN ${Object.keys(AGENTS).length} · v51.3`;
 })();

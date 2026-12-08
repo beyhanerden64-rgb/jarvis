@@ -26,7 +26,7 @@ async function candidates() {
   const ctx = await b.newContext({ viewport: { width: 1280, height: 860 }, locale: 'tr-TR', timezoneId: 'Europe/Istanbul' });
   await ctx.route('https://generativelanguage.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.addInitScript(() => { localStorage.setItem('jarvisapp.key', JSON.stringify('AIza' + 'x'.repeat(35))); for (const [k, v] of Object.entries({ 'set.openGreet': '0', 'set.omegaAuto': '0', 'set.proLevel': 'kapali', 'set.ultronProactive': '0', 'set.picksAuto': '0', 'set.merakOn': '0', 'set.autoCore': '0' })) localStorage.setItem('jarvisapp.' + k, JSON.stringify(v)); });
+  await p.addInitScript(() => { localStorage.setItem('jarvisapp.sade.on', 'false'); localStorage.setItem('jarvisapp.key', JSON.stringify('AIza' + 'x'.repeat(35))); for (const [k, v] of Object.entries({ 'set.openGreet': '0', 'set.omegaAuto': '0', 'set.proLevel': 'kapali', 'set.ultronProactive': '0', 'set.picksAuto': '0', 'set.merakOn': '0', 'set.autoCore': '0' })) localStorage.setItem('jarvisapp.' + k, JSON.stringify(v)); });
   await p.goto(URL0 + '?e2e=' + Date.now()); await p.waitForTimeout(6000);
   console.log('SÜRÜM', await p.evaluate(() => document.querySelector('script[src*="app.js?v="]')?.src.match(/v=([\d.]+)/)?.[1]));
   const R = []; const ok = (ad, c, x = '') => { R.push([ad, !!c]); console.log((c ? 'PASS ' : 'FAIL ') + ad + (x ? ' · ' + x : '')); };
