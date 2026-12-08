@@ -100,7 +100,7 @@ if op == 'ode_num':
     s2 = solve_ivp(lambda tt, yy: [f(tt, yy[0])], (t0, t1), [y0], rtol=1e-6, atol=1e-8, method='LSODA')
     est = abs(s1.y[0][-1] - s2.y[0][-1])
     tt = np.linspace(t0, t1, 200); plt.figure(figsize=(5, 3)); plt.plot(tt, s1.sol(tt)[0]); plt.xlabel('t'); plt.ylabel('y'); plt.grid(alpha=.3)
-    out = {'sonuc': 'y(%g) = %.10g' % (t1, s1.y[0][-1]), 'dogrulama': 'iki farklı çözücü (RK45 sıkı tolerans / LSODA) farkı: %.2e' % est, 'ok': est < 1e-4 * (1 + abs(s1.y[0][-1]))}
+    out = {'sonuc': 'y(%g) = %.10g' % (t1, s1.y[0][-1]), 'dogrulama': 'iki farklı çözücü (RK45 sıkı tolerans / LSODA) farkı: %.2e' % est, 'ok': bool(est < 1e-4 * (1 + abs(s1.y[0][-1])))}
 `;
   async function sym(args) {
     const P = window.jarvisPiton; if (!P) throw Error('Python kum havuzu yok.');
@@ -187,7 +187,7 @@ if op == 'ode_num':
     if (guest()) return _lc(t0);
     let raw = String(t0 || '').trim().replace(/^(jarvis|satürn|saturn)\s*[,:!–-]?\s+/i, ''); const force = /^(sympy|sembolik)\s+/i.test(raw); raw = raw.replace(/^(sympy|sembolik)\s+/i, ''); const f = fold(raw).replace(/[.!?]+$/, ''); let m;
     // Var olan bilim laboratuvarı (ek30) önce dener; o çözemezse (ya da “sympy …” denirse) SymPy devreye girer — tekrar yazılmadı, YÜKSELTİLDİ
-    const tryOld = () => { if (force) return null; try { const r = _lc(t0); return r != null ? r : null; } catch { return null; } };
+    const tryOld = () => { if (force) return null; try { const r = _lc(t0); return r != null && !(typeof r === 'string' && /^\s*⚠/.test(r)) ? r : null; } catch { return null; } }; // eski lab hata verirse (⚠) SymPy dener
     const MATH = /^(?:türev|turev|integral|denklem çöz|denklem coz|denklemi çöz|çöz|coz|limit|taylor serisi|seri aç|seri ac|seri|diferansiyel denklem|dif denklem|ode)\b/i;
     if (MATH.test(raw)) { const r0 = tryOld(); if (r0 != null) return r0; }
     if ((m = raw.match(/^(?:türev|turev|türevini al|türev al)\s*:\s*(.+?)(?:\s+(\d)\.?\s*(?:mertebe|kez))?$/i))) { const ex = clean(m[1]); return later(async () => show(`TÜREV d${m[2] && m[2] !== '1' ? '^' + m[2] : ''}/dx [${ex}]`, await sym({ op: 'turev', f: ex, n: +(m[2] || 1) })), '🧮 SymPy türev alıyor…'); }

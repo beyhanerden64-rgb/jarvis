@@ -144,10 +144,13 @@
   }
   async function exoplanet(q) {
     const name = q.replace(/'/g, ''), sql = `select pl_name,hostname,pl_rade,pl_bmasse,pl_orbper,pl_eqt,disc_year,sy_dist,discoverymethod from ps where default_flag=1 and (upper(pl_name) like upper('%${name}%') or upper(hostname) like upper('%${name}%'))`;
-    const r = await fetch('https://exoplanetarchive.ipac.caltech.edu/TAP/sync?format=json&query=' + encodeURIComponent(sql)); if (!r.ok) throw Error('NASA Exoplanet Archive HTTP ' + r.status); const L = await r.json();
+    const U = 'https://exoplanetarchive.ipac.caltech.edu/TAP/sync?format=json&query=' + encodeURIComponent(sql); let L, via = 'doğrudan';
+    try { const ac = new AbortController(), to = setTimeout(() => ac.abort(), 15000); const r = await fetch(U, { signal: ac.signal }).finally(() => clearTimeout(to)); if (!r.ok) throw Error('HTTP ' + r.status); L = await r.json(); }
+    catch (e) { if (!window.jarvisSrc?.jinaJ) throw Error('NASA Exoplanet Archive’a ulaşılamadı (' + e.message + ')'); L = await window.jarvisSrc.jinaJ(U, 25000); via = 'r.jina.ai geçidi (arşiv tarayıcıya CORS izni vermiyor)'; }
+    if (!Array.isArray(L)) throw Error('NASA arşivi beklenmeyen yanıt verdi.');
     if (!L.length) return `“${q}” için kayıtlı ötegezegen bulunamadı (NASA Exoplanet Archive).`;
     const f = (v, d = 1) => v == null ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d });
-    return `🪐 ÖTEGEZEGENLER — “${q}” (${L.length}) · NASA Exoplanet Archive\n` + L.slice(0, 10).map(p => `• ${p.pl_name}: yarıçap ${f(p.pl_rade, 2)} R⊕ · kütle ${f(p.pl_bmasse, 2)} M⊕ · yörünge ${f(p.pl_orbper, 2)} gün · denge sıc. ${f(p.pl_eqt, 0)} K · uzaklık ${f(p.sy_dist, 1)} pc · ${p.disc_year} (${p.discoverymethod})`).join('\n') + '\n“—”: arşivde ölçüm yok.';
+    return `🪐 ÖTEGEZEGENLER — “${q}” (${L.length}) · NASA Exoplanet Archive\n` + L.slice(0, 10).map(p => `• ${p.pl_name}: yarıçap ${f(p.pl_rade, 2)} R⊕ · kütle ${f(p.pl_bmasse, 2)} M⊕ · yörünge ${f(p.pl_orbper, 2)} gün · denge sıc. ${f(p.pl_eqt, 0)} K · uzaklık ${f(p.sy_dist, 1)} pc · ${p.disc_year} (${p.discoverymethod})`).join('\n') + `\n“—”: arşivde ölçüm yok. Erişim: ${via}.`;
   }
 
   /* ---------- N-cisim yörünge simülasyonu (leapfrog) ---------- */
