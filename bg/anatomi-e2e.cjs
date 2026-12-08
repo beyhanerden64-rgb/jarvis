@@ -62,5 +62,6 @@ const IMGS = [['fist', 'fist', g => g === 'fist'], ['pointing_up', 'point', g =>
   await p.evaluate(() => typedTurn('anatomiye dön')); await p.waitForTimeout(800);
   await p.evaluate(() => typedTurn('anatomiyi kapat')); await p.waitForTimeout(800);
   ok('sayfa hatası yok', !errs.length, errs.join(' | ').slice(0, 300));
+  { const O = await p.evaluate(async () => window.jarvisOdak ? (await window.jarvisOdak.selfTest()) : null).catch(e => ({ ok: 0, n: 1, text: e.message })); ok('ses odağı (yalnız SATÜRN’e söylenene tepki) öz-testi', O && O.ok === O.n, O ? O.text.split('\n')[0] + ' · izolasyon: ' + await p.evaluate(() => navigator.mediaDevices?.getSupportedConstraints?.().voiceIsolation ? 'destekleniyor' : 'desteklenmiyor') : 'modül yok'); }
   const n = R.filter(r => r[1]).length; console.log(`SONUÇ ${n}/${R.length}`); await b.close(); process.exit(n === R.length ? 0 : 1);
 })().catch(e => { console.log('ÇÖKTÜ', e.message); process.exit(1); });
