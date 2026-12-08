@@ -11,7 +11,7 @@ const IMGS = [['fist', 'fist', g => g === 'fist'], ['pointing_up', 'point', g =>
   const b = await pw[BR].launch(BR === 'chromium' ? { args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] } : {});
   const ctx = await b.newContext({ ...(DEV ? pw.devices[DEV] : { viewport: { width: 1280, height: 860 } }), locale: 'tr-TR', timezoneId: 'Europe/Istanbul' });
   await ctx.route('https://generativelanguage.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
-  const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => { if (!/due to access control checks|Failed to fetch|Load failed|NetworkError/.test(e.message)) errs.push(e.message); }); // ağ/CORS reddi (Safari ifadesi dahil) kod hatası değil: haber vb. yedek geçide geçer
   await p.addInitScript(() => { try { void window.localStorage; } catch { return; } /* korumalı iframe (uygulama önizlemesi): test betiği oraya yazamaz */ localStorage.setItem('jarvisapp.key', JSON.stringify('AIza' + 'x'.repeat(35))); for (const [k, v] of Object.entries({ 'set.openGreet': '0', 'set.omegaAuto': '0', 'set.proLevel': 'kapali', 'set.ultronProactive': '0', 'set.picksAuto': '0', 'set.merakOn': '0', 'set.autoCore': '0', 'set.eodOn': '0' })) localStorage.setItem('jarvisapp.' + k, JSON.stringify(v)); sessionStorage.setItem('jarvis.booted', '1'); });
   await p.goto(URL0 + '?e2e=' + Date.now()); await p.waitForTimeout(6000);
   console.log('PLATFORM', BR, DEV || 'masaüstü', process.platform, '· SÜRÜM', await p.evaluate(() => document.querySelector('script[src*="app.js?v="]')?.src.match(/v=([\d.]+)/)?.[1]));
