@@ -594,7 +594,7 @@
     if ((m = t.match(/^(?:limit|lim)\s*[:\s]?\s*(?:(?:x|t)\s*(?:->|→|giderken)\s*(\S+)\s+(.+)|(.+?)\s+(?:x|t)\s*(?:->|→|giderken)\s*(\S+))$/i))) return reply(() => B.limit(m[2] || m[3], m[1] || m[4]));
     if ((m = t.match(/^(?:çöz|coz|denklem(?:i çöz)?|denklemi coz)\s*[:\s]\s*(.+)$/i))) return reply(() => solve(m[1]));
     if ((m = t.match(/^taylor\s*[:\s]\s*(.+?)(?:\s+(?:x0|a|nokta)\s*=\s*(-?[\w.]+))?(?:\s+(\d+)\.?\s*(?:derece|terim)?)?$/i))) return reply(() => B.taylor(m[1], m[2] ? ev(parse(m[2])) : 0, +m[3] || 5));
-    if ((m = t.match(/^(?:matris|matrix)\s*(det|determinant|ters|tersi|çöz|coz|özdeğer|ozdeger|çarp|carp|devrik)?\s*[:\s]\s*(.+)$/i))) return reply(() => B.matris(m[1] || 'det', m[2]));
+    if ((m = t.match(/^(?:matris|matrix)\s*(det|determinant|ters|tersi|çöz|coz|özdeğer|ozdeger|çarp|carp|devrik)?\s*[:\s]\s*(\[.+)$/i))) return reply(() => B.matris(m[1] || 'det', m[2]));
     if ((m = t.match(/^(?:determinant)\s*[:\s]\s*(.+)$/i))) return reply(() => B.matris('det', m[1]));
     if ((m = t.match(/^(?:grafiğini çiz|grafigini ciz|fonksiyon çiz|fonksiyon ciz|çiz|ciz|plot)\s*[:\s]\s*(.+?)(?:\s+(?:x\s*=|aralık|aralik)?\s*(-?[\d.]+)\s*(?:\.\.|ile|,|den|dan)\s*(-?[\d.]+))?$/i)) && /[x(]|sin|cos|ln|exp/.test(m[1])) return reply(() => TOOLS.fonksiyon_ciz.run([m[1], m[2], m[3]]));
     if ((m = t.match(/^(?:betimsel istatistik|istatistik|istatistiksel analiz|analiz et)\s*[:\s]\s*(.+)$/i)) && /^[-\d\s.,;|/+]+$/.test(m[1].trim()) && (m[1].match(/\d+/g) || []).length >= 2) return reply(() => statCmd('betimsel', m[1]));

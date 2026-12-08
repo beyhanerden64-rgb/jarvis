@@ -403,33 +403,54 @@
       verifyLog({ tur: 'platform-' + kind, ad: q + ' @ ' + PLAT[pk][0], ok, ayrinti: ok ? 'gerçek sekmede açıldı' : 'açılış engellendi, bağlantı verildi' });
       return `🎬 ${q} — ${PLAT[pk][0]}
 ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya dokun'} (${PLAT[pk][0]} kendini başka sayfanın içinde göstermeye izin vermediği için ön ekranda değil, kendi sekmesinde/uygulamasında açılır; oturumun açıksa doğrudan izlersin).`; }
-    const r = await resolve(site); let host = ''; try { host = new URL(r.url).hostname.replace(/^www\./, ''); } catch { throw Error(`“${site}” sitesinin adresi bulunamadı.`); }
-    let best = null;
+    const sd = fold(site).replace(/\s+/g, '').replace(/['’]/g, '');
+    let r = null;
+    if (/^[\w-]+(\.[\w-]+)+$/.test(sd)) r = { url: 'https://' + sd + '/' };
+    if (!r) { try { r = await resolve(site); } catch {} }
+    if (!r) r = { url: `https://${sd.replace(/[^\w-]/g, '')}.com/`, tahmin: true };
+    let host = ''; try { host = new URL(r.url).hostname.replace(/^www\./, ''); } catch { throw Error(`“${site}” sitesinin adresi bulunamadı.`); }
+    let best = null, ara = false;
     try { const md = await jina('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(`site:${host} ${q}`), 'markdown', 20000); const Q = toks(q);
       for (const m of md.matchAll(/\[([^\]]{3,160})\]\((https?:\/\/[^)\s]+)\)/g)) { let u = m[2]; const ud = u.match(/[?&]uddg=([^&]+)/); if (ud) u = decodeURIComponent(ud[1]); let h = ''; try { h = new URL(u).hostname.replace(/^www\./, ''); } catch { continue; } if (!h.endsWith(host)) continue; const sc = Q.filter(x => toks(m[1] + ' ' + u).includes(x)).length / Math.max(1, Q.length); if (!best || sc > best.sc) best = { u, t: m[1], sc }; } } catch {}
-    const url = best && best.sc >= 0.5 ? best.u : r.url;
+    if (!best || best.sc < 0.5) { ara = true; }
+    const url = best && best.sc >= 0.5 ? best.u : `https://${host}/?s=${encodeURIComponent(q)}`; /* bulunamadıysa sitenin kendi araması */
+    if (!P().mobile && typeof pcLocal !== 'undefined' && pcLocal) { /* masaüstü: çoğu site çerçevede açılmayı engeller → gerçek tarayıcıda, öne getirilmiş açılır */
+      try { await pcCall('url', [url], false); verifyLog({ tur: 'site-' + kind, ad: q + ' @ ' + host, ok: true, ayrinti: 'bilgisayar tarayıcısında açıldı: ' + url }); return `🎬 ${q} — ${host}\n✓ Bilgisayarda ön ekranda açıldı: ${url}${ara ? '\n(Doğrudan sayfa bulunamadı; sitenin kendi arama sonucu açıldı.)' : ''}`; } catch {}
+    }
     let w;
     if (/\.(mp4|webm|m4v|mov|m3u8)(\?|$)/i.test(url)) { w = openWin({ type: 'web', title: q }); const v = el('video', { src: url, controls: true, playsinline: true, autoplay: true }); w.body.replaceChildren(v); w.video = v; }
     else { w = openWin({ type: 'web', title: `${q} · ${host}` }); liveLoad(w, url); }
     maximize(w, true); pendingLinks.push({ url, title: '↗ ' + short(host, 30) + ' — gerçek sekmede aç' });
     verifyLog({ tur: 'site-' + kind, ad: q + ' @ ' + host, ok: !!best, ayrinti: best ? 'sayfa bulundu: ' + url : 'sitede bulunamadı, ana sayfa açıldı' });
-    return `🎬 ${q} — ${host}\n${best && best.sc >= 0.5 ? `✓ Sitede bulunan sayfa ön ekranda açıldı: ${url}` : `⚠ Sitede bu adla bir sayfa bulamadım; sitenin ana sayfası açıldı (orada arayabilirsin).`}\nSite kendi oynatıcısını çerçevede göstermeye izin vermiyorsa sayfa boş görünür → ↗ “gerçek sekmede aç”. Oynatma ve reklamlar sitenin kendisine aittir.`;
+    return `🎬 ${q} — ${host}${r.tahmin ? ' (adres tahmini)' : ''}\n${!ara ? `✓ Sitede bulunan sayfa ön ekranda açıldı: ${url}` : `🔎 Sitenin kendi araması ön ekranda açıldı: ${url}`}\nSite kendi oynatıcısını çerçevede göstermeye izin vermiyorsa sayfa boş görünür → ↗ “gerçek sekmede aç”. Oynatma ve reklamlar sitenin kendisine aittir.`;
   }
   /* ================= ESNEK FİLM İSTEĞİ ================= */
   // “X sitesinden Y filminin tamamını Türkçe dublaj ön ekranda göster”, “Y filmini türkçe dublajlı tam izlet” …
   function parseFilm(raw) {
     const W = (x, fl = 'giu') => new RegExp(`(?<![\\p{L}\\p{N}])(?:${x})(?![\\p{L}\\p{N}])`, fl);
     const t = String(raw).trim().replace(/[.!?]+$/, '');
-    if (!/(film|dizi|bölüm)/iu.test(t) || !W('aç|göster|oynat|izlet|izle|getir|başlat', 'iu').test(t.split(/\s+/).at(-1))) return null;
+    if (!/(film|dizi|bölüm)/iu.test(t) || !(W('aç|göster|oynat|izlet|izle|getir|başlat', 'iu').test(t.split(/\s+/).at(-1)) || /izlemek (istiyorum|isterim)|izleyeceğim/iu.test(t))) return null;
     let site = null, rest = t, m;
-    if ((m = t.match(/^(.{2,40}?)(?:['’](?:da|de|ta|te|dan|den|tan|ten)|\s+(?:sitesinde|sitesinden|adresinde|adresinden|üzerinden))\s+(.+)$/iu))) { site = m[1].replace(/^(?:jarvis|satürn)\s+/iu, '').trim(); rest = m[2]; }
+    const SUF = "['’]?n?(?:da|de|ta|te|dan|den|tan|ten)", VERB = 'aç|göster|oynat|izlet|izle|getir|başlat|aç bana|izlemek istiyorum';
+    // “X sitesini aç” / “x.com’u aç”: film değil, siteyi açma isteği (ayrı kural karşılar)
+    if (/\s(sitesini|sitesine git|adresini)\s+(aç|git)$/iu.test(t) && !/(film|dizi|bölüm)\p{L}*\s+\S+\s+(sitesini)/iu.test(t)) return null;
+    // sonda site: “Y filmini X'den aç”, “Y filmini X sitesinden aç”, “Y dizisini izlemek istiyorum X'nden”
+    const HEAD = '^(.{2,80}?\\s(?:film|dizi|bölüm)\\p{L}*(?:\\s.{0,40}?)?)';
+    if ((m = t.match(new RegExp(`${HEAD}\\s+(?:izlemek istiyorum|izlemek isterim|izleyeceğim)\\s+(\\S{2,40}?)(?:${SUF}|\\s+(?:sitesinden|sitesinde|üzerinden))$`, 'iu')))
+      || (m = t.match(new RegExp(`${HEAD}\\s+(\\S{2,40})\\s+(?:sitesinden|sitesinde|adresinden|adresinde|üzerinden)\\s+(?:${VERB})$`, 'iu')))
+      || (m = t.match(new RegExp(`${HEAD}\\s+(\\S{2,40}?)${SUF}\\s+(?:${VERB})$`, 'iu')))) { if (/^(film|dizi|bölüm)(i|ini|ni|nin|si|sini|sinin|ünü|ü|leri|lerini)?$/iu.test(m[2])) m = null; }
+    if (m && (/['’]|sitesi|adresi|üzerinden/iu.test(t.slice(t.lastIndexOf(m[2]))) || /film|dizi|izle|tv|\.\p{L}{2,4}/iu.test(m[2]) || Object.values(PNAME).some(re => re.test(fold(m[2])))) && (/['’]|sitesi|adresi|üzerinden/iu.test(t.slice(t.lastIndexOf(m[2]))) || /film|dizi|izle|tv|\.\p{L}{2,4}/iu.test(m[2])) && !/^(bura|ora|şura|ekran|ön ekran|ev|telefon|bilgisayar|tablet|televizyon|satürn|youtube|yt)$/iu.test(m[2].replace(/n$/, ''))) { site = m[2]; rest = m[1] + ' aç'; }
+    // başta bitişik ekli site: “Xnden Y izle” (site adı film/dizi/izle/tv içeriyorsa ya da alan adıysa)
+    else if ((m = t.match(/^(\S{3,40}?)['’]?n?(?:dan|den|tan|ten|da|de)\s+(.+)$/iu)) && /film|dizi|izle|tv|\.\p{L}{2,4}/iu.test(m[1])) { site = m[1]; rest = m[2]; }
+    else if ((m = t.match(/^(.{2,40}?)(?:['’](?:da|de|ta|te|dan|den|tan|ten)|\s+(?:sitesinde|sitesinden|adresinde|adresinden|üzerinden))\s+(.+)$/iu))) { site = m[1].replace(/^(?:jarvis|satürn)\s+/iu, '').trim(); rest = m[2]; }
     const dub = /dublaj/iu.test(rest), alt = /altyaz/iu.test(rest), full = W('tamamını|tamamı|full|tek parça|tam film|tam hali|baştan sona', 'iu').test(rest);
     const kind = /dizi|bölüm/iu.test(rest) ? 'dizi' : 'film';
     const ep = rest.match(/(\d{1,3})\s*\.?\s*(?:sezon)[^\d]{0,12}(\d{1,3})\s*\.?\s*bölüm/iu) || rest.match(/(\d{1,3})\s*\.?\s*bölüm/iu);
     let q = rest.replace(/(\d{1,3})\s*\.?\s*sezon(?:un|unun)?/giu, ' ').replace(/(\d{1,3})\s*\.?\s*bölüm\p{L}*/giu, ' ')
       .replace(W('film\\p{L}*|dizi\\p{L}*|bölüm\\p{L}*'), ' ')
-      .replace(W('türkçe dublajlı|türkçe dublaj|dublajlı|dublaj|türkçe altyazılı|altyazılı|altyazı|tamamını|tamamı|full|hd|tek parça|tam hali|baştan sona|ön ekranda|ekranda|burada|bana|lütfen|tam|olarak|şu|bu'), ' ')
-      .replace(W('aç|göster|oynat|izlet|izle|getir|başlat'), ' ').replace(/\s+/g, ' ').trim();
+      .replace(W('türkçe dublajlı|türkçe dublaj|dublajlı|dublaj|türkçe altyazılı|altyazılı|altyazı|tamamını|tamamı|full|hd|tek parça|tam hali|baştan sona|ön ekranda|ekranda|burada|evde|telefonda|bilgisayarda|bana|lütfen|tam|olarak|şu|bu'), ' ')
+      .replace(W('aç|göster|oynat|izlet|izle|getir|başlat|izlemek|istiyorum|isterim|izleyeceğim'), ' ').replace(/\s+/g, ' ').trim();
+    if (site) site = site.replace(/['’]+$/, '').trim();
     if (ep) q += ep[2] ? ` ${ep[1]}. sezon ${ep[2]}. bölüm` : ` ${ep[1]}. bölüm`;
     if (q.replace(/\d|\.|sezon|bölüm|\s/giu, '').length < 2) return null;
     return { site, q, kind, dub, alt, full };
