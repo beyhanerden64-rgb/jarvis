@@ -46,6 +46,22 @@ body.sade .pal-box ul { max-height: 62vh; }
   // kendiliğinden dinleme: “Jarvis” uyandırma dinlemesi kapalıysa aç (mikrofon düğmesi gizli olduğundan elle açma yolu kalmasın diye)
   function autoListen() { try { const a = document.getElementById('autoListen'); if (a && a.value !== '1') { a.value = '1'; a.dispatchEvent(new Event('change')); } } catch {} }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && B.classList.contains('yazim')) yazim(false); });
+  // EKRANA DOKUN = KONUŞ: gizlenen mikrofon düğmesinin işi (ayara göre CANLI ya da klasik dinleme). iPhone'da uyandırma kelimesi tarayıcıda çalışmadığı
+  // için (ses kaydı modu) sesli konuşmanın tek yolu budur; dokunuşun içinde başlatılır → iPhone ses/mikrofon kuralı korunur.
+  const SKIP = 'button,a,input,textarea,select,label,.palette,.drawer,.composer,.confirmbar,.caption,.sheet,.camera,.gate,.boot,[role="dialog"],[role="alertdialog"],video,.anatHost,.gokov,#stage,.app28';
+  let busyAtDown = false;
+  document.addEventListener('pointerdown', e => { busyAtDown = !!(window.jarvisPalette?.isOpen?.() || document.querySelector('.drawer.open') || B.classList.contains('yazim') || e.target?.closest?.(SKIP)); }, true);
+  document.addEventListener('click', e => {
+    if (!B.classList.contains('sade') || busyAtDown || e.target?.closest?.(SKIP)) return;
+    const t = e.target; if (!(t === document.body || t === document.documentElement || t.id === 'orb' || t.closest?.('.hud'))) return;
+    try {
+      const live = window.jarvisLive?.active?.(), talking = (typeof voiceSession !== 'undefined' && voiceSession.active) || (typeof recorder !== 'undefined' && recorder.active);
+      if (live || talking) return; // zaten dinliyor/konuşuyor: dokunuş kapatmaz (bitirmek için “dur” ya da komut listesi)
+      try { window.speechSynthesis?.cancel(); } catch {}
+      window.jarvisUnlock?.(); document.getElementById('mic')?.click(); stat.tap++;
+    } catch (err) { console.warn('sade dokun-konuş', err); }
+  });
+  const stat = { tap: 0 };
   apply(); if (B.classList.contains('sade')) autoListen();
 
   const F = s => String(s || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -72,5 +88,5 @@ body.sade .pal-box ul { max-height: 62vh; }
     B.classList.toggle('sade', was); B.classList.toggle('yazim', wy);
     const ok = R.filter(x => x.ok).length; return { R, ok, n: R.length, text: `🪐 SADE GÖRÜNÜM TESTİ ${ok}/${R.length}\n` + R.map(x => `${x.ok ? '✓' : '✗'} ${x.ad}${x.k ? ' — ' + x.k : ''}`).join('\n') };
   }
-  window.jarvisSade = { on: () => B.classList.contains('sade'), set: setOn, toggle: () => setOn(!B.classList.contains('sade')), yazim, selfTest };
+  window.jarvisSade = { stat: () => stat, on: () => B.classList.contains('sade'), set: setOn, toggle: () => setOn(!B.classList.contains('sade')), yazim, selfTest };
 })();
