@@ -100,7 +100,7 @@
   const lod = { low: 0, hidden: false };
   function lodHook() {
     const a = A(), M = AN().M; if (!a?.r || !S.get('lod', true)) return; const now = PN();
-    if (M.fps && M.fps < 30 && a.r.getPixelRatio() <= 0.76) { if (!lod.low) lod.low = now; else if (!lod.hidden && now - lod.low > 3000) { lod.hidden = true; for (const P of a.parts) if (P.size < 0.04 && a.sel?.id !== P.id && !a.mark.has(P.id)) P.mesh.visible = false; AN().status?.('performans: küçük yapılar gizlendi (uyarlanır ayrıntı)'); } }
+    if (M.fps && M.fps < 30 && a.r.getPixelRatio() <= 0.76) { if (!lod.low) lod.low = now; else if (!lod.hidden && now - lod.low > 3000) { lod.hidden = true; for (const P of a.parts) if (P.size < 0.04 && a.sel?.id !== P.id && !a.mark.has(P.id)) P.mesh.visible = false; { const st = document.querySelector('.anatStat'); AN().status?.((st && st.textContent && !/performans/.test(st.textContent) ? st.textContent + ' · ' : '') + 'performans: küçük yapılar gizlendi (uyarlanır ayrıntı)'); } } }
     else if (M.fps > 50) { lod.low = 0; if (lod.hidden) { lod.hidden = false; for (const P of a.parts) P.mesh.visible = true; } }
   }
 

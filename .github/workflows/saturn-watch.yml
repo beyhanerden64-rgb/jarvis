@@ -13,7 +13,7 @@ on:
         description: 'watch (hareket taraması), brief (özet gönder), istihbarat (30 sistemli fırsat taraması) ya da kure (küresel veri kaynaklarını gerçek istekle sına)'
         default: watch
         type: choice
-        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e, ekip-e2e, bagimlilik]
+        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e, ekip-e2e, bagimlilik, omegax-e2e]
 permissions:
   contents: read
 concurrency:
@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   watch:
-    if: ${{ inputs.mode != 'kure-e2e' && inputs.mode != 'beden-e2e' && inputs.mode != 'anatomi-e2e' && inputs.mode != 'ekip-e2e' && inputs.mode != 'bagimlilik' }}
+    if: ${{ inputs.mode != 'kure-e2e' && inputs.mode != 'beden-e2e' && inputs.mode != 'anatomi-e2e' && inputs.mode != 'ekip-e2e' && inputs.mode != 'bagimlilik' && inputs.mode != 'omegax-e2e' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -55,6 +55,13 @@ jobs:
           KURE_ONLY: ${{ inputs.mode == 'kure2' && '1' || (inputs.mode == 'kure-yer' && 'yer' || '') }}
           SATURN_NTFY: ${{ secrets.SATURN_NTFY }}
         run: node bg/kure.mjs
+      - name: Gökyüzü bekçisi (ISS görünür geçiş, Kp fırtına, X patlaması → kişisel bildirim)
+        if: ${{ always() && (github.event.schedule == '*/10 * * * *' || github.event_name == 'workflow_dispatch') }}
+        timeout-minutes: 3
+        continue-on-error: true
+        env:
+          SATURN_NTFY: ${{ secrets.SATURN_NTFY }}
+        run: cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund satellite.js@5 >/dev/null 2>&1 && node gokyuzu.mjs
   kure-e2e:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'kure-e2e' }}
     runs-on: ubuntu-latest
@@ -138,3 +145,17 @@ jobs:
           sparse-checkout: bg
       - name: Bağımlılık sürümleri + OSV güvenlik açıkları
         run: node bg/bagimlilik.mjs
+  omegax-e2e:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'omegax-e2e' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bg
+      - name: OMEGA X — JPL/bağımsız kaynaklarla gerçek veri sınaması + SymPy/SciPy (yayındaki SATÜRN)
+        run: |
+          cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 satellite.js@5 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+          node omegax-e2e.cjs
+      - name: Gökyüzü bekçisi kuru çalıştırma (bildirim kanalı olmadan)
+        run: cd bg && node gokyuzu.mjs
