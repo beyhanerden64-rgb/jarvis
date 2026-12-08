@@ -125,15 +125,44 @@
     sky = Array.from({ length: small ? 220 : 420 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random(), s: Math.random() < 0.04 ? rnd(1.6, 2.6) : rnd(0.4, 1.3), ph: rnd(0, 6.3), f: rnd(0.5, 2.5), c: Math.random() < 0.15 ? [255, 210, 170] : Math.random() < 0.3 ? [170, 200, 255] : [235, 240, 255] }));
   }
   addEventListener('resize', () => { neb = null; });
+  /* Gerçekçi yıldız: önceden çizilmiş korona (düzensiz ışınsal akıntılar), granülasyonlu yüzey (yavaş döner), kenar kararması,
+   * yumuşak ışık taşması (bloom) ve ince, uzun kırınım ışınları. Sprite’lar bir kez üretilir → her karede ucuz. */
+  const SPR = {};
+  function starSprites(key, core, halo) {
+    if (SPR[key]) return SPR[key];
+    const N = 256, cor = document.createElement('canvas'), sur = document.createElement('canvas'); cor.width = cor.height = N; sur.width = sur.height = N;
+    const c = cor.getContext('2d'), h = N / 2;
+    // korona: farklı uzunlukta yüzlerce ince ışınsal akıntı
+    c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 420; i++) { const a = Math.random() * Math.PI * 2, L = h * (0.32 + Math.pow(Math.random(), 2.2) * 0.68), w = 0.6 + Math.random() * 2.2; const gr = c.createLinearGradient(h, h, h + Math.cos(a) * L, h + Math.sin(a) * L); gr.addColorStop(0, `rgba(${halo},0.10)`); gr.addColorStop(0.35, `rgba(${halo},0.035)`); gr.addColorStop(1, `rgba(${halo},0)`); c.strokeStyle = gr; c.lineWidth = w; c.beginPath(); c.moveTo(h, h); c.lineTo(h + Math.cos(a) * L, h + Math.sin(a) * L); c.stroke(); }
+    let gr = c.createRadialGradient(h, h, 0, h, h, h); gr.addColorStop(0, `rgba(${core},0.9)`); gr.addColorStop(0.18, `rgba(${halo},0.45)`); gr.addColorStop(0.45, `rgba(${halo},0.10)`); gr.addColorStop(1, `rgba(${halo},0)`); c.fillStyle = gr; c.fillRect(0, 0, N, N);
+    // yüzey: granülasyon (konveksiyon hücreleri) + lekeler, sonra kenar kararması
+    const u = sur.getContext('2d'); u.fillStyle = `rgb(${core})`; u.fillRect(0, 0, N, N);
+    for (let i = 0; i < 1400; i++) { const x = Math.random() * N, y = Math.random() * N, r = 2 + Math.random() * 6, l = Math.random() < 0.5; u.fillStyle = l ? 'rgba(255,255,255,0.10)' : `rgba(${halo},0.16)`; u.beginPath(); u.arc(x, y, r, 0, Math.PI * 2); u.fill(); }
+    for (let i = 0; i < 5; i++) { u.fillStyle = 'rgba(60,20,0,0.25)'; u.beginPath(); u.arc(Math.random() * N, N * (0.3 + Math.random() * 0.4), 3 + Math.random() * 5, 0, Math.PI * 2); u.fill(); }
+    return (SPR[key] = { cor, sur });
+  }
   function star(x, y, rad, core, halo, flick) {
-    const k = 1 + flick;
-    let gr = g.createRadialGradient(x, y, 0, x, y, rad * 4.2 * k); gr.addColorStop(0, `rgba(${halo},0.55)`); gr.addColorStop(0.25, `rgba(${halo},0.18)`); gr.addColorStop(1, `rgba(${halo},0)`);
-    g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad * 4.2 * k, 0, Math.PI * 2); g.fill();
-    gr = g.createRadialGradient(x, y, 0, x, y, rad * k); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, `rgba(${core},0.95)`); gr.addColorStop(1, `rgba(${halo},0)`);
-    g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad * k, 0, Math.PI * 2); g.fill();
-    // kırınım ışınları
-    g.strokeStyle = `rgba(${core},${0.35 + flick * 0.4})`; g.lineWidth = Math.max(1, rad * 0.06);
-    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4 + t * 0.05, L = rad * (i % 2 ? 2.2 : 3.6) * k; g.beginPath(); g.moveTo(x - Math.cos(a) * L, y - Math.sin(a) * L); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); }
+    const k = 1 + flick * 0.8, sp = starSprites(core + '|' + halo, core, halo), TAU = Math.PI * 2;
+    // geniş bloom (gökyüzünü aydınlatan ışık)
+    let gr = g.createRadialGradient(x, y, 0, x, y, rad * 9 * k); gr.addColorStop(0, `rgba(${halo},0.42)`); gr.addColorStop(0.12, `rgba(${halo},0.20)`); gr.addColorStop(0.4, `rgba(${halo},0.06)`); gr.addColorStop(1, `rgba(${halo},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad * 9 * k, 0, TAU); g.fill();
+    // korona: yavaş dönen iki kat, ses/titreşimle nabız
+    for (let j = 0; j < 2; j++) { const R = rad * (j ? 5.2 : 3.6) * k * (1 + Math.sin(t * (2 + j) + x) * 0.03); g.save(); g.translate(x, y); g.rotate(t * (j ? -0.03 : 0.05)); g.globalAlpha = j ? 0.55 : 0.9; g.drawImage(sp.cor, -R, -R, R * 2, R * 2); g.restore(); }
+    g.globalAlpha = 1;
+    // yıldız diski: granülasyonlu yüzey + kenar kararması + beyaz-sıcak merkez
+    g.save(); g.globalCompositeOperation = 'source-over'; g.beginPath(); g.arc(x, y, rad, 0, TAU); g.clip();
+    const o = (t * 6) % (rad * 2); g.drawImage(sp.sur, x - rad - o, y - rad, rad * 2, rad * 2); g.drawImage(sp.sur, x + rad - o, y - rad, rad * 2, rad * 2);
+    gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.45, `rgba(${core},0.35)`); gr.addColorStop(0.85, `rgba(${halo},0.15)`); gr.addColorStop(1, 'rgba(40,10,0,0.55)');
+    g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); g.restore();
+    g.globalCompositeOperation = 'lighter';
+    // kromosfer parıltısı (disk kenarı) + fışkırmalar
+    g.strokeStyle = `rgba(${halo},${0.55 + flick * 0.4})`; g.lineWidth = Math.max(1, rad * 0.08); g.beginPath(); g.arc(x, y, rad * 1.02, 0, TAU); g.stroke();
+    for (let i = 0; i < 3; i++) { const a = t * 0.11 + i * 2.1 + x * 0.001, h = rad * (0.25 + 0.15 * Math.sin(t * 1.3 + i) + flick * 0.3); g.strokeStyle = `rgba(${halo},${0.35 + flick * 0.3})`; g.lineWidth = Math.max(1, rad * 0.05); g.beginPath(); g.arc(x + Math.cos(a) * rad, y + Math.sin(a) * rad, h, a - 1.9, a + 1.9); g.stroke(); }
+    // ince, uzun kırınım ışınları (teleskop görüntüsü gibi) — yatay en uzun
+    const spike = (a, L, w, al) => { const gx = g.createLinearGradient(x - Math.cos(a) * L, y - Math.sin(a) * L, x + Math.cos(a) * L, y + Math.sin(a) * L); gx.addColorStop(0, `rgba(${halo},0)`); gx.addColorStop(0.5, `rgba(255,255,255,${al})`); gx.addColorStop(1, `rgba(${halo},0)`); g.strokeStyle = gx; g.lineWidth = w; g.beginPath(); g.moveTo(x - Math.cos(a) * L, y - Math.sin(a) * L); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); };
+    spike(0, rad * 11 * k, Math.max(1.2, rad * 0.07), 0.75); spike(Math.PI / 2, rad * 7 * k, Math.max(1, rad * 0.055), 0.6);
+    spike(Math.PI / 4, rad * 3.5 * k, Math.max(1, rad * 0.03), 0.3); spike(-Math.PI / 4, rad * 3.5 * k, Math.max(1, rad * 0.03), 0.3);
   }
   function drawBinary(ph, cx, cy) {
     if (!neb) buildBinary();
@@ -149,13 +178,13 @@
     const rx = Math.min(W * 0.42, base * (small ? 0.5 : 0.46)), ry = rx * 0.26, tilt = -0.18 + Math.sin(t * 0.07) * 0.04;
     const jit = () => (Math.random() - 0.5) * level * 3 * dpr; // ses titreşimi
     const S = [0, Math.PI].map((o, i) => { const a = orbit + o, ex = Math.cos(a) * rx * (i ? 1.08 : 0.92), ey = Math.sin(a) * ry * (i ? 1.08 : 0.92), z = Math.sin(a); return { x: cx + ex * Math.cos(tilt) - ey * Math.sin(tilt) + jit(), y: cy + ex * Math.sin(tilt) + ey * Math.cos(tilt) + jit(), z, i }; });
-    const LIGHT = [[255, 196, 120], [150, 200, 255]], CORE = [[255, 236, 190], [215, 235, 255]];
+    const LIGHT = [[255, 176, 90], [130, 185, 255]], CORE = [[255, 240, 205], [225, 240, 255]];
     const tint = ph === 'listening' ? [255, 181, 71] : ph === 'thinking' ? [170, 140, 255] : ph === 'error' ? [255, 90, 90] : ph === 'speaking' ? [120, 240, 255] : null;
     // yörünge izi
     g.strokeStyle = `rgba(${col.map(Math.round)},${0.08 + think * 0.1})`; g.lineWidth = dpr; g.beginPath(); g.ellipse(cx, cy, rx, ry, tilt, 0, TAU); g.stroke();
     // yıldızlar arası madde akışı (Roche taşması), gezegenin arkasından geçer
     const flow = (front) => { const [a, b] = S; const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - ry * 0.9; g.strokeStyle = `rgba(255,190,150,${0.06 + level * 0.12})`; g.lineWidth = (2 + level * 4) * dpr; g.setLineDash([6 * dpr, 10 * dpr]); g.lineDashOffset = -t * 60; g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(mx, front ? my + ry * 1.8 : my, b.x, b.y); g.stroke(); g.setLineDash([]); };
-    const drawStar = s => { const fl = level * (s.i ? 0.55 : 0.75) + Math.abs(Math.sin(t * (s.i ? 9 : 7) + s.i)) * 0.06 + burst * 0.5; const sc = 1 + s.z * 0.18; star(s.x, s.y, pr * (s.i ? 0.42 : 0.55) * sc, CORE[s.i].join(','), (tint && s.i ? tint : LIGHT[s.i]).join(','), fl); };
+    const drawStar = s => { const fl = level * (s.i ? 0.55 : 0.75) + Math.abs(Math.sin(t * (s.i ? 9 : 7) + s.i)) * 0.06 + burst * 0.5; const sc = 1 + s.z * 0.18; star(s.x, s.y, pr * (s.i ? 0.62 : 0.8) * sc, CORE[s.i].join(','), (tint && s.i ? tint : LIGHT[s.i]).join(','), fl); };
     const back = S.filter(s => s.z < 0), front = S.filter(s => s.z >= 0);
     flow(false); back.forEach(drawStar);
     // halka (arka yarı)
