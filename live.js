@@ -76,7 +76,7 @@
   }
 
   /* ---------- sohbet balonları ---------- */
-  const filmReq = t => { try { const pf = window.jarvisMedya?.parseFilm?.(t); return pf && !/film önerisi|film öner|ne izlesem/iu.test(t) ? pf : null; } catch { return null; } };
+  const filmReq = t => { try { const pf = window.jarvisMedya?.parseFilm?.(t) || window.jarvisMedya?.filmLoose?.(t); return pf && !/film önerisi|film öner|ne izlesem/iu.test(t) ? pf : null; } catch { return null; } };
   const directReq = t => { try { return !!window.jarvisMedya?.directCmd?.(t); } catch { return false; } };
   const flushUser = () => { if (S?.userText.trim()) { const t = S.userText.trim(); bubble('me', t); S.lastUser = t;
       // FİLM/DİZİ: modelin kendi (ret) cevabını bekleme — SATÜRN komutunu doğrudan çalıştır, modelin bu turdaki sesini bastır
@@ -98,6 +98,7 @@
       if (sc.turnComplete) { flushUser(); flushAi(); }
     }
     if (m.toolCall?.functionCalls?.length) {
+      if (S.userText) flushUser(); /* araç çağrısı konuşmadan önce gelirse film/aç-kapat koruması devreye girsin */
       const responses = [];
       for (const fc of m.toolCall.functionCalls) {
         let result = '';

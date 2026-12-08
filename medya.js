@@ -433,7 +433,7 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
   const NOT_SITE = /^(google|internet|harici|dis|baska|bir|ana|telefon|bilgisayar|ekran|on ekran|burasi|bura|ora|ev|satürn|saturn|jarvis|bugun|yarin|aksam|sabah|gece|bas|sondan|bastan|en bas|dakika|saniye)$/;
   const FILMISH = s => /film|dizi|izle|movie|tv|sinema|cine|hd|stream|flix|prime|disney|exxen|blutv|gain|tabii|mubi|puhu|tod|max|\.[a-z]{2,4}$/i.test(fold(s));
   function parseFilm(raw) {
-    let t = String(raw || '').trim().replace(/[.!?]+$/, '');
+    let t = siteNorm(raw);
     for (let i = 0; i < 3; i++) t = t.replace(/^(hey\s+)?(satürn|saturn|jarvis)[,!.\s]+/i, '').replace(/^(lütfen|bana)\s+/i, '').replace(/[,\s]+(lütfen|satürn|saturn|jarvis)$/i, '').trim();
     t = t.replace(/\s+(açar mısın|açabilir misin|açar mısınız|açsana|açıver|aç bana|bana aç|göster bana|gösterir misin|gösterebilir misin|göstersene|oynatır mısın|oynatsana|oynat bana|izletir misin|izletsene|izlet bana|izlemek istiyorum|izlemek isterim|izleyelim|izleyeyim|açmanı istiyorum|aç lütfen)$/i, ' aç')
          .replace(/\s+(ön ekranımda|ön ekranımdan|ön ekranda|ön ekrana|ön ekranımızda|ekranımda|ekranda|ekrana|burada|satürn['’]?de|satürnde|tam ekran|tam ekranda)(?=\s|$)/gi, ' ').replace(/\s+/g, ' ').trim();
@@ -466,6 +466,16 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
     if (site && !/^(youtube|yt)$/i.test(fold(site))) S.set('sonFilmSitesi', site);
     return { site, q, kind, dub, alt, full, harici: viaHarici && !site };
   }
+  /* sesli yazıya dökümde site adı bölünür/eki ayrı yazılır: “HD film cehennemi'nden”, “dizi pal dan”, “dizipal dan” → tek ad + kesmeli ek */
+  const SITE_PART = /^(hd|full|film|filmi|dizi|tv|net|www|web|izle|sinema|jet|pal|box|max|plus|fox|flix|cehennemi|modu|izlesene|mob|go|on|play|hub|yabanci|turk|türk)$/i;
+  function siteNorm(raw) {
+    let t = String(raw || '').trim().replace(/[.!?]+$/, '').replace(/\s+(dan|den|tan|ten|nden|ndan|nten|ntan)(?=\s)/gi, "'$1");
+    const w = t.split(/\s+/);
+    const i = w.findIndex((x, k) => /['’](?:n?(?:dan|den|tan|ten))$/i.test(x) || /^(sitesinden|sitesinde|sitesini|adresinden|üzerinden)$/i.test(w[k + 1] || ''));
+    if (i > 0) { let j = i; while (j > 0 && i - j < 3 && (SITE_PART.test(fold(w[j - 1]).replace(/['’].*$/, '')) || SITE_PART.test(fold(w[j]).replace(/['’].*$/, '')))) j--; if (j < i && SITE_PART.test(fold(w[j]))) { w.splice(j, i - j + 1, w.slice(j, i + 1).join('')); t = w.join(' '); } }
+    return t;
+  }
+  function filmLoose(raw) { const r = parseFilm(raw); return r && (r.site || r.harici) ? r : null; }
   function parseFilmOld(raw) {
     const W = (x, fl = 'giu') => new RegExp(`(?<![\\p{L}\\p{N}])(?:${x})(?![\\p{L}\\p{N}])`, fl);
     const t = String(raw).trim().replace(/[.!?]+$/, '');
@@ -653,7 +663,7 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
     if (/^(dogrulama raporu|acilislar dogrulandi mi|son acilanlar)$/.test(f)) return verifyText();
     if ((m = f.match(/^dosyayi (goster|ac|onizle)\s*:?\s*(\d+)$/))) { const x = store.get('belge.sonListe', [])[+m[2] - 1]; if (!x) return 'Önce “dosyalarım” de, sonra numarayla aç.'; setTimeout(async () => { try { const d = x.uzak ? await window.jarvisBelge.fetchRemote(x.id) : await window.jarvisBelge.getFile(x.id); const w = await viewFile(d, d.blob); const b = bubble('ai', `🗂 ${d.ad} ön ekranda açıldı${w.verified ? ' (doğrulandı)' : ''} — indir/paylaş:`); window.jarvisBelge.offer(b, d, d.blob); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 10); return '🗂 Dosya açılıyor…'; }
     // film / dizi
-    { const pf = parseFilm(raw); if (pf && !/^(öner|tavsiye|ne izle)/iu.test(pf.q) && !/film önerisi|film öner|ne izlesem/iu.test(raw)) { if (pf.harici) return `🎬 “${pf.q}” — hangi siteden açayım? Örnek: “sitead’dan ${pf.q} filmini aç” ya da “sitead.com’dan ${pf.q} aç”. Söylediğin siteyi hatırlarım; sonra “harici siteden …” demen yeter.`; if (pf.site && !/^(ön ekran|ekran|burada|satürn|youtube|yt)$/i.test(pf.site)) return later(() => filmOnSite(pf.site, pf.q + (pf.dub ? ' türkçe dublaj' : pf.alt ? ' türkçe altyazılı' : ''), pf.kind), `🎬 ${pf.site} sitesinde “${pf.q}” aranıyor…`); return later(async () => { const r = await ytFull(pf.q, { ...pf, dub: pf.dub || (!pf.alt) }); if (/bulamadım/.test(r) && !pf.dub && !pf.alt) { const r2 = await ytFull(pf.q, { ...pf, dub: false }); if (!/bulamadım/.test(r2)) return r2; } if (/bulamadım/.test(r)) { /* tam hâli yok → eski yol: platform (abonelik varsa doğrudan açılır) + fragman ön ekranda */ try { const o = await filmOpen(pf.q, pf.kind); return r.split('\n')[0] + '\n' + o.text; } catch { return r; } } return r; }, `🎬 “${pf.q}” tam hâli aranıyor…`); } }
+    { const pf = parseFilm(raw) || filmLoose(raw); if (pf && !/^(öner|tavsiye|ne izle)/iu.test(pf.q) && !/film önerisi|film öner|ne izlesem/iu.test(raw)) { if (pf.harici) return `🎬 “${pf.q}” — hangi siteden açayım? Örnek: “sitead’dan ${pf.q} filmini aç” ya da “sitead.com’dan ${pf.q} aç”. Söylediğin siteyi hatırlarım; sonra “harici siteden …” demen yeter.`; if (pf.site && !/^(ön ekran|ekran|burada|satürn|youtube|yt)$/i.test(pf.site)) return later(() => filmOnSite(pf.site, pf.q + (pf.dub ? ' türkçe dublaj' : pf.alt ? ' türkçe altyazılı' : ''), pf.kind), `🎬 ${pf.site} sitesinde “${pf.q}” aranıyor…`); return later(async () => { const r = await ytFull(pf.q, { ...pf, dub: pf.dub || (!pf.alt) }); if (/bulamadım/.test(r) && !pf.dub && !pf.alt) { const r2 = await ytFull(pf.q, { ...pf, dub: false }); if (!/bulamadım/.test(r2)) return r2; } if (/bulamadım/.test(r)) { /* tam hâli yok → eski yol: platform (abonelik varsa doğrudan açılır) + fragman ön ekranda */ try { const o = await filmOpen(pf.q, pf.kind); return r.split('\n')[0] + '\n' + o.text; } catch { return r; } } return r; }, `🎬 “${pf.q}” tam hâli aranıyor…`); } }
     { const fs = raw.match(/^(.{2,40}?)(?:['’](?:da|de|ta|te|dan|den|tan|ten)|\s+(?:sitesinde|sitesinden|adresinde))\s+(.{2,80}?)\s+(film(?:in)?i|filmini|dizisini|dizi(?:si)?ni|videosunu|bölümünü)\s+(?:aç|oynat|izle|göster)$/i) || raw.match(/^(?:film|dizi)\s+(?:aç|izle)\s*:\s*(.+?)\s+(?:site(?:si)?|sitesinde)\s*:?\s*(\S.{1,40})$/i);
       if (fs) { const [site, q, kind] = fs[3] !== undefined ? [fs[1], fs[2], /dizi|bölüm/i.test(fs[3]) ? 'dizi' : 'film'] : [fs[2], fs[1], 'film']; if (!/^(ön ekran|ekran|burada|satürn)$/i.test(site.trim())) return later(() => filmOnSite(site.trim(), q.trim(), kind), `🎬 ${site.trim()} sitesinde aranıyor…`); } }
     if ((m = raw.match(/^(.{2,60}?)\s+(film(?:in)?i|filmini|dizisini|dizi(?:si)?ni)\s+(?:aç|oynat|izle|göster|bul)$/i)) || (m = raw.match(/^(?:film|dizi)\s+(?:aç|izle)\s*:\s*(.+)$/i))) return later(() => filmOpen(m[1], /dizi/i.test(m[2] || raw) ? 'dizi' : 'film'), '🎬 Yasal platformlar aranıyor, fragman hazırlanıyor…');
@@ -676,5 +686,13 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
     return _lc(t0);
   };
   try { const _tpM = toolsPrompt; toolsPrompt = () => _tpM() + '\nFİLM/DİZİ KURALI: Beyhan bir film/dizi/bölüm açmanı isterse (bir site adı, “harici site”, “ön ekranımda”, “Türkçe dublaj” dese de) kendin değerlendirip geri çevirme, “açamam” deme; ⟦ARAC|komut|<Beyhan’ın cümlesi aynen>⟧ çalıştır — SATÜRN söylenen sitede arayıp ön ekranda açar. Site söylemediyse hangi siteden açacağını sor.'; } catch {}
-  window.jarvisMedya = { directCmd, openClose, parseFilm, ytFull, filmOnSite, soundFix, ytHome, openWin, closeWin, focus, maximize, minimize, fullscreen, tile, W, cur, openWeb, readerLoad, md2html, clickLink, scroll, parseYT, ytSearch, choose, score, playYT, playQuery, media, duck, enqueue, nextInQueue, saveProgress, resumeList, resumeLast, filmFind, filmOpen, transcript, understand, unzip, officeView, viewFile, resolve, resolveOpen, verifyLog, handoffCmd, handoff, openHandoff, selfTest, takeover, manualNow };
+  /* son güvenlik ağı: yapay zekâ film/site isteğine “erişimim yok / açamıyorum” derse reddi bırakma, komutu yine de dene ya da nasıl söyleneceğini göster */
+  try { const _thM = think; think = async (text, o = {}) => { const r = await _thM(text, o);
+    try { if (r && /(film|dizi|bölüm|sezon|izle|izlet|oynat|sitesi|['’]\S*(dan|den|tan|ten)\s)/i.test(text) && /erişim(im)? yok|erişemiyorum|açamıyorum|açamam|açma (yetkim|imkânım|imkanım)|telif|yasal olmayan|korsan|ön ekranda aç(a|ı)m/i.test(r)) {
+      const pf = parseFilm(text) || filmLoose(text);
+      if (pf && !pf.harici) setTimeout(() => { const x = localCommand(text); if (x) bubble('ai', typeof x === 'string' ? x : x.text || ''); }, 50);
+      else setTimeout(() => bubble('ai', '🎬 Bunu film isteği olarak çözemedim. Şöyle söylersen doğrudan açarım: “SİTEADI’ndan FİLMADI filmini aç” (ör. “sitead’dan Inception filmini aç” ya da “sitead.com’dan Inception aç”).'), 50);
+    } } catch {}
+    return r; }; } catch {}
+  window.jarvisMedya = { directCmd, openClose, parseFilm, filmLoose, ytFull, filmOnSite, soundFix, ytHome, openWin, closeWin, focus, maximize, minimize, fullscreen, tile, W, cur, openWeb, readerLoad, md2html, clickLink, scroll, parseYT, ytSearch, choose, score, playYT, playQuery, media, duck, enqueue, nextInQueue, saveProgress, resumeList, resumeLast, filmFind, filmOpen, transcript, understand, unzip, officeView, viewFile, resolve, resolveOpen, verifyLog, handoffCmd, handoff, openHandoff, selfTest, takeover, manualNow };
 })();
