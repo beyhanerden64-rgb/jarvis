@@ -1,5 +1,5 @@
 // BAĞIMLILIK ZEKÂSI (40 madde #33): SATÜRN’ün kullandığı dış kütüphaneleri npm’deki en son sürümle ve OSV.dev güvenlik açığı veritabanıyla karşılaştırır.
-const DEPS = [['@mediapipe/tasks-vision', '0.10.35'], ['@mediapipe/tasks-audio', '0.10.35'], ['maplibre-gl', '5.24.1'], ['pdfjs-dist', '6.5.438'], ['@vladmandic/face-api', '1.7.15'], ['three', '0.187.0'], ['pyodide', '314.0.8']];
+const DEPS = [['@mediapipe/tasks-vision', '0.10.35'], ['@mediapipe/tasks-audio', '0.10.35'], ['maplibre-gl', '5.24.1'], ['pdfjs-dist', '6.5.438'], ['@vladmandic/face-api', '1.7.15'], ['three', '0.187.0'], ['pyodide', '0.29.3']];
 const out = [];
 for (const [n, v] of DEPS) {
   let latest = '?', vers = [], vulns = [];

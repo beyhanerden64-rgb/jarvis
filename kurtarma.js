@@ -187,7 +187,7 @@
     if (/^(neden|niye|niçin|nicin) (cevap|yanit) vermiyorsun$|^(cevap|yanit) vermiyor(sun)?$|^(sistem tanisi|tani koy|ariza tespiti|neden calismiyorsun|neden calismiyor)$/.test(f)) return later(diagText, '🩺 Tanı yapılıyor…');
     if (/^(kurtarma modu|sistemi kurtar|takildin|takildin mi|takilmayi gider)$/.test(f)) return later(() => repair(false), '🛠 Onarılıyor…');
     if (/^(mikrofonu test et|mikrofon testi|mikrofonum calisiyor mu|beni duyuyor musun|beni duyuyor|mikrofonum calisiyor)$/.test(f) || /^(mikrofonum calisiyor mu|beni duyuyor musun)$/.test(f0)) return later(async () => { const r = await micSignal(1500); return r.ok ? `🎙 Mikrofon ses veriyor ✓ (${r.etiket}).` : r.muted ? micAdvice(r.etiket) : '🎙 Mikrofon açılamadı (' + (r.neden || '?') + ') — adres çubuğundaki kilit → Mikrofon: İzin ver.'; }, '🎙 Mikrofon dinleniyor…');
-    if (/^(hata kaydi|son hatalar|hata gunlugu)$/.test(f)) return errs.length ? '🧾 SON HATALAR\n' + errs.slice(-10).reverse().map(e => `• ${new Date(e.t).toLocaleString('tr-TR')} ${e.m}${e.src ? ` (${e.src})` : ''}`).join('\n') : '🧾 Kayıtlı hata yok.';
+    if (/^(hata kaydi|son hatalar|hata gunlugu)$/.test(f)) { const own = errs.length ? '🧾 SON HATALAR\n' + errs.slice(-10).reverse().map(e => `• ${new Date(e.t).toLocaleString('tr-TR')} ${e.m}${e.src ? ` (${e.src})` : ''}`).join('\n') : '🧾 Kayıtlı hata yok.'; let ir = ''; if (f === 'hata kaydi') try { ir = window.jarvisIrade?.faultsText?.() || ''; } catch {} return ir ? own + '\n\n' + ir : own; } // “hata kaydı” eskiden irade.js öz-onarım kaydını gösterirdi: ikisi birlikte
     if (/^(hata kaydini temizle|hatalari temizle)$/.test(f)) { errs.length = 0; S.set('hatalar', []); return '🧾 Hata kaydı temizlendi.'; }
     return _lc2(text);
   };

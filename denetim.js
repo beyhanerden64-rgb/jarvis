@@ -9,7 +9,7 @@
   const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/['’]/g, '').replace(/\s+/g, ' ').trim();
   const guest = () => !!window.jarvisUltra?.guest?.();
   const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', String(t)); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
-  const DEPS = [['@mediapipe/tasks-vision', '0.10.35', 'görüntü/el/poz modelleri'], ['@mediapipe/tasks-audio', '0.10.35', 'ses sınıflandırma'], ['maplibre-gl', '5.24.1', '3B harita'], ['pdfjs-dist', '6.5.438', 'PDF görüntüleyici'], ['@vladmandic/face-api', '1.7.15', 'yüz algılama'], ['three', '0.187.0', '3B anatomi'], ['pyodide', '314.0.8', 'Python kum havuzu']];
+  const DEPS = [['@mediapipe/tasks-vision', '0.10.35', 'görüntü/el/poz modelleri'], ['@mediapipe/tasks-audio', '0.10.35', 'ses sınıflandırma'], ['maplibre-gl', '5.24.1', '3B harita'], ['pdfjs-dist', '6.5.438', 'PDF görüntüleyici'], ['@vladmandic/face-api', '1.7.15', 'yüz algılama'], ['three', '0.187.0', '3B anatomi'], ['pyodide', '0.29.3', 'Python kum havuzu']];
   const cmpV = (a, b) => { const A = String(a).split('.').map(Number), B = String(b).split('.').map(Number); for (let i = 0; i < Math.max(A.length, B.length); i++) { const d = (A[i] || 0) - (B[i] || 0); if (d) return d; } return 0; };
   async function audit() {
     const rows = await Promise.all(DEPS.map(async ([n, v, ad]) => {
@@ -45,8 +45,11 @@
   localCommand = t0 => {
     if (guest()) return _lc(t0);
     const f = fold(String(t0 || '').replace(/^(jarvis|satürn|saturn)\s*[,:!–-]?\s+/i, '')).replace(/[.!?]+$/, '');
-    if (/^(bagimlilik denetimi|kutuphane denetimi|guvenlik acigi taramasi|bagimliliklari denetle)$/.test(f)) return later(audit, '🛡 Kütüphaneler npm ve OSV.dev ile karşılaştırılıyor…');
+    if (/^(bagimlilik denetimi|kutuphane denetimi|kutuphane guvenligi|bagimliliklari denetle)$/.test(f)) return later(audit, '🛡 Kütüphaneler npm ve OSV.dev ile karşılaştırılıyor…');
     if (/^(token dagitimi|butce dagitimi|onem dagitimi)$/.test(f)) return distText();
+    // komut taraması (08.12.2026): bu tek kelimelik cümleler katalogda vardı ama yanıtsız kalıyordu → doğru komuta yönlendir
+    const ALIAS = { konumum: 'neredeyim', 'bulundugum yer': 'neredeyim', 'bulundugum konum': 'neredeyim', burasi: 'neredeyim', gramaltin: 'gram altın', gram: 'gram altın' };
+    if (ALIAS[f]) return localCommand(ALIAS[f]);
     if (/^(denetim testi)$/.test(f)) return later(async () => (await selfTest()).text, '🛡 Sınanıyor…');
     return _lc(t0);
   };
