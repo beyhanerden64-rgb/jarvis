@@ -243,6 +243,9 @@
     { t: 'Bas-konuş modu', d: 'Ses', run: () => $('mPush').click() },
     { t: 'Tema değiştir (açık/koyu)', d: 'Görünüm', run: () => { $('theme').value = opt('theme') === 'light' ? 'dark' : 'light'; $('theme').dispatchEvent(new Event('change')); } },
     { t: 'Arayüz seslerini aç/kapat', d: 'Görünüm', run: () => { $('sfx').value = opt('sfx') === '0' ? '1' : '0'; $('sfx').dispatchEvent(new Event('change')); note('Arayüz sesleri ' + (opt('sfx') === '0' ? 'kapalı' : 'açık') + '.'); } },
+    { t: 'Ön kamerayı aç', d: 'Kamera', run: () => { const r = localCommand('ön kamerayı aç'); if (r) bubble('ai', r); } },
+    { t: 'Arka kamerayı aç', d: 'Kamera', run: () => { const r = localCommand('arka kamerayı aç'); if (r) bubble('ai', r); } },
+    { t: 'Eylem testi (15 temel komut bu cihazda)', d: 'Denetim', run: () => { const r = localCommand('eylem testi'); if (r) bubble('ai', r); } },
     { t: 'Çalan şarkıyı tanı (12 sn dinler)', d: 'Müzik', run: () => { const r = localCommand('bu ne şarkı'); if (r) bubble('ai', r); } },
     { t: 'Yazım modu (klavyeyi aç/kapat)', d: 'Görünüm', run: () => window.jarvisSade?.yazim() },
     { t: 'Canlı sohbet (Gemini Live) aç/kapat', d: 'Ses', run: () => { window.jarvisUnlock?.(); $('liveBtn')?.click(); } },
@@ -390,5 +393,5 @@
     n.addEventListener('change', () => store.set('set.' + id, n.value));
   }
   window.jarvisRunRoutine = runRoutine;
-  $('edgeR').textContent = `ARAÇ ${Object.keys(TOOLS).length} · AJAN ${Object.keys(AGENTS).length} · v51.8`;
+  $('edgeR').textContent = `ARAÇ ${Object.keys(TOOLS).length} · AJAN ${Object.keys(AGENTS).length} · v51.9`;
 })();
