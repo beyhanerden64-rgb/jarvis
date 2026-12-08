@@ -13,7 +13,7 @@ on:
         description: 'watch (hareket taraması), brief (özet gönder), istihbarat (30 sistemli fırsat taraması) ya da kure (küresel veri kaynaklarını gerçek istekle sına)'
         default: watch
         type: choice
-        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e]
+        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e, ekip-e2e]
 permissions:
   contents: read
 concurrency:
@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   watch:
-    if: ${{ inputs.mode != 'kure-e2e' && inputs.mode != 'beden-e2e' && inputs.mode != 'anatomi-e2e' }}
+    if: ${{ inputs.mode != 'kure-e2e' && inputs.mode != 'beden-e2e' && inputs.mode != 'anatomi-e2e' && inputs.mode != 'ekip-e2e' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -109,3 +109,22 @@ jobs:
           name: anatomi-${{ matrix.br }}-${{ matrix.os }}
           path: bg/anatomi-*.png
           if-no-files-found: ignore
+  ekip-e2e:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'ekip-e2e' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bg
+      - name: Gerçek Ollama (yerel model) kur — ücretsiz, açık kaynak
+        continue-on-error: true
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh >/dev/null 2>&1
+          sudo systemctl stop ollama || true
+          OLLAMA_ORIGINS='*' nohup ollama serve >/tmp/ollama.log 2>&1 &
+          sleep 5 && ollama pull qwen2.5:0.5b >/dev/null 2>&1 && ollama list
+      - name: Python kum havuzu + dünya verisi + yerel model (yayındaki SATÜRN)
+        run: |
+          cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+          node ekip-e2e.cjs
