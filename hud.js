@@ -243,6 +243,7 @@
     { t: 'Bas-konuş modu', d: 'Ses', run: () => $('mPush').click() },
     { t: 'Tema değiştir (açık/koyu)', d: 'Görünüm', run: () => { $('theme').value = opt('theme') === 'light' ? 'dark' : 'light'; $('theme').dispatchEvent(new Event('change')); } },
     { t: 'Arayüz seslerini aç/kapat', d: 'Görünüm', run: () => { $('sfx').value = opt('sfx') === '0' ? '1' : '0'; $('sfx').dispatchEvent(new Event('change')); note('Arayüz sesleri ' + (opt('sfx') === '0' ? 'kapalı' : 'açık') + '.'); } },
+    { t: 'Çalan şarkıyı tanı (12 sn dinler)', d: 'Müzik', run: () => { const r = localCommand('bu ne şarkı'); if (r) bubble('ai', r); } },
     { t: 'Yazım modu (klavyeyi aç/kapat)', d: 'Görünüm', run: () => window.jarvisSade?.yazim() },
     { t: 'Canlı sohbet (Gemini Live) aç/kapat', d: 'Ses', run: () => { window.jarvisUnlock?.(); $('liveBtn')?.click(); } },
     { t: 'Sohbet geçmişi ve cevaplar', d: 'Panel', run: () => openDrawer('log') },
@@ -389,5 +390,5 @@
     n.addEventListener('change', () => store.set('set.' + id, n.value));
   }
   window.jarvisRunRoutine = runRoutine;
-  $('edgeR').textContent = `ARAÇ ${Object.keys(TOOLS).length} · AJAN ${Object.keys(AGENTS).length} · v51.4`;
+  $('edgeR').textContent = `ARAÇ ${Object.keys(TOOLS).length} · AJAN ${Object.keys(AGENTS).length} · v51.5`;
 })();

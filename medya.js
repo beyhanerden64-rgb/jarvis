@@ -49,13 +49,15 @@
 .mw-tabs{position:absolute;left:0;right:0;bottom:0;display:none;gap:4px;overflow-x:auto;padding:6px;background:var(--raised,#0e283a);pointer-events:auto}
 .mw-tabs button{flex:0 0 auto;max-width:42vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line);background:none;color:inherit;border-radius:10px;padding:6px 10px}
 .mw-tabs button.on{background:var(--steel-soft)}
-@media (max-width:760px){.mw{inset:0 0 46px 0!important;width:auto!important;height:auto!important;border-radius:0;resize:none}.mw.min{inset:auto 0 46px 0!important;height:40px!important}.mw-root.many .mw-tabs{display:flex}}
+@media (max-width:760px){.mw{inset:env(safe-area-inset-top,0px) 0 calc(env(safe-area-inset-bottom,0px) + 4px) 0!important;width:auto!important;height:auto!important;border-radius:0;resize:none}.mw-root.many .mw{bottom:calc(env(safe-area-inset-bottom,0px) + 50px)!important}.mw.min{inset:auto 0 calc(env(safe-area-inset-bottom,0px) + 4px) 0!important;height:44px!important}.mw-root.many .mw-tabs{display:flex;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}.mw-h{min-height:46px}.mw-h button{min-width:42px;min-height:42px}.mw-h button.x{min-width:48px;font-size:22px}}
+.mw-r{overflow-wrap:anywhere;word-break:break-word}.mw-r pre,.mw-r table{display:block;max-width:100%;overflow:auto}.mw-r iframe,.mw-r video{max-width:100%}.mw-b{overflow-x:hidden}
+.mw-snd{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:3;border:0;border-radius:28px;padding:12px 22px;background:rgb(0 0 0/.72);color:#fff;font:600 16px system-ui;cursor:pointer;box-shadow:0 0 0 2px rgb(255 255 255/.25)}
 .mw canvas.pdf{display:block;margin:8px auto;max-width:100%;height:auto;background:#fff}
 .mw table.x{border-collapse:collapse;margin:8px;font:13px var(--f-mono,monospace)} .mw table.x td{border:1px solid #2a3b4b;padding:3px 6px;white-space:nowrap}
 `; document.head.append(css);
   const root = el('div', { class: 'mw-root' }), tabs = el('div', { class: 'mw-tabs' }); root.append(tabs); document.body.append(root);
-  const fitRoot = () => { const d = document.querySelector('footer.dock'); const h = d ? Math.max(0, innerHeight - d.getBoundingClientRect().top) : 0; root.style.bottom = h + 'px'; };
-  fitRoot(); addEventListener('resize', fitRoot); try { new ResizeObserver(fitRoot).observe(document.querySelector('footer.dock')); } catch {}
+  const fitRoot = () => { const d = document.querySelector('footer.dock'); const sade = document.body.classList.contains('sade'); /* sade görünümde alt şerit gizli ama kutusu ekranı kaplıyor → pencere kabı 16 px'e çöküyordu */ const h = !sade && d ? Math.max(0, Math.min(innerHeight * 0.5, innerHeight - d.getBoundingClientRect().top)) : 0; root.style.bottom = h + 'px'; };
+  fitRoot(); addEventListener('resize', fitRoot); try { new MutationObserver(fitRoot).observe(document.body, { attributes: true, attributeFilter: ['class'] }); } catch {} try { new ResizeObserver(fitRoot).observe(document.querySelector('footer.dock')); } catch {}
   const W = []; let zTop = 61, seq = 0;
   const cur = () => W.filter(w => !w.closed).sort((a, b) => b.z - a.z)[0] || null;
   const players = () => W.filter(w => !w.closed && w.type === 'yt' && w.yt);
@@ -213,7 +215,7 @@
         events: {
           onReady: e => { try { e.target.setVolume(LV()); e.target.playVideo(); } catch {} setTimeout(() => { if (w.closed || w.verified) return; try { e.target.mute(); e.target.playVideo(); w.muted = true; } catch {} setTimeout(() => { if (w.closed || w.verified) return; const big = el('button', { type: 'button', class: 'mw-big', 'aria-label': 'Oynat' }, '▶'); big.onclick = () => { big.remove(); try { e.target.unMute(); e.target.playVideo(); } catch {} }; w.body.append(big); w.stat.replaceChildren(el('span', { class: 'b' }, 'Tarayıcı otomatik oynatmayı engelledi — ▶ dokun')); verifyLog({ tur: 'video', ad: v.title, ok: false, ayrinti: 'otomatik oynatma engellendi; dokunuş bekleniyor' }); finish({ ok: false, blocked: true, w }); }, 3000); }, 3500); },
           onStateChange: e => {
-            if (e.data === 1) { w.el.querySelector('.mw-big')?.remove(); const a = w.yt.getCurrentTime?.() || 0; setTimeout(() => { const b = w.yt?.getCurrentTime?.() || 0; const moving = b > a; w.verified = moving || w.verified; w.stat.replaceChildren(el('span', { class: 'b' }, (moving ? '✓ oynatılıyor (doğrulandı)' : '▶') + (w.muted ? ' · sessiz başladı: “sesi aç”' : ''))); if (!done) { verifyLog({ tur: kind, ad: v.title, ok: moving, ayrinti: `${Math.round(performance.now() - t0)} ms, süre ilerliyor: ${moving}` }); finish({ ok: moving, w }); } }, 1500); }
+            if (e.data === 1) { w.el.querySelector('.mw-big')?.remove(); soundFix(w); const a = w.yt.getCurrentTime?.() || 0; setTimeout(() => { const b = w.yt?.getCurrentTime?.() || 0; const moving = b > a; w.verified = moving || w.verified; w.stat.replaceChildren(el('span', { class: 'b' }, (moving ? '✓ oynatılıyor (doğrulandı)' : '▶') + (w.muted ? ' · sessiz başladı: “sesi aç”' : ''))); if (!done) { verifyLog({ tur: kind, ad: v.title, ok: moving, ayrinti: `${Math.round(performance.now() - t0)} ms, süre ilerliyor: ${moving}` }); finish({ ok: moving, w }); } }, 1500); }
             if (e.data === 0) { saveProgress(w, true); nextInQueue(w); }
           },
           onError: e => { const nx = (w.cands || []).find(c => c.id !== v.id && !(w.tried ||= new Set()).has(c.id)); (w.tried ||= new Set()).add(v.id); if ([100, 101, 150, 5].includes(e.data) && nx) { w.stat.replaceChildren(el('span', { class: 'b' }, 'Bu video gömülü oynatılamıyor — sıradaki doğru adaya geçiliyor')); playYT(nx, { kind, list: w.cands, q, w }).then(finish); } else { verifyLog({ tur: kind, ad: v.title, ok: false, ayrinti: 'YouTube hata ' + e.data }); finish({ ok: false, err: e.data, w }); } }
@@ -250,6 +252,14 @@
     return null;
   }
 
+  /* ================= SES: CANLI ↔ video çakışması + sessiz başlama ================= */
+  // iPhone'da CANLI mod ses oturumunu “oynat-ve-kaydet”e alır → video sesi ahizeden, çok kısık çıkar; CANLI ayrıca videonun sesini duyup cevaplamaya çalışır.
+  function soundFix(w) {
+    try { if (window.jarvisLive?.active?.()) { window.jarvisLive.stop('🎬 Video oynarken CANLI kapatıldı (ses hoparlörden, tam düzeyde). Konuşmak için ekrana dokun.'); } } catch {}
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+    try { if (w.yt?.isMuted?.()) w.muted = true; } catch {}
+    if (w.muted && !w.el.querySelector('.mw-snd')) { const b = el('button', { type: 'button', class: 'mw-snd', 'aria-label': 'Sesi aç' }, '🔊 Sesi aç'); b.onclick = ev => { ev.stopPropagation(); try { w.yt.unMute(); w.yt.setVolume(Math.max(60, LV())); w.yt.playVideo(); } catch {} w.muted = false; setTimeout(() => { let m = false; try { m = w.yt.isMuted(); } catch {} if (m) { b.textContent = P().ios ? '🔊 Videodaki hoparlör simgesine dokun' : '🔊 Tekrar dokun'; } else b.remove(); }, 700); }; w.body.append(b); }
+  }
   /* ================= SATÜRN KONUŞURKEN SESİ KIS ================= */
   let ducked = [];
   function duck(on) {
@@ -258,6 +268,7 @@
   }
   try { const _st = voiceSession.state.bind(voiceSession); voiceSession.state = (ph, msg) => { try { duck(ph === 'speaking'); } catch {} return _st(ph, msg); }; } catch {}
   addEventListener('jarvis-speech', () => duck(true));
+  try { new MutationObserver(() => { const on = document.body.classList.contains('live-on'); if (on && !ducked.length) duck(true); else if (!on && ducked.length) duck(false); }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); } catch {}
 
   /* ================= KUYRUK ================= */
   const Q = () => S.get('kuyruk', []);
@@ -351,6 +362,28 @@
     if (!R.length) throw Error(`“${q}” için adres bulunamadı.`);
     const Q = toks(q), sc = R.slice(0, 8).map((r, i) => { const h = fold(new URL(r.url).hostname); return { ...r, s: Q.filter(w => h.includes(w)).length * 20 + Q.filter(w => toks(r.t).includes(w)).length * 8 - i * 3 }; }).sort((a, b) => b.s - a.s);
     return { url: sc[0].url, how: 'arama + uygunluk', alt: sc.slice(1, 3) };
+  }
+  /* ================= BELİRTİLEN SİTEDE FİLM/DİZİ/VİDEO → ÖN EKRAN ================= */
+  // Kullanıcının adını verdiği sitede arar, bulunan sayfayı ön ekranda GERÇEK hâliyle (canlı çerçeve) açar; doğrudan video dosyasıysa oynatıcıda.
+  // Site çerçevede açılmayı engelliyorsa (birçok platform engeller) ↗ ile gerçek sekme. Site önermez/aramaz: yalnız SÖYLENEN siteye gider.
+  async function filmOnSite(site, q, kind = 'film') {
+    if (/^(youtube|yt|you tube)$/i.test(fold(site).replace(/\s/g, ''))) return (await playQuery(q, 'film', { ask: false })).text || '▶ YouTube’da açıldı.';
+    const pk = Object.entries(PNAME).find(([k, re]) => k !== 'youtube' && re.test(fold(site)))?.[0];
+    if (pk && PLAT[pk]) { const u = PLAT[pk][1] + encodeURIComponent(q); let ok = false; try { if (typeof pcLocal !== 'undefined' && pcLocal && !P().mobile) { await pcCall('url', [u], false); ok = true; } } catch {} if (!ok) { try { ok = !!window.open(u, '_blank', 'noopener'); } catch {} } pendingLinks.push({ url: u, title: '🎬 ' + PLAT[pk][0] + ': ' + short(q, 30) });
+      verifyLog({ tur: 'platform-' + kind, ad: q + ' @ ' + PLAT[pk][0], ok, ayrinti: ok ? 'gerçek sekmede açıldı' : 'açılış engellendi, bağlantı verildi' });
+      return `🎬 ${q} — ${PLAT[pk][0]}
+${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya dokun'} (${PLAT[pk][0]} kendini başka sayfanın içinde göstermeye izin vermediği için ön ekranda değil, kendi sekmesinde/uygulamasında açılır; oturumun açıksa doğrudan izlersin).`; }
+    const r = await resolve(site); let host = ''; try { host = new URL(r.url).hostname.replace(/^www\./, ''); } catch { throw Error(`“${site}” sitesinin adresi bulunamadı.`); }
+    let best = null;
+    try { const md = await jina('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(`site:${host} ${q}`), 'markdown', 20000); const Q = toks(q);
+      for (const m of md.matchAll(/\[([^\]]{3,160})\]\((https?:\/\/[^)\s]+)\)/g)) { let u = m[2]; const ud = u.match(/[?&]uddg=([^&]+)/); if (ud) u = decodeURIComponent(ud[1]); let h = ''; try { h = new URL(u).hostname.replace(/^www\./, ''); } catch { continue; } if (!h.endsWith(host)) continue; const sc = Q.filter(x => toks(m[1] + ' ' + u).includes(x)).length / Math.max(1, Q.length); if (!best || sc > best.sc) best = { u, t: m[1], sc }; } } catch {}
+    const url = best && best.sc >= 0.5 ? best.u : r.url;
+    let w;
+    if (/\.(mp4|webm|m4v|mov|m3u8)(\?|$)/i.test(url)) { w = openWin({ type: 'web', title: q }); const v = el('video', { src: url, controls: true, playsinline: true, autoplay: true }); w.body.replaceChildren(v); w.video = v; }
+    else { w = openWin({ type: 'web', title: `${q} · ${host}` }); liveLoad(w, url); }
+    maximize(w, true); pendingLinks.push({ url, title: '↗ ' + short(host, 30) + ' — gerçek sekmede aç' });
+    verifyLog({ tur: 'site-' + kind, ad: q + ' @ ' + host, ok: !!best, ayrinti: best ? 'sayfa bulundu: ' + url : 'sitede bulunamadı, ana sayfa açıldı' });
+    return `🎬 ${q} — ${host}\n${best && best.sc >= 0.5 ? `✓ Sitede bulunan sayfa ön ekranda açıldı: ${url}` : `⚠ Sitede bu adla bir sayfa bulamadım; sitenin ana sayfası açıldı (orada arayabilirsin).`}\nSite kendi oynatıcısını çerçevede göstermeye izin vermiyorsa sayfa boş görünür → ↗ “gerçek sekmede aç”. Oynatma ve reklamlar sitenin kendisine aittir.`;
   }
   async function resolveOpen(q) {
     const r = await resolve(q); const { w, ok, words } = await openWeb(r.url);
@@ -451,6 +484,8 @@
     if (/^(dogrulama raporu|acilislar dogrulandi mi|son acilanlar)$/.test(f)) return verifyText();
     if ((m = f.match(/^dosyayi (goster|ac|onizle)\s*:?\s*(\d+)$/))) { const x = store.get('belge.sonListe', [])[+m[2] - 1]; if (!x) return 'Önce “dosyalarım” de, sonra numarayla aç.'; setTimeout(async () => { try { const d = x.uzak ? await window.jarvisBelge.fetchRemote(x.id) : await window.jarvisBelge.getFile(x.id); const w = await viewFile(d, d.blob); const b = bubble('ai', `🗂 ${d.ad} ön ekranda açıldı${w.verified ? ' (doğrulandı)' : ''} — indir/paylaş:`); window.jarvisBelge.offer(b, d, d.blob); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 10); return '🗂 Dosya açılıyor…'; }
     // film / dizi
+    { const fs = raw.match(/^(.{2,40}?)(?:['’](?:da|de|ta|te|dan|den|tan|ten)|\s+(?:sitesinde|sitesinden|adresinde))\s+(.{2,80}?)\s+(film(?:in)?i|filmini|dizisini|dizi(?:si)?ni|videosunu|bölümünü)\s+(?:aç|oynat|izle|göster)$/i) || raw.match(/^(?:film|dizi)\s+(?:aç|izle)\s*:\s*(.+?)\s+(?:site(?:si)?|sitesinde)\s*:?\s*(\S.{1,40})$/i);
+      if (fs) { const [site, q, kind] = fs[3] !== undefined ? [fs[1], fs[2], /dizi|bölüm/i.test(fs[3]) ? 'dizi' : 'film'] : [fs[2], fs[1], 'film']; if (!/^(ön ekran|ekran|burada|satürn)$/i.test(site.trim())) return later(() => filmOnSite(site.trim(), q.trim(), kind), `🎬 ${site.trim()} sitesinde aranıyor…`); } }
     if ((m = raw.match(/^(.{2,60}?)\s+(film(?:in)?i|filmini|dizisini|dizi(?:si)?ni)\s+(?:aç|oynat|izle|göster|bul)$/i)) || (m = raw.match(/^(?:film|dizi)\s+(?:aç|izle)\s*:\s*(.+)$/i))) return later(() => filmOpen(m[1], /dizi/i.test(m[2] || raw) ? 'dizi' : 'film'), '🎬 Yasal platformlar aranıyor, fragman hazırlanıyor…');
     // video / müzik
     const vid = raw.match(/^(?:youtube['’]?(?:da|de|dan)?\s+)?(.{2,90}?)\s+(?:videosunu|videoyu|klibini)\s+(?:aç|oynat|izle|göster|bul)$/i) || raw.match(/^youtube['’]?(?:da|de)\s+(.{2,90}?)\s+(?:aç|oynat|izle|çal|bul)$/i) || raw.match(/^(?:video\s+(?:aç|oynat|izle))\s*:\s*(.+)$/i);
@@ -470,5 +505,5 @@
     if ((m = raw.match(/^(.{3,80}?)\s+(?:sitesini|sayfasını|web sitesini|adresini)\s+(?:bul ve\s+)?aç$/i))) return later(() => resolveOpen(m[1]), '🔗 Adres bulunuyor, erişilebilirlik denetleniyor…');
     return _lc(t0);
   };
-  window.jarvisMedya = { ytHome, openWin, closeWin, focus, maximize, minimize, fullscreen, tile, W, cur, openWeb, readerLoad, md2html, clickLink, scroll, parseYT, ytSearch, choose, score, playYT, playQuery, media, duck, enqueue, nextInQueue, saveProgress, resumeList, resumeLast, filmFind, filmOpen, transcript, understand, unzip, officeView, viewFile, resolve, resolveOpen, verifyLog, handoffCmd, handoff, openHandoff, selfTest, takeover, manualNow };
+  window.jarvisMedya = { filmOnSite, soundFix, ytHome, openWin, closeWin, focus, maximize, minimize, fullscreen, tile, W, cur, openWeb, readerLoad, md2html, clickLink, scroll, parseYT, ytSearch, choose, score, playYT, playQuery, media, duck, enqueue, nextInQueue, saveProgress, resumeList, resumeLast, filmFind, filmOpen, transcript, understand, unzip, officeView, viewFile, resolve, resolveOpen, verifyLog, handoffCmd, handoff, openHandoff, selfTest, takeover, manualNow };
 })();
