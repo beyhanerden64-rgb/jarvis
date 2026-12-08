@@ -13,7 +13,7 @@ on:
         description: 'watch (hareket taraması), brief (özet gönder), istihbarat (30 sistemli fırsat taraması) ya da kure (küresel veri kaynaklarını gerçek istekle sına)'
         default: watch
         type: choice
-        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e]
+        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e]
 permissions:
   contents: read
 concurrency:
@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   watch:
-    if: ${{ inputs.mode != 'kure-e2e' && inputs.mode != 'beden-e2e' }}
+    if: ${{ inputs.mode != 'kure-e2e' && inputs.mode != 'beden-e2e' && inputs.mode != 'anatomi-e2e' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -79,3 +79,33 @@ jobs:
         run: |
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
           node beden-e2e.cjs
+  anatomi-e2e:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'anatomi-e2e' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, br: chromium, dev: '' }
+          - { os: ubuntu-latest, br: webkit, dev: 'iPhone 13' }
+          - { os: windows-latest, br: chromium, dev: '' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bg
+      - name: PRISM anatomi — gerçek tarayıcı, gerçek el modeli, MediaPipe test fotoğrafları, gerçek PubChem (yayındaki SATÜRN)
+        shell: bash
+        env:
+          BR: ${{ matrix.br }}
+          DEV: ${{ matrix.dev }}
+        run: |
+          cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps ${{ matrix.br }} >/dev/null 2>&1
+          node anatomi-e2e.cjs
+      - name: Ekran görüntüleri
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: anatomi-${{ matrix.br }}-${{ matrix.os }}
+          path: bg/anatomi-*.png
+          if-no-files-found: ignore
