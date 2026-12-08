@@ -30,9 +30,9 @@ const URL0 = process.env.SATURN_URL || 'https://beyhanerden64-rgb.github.io/jarv
   ok('sonsuz döngü süre sınırında durduruldu', /bitmedi — durduruldu/.test(r) && Date.now() - t0 < 60000, r);
 
   /* Dünya verisi (canlı) */
-  await say('ülke göstergeleri: Türkiye'); a = await waitAI('ÜLKE GÖSTERGELERİ', 40000); ok('Dünya Bankası canlı (Türkiye)', /Enflasyon \(TÜFE\): [\d.]+% \(20\d\d\)/.test(a) && /Nüfus: [\d.]+ \(20\d\d\)/.test(a), a);
-  await say('uzay havası'); a = await waitAI('UZAY HAVASI|NOAA', 40000); ok('NOAA Kp canlı', /Kp [\d.]+ →/.test(a), a);
-  await say('salgın haberleri'); a = await waitAI('SALGIN HABERLERİ|DSÖ|⚠', 40000); ok('DSÖ salgın haberleri canlı', /SALGIN HABERLERİ/.test(a), a);
+  await say('ülke göstergeleri: Türkiye'); a = await waitAI('ÜLKE GÖSTERGELERİ', 90000); ok('Dünya Bankası canlı (Türkiye)', /Enflasyon \(TÜFE\): [\d.]+% \(20\d\d\)/.test(a) && /Nüfus: [\d.]+ \(20\d\d\)/.test(a), a);
+  await say('uzay havası'); a = await waitAI('UZAY HAVASI —|⚠', 60000); ok('NOAA Kp canlı', /Kp [\d.]+ →/.test(a), a);
+  await say('salgın haberleri'); a = await waitAI('SALGIN HABERLERİ \\(|⚠', 60000); ok('DSÖ salgın haberleri canlı', /SALGIN HABERLERİ/.test(a), a);
 
   /* Ollama (koşucuya kuruldu) */
   await say('yerel model durumu'); a = await waitAI('YEREL MODEL', 30000); const has = /bağlı — /.test(a); ok('Ollama bağlantısı', has, a);

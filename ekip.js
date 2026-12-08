@@ -1,6 +1,7 @@
 'use strict';
 /* SATÜRN 50.3 — GITHUB KAYNAKLARINDAN (yeniden tarandı) TARAYICIYA TAŞINABİLEN TEKNİKLER. Kod kopyalanmadı; desenler SATÜRN’e yeniden yazıldı.
- *  1 AJAN EKİBİ (microsoft/autogen “RoundRobinGroupChat + TextMentionTermination”; MIT/CC-BY): planlayıcı → yazar → BAĞIMSIZ eleştirmen döngüsü,
+ *  (OMEGA’daki “ajan ekibi: …” = paralel uzmanlar + denetçi AYNEN korunur; bu modül ONU DEĞİŞTİRMEZ, “ekip: …” ile ayrı çalışır.)
+ *  1 DENETİMLİ EKİP (microsoft/autogen “RoundRobinGroupChat + TextMentionTermination”; MIT/CC-BY): planlayıcı → yazar → BAĞIMSIZ eleştirmen döngüsü,
  *    eleştirmen ONAY verene ya da 3 tura kadar. Roller FARKLI modellerde çalışır (çapraz model iş birliği + bağımsız denetçi); ortak bağlam tahtası.
  *  2 KALICI ÇALIŞMA + İNSAN ONAYI (langchain-ai/langgraph “checkpointer + interrupt”, MIT; bytedance/deer-flow “plan review”, MIT): her adımdan sonra
  *    durum kaydedilir → sayfa kapansa bile “ekibi sürdür” kaldığı yerden devam eder; plan çıktığında DURUR, “planı onayla / planı düzenle: …” bekler.
@@ -148,7 +149,7 @@
   localCommand = t0 => {
     if (guest()) return _lc(t0);
     const raw = String(t0 || '').trim().replace(/^(jarvis|satürn|saturn)\s*[,:!–-]?\s+/i, ''), f = fold(raw).replace(/[.!?]+$/, ''); let m;
-    if ((m = raw.match(/^(?:ekip|ajan ekibi|ekibe ver|takım)\s*(otomatik)?\s*:\s*(.{6,800})$/i))) return later(() => start(m[2].trim(), !!m[1]), m[1] ? '👥 Ekip çalışıyor (plan onayı atlanacak)…' : '👥 Ekip planlıyor; plan onayına sunulacak…');
+    if ((m = raw.match(/^(?:ekip|ekibe ver|denetimli ekip)\s*(otomatik)?\s*:\s*(.{6,800})$/i))) return later(() => start(m[2].trim(), !!m[1]), m[1] ? '👥 Ekip çalışıyor (plan onayı atlanacak)…' : '👥 Ekip planlıyor; plan onayına sunulacak…');
     if (/^(plani onayla|plan onay|plani onayliyorum|plana devam)$/.test(f)) { const r = RUNS().slice().reverse().find(x => x.durum === 'onay_bekliyor'); if (!r) return 'Onay bekleyen plan yok.'; r.durum = 'calisiyor'; r.adim = 'yaz'; save(r); return later(() => step(r), '👥 Plan onaylandı — yazar ve eleştirmen çalışıyor…'); }
     if ((m = raw.match(/^(?:planı|plani) düzenle\s*:\s*(.{4,1500})$/i))) { const r = RUNS().slice().reverse().find(x => x.durum === 'onay_bekliyor'); if (!r) return 'Onay bekleyen plan yok.'; r.plan = m[1].split(/\s*(?:\d+[).]\s*|;|\n)\s*/).map(s => s.trim()).filter(s => s.length > 2).slice(0, 8); r.log.push({ t: NOW(), a: 'insan düzenledi', d: r.plan.join(' | ') }); r.durum = 'calisiyor'; r.adim = 'yaz'; save(r); return later(() => step(r), `👥 Plan senin düzenlemenle güncellendi (${r.plan.length} adım) — ekip çalışıyor…`); }
     if (/^(ekibi surdur|ekibe devam|ekip devam|yarim ekip isine devam)$/.test(f)) { const r = RUNS().slice().reverse().find(x => x.durum === 'yarim' || x.durum === 'calisiyor'); if (!r) return 'Sürdürülecek yarım ekip işi yok.'; r.durum = 'calisiyor'; save(r); return later(() => step(r), `👥 “${short(r.gorev, 60)}” ${r.adim} adımından sürüyor (kaydedilen durumdan)…`); }
