@@ -108,7 +108,7 @@
    * + konuşurken dalga halkaları; dinlerken amber, düşünürken mor ve hızlanan yörünge; dokununca anında şok dalgası. */
   const bgMode = () => { try { return JSON.parse(localStorage.getItem('jarvisapp.set.bgMode') || '"ikili"') || 'ikili'; } catch { return 'ikili'; } };
   window.jarvisBgMode = () => bgMode();
-  let neb = null, tex = null, sky = [], ripples = [], orbit = 0, spinP = 0, burst = 0, px = 0, py = 0;
+  let neb = null, tex = null, ringTex = null, sky = [], ripples = [], orbit = 0, spinP = 0, burst = 0, px = 0, py = 0;
   addEventListener('pointerdown', e => { if (bgMode() !== 'ikili' || e.target.closest?.('button,input,textarea,select,a,.drawer,.card,.composer')) return; ripples.push({ r: 0, a: 0.9, x: e.clientX * dpr, y: e.clientY * dpr }); burst = 1; }, { passive: true });
   addEventListener('pointermove', e => { px = e.clientX / innerWidth - 0.5; py = e.clientY / innerHeight - 0.5; }, { passive: true });
   function buildBinary() {
@@ -117,12 +117,27 @@
     const hues = [[110, 60, 200], [40, 140, 210], [200, 60, 160], [30, 90, 170], [150, 80, 220]];
     for (let i = 0; i < (small ? 14 : 24); i++) { const x = rnd(0, neb.width), y = rnd(0, neb.height), r = rnd(0.12, 0.45) * Math.max(W, H), c = hues[i % hues.length], gr = n.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${c},${rnd(0.05, 0.11)})`); gr.addColorStop(0.5, `rgba(${c},${rnd(0.02, 0.05)})`); gr.addColorStop(1, `rgba(${c},0)`); n.fillStyle = gr; n.fillRect(0, 0, neb.width, neb.height); }
     for (let i = 0; i < 900; i++) { n.fillStyle = `rgba(200,210,255,${rnd(0.01, 0.05)})`; const r = rnd(1, 3) * dpr; n.fillRect(rnd(0, neb.width), rnd(0, neb.height), r, r); }
-    // gezegen dokusu: bantlı gaz devi + fırtına lekesi (yatay döner)
-    tex = document.createElement('canvas'); tex.width = 512; tex.height = 256; const x = tex.getContext('2d');
-    for (let y = 0; y < 256; y++) { const v = y / 256, b = Math.sin(v * 22 + Math.sin(v * 7) * 2) * 0.5 + 0.5, b2 = Math.sin(v * 61) * 0.5 + 0.5; const r = 40 + b * 70 + b2 * 25, g2 = 110 + b * 70 + b2 * 20, bl = 150 + b * 70; x.fillStyle = `rgb(${r | 0},${g2 | 0},${bl | 0})`; x.fillRect(0, y, 512, 1); }
-    for (let i = 0; i < 260; i++) { const y = rnd(20, 236), w = rnd(30, 160); x.fillStyle = `rgba(${Math.random() < 0.5 ? '230,245,255' : '20,60,110'},${rnd(0.04, 0.12)})`; x.beginPath(); x.ellipse(rnd(0, 512), y, w, rnd(1.5, 4), 0, 0, Math.PI * 2); x.fill(); }
-    const sg = x.createRadialGradient(330, 168, 0, 330, 168, 26); sg.addColorStop(0, 'rgba(255,200,150,.8)'); sg.addColorStop(1, 'rgba(255,200,150,0)'); x.fillStyle = sg; x.beginPath(); x.ellipse(330, 168, 34, 14, 0, 0, Math.PI * 2); x.fill();
-    sky = Array.from({ length: small ? 220 : 420 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random(), s: Math.random() < 0.04 ? rnd(1.6, 2.6) : rnd(0.4, 1.3), ph: rnd(0, 6.3), f: rnd(0.5, 2.5), c: Math.random() < 0.15 ? [255, 210, 170] : Math.random() < 0.3 ? [170, 200, 255] : [235, 240, 255] }));
+    // gezegen dokusu: Satürn tonlarında türbülanslı bulut kuşakları (değer gürültüsü ile), bir kez üretilir
+    const TW = 1024, TH = 512, nz = (() => { const P = new Float32Array(4096).map(() => Math.random()); const v = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, h = (i, j) => P[((i & 63) * 64 + (j & 63)) & 4095], sx = xf * xf * (3 - 2 * xf), sy = yf * yf * (3 - 2 * yf); return (h(xi, yi) * (1 - sx) + h(xi + 1, yi) * sx) * (1 - sy) + (h(xi, yi + 1) * (1 - sx) + h(xi + 1, yi + 1) * sx) * sy; }; return (x, y, o = 4) => { let a = 0, f = 1, m = 0.5; for (let i = 0; i < o; i++) { a += v(x * f, y * f) * m; f *= 2.03; m *= 0.5; } return a; }; })();
+    const PAL = [[226, 205, 165], [205, 178, 132], [232, 214, 178], [186, 156, 112], [214, 190, 146], [168, 140, 102], [222, 200, 158], [196, 170, 128], [150, 136, 118], [132, 128, 124]];
+    const flat = document.createElement('canvas'); flat.width = TW; flat.height = TH; const fx = flat.getContext('2d'), id = fx.createImageData(TW, TH), D = id.data;
+    for (let y = 0; y < TH; y++) { const lat = (y / TH) * 2 - 1; for (let xx = 0; xx < TW; xx++) {
+      const u = xx / TW * 64, turb = (nz(u * 0.9, y / TH * 40) - 0.5) * (0.6 + 0.9 * Math.abs(Math.sin(lat * 9))), w = lat * 7.5 + turb * 0.35 + (nz(u * 0.15, y / TH * 6, 2) - 0.5) * 0.25;
+      const bi = Math.abs(w) * 1.0 + 3.5, i0 = Math.floor(bi) % (PAL.length - 2), fr = bi - Math.floor(bi), c0 = Math.abs(lat) > 0.86 ? PAL[8 + (Math.abs(lat) > 0.94 ? 1 : 0)] : PAL[i0], c1 = PAL[(i0 + 1) % (PAL.length - 2)], ff = fr * fr * (3 - 2 * fr);
+      const fine = 0.92 + nz(u * 3, y / TH * 160, 3) * 0.16, k = (y * TW + xx) * 4;
+      D[k] = (c0[0] * (1 - ff) + c1[0] * ff) * fine; D[k + 1] = (c0[1] * (1 - ff) + c1[1] * ff) * fine; D[k + 2] = (c0[2] * (1 - ff) + c1[2] * ff) * fine; D[k + 3] = 255; } }
+    fx.putImageData(id, 0, 0);
+    for (const [sx0, sy0, rw, rh, c] of [[690, 318, 30, 11, '250,240,220'], [240, 196, 12, 5, '245,232,205'], [470, 300, 9, 4, '170,140,100']]) { const sg = fx.createRadialGradient(sx0, sy0, 0, sx0, sy0, rw); sg.addColorStop(0, `rgba(${c},.85)`); sg.addColorStop(0.6, `rgba(${c},.35)`); sg.addColorStop(1, `rgba(${c},0)`); fx.fillStyle = sg; fx.beginPath(); fx.ellipse(sx0, sy0, rw, rh, 0, 0, Math.PI * 2); fx.fill(); }
+    // enlem izdüşümü (küre: kutuplara doğru bantlar sıkışır) — satır y' ↔ v∈[-1.3,1.3], φ = asin(v); yatay 2 kat (dönüşte kesintisiz sarma)
+    tex = document.createElement('canvas'); tex.width = TW * 2; tex.height = TH; const x = tex.getContext('2d');
+    for (let y = 0; y < TH; y++) { const v = Math.max(-1, Math.min(1, (y / TH) * 2.6 - 1.3)), sy = Math.min(TH - 1, Math.round((Math.asin(v) / Math.PI + 0.5) * (TH - 1))); x.drawImage(flat, 0, sy, TW, 1, 0, y, TW, 1); x.drawImage(flat, 0, sy, TW, 1, TW, y, TW, 1); }
+    tex.tw = TW;
+    // halka dokusu: C (soluk iç) · B (parlak, yoğun) · Cassini boşluğu · A · Encke boşluğu — ince yapılı, yarı saydam
+    ringTex = document.createElement('canvas'); ringTex.width = ringTex.height = 1024; const rc = ringTex.getContext('2d'), RH = 512;
+    for (let r = 0; r < RH; r++) { const q = r / RH; if (q < 0.55) continue; let al = 0, col = '214,196,160';
+      if (q < 0.66) { al = 0.10 + 0.06 * Math.sin(q * 400); col = '150,140,128'; } else if (q < 0.80) { al = 0.55 + 0.22 * Math.sin(q * 310) * Math.sin(q * 77); col = '226,208,172'; } else if (q < 0.828) { al = 0.03; } else if (q < 0.985) { al = 0.38 + 0.1 * Math.sin(q * 520); col = '206,190,158'; if (Math.abs(q - 0.95) < 0.004) al = 0.02; } else al = 0;
+      al *= 0.8 + nz(q * 300, 3, 2) * 0.4; if (al <= 0) continue; rc.strokeStyle = `rgba(${col},${Math.min(0.9, al)})`; rc.lineWidth = 1.3; rc.beginPath(); rc.arc(RH, RH, r, 0, Math.PI * 2); rc.stroke(); }
+    sky = Array.from({ length: small ? 220 : 420 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random(), s: Math.random() < 0.06 ? rnd(2.2, 3.6) : rnd(0.7, 1.9), ph: rnd(0, 6.3), f: rnd(0.5, 2.5), c: Math.random() < 0.15 ? [255, 210, 170] : Math.random() < 0.3 ? [170, 200, 255] : [235, 240, 255] }));
   }
   addEventListener('resize', () => { neb = null; });
   /* Gerçekçi yıldız: önceden çizilmiş korona (düzensiz ışınsal akıntılar), granülasyonlu yüzey (yavaş döner), kenar kararması,
@@ -145,8 +160,8 @@
   function star(x, y, rad, core, halo, flick) {
     const k = 1 + flick * 0.8, sp = starSprites(core + '|' + halo, core, halo), TAU = Math.PI * 2;
     // geniş bloom (gökyüzünü aydınlatan ışık)
-    let gr = g.createRadialGradient(x, y, 0, x, y, rad * 9 * k); gr.addColorStop(0, `rgba(${halo},0.42)`); gr.addColorStop(0.12, `rgba(${halo},0.20)`); gr.addColorStop(0.4, `rgba(${halo},0.06)`); gr.addColorStop(1, `rgba(${halo},0)`);
-    g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad * 9 * k, 0, TAU); g.fill();
+    let gr = g.createRadialGradient(x, y, 0, x, y, rad * 12 * k); gr.addColorStop(0, `rgba(${halo},0.62)`); gr.addColorStop(0.1, `rgba(${halo},0.30)`); gr.addColorStop(0.35, `rgba(${halo},0.09)`); gr.addColorStop(1, `rgba(${halo},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad * 12 * k, 0, TAU); g.fill();
     // korona: yavaş dönen iki kat, ses/titreşimle nabız
     for (let j = 0; j < 2; j++) { const R = rad * (j ? 5.2 : 3.6) * k * (1 + Math.sin(t * (2 + j) + x) * 0.03); g.save(); g.translate(x, y); g.rotate(t * (j ? -0.03 : 0.05)); g.globalAlpha = j ? 0.55 : 0.9; g.drawImage(sp.cor, -R, -R, R * 2, R * 2); g.restore(); }
     g.globalAlpha = 1;
@@ -161,7 +176,7 @@
     for (let i = 0; i < 3; i++) { const a = t * 0.11 + i * 2.1 + x * 0.001, h = rad * (0.25 + 0.15 * Math.sin(t * 1.3 + i) + flick * 0.3); g.strokeStyle = `rgba(${halo},${0.35 + flick * 0.3})`; g.lineWidth = Math.max(1, rad * 0.05); g.beginPath(); g.arc(x + Math.cos(a) * rad, y + Math.sin(a) * rad, h, a - 1.9, a + 1.9); g.stroke(); }
     // ince, uzun kırınım ışınları (teleskop görüntüsü gibi) — yatay en uzun
     const spike = (a, L, w, al) => { const gx = g.createLinearGradient(x - Math.cos(a) * L, y - Math.sin(a) * L, x + Math.cos(a) * L, y + Math.sin(a) * L); gx.addColorStop(0, `rgba(${halo},0)`); gx.addColorStop(0.5, `rgba(255,255,255,${al})`); gx.addColorStop(1, `rgba(${halo},0)`); g.strokeStyle = gx; g.lineWidth = w; g.beginPath(); g.moveTo(x - Math.cos(a) * L, y - Math.sin(a) * L); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); };
-    spike(0, rad * 11 * k, Math.max(1.2, rad * 0.07), 0.75); spike(Math.PI / 2, rad * 7 * k, Math.max(1, rad * 0.055), 0.6);
+    spike(0, rad * 8 * k, Math.max(1.4, rad * 0.07), 0.85); spike(Math.PI / 2, rad * 5 * k, Math.max(1.2, rad * 0.05), 0.7);
     spike(Math.PI / 4, rad * 3.5 * k, Math.max(1, rad * 0.03), 0.3); spike(-Math.PI / 4, rad * 3.5 * k, Math.max(1, rad * 0.03), 0.3);
   }
   function drawBinary(ph, cx, cy) {
@@ -173,8 +188,8 @@
     // bulutsu (yavaş sürüklenme + imleç paralaksı)
     g.globalAlpha = 0.85 + level * 0.15; g.drawImage(neb, -W * 0.1 + Math.sin(t * 0.03) * W * 0.03 - px * 30 * dpr, -H * 0.1 + Math.cos(t * 0.025) * H * 0.03 - py * 30 * dpr); g.globalAlpha = 1;
     g.globalCompositeOperation = 'lighter';
-    for (const s of sky) { const tw = 0.55 + 0.45 * Math.sin(t * s.f * 3 + s.ph) * (1 + level * 0.8); const x = (s.x - px * 0.02 * s.z) * W, y = (s.y - py * 0.02 * s.z) * H, r = s.s * dpr * (1 + level * 0.3 * s.z); g.fillStyle = `rgba(${s.c},${Math.max(0, tw) * (0.4 + s.z * 0.6)})`; g.fillRect(x, y, r, r); if (s.s > 1.5) { g.fillStyle = `rgba(${s.c},${0.12 * tw})`; g.fillRect(x - r * 3, y + r / 2 - dpr / 2, r * 7, dpr); g.fillRect(x + r / 2 - dpr / 2, y - r * 3, dpr, r * 7); } }
-    const base = Math.min(W, H), pr = base * (small ? 0.085 : 0.075) * (1 + level * 0.04 + Math.sin(t * 40) * level * 0.012);
+    for (const s of sky) { const tw = 0.55 + 0.45 * Math.sin(t * s.f * 3 + s.ph) * (1 + level * 0.8); const x = (s.x - px * 0.02 * s.z) * W, y = (s.y - py * 0.02 * s.z) * H, r = s.s * dpr * (1 + level * 0.3 * s.z); g.fillStyle = `rgba(${s.c},${Math.min(1, Math.max(0, tw) * (0.6 + s.z * 0.6))})`; g.fillRect(x, y, r, r); if (s.s > 1.5) { g.fillStyle = `rgba(${s.c},${0.22 * tw})`; g.beginPath(); g.arc(x + r / 2, y + r / 2, r * 2.2, 0, 6.283); g.fill(); g.fillStyle = `rgba(${s.c},${0.2 * tw})`; g.fillRect(x - r * 3, y + r / 2 - dpr / 2, r * 7, dpr); g.fillRect(x + r / 2 - dpr / 2, y - r * 3, dpr, r * 7); } }
+    const base = Math.min(W, H), pr = base * (small ? 0.102 : 0.092) * (1 + level * 0.04 + Math.sin(t * 40) * level * 0.012);
     const rx = Math.min(W * 0.42, base * (small ? 0.5 : 0.46)), ry = rx * 0.26, tilt = -0.18 + Math.sin(t * 0.07) * 0.04;
     const jit = () => (Math.random() - 0.5) * level * 3 * dpr; // ses titreşimi
     const S = [0, Math.PI].map((o, i) => { const a = orbit + o, ex = Math.cos(a) * rx * (i ? 1.08 : 0.92), ey = Math.sin(a) * ry * (i ? 1.08 : 0.92), z = Math.sin(a); return { x: cx + ex * Math.cos(tilt) - ey * Math.sin(tilt) + jit(), y: cy + ex * Math.sin(tilt) + ey * Math.cos(tilt) + jit(), z, i }; });
@@ -184,28 +199,45 @@
     g.strokeStyle = `rgba(${col.map(Math.round)},${0.08 + think * 0.1})`; g.lineWidth = dpr; g.beginPath(); g.ellipse(cx, cy, rx, ry, tilt, 0, TAU); g.stroke();
     // yıldızlar arası madde akışı (Roche taşması), gezegenin arkasından geçer
     const flow = (front) => { const [a, b] = S; const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - ry * 0.9; g.strokeStyle = `rgba(255,190,150,${0.06 + level * 0.12})`; g.lineWidth = (2 + level * 4) * dpr; g.setLineDash([6 * dpr, 10 * dpr]); g.lineDashOffset = -t * 60; g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(mx, front ? my + ry * 1.8 : my, b.x, b.y); g.stroke(); g.setLineDash([]); };
-    const drawStar = s => { const fl = level * (s.i ? 0.55 : 0.75) + Math.abs(Math.sin(t * (s.i ? 9 : 7) + s.i)) * 0.06 + burst * 0.5; const sc = 1 + s.z * 0.18; star(s.x, s.y, pr * (s.i ? 0.62 : 0.8) * sc, CORE[s.i].join(','), (tint && s.i ? tint : LIGHT[s.i]).join(','), fl); };
+    const drawStar = s => { const fl = level * (s.i ? 0.55 : 0.75) + Math.abs(Math.sin(t * (s.i ? 9 : 7) + s.i)) * 0.06 + burst * 0.5; const sc = 1 + s.z * 0.18; star(s.x, s.y, pr * (s.i ? 0.68 : 0.86) * sc, CORE[s.i].join(','), (tint && s.i ? tint : LIGHT[s.i]).join(','), fl); };
     const back = S.filter(s => s.z < 0), front = S.filter(s => s.z >= 0);
     flow(false); back.forEach(drawStar);
-    // halka (arka yarı)
-    const ringTilt = 0.32, rr = pr * 2.25;
-    const ring = (from, to) => { for (let k = 0; k < 5; k++) { g.strokeStyle = `rgba(${k % 2 ? '200,190,170' : '160,190,220'},${0.16 + k * 0.03 + level * 0.08})`; g.lineWidth = (k === 2 ? 4 : 2) * dpr; g.beginPath(); g.ellipse(cx, cy, rr * (0.78 + k * 0.07), rr * (0.78 + k * 0.07) * 0.27, ringTilt, from, to); g.stroke(); } };
-    ring(Math.PI, TAU);
-    // gezegen
+    // halka: dokulu, yarı saydam (arka yarı gezegenin arkasında, ön yarı önünde)
+    const ringTilt = 0.32, rr = pr * 2.3, SQ = 0.27;
+    const ring = back => { g.save(); g.translate(cx, cy); g.rotate(ringTilt); g.beginPath(); g.rect(-rr * 1.1, back ? -rr : 0, rr * 2.2, rr); g.clip(); g.scale(1, SQ); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.9 + level * 0.1; g.drawImage(ringTex, -rr, -rr, rr * 2, rr * 2); g.globalAlpha = 1; g.restore(); };
+    ring(true);
+    // ışık yönleri: her yıldız için 3B birim vektör (ekran düzlemi + derinlik)
+    const Ls = S.map(s0 => { const dx = s0.x - cx, dy = s0.y - cy, d = Math.hypot(dx, dy) || 1, lz = Math.max(-0.97, Math.min(0.97, s0.z * 0.85)), lat = Math.sqrt(1 - lz * lz); return { x: dx / d * lat, y: dy / d * lat, z: lz, i: s0.i }; });
+    // gezegen atmosfer ışıması (ince, faza göre renkli)
     g.globalCompositeOperation = 'source-over';
-    const atm = g.createRadialGradient(cx, cy, pr * 0.9, cx, cy, pr * (1.45 + level * 0.35));
-    const ac = tint || [110, 200, 255]; atm.addColorStop(0, `rgba(${ac},${0.35 + level * 0.3})`); atm.addColorStop(1, `rgba(${ac},0)`);
-    g.fillStyle = atm; g.beginPath(); g.arc(cx, cy, pr * (1.45 + level * 0.35), 0, TAU); g.fill();
+    const ac = tint || [150, 200, 255], atm = g.createRadialGradient(cx, cy, pr * 0.96, cx, cy, pr * (1.22 + level * 0.3));
+    atm.addColorStop(0, `rgba(${ac},${0.28 + level * 0.3})`); atm.addColorStop(1, `rgba(${ac},0)`); g.fillStyle = atm; g.beginPath(); g.arc(cx, cy, pr * (1.22 + level * 0.3), 0, TAU); g.fill();
+    // küre: dönen bulut kuşakları (boylam izdüşümlü dikey şeritler, halka eğimiyle kavisli)
     g.save(); g.beginPath(); g.arc(cx, cy, pr, 0, TAU); g.clip();
-    const tw2 = pr * 4, off = (spinP % 1) * tw2; for (let k = -1; k < 2; k++) g.drawImage(tex, cx - pr * 2 - off + k * tw2, cy - pr, tw2, pr * 2);
-    // aydınlanma: iki yıldızdan gelen ışık, gölge tarafı karanlık
-    const dark = g.createRadialGradient(cx, cy, 0, cx, cy, pr); dark.addColorStop(0, 'rgba(0,0,10,0.05)'); dark.addColorStop(0.75, 'rgba(0,0,12,0.35)'); dark.addColorStop(1, 'rgba(0,0,15,0.85)'); g.fillStyle = dark; g.fillRect(cx - pr, cy - pr, pr * 2, pr * 2);
+    g.fillStyle = 'rgb(190,165,125)'; g.fillRect(cx - pr, cy - pr, pr * 2, pr * 2);
+    g.translate(cx, cy); g.rotate(ringTilt);
+    const TWd = tex.tw, off = (spinP * 0.6 % 1) * TWd, NS = small ? 36 : 56;
+    for (let k = 0; k < NS; k++) { const u0 = -1 + 2 * k / NS, u1 = -1 + 2 * (k + 1) / NS, um = (u0 + u1) / 2, l0 = Math.asin(u0), l1 = Math.asin(u1), sx0 = off + (l0 / (2 * Math.PI) + 0.25) * TWd, sw = (l1 - l0) / (2 * Math.PI) * TWd, sh = -SQ * Math.sqrt(1 - um * um) * pr; g.drawImage(tex, sx0, 0, Math.max(0.5, sw), tex.height, u0 * pr - 0.5, -pr * 1.3 + sh, (u1 - u0) * pr + 1, pr * 2.6); }
+    // halkanın gezegene düşen gölgesi (ince koyu kuşak)
+    g.fillStyle = 'rgba(20,14,8,0.32)'; g.beginPath(); g.ellipse(0, pr * 0.16, pr * 1.05, pr * 0.07, 0, 0, TAU); g.fill();
+    g.rotate(-ringTilt); g.translate(-cx, -cy);
+    // aydınlanma: ana yıldızın gölge yarıküresi (gerçek sonlandırıcı eğrisi) + karşı yıldızın renkli dolgu ışığı
+    const hemi = (L, lit) => { const ang = Math.atan2(L.y, L.x), z = L.z; g.save(); g.translate(cx, cy); g.rotate(ang); g.beginPath(); if (lit) { g.arc(0, 0, pr, -Math.PI / 2, Math.PI / 2, false); g.ellipse(0, 0, Math.abs(z) * pr + 0.01, pr, 0, Math.PI / 2, -Math.PI / 2, z < 0); } else { g.arc(0, 0, pr, -Math.PI / 2, Math.PI / 2, true); g.ellipse(0, 0, Math.abs(z) * pr + 0.01, pr, 0, Math.PI / 2, -Math.PI / 2, z < 0); } g.closePath(); g.restore(); };
+    const L0 = Ls[0], L1 = Ls[1];
+    hemi(L0, false); g.fillStyle = 'rgba(2,3,10,0.86)'; g.fill();
+    // sonlandırıcıyı yumuşat: ışık ekseni boyunca ince geçiş
+    { const xt = -L0.z, ax = L0.x / (Math.hypot(L0.x, L0.y) || 1), ay = L0.y / (Math.hypot(L0.x, L0.y) || 1), p0 = xt - 0.24, p1 = xt + 0.24, lg = g.createLinearGradient(cx + ax * p0 * pr, cy + ay * p0 * pr, cx + ax * p1 * pr, cy + ay * p1 * pr); lg.addColorStop(0, 'rgba(2,3,10,0)'); lg.addColorStop(0.45, 'rgba(2,3,10,0.45)'); lg.addColorStop(1, 'rgba(2,3,10,0)'); g.fillStyle = lg; g.fillRect(cx - pr, cy - pr, pr * 2, pr * 2); }
     g.globalCompositeOperation = 'lighter';
-    for (const s of S) { const dx = s.x - cx, dy = s.y - cy, d = Math.hypot(dx, dy) || 1, lx = cx + dx / d * pr * 0.7, ly = cy + dy / d * pr * 0.7, w = 0.32 + (s.z > 0 ? 0.12 : 0) + level * 0.25; const lg = g.createRadialGradient(lx, ly, 0, lx, ly, pr * 1.3); lg.addColorStop(0, `rgba(${LIGHT[s.i]},${w})`); lg.addColorStop(1, `rgba(${LIGHT[s.i]},0)`); g.fillStyle = lg; g.fillRect(cx - pr, cy - pr, pr * 2, pr * 2); }
+    hemi(L1, true); g.fillStyle = `rgba(${LIGHT[1]},${0.30 + level * 0.15})`; g.fill(); hemi(L1, true); g.save(); g.clip(); { const ax1 = Math.atan2(L1.y, L1.x), sx1 = cx + Math.cos(ax1) * pr * 0.75, sy1 = cy + Math.sin(ax1) * pr * 0.75, gl = g.createRadialGradient(sx1, sy1, 0, sx1, sy1, pr * 1.1); gl.addColorStop(0, `rgba(${LIGHT[1]},0.22)`); gl.addColorStop(1, `rgba(${LIGHT[1]},0)`); g.fillStyle = gl; g.fillRect(cx - pr, cy - pr, pr * 2, pr * 2); } g.restore();
+    hemi(L0, true); g.fillStyle = `rgba(${LIGHT[0]},${0.07 + level * 0.1 + burst * 0.1})`; g.fill();
+    g.globalCompositeOperation = 'source-over';
+    // kenar kararması
+    const limb = g.createRadialGradient(cx, cy, pr * 0.55, cx, cy, pr); limb.addColorStop(0, 'rgba(0,0,0,0)'); limb.addColorStop(0.8, 'rgba(0,0,6,0.22)'); limb.addColorStop(1, 'rgba(0,0,8,0.6)'); g.fillStyle = limb; g.fillRect(cx - pr, cy - pr, pr * 2, pr * 2);
     g.restore();
+    // aydınlık kenarda ince atmosfer çizgisi
     g.globalCompositeOperation = 'lighter';
-    g.strokeStyle = `rgba(${ac},${0.45 + level * 0.4})`; g.lineWidth = (1.5 + level * 3) * dpr; g.beginPath(); g.arc(cx, cy, pr * (1 + Math.sin(t * 30) * level * 0.015), 0, TAU); g.stroke();
-    ring(0, Math.PI); // halka (ön yarı)
+    { const a0 = Math.atan2(L0.y, L0.x); g.strokeStyle = `rgba(${ac},${0.35 + level * 0.4})`; g.lineWidth = (1.2 + level * 2.5) * dpr; g.beginPath(); g.arc(cx, cy, pr * (1.005 + Math.sin(t * 30) * level * 0.012), a0 - 1.25, a0 + 1.25); g.stroke(); }
+    ring(false); // halka (ön yarı)
     flow(true); front.forEach(drawStar);
     // konuşurken dalga halkaları + dokunma şok dalgaları
     if (ph === 'speaking' && level > 0.25 && Math.random() < level * 0.25) ripples.push({ r: pr, a: 0.5 * level, x: cx, y: cy });
