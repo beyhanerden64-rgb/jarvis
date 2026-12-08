@@ -286,16 +286,22 @@
   }
   const tmpV = () => new A.T.Vector2();
   function pick(nx, ny) { // nx,ny ekran 0–1
+    A.hoverPt = { x: nx, y: ny };
     const T = A.T, rc = A.rc ||= new T.Raycaster(); rc.setFromCamera(tmpV().set(nx * 2 - 1, -(ny * 2 - 1)), A.cam);
     const objs = A.parts.filter(P => P.pv.visible && P.mat.opacity > 0.3).map(P => P.mesh);
     const hit = rc.intersectObjects(objs, false).find(h => A.clipY == null || h.point.y <= A.clip.constant + 1e-4);
     return hit ? A.byMesh.get(hit.object) : null;
   }
-  function rotateRoot(dx, dy, roll) { const T = A.T, q = new T.Quaternion(), obj = A.partMode && A.sel ? A.parts.find(P => P.id === A.sel.id).pv : A.root;
-    if (dx) { q.setFromAxisAngle(new T.Vector3(0, 1, 0), dx * Math.PI * 1.8); obj.quaternion.premultiply(q); }
-    if (dy) { q.setFromAxisAngle(new T.Vector3(1, 0, 0), dy * Math.PI * 1.8); obj.quaternion.premultiply(q); }
-    if (roll) { q.setFromAxisAngle(new T.Vector3(0, 0, 1), -roll); obj.quaternion.premultiply(q); } }
-  function scaleRoot(f) { if (!isFinite(f) || f <= 0) return; const obj = A.partMode && A.sel ? A.parts.find(P => P.id === A.sel.id).pv : A.root; const base = obj === A.root ? 1.75 / A.height : 1; obj.scale.setScalar(clamp(obj.scale.x * f, base * 0.25, base * 8)); }
+  // parça modunda hedef: çoklu seçim (A.multi) varsa grubun tamamı, yoksa seçili tek parça; grup kendi ağırlık merkezi etrafında döner/büyür
+  const groupT = () => { if (!A.partMode) return null; const L = A.multi?.size ? A.parts.filter(P => A.multi.has(P.id)) : A.sel ? A.parts.filter(P => P.id === A.sel.id) : []; return L.length ? L : null; };
+  const gCenter = L => { const T = A.T, c = new T.Vector3(); for (const P of L) c.add(P.home.clone().add(P.user)); return c.multiplyScalar(1 / L.length); };
+  function rotateRoot(dx, dy, roll) { const T = A.T, G = groupT();
+    const qs = []; if (dx) qs.push(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), dx * Math.PI * 1.8)); if (dy) qs.push(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), dy * Math.PI * 1.8)); if (roll) qs.push(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), -roll));
+    if (!G) { for (const q of qs) A.root.quaternion.premultiply(q); return; }
+    const c = gCenter(G); for (const q of qs) for (const P of G) { const v = P.home.clone().add(P.user).sub(c).applyQuaternion(q).add(c); P.user.copy(v.sub(P.home)); P.pv.quaternion.premultiply(q); } }
+  function scaleRoot(f) { if (!isFinite(f) || f <= 0) return; const G = groupT();
+    if (!G) { const base = 1.75 / A.height; A.root.scale.setScalar(clamp(A.root.scale.x * f, base * 0.25, base * 8)); return; }
+    const c = gCenter(G); for (const P of G) { const s2 = clamp(P.pv.scale.x * f, 0.25, 8), k = s2 / P.pv.scale.x; P.pv.scale.setScalar(s2); const v = P.home.clone().add(P.user).sub(c).multiplyScalar(k).add(c); P.user.copy(v.sub(P.home)); } }
   function panRoot(dx, dy) { const v = 2 * Math.tan(20 * Math.PI / 180) * A.cam.position.z; A.root.position.x += dx * v * A.cam.aspect; A.root.position.y -= dy * v; }
   function info(P) {
     if (!P) return '';
@@ -303,7 +309,7 @@
     const bn = BONE[P.base];
     return `${P.tr}\n${P.ad} · ${P.id} · ${LAYERS[P.k]}\nBoyut ≈ ${(P.L / 10).toFixed(1)} cm · model sapması ort ${P.e} mm (p95 ${P.e95})` + (I ? `\n• Köken: ${I[0]}\n• Yapışma: ${I[1]}\n• Sinir: ${I[2]}\n• İşlev: ${I[3]}` : '') + (bn ? `\n• ${bn}` : '');
   }
-  function select(P, say) { A.sel = P || null; applyLayers(); const box = A.ui?.info; if (box) { box.textContent = P ? info(P) : ''; box.hidden = !P; } if (P) { const L = S.get('secimLog', []); L.push({ t: NOW(), id: P.id }); S.set('secimLog', L.slice(-50)); } return P; }
+  function select(P, say) { if (P && A.multiOn) { A.multi ||= new Set(); A.multi.has(P.id) ? A.multi.delete(P.id) : A.multi.add(P.id); A.mark.clear(); for (const id of A.multi) A.mark.add(id); } A.sel = P || null; applyLayers(); const box = A.ui?.info; if (box) { box.textContent = P ? info(P) : ''; box.hidden = !P; } if (P) { const L = S.get('secimLog', []); L.push({ t: NOW(), id: P.id }); S.set('secimLog', L.slice(-50)); } return P; }
   function find(q) {
     const f = fold(q).replace(/^(sag|sol) /, m => m); if (!f) return [];
     const side = /^sag\b|\bsag (taraf)?$/.test(f) ? 'R' : /^sol\b/.test(f) ? 'L' : null, g = f.replace(/^(sag|sol)\s+/, '').replace(/(yi|yu|yü|i|u|ı|ü|ini|unu|ını|ünü|leri|lari|ları|nı|ni)$/, '').trim();
@@ -349,7 +355,7 @@
   function onResize() { if (!A.r || !A.box?.isConnected) return; const W = A.ui.host.clientWidth, H = A.ui.host.clientHeight; A.cam.aspect = W / H; A.cam.updateProjectionMatrix(); A.r.setSize(W, H); }
   function status(s) { if (A.ui?.stat) A.ui.stat.textContent = s; A.lastStatus = s; }
   function setClip(v) { A.clipY = v; A.clip.constant = v == null ? 10 : (v - 0.5) * 1.8; }
-  function assemble() { A.explodeTo = 0; for (const P of A.parts) { P.user.set(0, 0, 0); P.pv.quaternion.identity(); P.pv.scale.setScalar(1); } A.partMode = false; status('parçalar birleştirildi'); }
+  function assemble() { A.explodeTo = 0; if (A.physics) { A.springBack = true; A.multi?.clear(); A.partMode = false; status('parçalar yaylanarak yerine dönüyor'); return; } for (const P of A.parts) { P.user.set(0, 0, 0); P.pv.quaternion.identity(); P.pv.scale.setScalar(1); } A.multi?.clear(); A.partMode = false; status('parçalar birleştirildi'); }
   function anatTarget() {
     return {
       rotate: (dx, dy, roll) => { M.src = 'el'; rotateRoot(dx, dy, roll); },
@@ -358,7 +364,7 @@
       hover: (x, y) => { if ((A.hv = (A.hv || 0) + 1) % 3) return; const P = pick(x, y); if (P?.id !== A.hover?.id) { A.hover = P; A.hoverT = NOW(); applyLayers(); if (P) status('👉 ' + P.tr); } else if (P) A.hoverT = NOW(); },
       select: (x, y) => { const P = pick(x, y); select(P, true); if (P) status('seçildi: ' + P.tr); },
       grab: (x, y) => { if (!A.partMode && A.explode < 0.15) return false; const P = pick(x, y); if (!P) return false; A.grabP = P; select(P); return true; },
-      drag: (dx, dy) => { const P = A.grabP; if (!P) return; const v = 2 * Math.tan(20 * Math.PI / 180) * A.cam.position.z / A.root.scale.x, T = A.T; const w = new T.Vector3(dx * v * A.cam.aspect, -dy * v, 0).applyQuaternion(A.root.quaternion.clone().invert()); P.user.add(w); },
+      drag: (dx, dy) => { const P = A.grabP; if (!P) return; const GR = A.multi?.has(P.id) ? A.parts.filter(Q => A.multi.has(Q.id)) : [P]; const v = 2 * Math.tan(20 * Math.PI / 180) * A.cam.position.z / A.root.scale.x, T = A.T; const w = new T.Vector3(dx * v * A.cam.aspect, -dy * v, 0).applyQuaternion(A.root.quaternion.clone().invert()); for (const Q of GR) Q.user.add(w); A.lastDrag = { w, t: PN(), GR }; },
       release: () => { A.grabP = null; },
       reset: () => fit(),
       status: s => { if (A.lastStatus !== s) status(s); },
@@ -386,8 +392,9 @@
     if (Math.abs(A.explode - A.explodeTo) > 0.001) A.explode += (A.explodeTo - A.explode) * (1 - Math.exp(-dt / 110)); else A.explode = A.explodeTo;
     layout();
     if (HT.on) handStep();
+    for (const h of A.frameHooks || []) { try { h(dt, t0); } catch {} }
     if (A.hover && NOW() - (A.hoverT || 0) > 2500) { A.hover = null; applyLayers(); }
-    A.r.render(A.scene, A.cam);
+    if (A.renderOverride) { try { A.renderOverride(); } catch { A.r.render(A.scene, A.cam); } } else A.r.render(A.scene, A.cam);
     const t1 = PN(); M.rMs.push(t1 - t0); if (M.rMs.length > 120) M.rMs.shift(); M.frames++;
     if (HT.pendingCap) { M.e2e.push(t1 - HT.pendingCap); if (M.e2e.length > 120) M.e2e.shift(); HT.pendingCap = 0; }
     if (t1 - M.fT > 1000) { M.fps = M.frames * 1000 / (t1 - M.fT); M.frames = 0; M.fT = t1;
@@ -428,6 +435,7 @@
       drawLm(r.landmarks || []);
     }
     if (!hands) return;
+    for (const f of A.preHands || []) { try { hands = f(hands, PN()) || hands; } catch {} }
     HT.n = hands.length; A.ctl.update(hands, PN(), HT.v?.videoWidth ? HT.v.videoWidth / HT.v.videoHeight : 4 / 3); HT.pendingCap = tCap;
   }
   function drawLm(L) { const c = A.ui.lc, x = c.getContext('2d'); x.clearRect(0, 0, 160, 120); if (HT.v) try { x.globalAlpha = 0.5; x.drawImage(HT.v, 0, 0, 160, 120); x.globalAlpha = 1; } catch {} x.fillStyle = '#57d3ff'; for (const h of L) for (const p of h) x.fillRect(p.x * 160 - 1.5, p.y * 120 - 1.5, 3, 3); }
@@ -589,5 +597,5 @@ EL HAREKETLERİ: kıstır+sürükle=döndür (bileği çevir=eksen döndür) · 
     const ok = R.filter(r => r.ok).length;
     return { R, ok, n: R.length, text: `🧠 PRISM ANATOMİ TESTİ ${ok}/${R.length}\n` + R.map(r => `${r.ok ? '✓' : '✗'} ${r.ad} — ${r.k}`).join('\n') };
   }
-  window.jarvisAnatomi = { panel, close, find, select, info, trName, features, classify, synthHand, OneEuro, HandController, parseSDF, molecule, mapControl, calibrate, falseTest, perfText, accuracyText, selfTest, feed: hands => { if (!HT.on) { HT.on = true; HT.sim = true; } if (A.ctl) { HT.n = hands.length; A.ctl.update(hands, PN()); } }, stopFeed: () => { if (HT.sim) { HT.on = false; HT.sim = false; } }, A, M, HT, INFO, PATO, voice, toggleHands };
+  window.jarvisAnatomi = { panel, close, find, select, info, trName, features, classify, synthHand, OneEuro, HandController, parseSDF, molecule, mapControl, calibrate, falseTest, perfText, accuracyText, selfTest, feed: hands => { if (!HT.on) { HT.on = true; HT.sim = true; } if (A.ctl) { for (const f of A.preHands || []) { try { hands = f(hands, PN()) || hands; } catch {} } HT.n = hands.length; A.ctl.update(hands, PN()); } }, stopFeed: () => { if (HT.sim) { HT.on = false; HT.sim = false; } }, A, M, HT, INFO, PATO, voice, toggleHands, pick, applyLayers, rotateRoot, scaleRoot, panRoot, setClip, fit, status, assemble, loadAssets, focusOn, handOn, BONE, LAYERS };
 })();

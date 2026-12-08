@@ -52,6 +52,14 @@ const IMGS = [['fist', 'fist', g => g === 'fist'], ['pointing_up', 'point', g =>
   /* ses komutu + gerçek PubChem */
   await p.evaluate(() => typedTurn('patella göster')); await p.waitForTimeout(1500); ok('“patella göster”', /patella/i.test(await p.evaluate(() => [...document.querySelectorAll('#feed .msg.ai')].at(-1)?.textContent || '')));
   await p.evaluate(() => typedTurn('molekül göster: kafein')); const MO = await waitAI('⚛ kafein:', 30000); ok('gerçek PubChem: kafein 24 atom', /24 atom/.test(MO), MO);
+
+  /* HOLOPRISM X: öz-test + gerçek Interactive Segmenter (MediaPipe test fotoğrafı) + GPU hacim çizimi */
+  await p.evaluate(() => typedTurn('holoprism testi')); const HT = await waitAI('HOLOPRISM X TESTİ'); ok('HOLOPRISM öz-test', /TESTİ 6\/6/.test(HT), HT.split('\n')[0]);
+  const SG = await p.evaluate(async () => { try { const img = new Image(); img.crossOrigin = 'anonymous'; img.src = 'https://storage.googleapis.com/mediapipe-assets/tasks/testdata/vision/cats_and_dogs.jpg'; await img.decode(); const t0 = performance.now(); const r = await jarvisHolo.segmentAt(img, 0.5, 0.5); return { frac: r.frac, w: r.w, ms: Math.round(performance.now() - t0) }; } catch (e) { return { err: e.message }; } });
+  ok('gerçek nesne ayırma (Interactive Segmenter)', SG.frac > 0.01 && SG.frac < 0.95, JSON.stringify(SG));
+  const VOLR = await p.evaluate(async () => { await jarvisHolo.loadVolume(jarvisHolo.makeNifti(48)); await new Promise(r => setTimeout(r, 800)); const A = jarvisAnatomi.A; A.r.render(A.scene, A.cam); const g = A.r.getContext(), w = g.drawingBufferWidth, h = g.drawingBufferHeight, px = new Uint8Array(4); g.readPixels(w >> 1, h >> 1, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return [...px]; });
+  ok('MR/BT hacmi GPU ışın yürütme ile çizildi', VOLR[0] > 150, JSON.stringify(VOLR));
+  await p.evaluate(() => typedTurn('anatomiye dön')); await p.waitForTimeout(800);
   await p.evaluate(() => typedTurn('anatomiyi kapat')); await p.waitForTimeout(800);
   ok('sayfa hatası yok', !errs.length, errs.join(' | ').slice(0, 300));
   const n = R.filter(r => r[1]).length; console.log(`SONUÇ ${n}/${R.length}`); await b.close(); process.exit(n === R.length ? 0 : 1);
