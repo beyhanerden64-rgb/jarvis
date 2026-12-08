@@ -324,6 +324,7 @@
     if (/^hareket aktarimini kapat$/.test(f)) { retargetOff(); return 'Hareket aktarımı kapalı; model düz duruşa döndü.'; }
     if (!open()) {
       if (/^(coklu secim|coklu gorunum|eklem araligi|lif|kas lifleri|buraya not koy|notlarim|kesit yonu|dilim kalinligi|elle kesit)/.test(f)) return 'Önce “anatomiyi aç” de.';
+      if (/^(yuzey gorunumu|izo yuzey|mip gorunumu|maksimum yogunluk|esik yuzde \d{1,3})$/.test(f)) return 'Önce bir hacim yükle: “hacim aç” (MR/BT .nii dosyası). Bu ayar yalnız hacim açıkken çalışır.';
       return _lc(t0);
     }
     const a = A();
@@ -348,6 +349,7 @@
     if (/^(yuzey gorunumu|izo yuzey)$/.test(f) && VOL.mat) { VOL.mat.uniforms.mode.value = 1; return 'Yüzey (eşik) görünümü.'; }
     if (/^(mip gorunumu|maksimum yogunluk)$/.test(f) && VOL.mat) { VOL.mat.uniforms.mode.value = 0; return 'MIP görünümü.'; }
     if ((m = f.match(/^esik yuzde (\d{1,3})$/)) && VOL.mat) { VOL.mat.uniforms.thr.value = clamp(+m[1], 1, 99) / 100; VOL.mat.uniforms.mode.value = 1; return `Eşik %${m[1]}.`; }
+    if (!VOL.mat && (/^(yuzey gorunumu|izo yuzey|mip gorunumu|maksimum yogunluk)$/.test(f) || /^esik yuzde \d{1,3}$/.test(f))) return 'Önce bir hacim yükle: “hacim aç” (MR/BT .nii dosyası). Bu ayar yalnız hacim açıkken çalışır.';
     if (/^(anatomiye don|modele don)$/.test(f)) { VOL.mesh?.removeFromParent(); VOL.mesh = null; VOL.mat = null; GEAR.g?.removeFromParent(); GEAR.on = false; }
     return _lc(t0);
   };

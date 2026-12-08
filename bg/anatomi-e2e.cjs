@@ -43,7 +43,7 @@ const IMGS = [['fist', 'fist', g => g === 'fist'], ['pointing_up', 'point', g =>
 
   /* gerçek el karelerinden sentetik dizi: kıstır → döndür, kayıp → sabit */
   const q0 = await p.evaluate(() => jarvisAnatomi.A.root.quaternion.y);
-  for (let i = 0; i < 14; i++) await p.evaluate(i => jarvisAnatomi.feed([{ lm: jarvisAnatomi.synthHand(0.4 + i * 0.012, 0.6, 'pinch'), side: 'Right' }]), i);
+  for (let i = 0; i < 14; i++) { await p.evaluate(i => jarvisAnatomi.feed([{ lm: jarvisAnatomi.synthHand(0.4 + i * 0.012, 0.6, 'pinch'), side: 'Right' }]), i); await p.waitForTimeout(33); } // gerçek kamera hızı (30 fps): yavaş makinede zamanlama farkı sonucu bozmasın
   for (let i = 0; i < 12; i++) { await p.evaluate(() => jarvisAnatomi.feed([])); await p.waitForTimeout(20); }
   const q1 = await p.evaluate(() => [jarvisAnatomi.A.root.quaternion.y, jarvisAnatomi.A.ctl.mode]);
   ok('el durum makinesi: kıstır-sürükle döndürür, kayıpta sabit', Math.abs(q1[0] - q0) > 0.05 && q1[1] === 'bos', JSON.stringify(q1));

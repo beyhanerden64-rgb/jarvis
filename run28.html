@@ -7,6 +7,9 @@
   var sandboxed = false;
   try { void window.localStorage; } catch (e) { sandboxed = true; }
   if (!sandboxed || window.parent === window) { document.body.textContent = 'Bu sayfa yalnız SATÜRN içinden, korumalı önizlemede çalışır.'; return; }
+  // Korumalı çerçevede gerçek depolama yok (güvenlik gereği) → uygulamalar çökmesin diye geçici bellek-içi depo (önizleme kapanınca silinir)
+  function memStore() { var m = {}; return { getItem: function (k) { k = String(k); return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; }, setItem: function (k, v) { m[String(k)] = String(v); }, removeItem: function (k) { delete m[String(k)]; }, clear: function () { m = {}; }, key: function (i) { return Object.keys(m)[i] || null; }, get length() { return Object.keys(m).length; } }; }
+  ['localStorage', 'sessionStorage'].forEach(function (n) { try { Object.defineProperty(window, n, { value: memStore(), configurable: true }); } catch (e) {} });
   var mine = new URL(location.href).origin, done = false;
   addEventListener('message', function (e) {
     if (done || e.origin !== mine || e.source !== window.parent || !e.data || e.data.t !== 'saturn-app' || typeof e.data.html !== 'string') return;
