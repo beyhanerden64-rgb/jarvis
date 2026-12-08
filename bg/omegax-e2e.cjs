@@ -29,10 +29,10 @@ const URL0 = process.env.SATURN_URL || 'https://beyhanerden64-rgb.github.io/jarv
     } catch (e) { ok(`${key}: JPL Horizons`, false, e.message); }
   }
   /* ISS: bağımsız kaynakla konum */
-  try { const w = await (await fetch('https://api.wheretheiss.at/v1/satellites/25544')).json();
+  try { let w; try { w = await (await fetch('https://api.wheretheiss.at/v1/satellites/25544', { signal: AbortSignal.timeout(15000) })).json(); } catch { const o = await (await fetch('http://api.open-notify.org/iss-now.json', { signal: AbortSignal.timeout(15000) })).json(); w = { latitude: +o.iss_position.latitude, longitude: +o.iss_position.longitude }; } // iki bağımsız referans
     await say('ISS nerede'); a = await waitAI('ISS ŞU AN', 60000); const m = a.match(/([\d.]+)° ([KG]), ([\d.]+)° ([DB])/); const lat = m ? (+m[1]) * (m[2] === 'K' ? 1 : -1) : NaN, lon = m ? (+m[3]) * (m[4] === 'D' ? 1 : -1) : NaN;
     const dkm = 6371 * Math.acos(Math.min(1, Math.sin(lat * Math.PI / 180) * Math.sin(w.latitude * Math.PI / 180) + Math.cos(lat * Math.PI / 180) * Math.cos(w.latitude * Math.PI / 180) * Math.cos((lon - w.longitude) * Math.PI / 180)));
-    ok('ISS konumu bağımsız API (wheretheiss.at) ile < 150 km', dkm < 150, `${a.slice(0, 90)} · wheretheiss ${w.latitude.toFixed(1)},${w.longitude.toFixed(1)} · fark ${dkm.toFixed(0)} km`); } catch (e) { ok('ISS konumu', false, e.message); }
+    ok('ISS konumu bağımsız API (wheretheiss.at / open-notify) ile < 150 km', dkm < 150, `${a.slice(0, 90)} · wheretheiss ${w.latitude.toFixed(1)},${w.longitude.toFixed(1)} · fark ${dkm.toFixed(0)} km`); } catch (e) { ok('ISS konumu', false, e.message); }
   await say('ISS ne zaman geçecek'); a = await waitAI('ISS GEÇİŞLERİ|⚠', 90000); ok('ISS geçiş tahmini (CelesTrak + SGP4)', /ISS GEÇİŞLERİ/.test(a) && /TLE \(yaş/.test(a), a);
   await say('güneş aktivitesi'); a = await waitAI('GÜNEŞ ETKİNLİĞİ|⚠', 60000); ok('NOAA güneş etkinliği', /GÜNEŞ ETKİNLİĞİ/.test(a), a);
   await say('ötegezegen: TRAPPIST-1'); a = await waitAI('ÖTEGEZEGENLER|⚠', 60000); ok('NASA Exoplanet Archive: TRAPPIST-1 (7 gezegen)', /ÖTEGEZEGENLER — “TRAPPIST-1” \((7|[89])\)/.test(a), a);
