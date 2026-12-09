@@ -569,13 +569,26 @@ const sync = {
 const snapshot = () => ({ items, chat: { messages: chat.messages.slice(-28), summary: chat.summary }, archive: archive.slice(-400), patients, oplog: opLog.slice(-100), activeProject: store.get('activeProject', ''), ledger: store.get('ledger', []), stock: store.get('stock', []), updated }); // kasa ve stok da yedeğe girer
 window.jarvisSync = {
   enabled: () => sync.ready(),
-  async push() { const sn = snapshot(); await sync.writeFile('jarvis.enc', await sync.encrypt(sn)); try { store.set('syncBase', crdtBase({ ...sn, archive, oplog: opLog })); } catch {} }, /* 48.3: gönderilen = karşı tarafla ortak taban */
-  async pull() {
+  /* 52.1 KÖK NEDEN DÜZELTMESİ — VERİ KAYBI: push() buluttakini OKUMADAN yerel anlık görüntüyü yazıyordu. Değişiklik sonrası otomatik gönderim (2,5 sn) ya da günlük
+   * yedek, öbür cihazın buluta yeni koyduğu kaydı EZİYOR; o cihaz sonra çekince kendi kaydını “karşıda silinmiş” sanıp siliyordu. Artık her gönderim önce
+   * üç yollu birleştirir, sonra yazar; çekme/gönderme tek kuyrukta sırayla çalışır (açılıştaki çekme ile otomatik gönderim çakışmaz). */
+  _q: Promise.resolve(),
+  _lock(fn) { const r = this._q.then(fn, fn); this._q = r.catch(() => {}); return r; },
+  async _raw() {
+    const sn = snapshot(), prev = store.get('syncBase', null) || {}, cur = crdtBase({ ...sn, archive, oplog: opLog });
+    /* “known”: bu cihazın GÖRDÜĞÜ kimlikler. Karşı taraf bir kaydı “silinmiş” sayabilmek için bu cihazın onu görmüş olmasını şart koşar —
+       eşzamanlı yazışta (iki cihaz aynı anda) öbürünün yeni kaydı kaybolmaz. */
+    const kn = store.get('syncKnown', null) || {}; sn.known = {}; for (const k of Object.keys(cur)) sn.known[k] = [...new Set([...(kn[k] || []), ...(prev[k] || []), ...cur[k]])].slice(-3000);
+    store.set('syncKnown', sn.known); /* yalnız büyür: silinen kaydın kimliği de “görüldü” kalır ki silme karşıya yayılsın */
+    await sync.writeFile('jarvis.enc', await sync.encrypt(sn)); try { store.set('syncBase', crdtBase({ ...sn, archive, oplog: opLog })); } catch {} }, /* 48.3: gönderilen = karşı tarafla ortak taban */
+  push() { return this._lock(async () => { const r = await this._pull(); if (r !== 'merged' && r !== 'pushed') await this._raw(); }); },
+  pull() { return this._lock(() => this._pull()); },
+  async _pull() {
     const raw = await sync.readFile('jarvis.enc'); if (!raw) return;
     const d = await sync.decrypt(raw);
     /* 48.3 CRDT benzeri ÜÇ YOLLU BİRLEŞTİRME: iki cihaz çevrimdışıyken ikisi de kayıt eklediyse ikisi de korunur (eskiden yeni anlık görüntü eskisini EZİYORDU).
        Taban = son başarılı eşitlemede bilinen kimlikler → tabanda olup bir tarafta olmayan = o tarafta SİLİNMİŞ; tabanda olmayan = YENİ. Çakışmada görevlerde son değişiklik (mt) kazanır. */
-    const L = { ...snapshot(), archive, oplog: opLog }, M = crdtMerge(store.get('syncBase', null), L, d, d.updated > updated);
+    const L = { ...snapshot(), archive, oplog: opLog }, M = crdtMerge(store.get('syncBase', null), L, d, d.updated > updated, store.get('syncKnown', null));
     const changedLocal = JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive.length, M.oplog.length]) !== JSON.stringify([L.items, L.patients, L.ledger, L.stock, L.archive.length, L.oplog.length]);
     const remoteBehind = JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive.length]) !== JSON.stringify([d.items || [], d.patients || [], d.ledger || [], d.stock || [], (d.archive || []).length]);
     if (changedLocal || d.updated > updated) {
@@ -586,23 +599,26 @@ window.jarvisSync = {
       updated = Math.max(updated, d.updated || 0); store.set('updated', updated);
       renderItems(); renderChat(); renderProjects(); renderPatients(); renderOps(); $('summary').textContent = chat.summary || $('summary').textContent;
     }
+    { const kn = store.get('syncKnown', null) || {}, ob = store.get('syncBase', null) || {}, nb = crdtBase(M); for (const k of Object.keys(nb)) kn[k] = [...new Set([...(kn[k] || []), ...(ob[k] || []), ...nb[k]])].slice(-3000); store.set('syncKnown', kn); }
     store.set('syncBase', crdtBase(M));
-    if (remoteBehind) { updated = Date.now(); store.set('updated', updated); await this.push(); return changedLocal ? 'merged' : 'pushed'; }
+    if (remoteBehind) { updated = Date.now(); store.set('updated', updated); await this._raw(); return changedLocal ? 'merged' : 'pushed'; }
     return changedLocal ? 'pulled' : undefined;
   },
   merge: (...a) => crdtMerge(...a), base: m => crdtBase(m)
 };
 const CRDT_KEY = { items: x => x.id, patients: x => x.id, ledger: x => x.id || JSON.stringify(x), stock: x => fold(String(x.n || '')), archive: x => x.t + '|' + String(x.q || '').slice(0, 60), oplog: x => x.id };
 function crdtBase(M) { const b = {}; for (const k of Object.keys(CRDT_KEY)) b[k] = (M[k] || []).map(CRDT_KEY[k]); return b; }
-function crdtMerge(base, L, R, remoteNewer) {
+function crdtMerge(base, L, R, remoteNewer, LKN) {
   const out = {};
   for (const [k, key] of Object.entries(CRDT_KEY)) {
-    const B = new Set((base && base[k]) || []), lm = new Map((L[k] || []).map(x => [key(x), x])), rm = new Map((R[k] || []).map(x => [key(x), x])), res = [];
+    const uniq = k !== 'stock', RK = uniq && R.known && Array.isArray(R.known[k]) ? new Set(R.known[k]) : null, LK = uniq && LKN && Array.isArray(LKN[k]) ? new Set(LKN[k]) : null, B = new Set((base && base[k]) || []), lm = new Map((L[k] || []).map(x => [key(x), x])), rm = new Map((R[k] || []).map(x => [key(x), x])), res = [];
     for (const id of new Set([...lm.keys(), ...rm.keys()])) {
       const l = lm.get(id), r = rm.get(id);
       if (l && r) { if (k === 'items') res.push((r.mt || 0) > (l.mt || 0) ? r : (l.mt || 0) > (r.mt || 0) ? l : remoteNewer ? r : l); else res.push(JSON.stringify(l) === JSON.stringify(r) ? l : remoteNewer ? r : l); }
-      else if (l) { if (!B.has(id)) res.push(l); }   /* yerelde var, uzakta yok: tabanda yoksa YENİ (koru), varsa uzakta SİLİNMİŞ */
-      else if (r) { if (!B.has(id)) res.push(r); }
+      /* SİLME KURALI (görülmüş kimlik): kaydı görmüş ama artık tutmayan taraf onu SİLMİŞTİR → silme kazanır; hiç görmediyse silmiş olamaz → korunur.
+         Eşzamanlı yazışta ne yeni kayıt kaybolur ne silinen geri döner. Eski biçimde (known yok) taban kuralı. */
+      else if (l) { if (!(RK ? RK.has(id) : B.has(id))) res.push(l); }
+      else if (r) { if (!(B.has(id) || (LK && LK.has(id)))) res.push(r); }
     }
     if (k === 'archive' || k === 'oplog') res.sort((a, b) => (a.t || 0) - (b.t || 0));
     out[k] = k === 'archive' ? res.slice(-600) : k === 'oplog' ? res.slice(-200) : res;
