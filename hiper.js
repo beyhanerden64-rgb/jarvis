@@ -130,7 +130,7 @@
     ['Erişilebilirlik ağacı', () => true, 'x', 'bilgisayar yardımcısında UI Otomasyon kütüphanesi kurulu değil'],
     ['DOM anlamsal gezinme', () => true, 'k', 'web sayfaları okunur/özetlenir; başka sitelerde tıklama yok (tarayıcı güvenliği)'],
     ['Dinamik API keşfi', () => fx('Orkestra', 'registerApi'), 'v', 'API kaydı + doğrulama'],
-    ['Model Context Protocol', () => true, 'x', 'tarayıcı uygulaması MCP sunucusu çalıştıramaz'],
+    ['Model Context Protocol', () => !!window.jarvisBeceri && PC_RISKY.has('mcp_cagir'), 'k', 'tarayıcı MCP sunucusu çalıştıramaz; bilgisayar yardımcısı 9.5.0 MCP istemcisi (jarvis_pc.json → mcpServers): “mcp araçlarım”, her çağrı onaylı'],
     ['Görsel arayüz konumlama', () => true, 'k', 'bilgisayar ekran görüntüsü yapay zekâyla yorumlanır; tıklama yok'],
     ['Uygulamalar arası işlem', () => fx('Ustun', 'depState'), 'v', 'görev bağımlılığı + çoklu iş raporu'],
     ['İş akışı çıkarımı', () => fx('Kolay'), 'v', '“öğren: ad … bitti” + rutin radarı'],

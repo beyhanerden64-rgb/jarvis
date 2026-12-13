@@ -56,7 +56,7 @@
     let peak = 0; for (let i = 0; i < n; i++) { const v = dv.getInt16(i * 2, true) / 32768; ch[i] = v; peak = Math.max(peak, Math.abs(v)); }
     const src = ctx.createBufferSource(); src.buffer = buf; src.connect(window.jarvisSesFx?.input(ctx) || ctx.destination); /* 52.8: isteğe bağlı ULTRON ses efekti */
     const at = Math.max(ctx.currentTime + 0.03, S.playAt); src.start(at); S.playAt = at + buf.duration;
-    S.sources.add(src); src.onended = () => { S?.sources.delete(src); if (S && !S.sources.size) { setPhase('listening', 'Canlı · dinliyorum'); window.jarvisAvatarLevel?.(0); } };
+    S.sources.add(src); src.onended = () => { S?.sources.delete(src); if (S && !S.sources.size) { if (S.ready) setPhase('listening', 'Canlı · dinliyorum'); window.jarvisAvatarLevel?.(0); } };
     window.jarvisAvatarLevel?.(Math.min(1, peak * 1.6));
     if (phase !== 'speaking') setPhase('speaking', 'Canlı · konuşuyor');
   }
@@ -85,7 +85,9 @@
 
   async function onMessage(ev) {
     let m; try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : await ev.data.text()); } catch { return; }
-    if (m.setupComplete) { S.ready = true; S.okModel = S.model; store.set('liveModel', S.model); setPhase('listening', 'Canlı · dinliyorum — konuşabilirsin'); note('Canlı mod açık (' + S.model.replace(/^gemini-/, '') + ' · ' + (opt('liveVoice') || 'Puck') + '). Doğal konuş; istediğinde sözümü kesebilirsin. Kapatmak için CANLI düğmesi ya da “canlı modu kapat”.'); return; }
+    if (m.setupComplete) { S.ready = true; S.okModel = S.model; store.set('liveModel', S.model); const wasUp = S.everReady; S.everReady = true; S.outageT = 0; S.backoff = 0;
+      if (wasUp) { setPhase('listening', 'Canlı · bağlantı geri geldi — dinliyorum'); note('🔌 Canlı bağlantı geri geldi; kaldığımız yerden devam.'); return; }
+      setPhase('listening', 'Canlı · dinliyorum — konuşabilirsin'); note('Canlı mod açık (' + S.model.replace(/^gemini-/, '') + ' · ' + (opt('liveVoice') || 'Puck') + '). Doğal konuş; istediğinde sözümü kesebilirsin. Kapatmak için CANLI düğmesi ya da “canlı modu kapat”.'); return; }
     const sc = m.serverContent;
     if (sc) {
       if (sc.interrupted) { stopPlayback(); flushAi(); setPhase('listening', 'Canlı · dinliyorum'); }
@@ -113,6 +115,21 @@
     if (m.goAway) note('Canlı oturum süresi doluyor; birazdan yeniden bağlanacağım.');
   }
 
+  /* 52.9 KÖK NEDEN DÜZELTMESİ: ağ birkaç saniye kopunca (asansör, Wi-Fi→mobil geçişi) yeniden bağlanma denemeleri ANINDA başarısız olup
+   * sıradaki model/biçime geçiyor, 3 denemede oturum tamamen kapanıyordu. Artık çalışmış oturum kopunca aynı model ve biçimle,
+   * artan aralıklarla (0 · 1 · 2 · 4 · 8 sn) ve internet yoksa geri gelmesini bekleyerek 2 dakikaya kadar dener; durum çubuğu açıkça söyler. */
+  function recover(mi, shape) {
+    if (!S || S.stopping) return;
+    S.ready = false; S.ws = null; clearTimeout(S.retryT);
+    S.outageT ||= Date.now();
+    if (Date.now() - S.outageT > 120000) return stop('Canlı bağlantı 2 dakikadır kurulamadı (' + (S.lastClose || 'ağ yok') + '). İnternet gelince CANLI düğmesiyle yeniden aç.');
+    const n = (S.backoff = (S.backoff || 0) + 1), d = n === 1 ? 0 : Math.min(8000, 500 * 2 ** (n - 1));
+    setPhase('thinking', `Canlı · bağlantı koptu, yeniden bağlanıyorum (${n}. deneme)…`);
+    const go = () => { if (S && !S.stopping && !S.ready) connect(mi, shape); };
+    if (!navigator.onLine) { const on = () => { removeEventListener('online', on); clearTimeout(S?.retryT); go(); }; addEventListener('online', on); S.retryT = setTimeout(() => { removeEventListener('online', on); go(); }, Math.max(d, 4000)); }
+    else S.retryT = setTimeout(go, d);
+  }
+
   function connect(mi = 0, shape = 0) {
     const order = liveOrder();
     if (mi >= order.length) {
@@ -121,13 +138,14 @@
     }
     if (shape >= SHAPES) return connect(mi + 1, 0);
     S.model = order[mi]; S.ready = false;
-    setPhase('thinking', `Canlı bağlantı kuruluyor… (${mi * SHAPES + shape + 1}/${order.length * SHAPES})`);
+    if (!S.everReady) setPhase('thinking', `Canlı bağlantı kuruluyor… (${mi * SHAPES + shape + 1}/${order.length * SHAPES})`);
     let ws;
     try { ws = new WebSocket(WS + encodeURIComponent(getKey())); } catch (e) { S.attempts.push({ model: S.model, shape, code: 'ws', reason: e.message }); return connect(mi + 1, 0); }
     S.ws = ws;
     const next = rec => { if (!S || S.ws !== ws || S.ready) return; S.ws = null; clearTimeout(S.dog); S.attempts.push({ model: S.model, shape, ...rec }); try { ws.close(); } catch {}
       const why = explain(rec);
-      if (/kota|anahtar/.test(why)) return connect(order.length, 0);           // tüm modellerde aynı olur: boşa deneme
+      if (/kota|anahtar/.test(why)) return connect(order.length, 0);
+      if (S.everReady) return recover(mi, shape); // 52.9: daha önce çalışan oturum → model/biçim aynı, ağ geri gelene dek geri çekilerek dene           // tüm modellerde aynı olur: boşa deneme
       if (/model bu anahtarda yok|bağlantı kurulamadı/.test(why)) return connect(mi + 1, 0); // bu model yok → sonraki model
       return connect(mi, shape + 1); };
     S.dog = setTimeout(() => next({ code: 'timeout', reason: 'setupComplete gelmedi' }), 9000);
@@ -137,8 +155,7 @@
       if (!S || S.ws !== ws) return;
       if (!S.ready) return next({ code: e.code, reason: e.reason });
       if (S.stopping) return;
-      if (Date.now() - S.started < 60 * 60000 && (S.reconnects = (S.reconnects || 0) + 1) < 8) { S.ready = false; return connect(mi, shape); } // ~10 dk sınırı: sessizce yeniden bağlan
-      stop('Canlı bağlantı kapandı (' + explain({ code: e.code, reason: e.reason }) + ').');
+      S.lastClose = explain({ code: e.code, reason: e.reason }); stopPlayback(); return recover(mi, shape); // oturum sınırı (~10 dk) ya da ağ kopması → yeniden bağlan
     };
     ws.onerror = () => {};
   }
@@ -201,7 +218,7 @@
   }
   function stop(msg) {
     if (!S) return;
-    const s = S; s.stopping = true; S = null;
+    const s = S; s.stopping = true; S = null; clearTimeout(s.retryT); clearTimeout(s.dog);
     try { s.ws?.close(); } catch {}
     for (const x of s.sources) { try { x.stop(); } catch {} }
     try { s.cap?.stop(); AudioHub.releaseMic(); } catch {} // ortak ses bağlamı kapatılmaz
@@ -266,7 +283,7 @@
   localCommand = text => {
     const t = text.toLocaleLowerCase('tr-TR').replace(/^\s*(?:hey\s+)?jarvis[,\s]+/, '').replace(/[.!?,]/g, ' ').replace(/\s+/g, ' ').trim();
     if (/^(?:canlı mod(?:u|a)?(?: aç| geç| başlat)?|canlı sohbet(?:e geç| başlat)?|canlı konuşalım)$/.test(t)) { setTimeout(start, 50); return 'Canlı moda geçiyorum…'; }
-    if (/^canlı mod(?:u|dan)? (?:kapat|çık|bitir)$/.test(t)) { setTimeout(() => stop('Canlı mod kapandı.'), 50); return 'Tamam.'; }
+    if (/^canlı mod(?:u|dan)? (?:kapat|çık|bitir)$/.test(t)) { if (!S) return 'CANLI mod zaten kapalı.'; setTimeout(() => stop('Canlı mod kapandı.'), 50); return 'Canlı modu kapatıyorum.'; }
     return _lc(text);
   };
   addEventListener('pagehide', () => stop());

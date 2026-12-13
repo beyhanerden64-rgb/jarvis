@@ -59,6 +59,7 @@
     const f = fold(q); if (!f || f.length < 3 || f.split(' ').length > 12) return null;
     for (const [re, fn] of HIZLI) if (re.test(f)) { try { const r = fn(_lc); if (r && typeof r.then === 'function') { stat.run++; r.then(t => bubble('ai', String(t?.text ?? t))).catch(e => bubble('ai', '⚠ ' + e.message)); return '⏳ Hazırlanıyor…'; } if (r != null) { stat.run++; return typeof r === 'string' ? r : String(r.text ?? r); } } catch (e) { return '⚠ ' + e.message; } }
     const L = S.get('ogren', {}); if (L[f]) { const r = _lc(L[f]); if (r != null) { stat.run++; return r; } }
+    if (norm(q).length < 2) return null; /* 52.9: tek kelime (“özetle”, “hedef”, “durdur”) belirsizdir — tahminle komut çalıştırma/önerme; yapay zekâ bağlamla anlasın */
     const R = score(q); if (!R.length) return null;
     const best = R[0], second = R.find(x => fold(x.k) !== fold(best.k)), gap = best.s - (second?.s || 0);
     const risky = RISK.test(fold(best.k));

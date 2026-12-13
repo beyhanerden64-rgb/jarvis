@@ -32,7 +32,7 @@
   /* ================= 3: HATA DNA’SI ================= */
   const CLASS = [
     ['kota', /429|kota|quota|rate.?limit|too many/i, 'aynı servise 10 dk çağrı yapılmaz; muadil/önbellek kullanılır', 10 * MIN],
-    ['yetki', /401|403|yetki|anahtar|token|unauthori|forbidden/i, 'anahtar yenilenene kadar servis zorlanmaz (hata aşısı)', 6 * HOUR],
+    ['yetki', /\b40[13]\b|unauthori[sz]ed|forbidden|PERMISSION_DENIED|API_KEY_INVALID|invalid (api[ _-]?)?key|api key not valid|anahtar(ı)? (geçersiz|yanlış|hatalı)|erişim kodu yanlış|bad credentials/i, /* 52.9: kullanıcının yetki kuralı/onay reddi servis arızası sayılmaz */ 'anahtar yenilenene kadar servis zorlanmaz (hata aşısı)', 6 * HOUR],
     ['adres', /\b404\b|\b410\b|not found|bulunamad|gone/i, 'adres değişmiş: muadil araca yönlendirilir', HOUR],
     ['kod', /is not a function|is not defined|undefined|null|TypeError|ReferenceError|SyntaxError|cannot read/i, 'araç sigortası + canlı organ nakli (muadil/önceki sürüm)', 0],
     ['ağ', /failed to fetch|network|zaman aşımı|timeout|50[0234]|yanıt vermedi|load failed|çevrimdışı/i, 'bağlantı kurtarma + çevrimdışı yerel cevap', 0],

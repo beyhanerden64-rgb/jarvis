@@ -9,7 +9,7 @@ import urllib.parse
 import base64, ctypes, datetime, hashlib, hmac, json, os, platform, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = '9.4.0'
+VERSION = '9.5.0'
 PORT = 8765
 ORIGINS = {'https://beyhanerden64-rgb.github.io', 'http://localhost:8080', 'http://127.0.0.1:8080'}
 HOME = os.path.expanduser('~')
@@ -38,7 +38,7 @@ APPS = {  # izin listesi: sesli ad → komut
 PROC = {'notepad': 'notepad.exe', 'chrome': 'chrome.exe', 'msedge': 'msedge.exe', 'winword': 'WINWORD.EXE', 'excel': 'EXCEL.EXE',
         'powerpnt': 'POWERPNT.EXE', 'mspaint': 'mspaint.exe', 'code': 'Code.exe', 'spotify:': 'Spotify.exe', 'whatsapp:': 'WhatsApp.exe',
         'calc': 'CalculatorApp.exe', 'firefox': 'firefox.exe', 'tg:': 'Telegram.exe', 'obs64': 'obs64.exe', 'taskmgr': 'Taskmgr.exe'}
-RISKY = {'klasor_duzenle', 'klasor_geri_al', 'kendini_guncelle', 'nobet_onay', 'servis', 'kapat', 'powershell', 'temizlik_sil', 'tarama', 'yaz', 'yedekle', 'dosya_olustur', 'word_olustur', 'excel_olustur', 'donustur', 'tikla', 'kur', 'yazdir', 'surec_kapat', 'guc', 'dosya_tasi', 'dosya_kopyala', 'dosya_sil', 'dosya_kaydet'}
+RISKY = {'mcp_cagir', 'klasor_duzenle', 'klasor_geri_al', 'kendini_guncelle', 'nobet_onay', 'servis', 'kapat', 'powershell', 'temizlik_sil', 'tarama', 'yaz', 'yedekle', 'dosya_olustur', 'word_olustur', 'excel_olustur', 'donustur', 'tikla', 'kur', 'yazdir', 'surec_kapat', 'guc', 'dosya_tasi', 'dosya_kopyala', 'dosya_sil', 'dosya_kaydet'}
 TEXT_EXT = ('.txt', '.md', '.csv', '.json', '.log', '.py', '.js', '.html', '.css', '.ini', '.xml', '.yaml', '.yml')
 
 
@@ -51,6 +51,10 @@ def load_cfg():
 
 
 def save_cfg(c):
+    if 'mcpServers' not in c:  # 9.5.0: Beyhan'ın elle eklediği MCP sunucuları, yardımcı ayar kaydederken silinmesin
+        disk = load_cfg().get('mcpServers')
+        if disk:
+            c['mcpServers'] = disk
     with open(CONFIG, 'w', encoding='utf-8') as f:
         json.dump(c, f, ensure_ascii=False, indent=1)
 
@@ -460,12 +464,198 @@ def folder_tidy(name, a0, onay):
     return {'text': f'✓ {len(moves)} dosya klasörlere taşındı ({len([m for m in moves if "_Kopyalar" in m["to"]])} kopya “_Kopyalar”a). Hiçbir şey silinmedi; “indirilenleri geri al” ile eski hâline döner.'}
 
 
+# ---------------------------------------------------------------------------
+# 9.5.0 — MCP İSTEMCİSİ (Model Context Protocol, stdio). Yalnız Beyhan'ın BU bilgisayardaki jarvis_pc.json dosyasına
+# kendi eklediği sunucular çalışır (Claude Desktop ile aynı biçim):
+#   "mcpServers": { "dosyalar": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "C:\\Users\\Beyhan\\Belgeler"] } }
+# Telefondan/uygulamadan sunucu EKLENEMEZ (eşleştirme yalnız belirli anahtarları yazar). Her araç çağrısı onay ister (RISKY).
+# Protokol: JSON-RPC 2.0, satır satır; initialize → notifications/initialized → tools/list · tools/call. Bağımlılık yok (yalnız standart kütüphane).
+# ---------------------------------------------------------------------------
+import queue as _queue
+
+
+class McpServer:
+    PROTO = '2025-06-18'
+
+    def __init__(self, name, spec):
+        self.name, self.spec = name, spec or {}
+        self.p, self.q, self.n, self.lock, self.tools, self.info = None, None, 0, threading.Lock(), None, {}
+
+    def alive(self):
+        return self.p is not None and self.p.poll() is None
+
+    def start(self):
+        if self.alive():
+            return
+        cmd0 = str(self.spec.get('command') or '').strip()
+        if not cmd0:
+            raise RuntimeError('sunucu tanımında "command" yok')
+        exe = shutil.which(cmd0) or cmd0
+        argv = [exe] + [str(x) for x in (self.spec.get('args') or [])]
+        if WIN and exe.lower().endswith(('.cmd', '.bat')):
+            argv = ['cmd', '/c'] + argv
+        env = dict(os.environ)
+        env.update({str(k): str(v) for k, v in (self.spec.get('env') or {}).items()})
+        flags = 0x08000000 if WIN else 0  # CREATE_NO_WINDOW
+        self.p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env,
+                                  cwd=self.spec.get('cwd') or HOME, creationflags=flags)
+        self.q = _queue.Queue()
+        threading.Thread(target=self._reader, daemon=True).start()
+        r = self.rpc('initialize', {'protocolVersion': self.PROTO, 'capabilities': {}, 'clientInfo': {'name': 'SATURN', 'version': VERSION}}, 30)
+        self.info = r.get('serverInfo') or {}
+        self._send({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
+        self.tools = None
+
+    def _send(self, msg):
+        self.p.stdin.write((json.dumps(msg, ensure_ascii=False) + '\n').encode('utf-8'))
+        self.p.stdin.flush()
+
+    def _reader(self):
+        p, q = self.p, self.q
+        for line in iter(p.stdout.readline, b''):
+            try:
+                m = json.loads(line.decode('utf-8', 'replace'))
+            except Exception:
+                continue
+            if 'method' in m and 'id' in m:  # sunucudan istek (sampling/roots…): desteklenmiyor → açıkça reddet, asılı kalmasın
+                try:
+                    self._send({'jsonrpc': '2.0', 'id': m['id'], 'error': {'code': -32601, 'message': 'SATÜRN bu isteği desteklemiyor'}})
+                except Exception:
+                    pass
+            elif 'id' in m:
+                q.put(m)
+        q.put(None)
+
+    def rpc(self, method, params, timeout=60):
+        with self.lock:
+            self.n += 1
+            i = self.n
+            self._send({'jsonrpc': '2.0', 'id': i, 'method': method, 'params': params})
+            end = time.time() + timeout
+            while True:
+                left = end - time.time()
+                if left <= 0:
+                    raise TimeoutError(f'{self.name}: {method} {timeout} sn içinde cevap vermedi')
+                try:
+                    m = self.q.get(timeout=left)
+                except _queue.Empty:
+                    continue
+                if m is None:
+                    raise RuntimeError(f'{self.name}: sunucu kapandı')
+                if m.get('id') != i:
+                    continue
+                if 'error' in m:
+                    e = m['error'] or {}
+                    raise RuntimeError(f"{self.name}: {e.get('message', 'hata')} ({e.get('code', '?')})")
+                return m.get('result') or {}
+
+    def list_tools(self):
+        self.start()
+        if self.tools is None:
+            out, cur = [], None
+            for _ in range(20):
+                r = self.rpc('tools/list', {'cursor': cur} if cur else {}, 30)
+                out += r.get('tools') or []
+                cur = r.get('nextCursor')
+                if not cur:
+                    break
+            self.tools = out
+        return self.tools
+
+    def call(self, tool, args):
+        self.start()
+        r = self.rpc('tools/call', {'name': tool, 'arguments': args}, 120)
+        texts, image = [], None
+        for c in r.get('content') or []:
+            t = c.get('type')
+            if t == 'text':
+                texts.append(str(c.get('text', '')))
+            elif t == 'image' and not image:
+                image = c.get('data')
+            elif t == 'resource':
+                res = c.get('resource') or {}
+                texts.append(str(res.get('text') or res.get('uri') or ''))
+        if r.get('structuredContent') is not None and not texts:
+            texts.append(json.dumps(r['structuredContent'], ensure_ascii=False))
+        txt = '\n'.join(x for x in texts if x)[:12000] or '(boş sonuç)'
+        return {'text': ('HATA — ' if r.get('isError') else '') + txt, **({'image': image} if image else {})}
+
+    def stop(self):
+        try:
+            if self.alive():
+                self.p.terminate()
+        except Exception:
+            pass
+
+
+MCP = {}
+
+
+def mcp_servers():
+    conf = (load_cfg().get('mcpServers') or {}) if isinstance(load_cfg().get('mcpServers'), dict) else {}
+    for k in list(MCP):
+        if k not in conf or MCP[k].spec != conf[k]:
+            MCP.pop(k).stop()
+    for k, v in conf.items():
+        if k not in MCP and isinstance(v, dict) and not v.get('disabled'):
+            MCP[k] = McpServer(k, v)
+    return MCP
+
+
+def mcp_list():
+    S = mcp_servers()
+    if not S:
+        return {'text': 'MCP sunucusu tanımlı değil. Bilgisayarda yardımcı klasöründeki jarvis_pc.json dosyasına "mcpServers" bölümü ekle '
+                        '(Claude Desktop ile aynı biçim), sonra yardımcıyı yeniden başlat. Örnek: {"mcpServers": {"dosyalar": {"command": "npx", '
+                        '"args": ["-y", "@modelcontextprotocol/server-filesystem", "C:\\\\Users\\\\Beyhan\\\\Belgeler"]}}}', 'data': {'servers': []}}
+    lines, data = [], []
+    for k, s in S.items():
+        try:
+            tl = s.list_tools()
+            lines.append(f"● {k} ({(s.info or {}).get('name', '')} {(s.info or {}).get('version', '')}): {len(tl)} araç")
+            for t in tl[:40]:
+                ro = ((t.get('annotations') or {}).get('readOnlyHint') is True)
+                lines.append(f"   - {t.get('name')}{' [salt okunur]' if ro else ''}: {str(t.get('description') or '')[:140]}")
+            data.append({'ad': k, 'araclar': [{'ad': t.get('name'), 'aciklama': str(t.get('description') or '')[:300], 'girdi': t.get('inputSchema') or {}} for t in tl]})
+        except Exception as e:
+            lines.append(f'○ {k}: çalışmıyor — {e}')
+            data.append({'ad': k, 'hata': str(e)})
+    return {'text': '\n'.join(lines), 'data': {'servers': data}}
+
+
+def mcp_call(srv, tl, raw, onay):
+    if not onay:
+        raise PermissionError('Bu işlem için uygulamada onay gerekiyor.')
+    S = mcp_servers()
+    if srv not in S:
+        raise ValueError(f'“{srv}” adlı MCP sunucusu jarvis_pc.json içinde yok (tanımlı: {", ".join(S) or "hiçbiri"})')
+    try:
+        args = json.loads(raw) if str(raw or '').strip() else {}
+        if not isinstance(args, dict):
+            raise ValueError
+    except Exception:
+        raise ValueError('araç argümanı JSON nesnesi olmalı, ör. {"path": "C:\\\\Users"}')
+    try:
+        return S[srv].call(tl, args)
+    except (TimeoutError, RuntimeError, BrokenPipeError, OSError) as e:
+        S[srv].stop()  # bozulan sunucu bir sonraki çağrıda temiz başlar
+        raise RuntimeError(str(e))
+
+
+import atexit as _atexit
+_atexit.register(lambda: [s.stop() for s in MCP.values()])
+
+
 def tool(name, args, onay):
     """Tek bir izinli işlemi yapar. {'text': ..., 'image'?: base64, 'data'?: {...}} döndürür."""
     a = [str(x) for x in (args or [])]
     a0 = a[0] if a else ''
     if name in RISKY and not onay and not (name == 'guc' and fold(a0) == 'iptal'):
         raise PermissionError('Bu işlem için uygulamada onay gerekiyor.')
+    if name == 'mcp_liste':
+        return mcp_list()
+    if name == 'mcp_cagir':
+        return mcp_call(a0, a[1] if len(a) > 1 else '', '|'.join(a[2:]) if len(a) > 2 else '{}', onay)
     if name == 'durum':
         return {'text': f'{platform.node()} · {platform.system()} {platform.release()} · JARVIS yardımcı {VERSION}'}
     if name in ('klasor_analiz', 'klasor_duzenle', 'klasor_geri_al'):
