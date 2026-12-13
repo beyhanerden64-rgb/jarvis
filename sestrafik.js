@@ -1,0 +1,37 @@
+'use strict';
+/* SATÜRN 52.24 — SES TRAFİĞİ (tek konuşan, tek dinleyen).
+ * Telefondaki belirtiler: “iki kişi aynı anda konuşuyor”, “mikrofon açılıp kapanıyor”, “bana cevap vermiyor”.
+ * Neden: CANLI (Gemini sesi) ile klasik dinleme/seslendirme (iPhone'da Gemini yazıya çevirme + doğal ses ya da cihaz sesi Yelda) aynı anda
+ * çalışabiliyordu — CANLI yeniden bağlanırken klasik dinleme devreye girip sürekli kipte kendini yeniden başlatıyordu; aynı cevap iki motordan okunuyordu.
+ * Kurallar (var olan motorlar yeniden yazılmadı, yalnız kapılar eklendi):
+ *  1 CANLI açıkken klasik dinleme (recorder / voiceSession / eller serbest) BAŞLAMAZ; CANLI başlarken açık olan klasik dinleme kapatılır.
+ *  2 CANLI açıkken klasik seslendirme (doğal ses + cihaz sesi) SUSAR — CANLI'nın kendi sesi tek konuşan olur.
+ *  “ses trafiği” komutu son olayları gösterir (kim başlatıldı, kim engellendi). */
+(() => {
+  const liveOn = () => { try { return !!window.jarvisLive?.active?.(); } catch { return false; } };
+  const LOG = []; const log = (k, why) => { LOG.push({ t: Date.now(), k, why }); if (LOG.length > 30) LOG.shift(); };
+  const norm = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  let lastText = '', lastT = 0;
+  const dup = t => { const n = norm(t); if (!n) return false; const d = n === lastText && Date.now() - lastT < 2500; /* yalnız iki modül AYNI ANDA okursa; aynı soruyu tekrar sorana cevap verilir */ if (!d) { lastText = n; lastT = Date.now(); } return d; };
+
+  /* 1 dinleme kapısı */
+  const gateStart = (obj, name) => { if (!obj || typeof obj.start !== 'function' || obj.__sg) return; obj.__sg = true; const s0 = obj.start;
+    obj.start = function (...a) { if (liveOn()) { log(name + ' başlatılmadı', 'CANLI açık'); return Promise.resolve(); } return s0.apply(this, a); }; };
+  try { gateStart(recorder, 'klasik kayıt (iPhone)'); } catch {}
+  try { gateStart(voiceSession, 'klasik dinleme'); } catch {}
+  for (const K of [typeof JarvisHandsFree !== 'undefined' ? JarvisHandsFree : null, typeof JarvisLiveDictation !== 'undefined' ? JarvisLiveDictation : null]) { const C = K?.name || 'eller serbest'; try { if (K?.prototype?.start && !K.prototype.__sg) { K.prototype.__sg = true; const s0 = K.prototype.start; K.prototype.start = function (...a) { if (liveOn()) { log(C + ' başlatılmadı', 'CANLI açık'); return Promise.resolve(); } return s0.apply(this, a); }; } } catch {} }
+  const stopClassic = () => { try { if (recorder?.active) { recorder.stop(); log('klasik kayıt durduruldu', 'CANLI başladı'); } } catch {} try { if (voiceSession?.active) { voiceSession.stop?.('CANLI moda geçildi.'); log('klasik dinleme durduruldu', 'CANLI başladı'); } } catch {} try { speechSynthesis.cancel(); } catch {} };
+  const L = window.jarvisLive; if (L?.start && !L.__sg) { L.__sg = true; const s0 = L.start; L.start = function (...a) { stopClassic(); return s0.apply(this, a); }; }
+
+  /* 2 + 3 seslendirme kapısı */
+  try { const K = typeof JarvisSpeechPlayer !== 'undefined' ? JarvisSpeechPlayer : null; if (K?.prototype?.speak && !K.prototype.__sg) { K.prototype.__sg = true; const sp = K.prototype.speak;
+    K.prototype.speak = function (u) { const t = u?.text || ''; if (liveOn()) { log('klasik seslendirme susturuldu', 'CANLI kendi sesiyle konuşuyor'); try { u?.onend?.(); } catch {} return; } return sp.call(this, u); }; } } catch {}
+  try { if (window.speechSynthesis && !speechSynthesis.__sg) { speechSynthesis.__sg = true; const ss = speechSynthesis.speak.bind(speechSynthesis);
+    speechSynthesis.speak = u => { const t = u?.text || ''; if (liveOn() && !u?.__izin) { log('cihaz sesi (Yelda) susturuldu', 'CANLI açık'); setTimeout(() => { try { u?.onend?.({}); } catch {} }, 0); return; } /* yineleme denetimi yalnız seslendirici katmanında: seslendirici cevabı cihaz sesine devredince aynı konuşma “tekrar” sayılmamalı */ return ss(u); }; } } catch {}
+
+  const _lc = localCommand;
+  localCommand = t => { const f = fold(String(t || '')).replace(/[?!.]+$/, '').trim();
+    if (/^(ses trafigi|ses trafiği|kim konusuyor|neden iki ses)$/.test(f)) return `🚦 SES TRAFİĞİ — şu an: ${liveOn() ? 'CANLI açık (tek ses: Gemini canlı)' : 'klasik mod'} · klasik kayıt ${(() => { try { return recorder.active ? 'açık' : 'kapalı'; } catch { return '—'; } })()}\n` + (LOG.length ? LOG.slice(-10).reverse().map(x => `• ${new Date(x.t).toLocaleTimeString('tr-TR')} ${x.k} — ${x.why}`).join('\n') : '• Henüz çakışma olmadı.');
+    return _lc(t); };
+  window.jarvisSesTrafik = { LOG, liveOn, stopClassic, dup };
+})();
