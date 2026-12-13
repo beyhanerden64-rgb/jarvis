@@ -63,10 +63,13 @@
      İLKİ gösterilir; diğerleri “📥 bekleyen” listesine girer (kaybolmaz): “bekleyenleri göster”. Onay soruları, uyarı notları, senin isteklerinin
      cevapları bu kurala girmez. */
   const pending = []; let shownAuto = 0, pendNote = null;
+  /* Katlama yalnız GERÇEKTEN kendiliğinden balonlara uygulanır: son 2 dk içinde bir konuşma turu (typedTurn/think — yazı, ses, Siri, kısayol, sınama) varsa
+     balon o turun cevabı sayılır ve hemen görünür. (Kota kapısı ise yalnız gerçek girdiye bakar.) */
+  let lastTurn = 0; const _tt = typedTurn; typedTurn = function (...a) { lastTurn = Date.now(); return _tt.apply(this, a); }; const _th = think; think = function (...a) { lastTurn = Date.now(); return _th.apply(this, a); };
   const _bubble = bubble;
   bubble = function (kind, text, opts) {
     if (window.__sinama > 0 && (kind === 'note' || kind === 'ai') && Date.now() - lastReal > 8000) { const L = S.get('sinamaLog', []); L.push({ t: Date.now(), kind, text: String(text || '').slice(0, 300) }); S.set('sinamaLog', L.slice(-60)); const el = document.createElement('div'), body = document.createElement('span'); el.append(body); body.textContent = String(text || ''); return { el, body }; } /* tam tarama sırasında sınama yan etkileri: sohbete değil, sınama kaydına */
-    if (kind === 'ai' && Date.now() - T0 < 5 * MIN && !foreground() && !S.get('sessizKapali', false)) {
+    if (kind === 'ai' && Date.now() - T0 < 5 * MIN && !foreground() && Date.now() - lastTurn > 120e3 && !S.get('sessizKapali', false)) {
       if (shownAuto++ >= 1) {
         pending.push({ t: Date.now(), text: String(text || '') });
         try { if (pendNote?.el?.isConnected) pendNote.body.textContent = `📥 ${pending.length} kendiliğinden bildirim bekliyor — “bekleyenleri göster”.`; else pendNote = _bubble.call(this, 'note', `📥 ${pending.length} kendiliğinden bildirim bekliyor — “bekleyenleri göster”.`); } catch {}
