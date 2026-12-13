@@ -598,12 +598,15 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
     return null;
   }
   /* CANLI modda modelin karar vermesini beklemeden doğrudan çalıştırılacak istekler */
+  const MEDIA_MAP = [[/^(durdur|duraklat|dur|pause|videoyu durdur|muzigi durdur|sarkiyi durdur)$/, 'durdur'], [/^(oynat|devam|devam et|baslat|play|videoyu oynat|devam ettir)$/, 'oynat'], [/(ileri sar|ileri al|ileri git)$/, 'ileri'], [/(geri sar|geri al)$/, 'geri'], [/^(sesi (ac|yukselt|arttir)|ses (yukselt|ac|arttir)|daha yuksek|sesi biraz ac)$/, 'sesup'], [/^(sesi (kis|azalt|dusur)|ses (kis|azalt)|daha alcak|sesi biraz kis)$/, 'sesdown'], [/^(sessize al|sesi kapat|sustur)$/, 'sessiz'], [/^(sesi geri ac|sessizden cikar)$/, 'sesac'], [/^(sonraki|sonraki video|sonraki sarki|siradaki|gec|atla)$/, 'sonraki'], [/^(onceki|onceki video|onceki sarki)$/, 'onceki'], [/^(basa sar|basa al|en basa)$/, 'basa']];
   function directCmd(t) {
     const f = normV(fold(String(t || '')).replace(/[?!.,]+$/, '').replace(/^(hey\s+)?(satu?rn|jarvis)[,\s]+/, '').trim());
     if (/^(.{2,40}?)\s+(kapat|kaldir|sonlandir)$/.test(f)) { const T = f.replace(/\s+(kapat|kaldir|sonlandir)$/, ''); return isYT(T) || !!winFor(T) || !!appOf(T) || /^(pencereyi|videoyu|sayfayi|bunu|onu|ekrani|on ekrani|oynaticiyi|muzigi|sarkiyi|filmi|hepsini)$/.test(T); }
     if (/^(youtube|youtubeu|youtubeyu)( on ekranda| ekranda| burada| saturnde)? ac$/.test(f) || /^youtube(da|de)\s.+\s(ac|oynat|izle|cal|ara)$/.test(f)) return true;
     if (/\s(sarkisini|muzigini|videosunu|klibini)\s(ac|oynat|cal|dinle|izle)$/.test(f) || /^.{2,60}\s(cal|oynat)$/.test(f) && !NOTM.test(f.replace(/\s(cal|oynat)$/, ''))) return true;
     if (/^(durdur|duraklat|devam et|oynat|sonraki|onceki|sesi ac|sesi kis)$/.test(f) && players().length) return true;
+    /* 52.12: canlı modda da tüm oynatıcı komutları (ileri/geri sar, ses, sessiz, sıradaki, başa sar, 1:30'a git, tam ekran, büyüt/küçült) doğrudan uygulanır — model geri çevirmesin */
+    if (players().length && (MEDIA_MAP.some(([re]) => re.test(f)) || /^(\d{1,2})[:.](\d{2})\s*(e|a|ye|ya)?\s*(git|gec|atla|sar)$/.test(f) || /^(tam ekran( yap)?|videoyu tam ekran yap|tam ekrana al|tam ekrandan cik|kucult|pencereyi kucult|videoyu kucult|buyut|pencereyi buyut|videoyu buyut|ekrani kapla)$/.test(f))) return true;
     if (!P().mobile && /^(?:bilgisayarda\s+)?(.{2,40}?)\s+(ac|calistir|baslat)$/.test(f)) { const x = f.replace(/\s+(ac|calistir|baslat)$/, ''); return !!appOf(x) && !isYT(x); }
     return false;
   }
@@ -622,7 +625,7 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
     // sesli medya kontrolü (yalnız açık oynatıcı varken)
     if (players().length) {
       const n = +(f.match(/(\d+)\s*(saniye|sn|dakika|dk)/) || [])[1] * (/dakika|dk/.test(f) ? 60 : 1) || 0;
-      const map = [[/^(durdur|duraklat|dur|pause|videoyu durdur|muzigi durdur|sarkiyi durdur)$/, 'durdur'], [/^(oynat|devam|devam et|baslat|play|videoyu oynat|devam ettir)$/, 'oynat'], [/(ileri sar|ileri al|ileri git)$/, 'ileri'], [/(geri sar|geri al)$/, 'geri'], [/^(sesi (ac|yukselt|arttir)|ses (yukselt|ac|arttir)|daha yuksek|sesi biraz ac)$/, 'sesup'], [/^(sesi (kis|azalt|dusur)|ses (kis|azalt)|daha alcak|sesi biraz kis)$/, 'sesdown'], [/^(sessize al|sesi kapat|sustur)$/, 'sessiz'], [/^(sesi geri ac|sessizden cikar)$/, 'sesac'], [/^(sonraki|sonraki video|sonraki sarki|siradaki|gec|atla)$/, 'sonraki'], [/^(onceki|onceki video|onceki sarki)$/, 'onceki'], [/^(basa sar|basa al|en basa)$/, 'basa']];
+      const map = MEDIA_MAP;
       for (const [re, c] of map) if (re.test(f)) { const r = media(c, n); if (r) return r; }
       if ((m = f.match(/^(\d{1,2})[:.](\d{2})\s*(e|a|ye|ya)?\s*(git|gec|atla|sar)$/))) return media('git', +m[1] * 60 + +m[2]);
     }
@@ -694,5 +697,5 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
       else setTimeout(() => bubble('ai', '🎬 Bunu film isteği olarak çözemedim. Şöyle söylersen doğrudan açarım: “SİTEADI’ndan FİLMADI filmini aç” (ör. “sitead’dan Inception filmini aç” ya da “sitead.com’dan Inception aç”).'), 50);
     } } catch {}
     return r; }; } catch {}
-  window.jarvisMedya = { directCmd, openClose, parseFilm, filmLoose, ytFull, filmOnSite, soundFix, ytHome, openWin, closeWin, focus, maximize, minimize, fullscreen, tile, W, cur, openWeb, readerLoad, md2html, clickLink, scroll, parseYT, ytSearch, choose, score, playYT, playQuery, media, duck, enqueue, nextInQueue, saveProgress, resumeList, resumeLast, filmFind, filmOpen, transcript, understand, unzip, officeView, viewFile, resolve, resolveOpen, verifyLog, handoffCmd, handoff, openHandoff, selfTest, takeover, manualNow };
+  window.jarvisMedya = { players: () => players().length, directCmd, openClose, parseFilm, filmLoose, ytFull, filmOnSite, soundFix, ytHome, openWin, closeWin, focus, maximize, minimize, fullscreen, tile, W, cur, openWeb, readerLoad, md2html, clickLink, scroll, parseYT, ytSearch, choose, score, playYT, playQuery, media, duck, enqueue, nextInQueue, saveProgress, resumeList, resumeLast, filmFind, filmOpen, transcript, understand, unzip, officeView, viewFile, resolve, resolveOpen, verifyLog, handoffCmd, handoff, openHandoff, selfTest, takeover, manualNow };
 })();

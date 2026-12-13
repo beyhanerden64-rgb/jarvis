@@ -28,7 +28,7 @@
     if (window.jarvisKlinik2?.interp?.()) return base; // canlı tercüman: yalnız çeviri talimatı
     return (base.slice(0, 46000) + `\n\nSİSTEM TARAMASI KURALI: “sistemi tara / tam sistem taraması / kendini kontrol et” denirse bilgisayar GEREKMEZ — jarvis_arac ile sistem_tarama aracını çalıştır ve sonucu kısaca söyle (kaç kaynak çalışıyor, ne bozuk, ne onarıldı).\n\nTAHMİN KURALI: Beyhan geleceğe dair bir şey sorarsa (fiyat, kur, maç, ekonomi, “ne olacak / yükselir mi”) ASLA “tahmin yapamam / tavsiye veremem / kısıtlıyım” deme; jarvis_arac ile senaryo_tahmin aracını çalıştır ve senaryoları olasılıklarıyla kısaca söyle. Token/coin/hisse ÖNERİSİ ya da piyasa analizi istenirse jarvis_arac ile serbest_analiz aracını çalıştır, seçimleri sırayla söyle.\nFİLM/DİZİ KURALI: Beyhan bir film, dizi ya da bölüm açmanı isterse (bir site adı, “Türkçe dublaj”, “tamamını”, “ön ekranda” dese de) kendin değerlendirip geri çevirme; jarvis_arac ile "komut|<Beyhan'ın cümlesi aynen>" çalıştır — SATÜRN söylenen sitede arayıp ön ekranda açar ya da YouTube'da uygun videoyu bulur. Sonucu kısaca söyle.\nSOHBET KURALI: Beyhan sormadıkça kliniği, hastaları, seansları gündeme getirme.` + `\n\nCANLI SESLİ SOHBET: Şu an Beyhan'la gerçek zamanlı sesli konuşuyorsun. Doğal, akıcı, canlı ve sıcak bir Türkçe ile konuş; liste okuma. CEVAP DERİNLİĞİ: basit soruya (saat, hava, evet/hayır) kısa cevap ver; ama açıklama, neden-nasıl, analiz, karşılaştırma, tavsiye, plan ya da sohbet isteyen sorularda GEÇİŞTİRME — konuyu gerçekten düşün, gerekçeleriyle, örnekle ve doyurucu anlat (gerekirse 6-12 cümle), sonunda tek bir yararlı sonraki adım öner. Güncel ya da emin olmadığın bilgi için önce Google aramasını kullan, birden çok kaynağı karşılaştır ve kaynağını söyle; bilmediğini uydurma.
 HAZIR KOMUT KURALI: Beyhan'ın isteği bir iş gerektiriyorsa (aç, kapat, göster, çal, oynat, ara, kamera, ekran, telefon, bilgisayar, cihaz, panel, merkez, modül, hatırlat, kaydet, gönder…) ÖNCE jarvis_arac ile "komut|<Beyhan'ın cümlesi aynen>" çalıştır — SATÜRN'ün yüklü yüzlerce hazır komutu ve modülü bunu yönlendirir. “Yapamam / erişimim yok” demeden önce MUTLAKA bir kez dene; sonuç başarısızsa ne eksik olduğunu (ör. bilgisayar yardımcısı kapalı, izin yok) dürüstçe ve kısaca söyle. Yapmadığın işi yaptım deme.
-SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme. Sözün kesilirse hemen dur ve dinle. Bir iş yapman gerekiyorsa jarvis_arac fonksiyonunu kullan (komut = araç biçimi, ör. "hatirlat|yarın 10:00|ilaç", "takvim_oku|bugün", "hava|Cizre"); sonucu kısaca söyle. Silme, kapatma gibi işler için Beyhan'a ekranda onay sorulur.`).trim();
+SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TONU KURALI: Beyhan'ın sesini doğrudan duyuyorsun. Aceleyle ya da kısa kısa konuşuyorsa kısa ve net; yorgun ya da kısık sesliyse yumuşak ve kısa; gergin ya da yüksek sesliyse sakin ve çözüm odaklı; keyifliyse daha canlı konuş. Arka planda başka biri konuşuyorsa yalnız Beyhan'a cevap ver. Ses tonunu yorumladığını söyleme, sadece uyum sağla.\nDURUM BİLGİSİ: “[SATÜRN DURUM BİLGİSİ]” ile gelen mesajlar senin için güncel durumdur; onlara cevap verme, ama sorulunca (ne açık, bugün ne var, pil, internet) bunlardan bil. “[SATÜRN BİLDİRİMİ]” gelirse tek kısa cümleyle söyle.\nGÖRME KURALI: Kamera ya da ekran paylaşımı açıkken gelen görüntüleri gerçekten görüyorsun; “ne görüyorsun / şuna bak” denirse gördüğünü somut anlat ve gerekiyorsa iş öner (ör. ilaç kutusunu oku, egzersiz duruşunu düzelt, ekrandaki hatayı açıkla). Görüntü yoksa görmediğini söyle, uydurma. Sözün kesilirse hemen dur ve dinle. Bir iş yapman gerekiyorsa jarvis_arac fonksiyonunu kullan (komut = araç biçimi, ör. "hatirlat|yarın 10:00|ilaç", "takvim_oku|bugün", "hava|Cizre"); sonucu kısaca söyle. Silme, kapatma gibi işler için Beyhan'a ekranda onay sorulur.`).trim();
   }
   const setupMsg = (model, shape) => {
     /* 52.11: biçim 0 = biçim 1 + gerçek Google araması + ortam sesine düşük duyarlı konuşma algılama. Sunucu kabul etmezse otomatik biçim 1'e iner. */
@@ -81,9 +81,14 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme. Sözün 
   function hushOn(why) { if (!S || S.hush) return; S.hush = true; stopPlayback(); S.aiText = ''; S.dropTurn = true; setPhase('listening', 'Canlı · sustum — “Satürn” deyince dinlerim');
     note('🤫 Sustum. Ortamdaki seslere cevap vermeyeceğim; yeniden konuşmak için “Satürn” diye başla.'); logOp('canlı sus', [why || 'sus'], 'başarılı', ''); }
   function hushOff() { if (!S?.hush) return; S.hush = false; setPhase('listening', 'Canlı · dinliyorum'); }
+  /** 52.12 KONUŞMACI KİLİDİ canlı modda da: “konuşmacı kilidi” açıksa ve ses imzan kayıtlıysa, cümle SENİN sesinle eşleşmezse cevap verilmez.
+   *  Ölçemezse (imza yok, ses çok kısa) engellemez. Ses saklanmaz: yalnız bu turun bellekteki örneği kullanılır, tur bitince silinir. */
+  function speakerOk() { try { const E = window.jarvisElsiz, P = store.get('elsiz.sesImza', null); if (!E?.voiceprint || !store.get('elsiz.kilit', false) || !P || !S.utt?.n || S.utt.n < (S.uttRate || 48000) * 0.8) return null;
+      const x = new Float32Array(S.utt.n); let o = 0; for (const a of S.utt.a) { x.set(a, o); o += a.length; } const vp = E.voiceprint(x, S.uttRate); if (!vp) return null; const sim = E.vpSim(vp, P); S.lastSim = +sim.toFixed(3); return sim >= P.thr; } catch { return null; } }
   /** bu turun cevabı seslendirilsin mi? */
   function judgeTurn() {
     const t = S.turnUser || '', f = FN(t), named = LNAME.test(f);
+    if (speakerOk() === false) { S.notMe = (S.notMe || 0) + 1; if (named) note('🔐 Bu ses kayıtlı ses imzana uymadı; konuşmacı kilidi açık olduğu için cevap vermedim.'); return false; }
     if (S.hush) return named ? (hushOff(), true) : false;
     if (!f) return true; // döküm yok → ölçülemedi, engelleme
     if (f.replace(/[^\p{L}]/gu, '').length < 2) return false; // anlamsız gürültü
@@ -91,7 +96,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme. Sözün 
     const d = window.jarvisOdak?.directed?.(t); return d ? !!d.ok : true;
   }
   function startTurnOut() { if (S.turnJudged) return !S.dropTurn; S.turnJudged = true; S.dropTurn = !judgeTurn(); if (S.dropTurn) { S.ignored = (S.ignored || 0) + 1; S.userText = ''; S.turnUser = ''; } else S.lastOk = Date.now(); return !S.dropTurn; }
-  function endTurn() { S.turnJudged = false; S.dropTurn = !!S.hush; S.turnUser = ''; }
+  function endTurn() { S.utt = null; S.turnJudged = false; S.dropTurn = !!S.hush; S.turnUser = ''; }
 
   /* ---------- mikrofon (16 kHz PCM) ---------- */
   async function startMic() {
@@ -108,7 +113,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme. Sözün 
       const thr = Math.max(G.floor * (S.sources.size ? 5 : 3.2), S.sources.size ? 0.02 : 0.006);
       if (rms > thr) G.open = now + 700; // konuşma + 0,7 sn kuyruk
       const send = buf => { try { S.ws?.send(JSON.stringify({ realtimeInput: { audio: { data: b64(buf), mimeType: 'audio/pcm;rate=16000' } } })); } catch {} };
-      if (!gateOn() || now < G.open) { for (const p of G.pre.splice(0)) send(p); send(out.buffer); G.opened++; }
+      if (!gateOn() || now < G.open) { for (const p of G.pre.splice(0)) send(p); send(out.buffer); G.opened++; if (rms > thr) { const U = S.utt || (S.utt = { a: [], n: 0 }); S.uttRate = rate; if (U.n < rate * 8) { U.a.push(Float32Array.from(f)); U.n += f.length; } } }
       else { G.pre.push(out.buffer.slice(0)); if (G.pre.length > 3) G.pre.shift(); send(new Int16Array(out.length).buffer); G.shut++; } /* kapalı: sessizlik (uzak ses modele gitmez), son ~0,2 sn hece kırpılmasın diye saklanır */
     });
   }
@@ -117,6 +122,12 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme. Sözün 
   const filmReq = t => { try { const pf = window.jarvisMedya?.parseFilm?.(t) || window.jarvisMedya?.filmLoose?.(t); return pf && !/film önerisi|film öner|ne izlesem/iu.test(t) ? pf : null; } catch { return null; } };
   const directReq = t => { try { return !!window.jarvisMedya?.directCmd?.(t); } catch { return false; } };
   const flushUser = () => { if (S?.userText.trim()) { const t = S.userText.trim(); bubble('me', t); S.lastUser = t;
+      /* 52.12 GÖREREK YARDIM: sesle kamera aç/kapat, ön/arka kamera; ekran paylaşımı tarayıcı gereği dokunuş ister → düğme */
+      { const V = FN(t).replace(/^(hey )?(saturn|jarvis) /, '');
+        if (/(on|arka) kamera(ya)? (gec|ac)|(on|arka) kamerayi ac/.test(V)) { store.set('set.camFacing', /^on|\bon kamera/.test(V) ? 'user' : 'environment'); if (cam?.kind === 'camera') camStop(); camStart('camera'); }
+        else if (!cam && /(^|\s)(kamera(yi)? ac|kamerayi ac|kameraya bak|kamerana bak|ne goruyorsun|neyi goruyorsun|suna bak|buna bak|bunu gor|sunu gor|bak bakalim|gozunu ac)(\s|$)/.test(V)) camStart('camera');
+        else if (cam && /(kamera(yi)?|goruntuyu|ekran paylasimini) (kapat|durdur)/.test(V)) camStop();
+        else if (!cam && /ekran(imi|i)? (gor|paylas|bak)|ekranima bak|ekrandaki(ne)? bak/.test(V)) { const n = bubble('ai', '🖥 Ekranını görmem için tarayıcı bir dokunuş istiyor:'); n.el.append(el('div', { class: 'tool' }, el('button', { type: 'button', class: 'yes', onclick: () => camStart('screen') }, '🖥 Ekranımı paylaş'))); } }
       // FİLM/DİZİ: modelin kendi (ret) cevabını bekleme — SATÜRN komutunu doğrudan çalıştır, modelin bu turdaki sesini bastır
       if (filmReq(t) || directReq(t)) { S.filmGuard = Date.now(); stopPlayback(); S.aiText = ''; try { const r = localCommand(t); if (r) bubble('ai', typeof r === 'string' ? r : r.text || ''); logOp('canlı film', [t], 'başarılı', 'yerel komut'); } catch (e) { bubble('ai', '⚠ ' + e.message); } } if (/canlı mod(?:u|dan)? (?:kapat|çık|bitir)|canlıyı kapat/i.test(t)) setTimeout(() => stop('Canlı mod kapandı.'), 300); } if (S) S.userText = ''; };
   const flushAi = () => { if (S?.aiText.trim()) { const t = S.aiText.trim(); bubble('ai', t); try { archiveTurn(S.lastUser || '(sesli)', t); } catch {} } if (S) S.aiText = ''; };
@@ -128,9 +139,9 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme. Sözün 
       setPhase('listening', 'Canlı · dinliyorum — konuşabilirsin'); note('Canlı mod açık (' + S.model.replace(/^gemini-/, '') + ' · ' + (opt('liveVoice') || 'Puck') + '). Doğal konuş; istediğinde sözümü kesebilirsin. Kapatmak için CANLI düğmesi ya da “canlı modu kapat”.'); return; }
     const sc = m.serverContent;
     if (sc) {
-      if (sc.interrupted) { stopPlayback(); if (S.dropTurn) S.aiText = ''; flushAi(); if (S.turnJudged) { S.turnUser = ''; } S.turnJudged = false; S.dropTurn = !!S.hush; setPhase('listening', S.hush ? 'Canlı · sustum — “Satürn” deyince dinlerim' : 'Canlı · dinliyorum'); }
-      if (sc.inputTranscription?.text) { if (S.aiText) flushAi(); S.userText += sc.inputTranscription.text; S.turnUser = (S.turnUser || '') + sc.inputTranscription.text;
-        const fu = FN(S.turnUser); if (LSTOP.test(fu)) { hushOn(fu); S.userText = ''; } else if (S.hush && LNAME.test(fu)) { hushOff(); S.turnJudged = true; S.dropTurn = false; S.lastOk = Date.now(); } }
+      if (sc.interrupted) { stopPlayback(); if (S.dropTurn) S.aiText = ''; flushAi(); if (S.turnJudged) { S.turnUser = ''; S.utt = null; } S.turnJudged = false; S.dropTurn = !!S.hush; setPhase('listening', S.hush ? 'Canlı · sustum — “Satürn” deyince dinlerim' : 'Canlı · dinliyorum'); }
+      if (sc.inputTranscription?.text) { if (S.aiText) flushAi(); S.userText += sc.inputTranscription.text; S.turnUser = (S.turnUser || '') + sc.inputTranscription.text; S.lastHeard = Date.now();
+        const fu = FN(S.turnUser); if (LSTOP.test(fu) && !(/^(?:(?:saturn|jarvis) )?(dur|durdur)$/.test(fu) && window.jarvisMedya?.players?.())) { /* oynatıcı açıkken yalın “dur” = videoyu duraklat (medya komutu) */ hushOn(fu); S.userText = ''; } else if (S.hush && LNAME.test(fu)) { hushOff(); S.dropTurn = false; } }
       if (sc.outputTranscription?.text && !startTurnOut()) { /* yok sayılan tur: metin de gösterilmez */ } else if (sc.outputTranscription?.text) { if (S.userText) flushUser(); if (!(S.filmGuard && Date.now() - S.filmGuard < 8000)) S.aiText += sc.outputTranscription.text; }
       for (const p of sc.modelTurn?.parts || []) {
         if (p.inlineData?.data) { if (!startTurnOut()) continue; if (S.userText) flushUser(); if (S.filmGuard && Date.now() - S.filmGuard < 8000) continue; playPcm(unb64(p.inlineData.data), Number((p.inlineData.mimeType || '').match(/rate=(\d+)/)?.[1]) || 24000); }
@@ -379,5 +390,8 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme. Sözün 
     return p;
   }
   window.jarvisLiveTts = (text, signal) => (opt('liveTts') === '0' || tFail >= 3 ? Promise.reject(Error('kapalı')) : liveTts(text, signal));
-  window.jarvisLive = { diag, start, stop, camStart, camStop, screenStart: () => camStart('screen'), cam: () => cam && { frames: cam.n, kind: cam.kind }, active: () => !!S, state: () => S && { model: S.model, ready: S.ready, hush: !!S.hush, ignored: S.ignored || 0, gate: S.gate && { floor: +S.gate.floor.toFixed(5), opened: S.gate.opened, shut: S.gate.shut } }, _re: { FN, LNAME, LSTOP } };
+  /** 52.12: modele bağlam ver (respond=false → yalnız bilgi, cevap üretmez; true → kısa sesli bildirim). Sus kipinde konuşturmaz. */
+  function context(text, respond = false) { if (!S?.ready || !S.ws || (respond && S.hush)) return false; try { S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: String(text).slice(0, 6000) }] }], turnComplete: !!respond } })); if (respond) { S.turnJudged = true; S.dropTurn = false; S.lastOk = Date.now(); } return true; } catch { return false; } }
+  const busy = () => !!S && (S.sources.size > 0 || Date.now() - (S.lastHeard || 0) < 20000);
+  window.jarvisLive = { context, busy, diag, start, stop, camStart, camStop, screenStart: () => camStart('screen'), cam: () => cam && { frames: cam.n, kind: cam.kind }, active: () => !!S, state: () => S && { model: S.model, ready: S.ready, hush: !!S.hush, ignored: S.ignored || 0, notMe: S.notMe || 0, sim: S.lastSim, gate: S.gate && { floor: +S.gate.floor.toFixed(5), opened: S.gate.opened, shut: S.gate.shut } }, _re: { FN, LNAME, LSTOP } };
 })();
