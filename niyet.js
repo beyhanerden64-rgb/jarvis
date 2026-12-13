@@ -29,6 +29,7 @@
     if (/^(bugun gunlerden ne|bugun ne gunu|bugun hangi gun|bugunun tarihi|tarih ne|bugun ayin kaci|bugun tarih ne|hangi gundeyiz)$/.test(f)) { const d = new Date(); return `📅 Bugün ${d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}, ${DAYS[d.getDay()]}.`; }
 
     /* ---- hava ---- */
+    { const dm = l.match(/^(yarın|bugün|bu hafta|haftalık|hafta sonu)\s+(.{3,25}?['’]?(?:n?da|n?de|n?ta|n?te))\s+(hava.*)$/); if (dm) l = `${dm[2]} ${dm[1]} ${dm[3]}`; } /* 52.19: “yarın Cizre’de hava” → şehir “Yarın cizre” sanılıyordu */
     if ((m = l.match(/^(?:(.{3,25}?)['’]?(?:n?da|n?de|n?ta|n?te)\s+)?(yarın|bugün|bu hafta|haftalık|hafta sonu|3 gün|üç gün)?\s*(?:hava|havalar)(?:\s+durumu)?(?:\s+(?:nasıl(?: olacak)?|ne durumda|kaç derece|nasıl görünüyor))?$/))) {
       const city = cap(stripCity(m[1] || '')) || '', g = /hafta|3 gün|üç gün/.test(m[2] || '') ? 'hafta' : (m[2] === 'yarın' ? 'yarın' : 'bugün');
       if (m[1] && /^(yarın|bugün)$/.test(m[1])) return null;

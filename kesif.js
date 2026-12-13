@@ -174,7 +174,7 @@
   /* ---------------- bilim testi ---------------- */
   async function scienceTest(online = true) {
     const R = [], T = async (no, ad, fn) => { try { const r = await fn(); R.push({ no, ad, ok: !!r.ok, k: r.k }); } catch (e) { R.push({ no, ad, ok: false, k: 'hata: ' + e.message }); } };
-    const net = online && navigator.onLine ? await hits('TITLE_ABS:(physiotherapy)').then(n => n > 0).catch(() => false) : false;
+    const net = online && navigator.onLine ? await hits('TITLE_ABS:(physiotherapy)').then(n => n > 0).catch(() => false) || await withTimeout(fetch('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax=0&term=physiotherapy'), 12000).then(r => r.json()).then(j => +j.esearchresult?.count > 0).catch(() => false) : false; /* 52.19: Europe PMC yavaşsa PubMed ile doğrula */
     await T(101, 'Bilimsel makale tarama', async () => ({ ok: !!TOOLS.pubmed && !!TOOLS.europepmc && (!online || net), k: `PubMed + Europe PMC + ClinicalTrials ${net ? '· canlı bağlantı ✓' : '· (internet yok)'}` }));
     await T(102, 'Akademik veri tabanı analizi', async () => { if (!net) return { ok: !!TOOLS.literatur_analizi, k: 'araç hazır (internet gerek)' }; const { res } = await litAnalysis('low back pain exercise'); return { ok: res.total > 0 && res.counts.length === 10, k: `“low back pain exercise”: ${res.total.toLocaleString('tr-TR')} kayıt, büyüme ${res.growth == null ? '—' : pct(res.growth)}, RKÇ ${res.design['RKÇ']}` }; });
     await T(103, 'Hipotez geliştirme', async () => ({ ok: !!TOOLS.hipotez && typeof window.jarvisOmega?.hypAdd === 'function', k: 'hipotez kaydı + olasılık + Bayes güncellemesi; rüya motoru veriden hipotez üretir' }));

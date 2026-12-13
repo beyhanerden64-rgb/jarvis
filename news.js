@@ -149,7 +149,7 @@
     const need = items.filter(i => i.lang === 'en' && !trCache[i.title]).slice(0, 30);
     if (need.length) {
       try {
-        const t = await window.jarvisResearch.ask('Haber başlıklarını doğal, tarafsız TÜRKÇEYE çevir. Sırayı koru. YALNIZ JSON dizi (aynı sayıda dize).', JSON.stringify(need.map(i => i.title)), 'quick');
+        const t = await withTimeout(window.jarvisResearch.ask('Haber başlıklarını doğal, tarafsız TÜRKÇEYE çevir. Sırayı koru. YALNIZ JSON dizi (aynı sayıda dize).', JSON.stringify(need.map(i => i.title)), 'quick'), 9000, 'çeviri gecikti'); /* 52.19: çeviri yapay zekâsı yavaş/kotasızken haberler 45+ sn gelmiyordu → 9 sn sonra özgün başlıklar */
         const arr = JSON.parse((t.match(/\[[\s\S]*\]/) || ['[]'])[0]);
         need.forEach((i, k) => { if (typeof arr[k] === 'string' && arr[k].trim()) trCache[i.title] = arr[k].trim(); });
         const keys = Object.keys(trCache); if (keys.length > 600) keys.slice(0, keys.length - 600).forEach(k => delete trCache[k]);

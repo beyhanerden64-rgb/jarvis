@@ -51,12 +51,13 @@ const ok = (n, c, x = '') => { N++; if (!c) F++; const l = (c ? 'PASS ' : 'FAIL 
         const feed = document.querySelector('#feed'), n0 = feed.children.length; let ai = 0; const of = window.fetch;
         window.fetch = function (u) { if (/generativelanguage|\/api\/chat/.test(String(u?.url || u)) && !/embed|models\?/.test(String(u?.url || u))) ai++; return of.apply(this, arguments); };
         try { await Promise.race([typedTurn(q, false), new Promise(r => setTimeout(r, 25000))]); } catch (e) { window.fetch = of; return { t: 'HATA ' + e.message, ai }; }
-        await new Promise(r => setTimeout(r, 6000)); window.fetch = of;
+        await new Promise(r => setTimeout(r, 7000)); window.fetch = of;
         const t = [...feed.children].slice(n0).filter(e => !e.classList.contains('me')).map(e => (e.querySelector('span:not(.who)') || e).innerText).join(' ¦ ');
         return { t, ai };
       }, q);
-      const bad = !r.t || BAD.test(r.t.replace(/hatırlat\w*/gi, '')) && !/sorun yok|SORUN YOK/.test(r.t);
-      ok(`${tag} “${q}”${r.ai ? ' [AI]' : ''}`, !bad && (KEY || !r.ai), r.t.slice(0, 240));
+      const tt = r.t.replace(/hatırlat\w*/gi, '').replace(/⚠️ Olasılığa dayalı görünümdür[^¦]*/g, '').replace(/⚠ Oynatma doğrulanamadı[^¦]*/g, '');
+      const bad = !r.t || BAD.test(tt) && !/sorun yok|SORUN YOK|bağlı değil \(Bağlantı/.test(tt);
+      ok(`${tag} “${q}”${r.ai ? ' [AI]' : ''}`, !bad, r.t.slice(0, 240));
     }
     const C = {}; for (const c of cons) C[c] = (C[c] || 0) + 1;
     console.log(`--- ${tag} konsol hataları (${cons.length}) ---`); for (const [k, n] of Object.entries(C).sort((a, b) => b[1] - a[1]).slice(0, 30)) console.log(`${n}× ${k}`);

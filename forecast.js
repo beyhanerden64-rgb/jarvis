@@ -176,8 +176,10 @@ YALNIZ JSON:
     const subj = !o.image && !window.jarvisUltra?.guest?.() && opt('fcAuto') !== '0' ? isForecast(text) : '';
     if (!subj) return _thinkF(text, o);
     bubble('me', text);
+    /* 52.19: piyasa varlığı (BTC, dolar, altın, hisse) için KAHİN yerel motoru yapay zekâ beklemeden ve kotasız cevaplar → önce o */
+    try { const k = /\b(btc|bitcoin|eth|ethereum|solana|sol|xrp|doge|bnb|dolar|euro|sterlin|altın|altin|gümüş|bist|borsa|thyao|asels|aselsan|nasdaq|kripto|coin)\b/i.test(text) ? localCommand(text) : null; if (k) { if (typeof k === 'string') bubble('ai', k); return typeof k === 'string' ? k : (k.text || ''); } } catch {}
     try {
-      const r = await forecast(subj, horizon(text)); show(r);
+      const r = await forecast(subj, horizon(text)); if (!r?.j) throw Error('tahmin motoru şu an cevap üretemedi (yapay zekâ kotası/bağlantı)'); show(r);
       const say = `${r.j.ozet || ''} ${r.j.senaryolar.map(x => `${x.ad} senaryo yüzde ${x.olasilik}${x.aralik ? ', ' + x.aralik : ''}`).join('. ')}.`.trim();
       if (o.voiceTurn || (setting('speakOn') === '1' && store.get('set.readTyped', true))) { try { voiceSession.read(say); } catch {} }
       remember?.(text, say);

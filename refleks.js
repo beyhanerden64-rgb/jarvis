@@ -78,7 +78,7 @@
   setInterval(() => { try { sweepTemp(false); } catch {} }, 5 * 60000);
 
   /* ================= 4: HATA AŞISI ================= */
-  const CAUSE = [[/\b40[13]\b|unauthori[sz]ed|forbidden|PERMISSION_DENIED|API_KEY_INVALID|invalid (api[ _-]?)?key|api key not valid|anahtar(ı)? (geçersiz|yanlış|hatalı)|erişim kodu yanlış|token (geçersiz|süresi doldu)|bad credentials/i, 'yetki', 6 * 3600e3, 'anahtar/yetki geçersiz — Ayarlar’da yenilenmeli; aynı servisi tekrar zorlamıyorum'], [/\bHTTP 404\b|\b404 not found\b|\b410\b/i, 'adres', 3600e3, 'adres/kaynak yok — aynı çağrıyı tekrarlamıyorum']];
+  const CAUSE = [[/\b40[13]\b|unauthori[sz]ed|forbidden|PERMISSION_DENIED|API_KEY_INVALID|invalid (api[ _-]?)?key|api key not valid|anahtar(ı)? (geçersiz|yanlış|hatalı)|erişim kodu yanlış|token (geçersiz|süresi doldu)|bad credentials/i, 'yetki', 6 * 3600e3, 'anahtar/yetki geçersiz — Ayarlar’da yenilenmeli; aynı servisi tekrar zorlamıyorum'], [/\bHTTP 404\b|\b404 not found\b/i, 'adres', 3600e3, 'adres/kaynak yok — aynı çağrıyı tekrarlamıyorum']];
   const VAX = () => S.get('asi', []);
   function family(tool) { const f = fold(tool); return /kripto|doviz|altin|borsa|piyasa|bist|portfoy/.test(f) ? 'piyasa' : /haber|gundem|vikipedi|web|sayfa|pubmed|europepmc|arastir/.test(f) ? 'web' : /whatsapp|telegram|eposta|mesaj/.test(f) ? 'mesaj' : /^pc|ekran|pc_/.test(f) ? 'bilgisayar' : /^ev\b|ev_/.test(f) ? 'ev' : 'tek:' + tool; }
   /* 52.9 KÖK NEDEN: Beyhan’ın kendi yetki kuralı (“engellendi”), onay reddi ya da iptal bir SERVİS ARIZASI değildir; eskiden “yetki” kelimesi geçtiği için

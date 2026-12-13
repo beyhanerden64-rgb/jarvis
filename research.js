@@ -13,6 +13,7 @@
   async function getJson(url, ms = 15000) {
     try { const r = await withTimeout(fetch(url), ms, 'zaman aşımı'); if (r.ok) return await r.json(); throw Error('HTTP ' + r.status); }
     catch (e) { // tarayıcı engellerse: kendi köprüsü, sonra bilgisayar yardımcısı
+      if (/zaman aşımı/.test(e.message)) throw Error('Kaynak yavaş yanıt verdi: ' + new URL(url).hostname + ' (zaman aşımı)'); /* 52.19: yavaş kaynakta köprü de beklenince 45+ sn asılı kalıyordu */
       try { return JSON.parse(await window.jarvisViaBridge(url)); } catch {}
       try { const d = await pcCall('web_al', [url], false); return JSON.parse(d.text); } catch { throw Error('Kaynağa ulaşılamadı: ' + new URL(url).hostname + ' (' + e.message + ')'); }
     }
@@ -49,7 +50,7 @@
   }
   /* ---------- Europe PMC ---------- */
   async function europepmc(q, n = 5) {
-    const d = await getJson(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=${Math.max(20, n * 4)}&query=${encodeURIComponent('TITLE_ABS:(' + q + ') AND (PUB_YEAR:[' + (new Date().getFullYear() - 12) + ' TO 3000])')}`, 35000); // Europe PMC bu ağda yavaş (canlı testte 2–29 sn)
+    const d = await getJson(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=${Math.max(12, n * 2)}&query=${encodeURIComponent('TITLE_ABS:(' + q + ') AND (PUB_YEAR:[' + (new Date().getFullYear() - 12) + ' TO 3000])')}`, 22000); // Europe PMC bu ağda yavaş (canlı testte 2–29 sn)
     // önce ilgiye göre (başlık/özette geçen), sonra atıfa göre sırala: yalnız atıfa göre sıralama alakasız çok atıflı makaleleri öne çıkarıyordu
     return (d.resultList?.result || []).sort((a, b) => (b.citedByCount || 0) - (a.citedByCount || 0)).slice(0, n).map(r => ({ src: 'Europe PMC', id: r.pmid ? 'PMID:' + r.pmid : (r.doi ? 'DOI:' + r.doi : r.id), url: r.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${r.pmid}/` : `https://europepmc.org/article/${r.source}/${r.id}`, level: /review|meta/i.test(r.pubTypeList?.pubType?.join(' ') || '') ? 'derleme' : 'çalışma', title: clean(r.title), journal: clean(r.journalInfo?.journal?.isoabbreviation || r.journalTitle), year: r.pubYear, cited: r.citedByCount, abstract: clean(r.abstractText).slice(0, 1500), oa: r.isOpenAccess === 'Y' }));
   }
