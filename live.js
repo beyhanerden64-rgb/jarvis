@@ -194,7 +194,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       return stop('CANLI mod açılamadı: ' + why.join('; ') + '. ' + (why.some(w => /kota/.test(w)) ? 'Google’ın ücretsiz kotası yenilenince (TSİ 11:00) tekrar dene.' : why.some(w => /anahtar/.test(w)) ? 'Gemini anahtarının Live API iznini aistudio.google.com’da kontrol et.' : 'Ayarlar → “Ses ve CANLI testi” ile ayrıntı alabilirsin.'));
     }
     if (shape >= SHAPES) return connect(mi + 1, 0);
-    S.model = order[mi]; S.ready = false;
+    S.model = order[mi]; S.shape = shape; S.ready = false;
     if (!S.everReady) setPhase('thinking', `Canlı bağlantı kuruluyor… (${mi * SHAPES + shape + 1}/${order.length * SHAPES})`);
     let ws;
     try { ws = new WebSocket(WS + encodeURIComponent(getKey())); } catch (e) { S.attempts.push({ model: S.model, shape, code: 'ws', reason: e.message }); return connect(mi + 1, 0); }
@@ -400,5 +400,5 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   function context(text, respond = false) { if (!S?.ready || !S.ws || (respond && S.hush)) return false; try { S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: String(text).slice(0, 6000) }] }], turnComplete: !!respond } })); if (respond) { S.turnJudged = true; S.dropTurn = false; S.lastOk = Date.now(); } return true; } catch { return false; } }
   const busy = () => !!S && (S.sources.size > 0 || Date.now() - (S.lastHeard || 0) < 20000);
   const hushApi = (on, why) => { if (!S) return false; on ? hushOn(why || 'uyku') : hushOff(); return true; };
-  window.jarvisLive = { hush: hushApi, context, busy, diag, start, stop, camStart, camStop, screenStart: () => camStart('screen'), cam: () => cam && { frames: cam.n, kind: cam.kind }, active: () => !!S, state: () => S && { model: S.model, ready: S.ready, hush: !!S.hush, half: S.halfN || 0, ignored: S.ignored || 0, notMe: S.notMe || 0, sim: S.lastSim, gate: S.gate && { floor: +S.gate.floor.toFixed(5), opened: S.gate.opened, shut: S.gate.shut } }, _re: { FN, LNAME, LSTOP } };
+  window.jarvisLive = { hush: hushApi, context, busy, diag, start, stop, camStart, camStop, screenStart: () => camStart('screen'), cam: () => cam && { frames: cam.n, kind: cam.kind }, active: () => !!S, state: () => S && { model: S.model, ready: S.ready, shape: S.shape, attempts: (S.attempts || []).slice(-6), hush: !!S.hush, half: S.halfN || 0, ignored: S.ignored || 0, notMe: S.notMe || 0, sim: S.lastSim, gate: S.gate && { floor: +S.gate.floor.toFixed(5), opened: S.gate.opened, shut: S.gate.shut } }, _re: { FN, LNAME, LSTOP } };
 })();
