@@ -226,12 +226,16 @@
   async function brief(key = 'son') {
     setPhase('thinking', 'Brifing hazırlanıyor…');
     try {
-      const items = key === 'son' ? (store.get('newsBreaking', null)?.items || await breaking()) : await translate(await fetchCat(key));
+      const items = (key === 'son' ? (store.get('newsBreaking', null)?.items || await breaking()) : await translate(await fetchCat(key))) || [];
+      if (!items.length) throw Error('şu an haber alınamadı (internet ya da haber kaynakları yanıt vermiyor)'); /* 52.19: breaking() meşgulken null dönüyordu → “null (reading 'slice')” */
       const t = await window.jarvisResearch.ask(`Sen tarafsız bir haber editörüsün. Aşağıdaki başlıklardan TÜRKÇE, en çok 180 kelimelik brifing yaz: ${key === 'son' ? 'EKONOMİ · SAĞLIK · SİYASET/DÜNYA başlıkları altında' : CATS[key].ad + ' için'} en önemli gelişmeler; neden önemli (1 cümle); Türkiye'ye olası etkisi (varsa, temkinli). Kurallar: yalnız verilen başlıklara dayan, uydurma; doğrulanmamışı "iddia" diye belirt; siyasi tarafların hiçbirini övme/yerme; kaynak sayısını önem göstergesi olarak kullan.`,
         items.slice(0, 25).map(i => `- ${i.tr || i.title} [${i.domain}, ${i.src} kaynak, ${ago(i.t)}]`).join('\n'), 'default');
       const n = bubble('ai', '🧭 BRİFİNG\n' + t); answerTools(n.el, t); window.jarvisArchive?.('Gündem brifingi', t);
       return t;
-    } catch (e) { note('Brifing hazırlanamadı: ' + e.message); }
+    } catch (e) {
+      /* yapay zekâ yoksa/kota dolduysa başlıklar yine verilsin */
+      try { const it = (store.get('newsBreaking', null)?.items || []); if (it.length && !/haber alınamadı/.test(e.message)) { const t2 = '📰 GÜNDEM BAŞLIKLARI (özet yapay zekâsı şu an yanıt vermedi)\n' + fmt(it, 10); bubble('ai', t2); return t2; } } catch {}
+      note('Brifing hazırlanamadı: ' + e.message); }
     finally { setPhase('idle', 'Hazır.'); }
   }
 

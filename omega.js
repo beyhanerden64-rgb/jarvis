@@ -794,6 +794,7 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
     ok(name) { const x = FUSE[name]; if (!x) return; if (x.half) fuseLog(name, 'dinlenme sonrası deneme başarılı → yeniden açıldı'); delete FUSE[name]; },
     fail(name, e, def, q = false) {
       const m = String(e?.message || e);
+      if (/failed to fetch|load failed|networkerror|network ?error|network request failed|internet|çevrimdışı|offline|abort|zaman aşımı|timeout|timed out|ERR_|cors|kaynağa ulaşılamadı|yanıt vermedi/i.test(m)) return ''; /* 52.19: Chrome “TypeError: Failed to fetch”, Safari “TypeError: Load failed” — bunlar AĞ hatası; eskiden TypeError diye sigortayı attırıp aracı 30 dk kapatıyordu */
       if (!BUGRE.test(m) && !(e instanceof TypeError) && !(e instanceof ReferenceError)) return ''; // ağ/kota/yanlış kullanım sigortayı attırmaz
       const x = FUSE[name] ||= { f: [], n: 0 }, now = Date.now();
       if (x.half) { x.half = false; x.n++; x.until = now + Math.min(30 * 60000 * 2 ** x.n, DAY); fuseLog(name, 'dinlenme sonrası yine kod hatası → dinlenme uzatıldı'); return 'araç sigortası yeniden attı'; }

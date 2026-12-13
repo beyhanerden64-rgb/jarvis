@@ -239,7 +239,7 @@
   /* ---------- araçlar + komutlar ---------- */
   Object.assign(TOOLS, {
     piyasa_tara: { d: 'piyasa_tara|yorum (isteğe bağlı) — TÜM piyasa: kripto ilk 100 (yükselen/düşen, teknik radar), altın (gram/çeyrek/ons), döviz, BIST 100, S&P 500, Nasdaq, DAX, petrol, gümüş', run: async ([y]) => { const s = await scan(); setTimeout(() => { const t = scanText(s); const n = bubble('ai', t); answerTools(n.el, t); renderPanel(s); }, 30); return scanText(s) + (y ? '\n(Yorum istendi: tarafsız özetle, tavsiye verme.)' : ''); } },
-    fiyat: { d: 'fiyat|sembol veya ad — anlık fiyat: kripto (BTC, SOL…), altın (gram, çeyrek, ons), döviz (dolar, euro), hisse (THYAO, ASELS, AAPL, NVDA), endeks (BIST 100, Nasdaq, DAX), emtia (brent, gümüş, bakır)', run: async ([q]) => (await quote(q)).text + ' · ' + NOTE },
+    fiyat: { d: 'fiyat|sembol veya ad — anlık fiyat: kripto (BTC, SOL…), altın (gram, çeyrek, ons), döviz (dolar, euro), hisse (THYAO, ASELS, AAPL, NVDA), endeks (BIST 100, Nasdaq, DAX), emtia (brent, gümüş, bakır)', run: async ([q]) => (await withTimeout(quote(q), 20000, 'fiyat kaynakları 20 sn içinde yanıt vermedi (internet bağlantısını kontrol et)')).text + ' · ' + NOTE }, /* 52.19: bağlantı yokken 45+ sn asılı kalıyordu */
     piyasa_alarm: { d: 'piyasa_alarm|ekle|sembol|> veya <|değer · piyasa_alarm|liste · piyasa_alarm|sil|sembol — fiyat alarmı (telefona bildirim)', run: async ([op, s, o, v]) => { op = fold(op || 'liste'); if (op === 'ekle') return addAlarm(s, o, v); if (op === 'sil') { const n = alarms.length; alarms = alarms.filter(a => fold(a.sym) !== fold(s)); saveA(); return n - alarms.length + ' alarm silindi'; } return alarms.map(a => `${a.sym} ${a.op} ${nf(a.val)}`).join(', ') || 'alarm yok'; } }
   });
   WRITE_TOOLS.add?.('piyasa_alarm');

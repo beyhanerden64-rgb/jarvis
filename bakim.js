@@ -33,7 +33,8 @@
   const CLASS = [
     ['kota', /429|kota|quota|rate.?limit|too many/i, 'aynı servise 10 dk çağrı yapılmaz; muadil/önbellek kullanılır', 10 * MIN],
     ['yetki', /\b40[13]\b|unauthori[sz]ed|forbidden|PERMISSION_DENIED|API_KEY_INVALID|invalid (api[ _-]?)?key|api key not valid|anahtar(ı)? (geçersiz|yanlış|hatalı)|erişim kodu yanlış|bad credentials/i, /* 52.9: kullanıcının yetki kuralı/onay reddi servis arızası sayılmaz */ 'anahtar yenilenene kadar servis zorlanmaz (hata aşısı)', 6 * HOUR],
-    ['adres', /\b404\b|\b410\b|not found|bulunamad|gone/i, 'adres değişmiş: muadil araca yönlendirilir', HOUR],
+    ['ağ', /failed to fetch|load failed|networkerror|network ?error|zaman aşımı|timeout|timed out|\b50[0234]\b|yanıt vermedi|çevrimdışı|offline|kaynağa ulaşılamadı|ERR_/i, 'bağlantı kurtarma + çevrimdışı yerel cevap', 0],
+    ['adres', /\bHTTP 404\b|\b404 not found\b|\b410 gone\b|\b(404|410)\b(?![\s\S]*(veri|sonuç|kayıt))/i, /* 52.19: “veri bulunamadı” gibi boş sonuçlar ADRES hatası değil — eskiden aracı 1 saat engelliyordu */ 'adres değişmiş: muadil araca yönlendirilir', HOUR],
     ['kod', /is not a function|is not defined|undefined|null|TypeError|ReferenceError|SyntaxError|cannot read/i, 'araç sigortası + canlı organ nakli (muadil/önceki sürüm)', 0],
     ['ağ', /failed to fetch|network|zaman aşımı|timeout|50[0234]|yanıt vermedi|load failed|çevrimdışı/i, 'bağlantı kurtarma + çevrimdışı yerel cevap', 0],
     ['veri', /json|parse|beklenmeyen|unexpected token|biçim/i, 'veri biçimi doğrulanır; bozuk önbellek karantinaya', 0],
