@@ -14,6 +14,11 @@ let F = 0, N = 0; const ok = (n, c, x = '') => { N++; if (!c) F++; console.log((
   }
   const a = await run(async () => { try { return await window.jarvisFinans.assetText('BTC'); } catch (e) { return 'HATA ' + e.message; } });
   ok('kısa vade kalibre tahmin (1 saat → 90 gün, gerçek Binance)', /VADE/.test(a) && /1 saat/.test(a) && /90 gün/.test(a), a.split('\n').slice(0, 3).join(' / '));
+  const T2 = async (name, fn, re) => { const t0 = Date.now(), t = await run(async f => { try { return await window.jarvisFinans2[f[0]](...f.slice(1)); } catch (e) { return 'HATA ' + e.message; } }, fn); ok(name, re.test(t), `${Date.now() - t0} ms · ` + String(t).split('\n').slice(0, 3).join(' / ')); };
+  await T2('DeFi radarı (gerçek DefiLlama)', ['defiText'], /Toplam kilitli değer/);
+  await T2('rejim kırılımı (gerçek BTC)', ['breakText', 'bitcoin'], /REJİM KIRILIMLARI/);
+  await T2('öncü-gecikmeli (gerçek BTC, altın, S&P 500, dolar)', ['leadLagText', ['bitcoin', 'altın', 'S&P 500', 'dolar']], /ÖNCÜ-GECİKMELİ/);
+  await T2('portföy optimizasyonu + örnek dışı test (gerçek veri)', ['portfolioText', ['bitcoin', 'altın', 'S&P 500']], /ÖRNEK DIŞI TEST/);
   const m = await run(() => window.jarvisGelecek.mapText()); ok('60 motor haritası', /60 motor/.test(m), m.split('\n')[0]);
   ok('sayfa hatası yok', !errs.length, errs.slice(0, 2).join(' | '));
   console.log('SONUÇ', `${N - F}/${N}`); await b.close(); process.exit(F ? 1 : 0);
