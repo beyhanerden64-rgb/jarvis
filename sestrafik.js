@@ -26,8 +26,12 @@
   /* 2 + 3 seslendirme kapısı */
   try { const K = typeof JarvisSpeechPlayer !== 'undefined' ? JarvisSpeechPlayer : null; if (K?.prototype?.speak && !K.prototype.__sg) { K.prototype.__sg = true; const sp = K.prototype.speak;
     K.prototype.speak = function (u) { const t = u?.text || ''; if (liveOn()) { log('klasik seslendirme susturuldu', 'CANLI kendi sesiyle konuşuyor'); try { u?.onend?.(); } catch {} return; } return sp.call(this, u); }; } } catch {}
+  /* 52.24.2: YELDA (telefonun robot sesi) VARSAYILAN OLARAK TAMAMEN KAPALI — Beyhan istedi. Doğal Gemini sesi hazırlanamazsa cevap yalnız ekranda yazılır.
+     Yalnız “cihaz sesini aç” denirse (set.deviceFallback = '1') telefon sesi kullanılır. Bir kez uygulanır; sonra Beyhan'ın seçimi geçerli. */
+  try { if (!store.get('yeldaKapali.v1', false)) { store.set('yeldaKapali.v1', true); if (store.get('set.deviceFallback', 'auto') !== '1' || true) { store.set('set.deviceFallback', '0'); const e = document.getElementById('deviceFallback'); if (e) e.value = '0'; } } } catch {}
+  const yeldaOn = () => store.get('set.deviceFallback', '0') === '1';
   try { if (window.speechSynthesis && !speechSynthesis.__sg) { speechSynthesis.__sg = true; const ss = speechSynthesis.speak.bind(speechSynthesis);
-    speechSynthesis.speak = u => { const t = u?.text || ''; if (liveOn() && !u?.__izin) { log('cihaz sesi (Yelda) susturuldu', 'CANLI açık'); setTimeout(() => { try { u?.onend?.({}); } catch {} }, 0); return; } /* yineleme denetimi yalnız seslendirici katmanında: seslendirici cevabı cihaz sesine devredince aynı konuşma “tekrar” sayılmamalı */ return ss(u); }; } } catch {}
+    speechSynthesis.speak = u => { const t = u?.text || ''; if (!yeldaOn() && !u?.__izin) { log('cihaz sesi (Yelda) konuşmadı', 'Yelda kapalı'); setTimeout(() => { try { u?.onend?.({}); } catch {} }, 0); return; } if (liveOn() && !u?.__izin) { log('cihaz sesi (Yelda) susturuldu', 'CANLI açık'); setTimeout(() => { try { u?.onend?.({}); } catch {} }, 0); return; } /* yineleme denetimi yalnız seslendirici katmanında: seslendirici cevabı cihaz sesine devredince aynı konuşma “tekrar” sayılmamalı */ return ss(u); }; } } catch {}
 
   const _lc = localCommand;
   localCommand = t => { const f = fold(String(t || '')).replace(/[?!.]+$/, '').trim();
