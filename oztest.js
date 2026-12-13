@@ -13,7 +13,7 @@
     // ALTYAPI
     await T('Altyapı', 'tüm modüller yüklü', () => ['jarvisBilim', 'jarvisBilim2', 'jarvisMimar', 'jarvisUsta', 'jarvisKarusel', 'jarvisZihin', 'jarvisIrade', 'jarvisDeha', 'jarvisAkil', 'jarvisZeki', 'jarvisHizli', 'jarvisProaktif', 'jarvisKahin', 'jarvisUltron', 'jarvisStage', 'jarvisResearch', 'jarvisRunTools'].every(k => window[k]));
     await T('Altyapı', '250+ araç kayıtlı', () => Object.keys(TOOLS).length >= 250);
-    await T('Altyapı', 'komut yönlendirme (8 komut)', () => ['hesapla: 2+2', 'türev: x^2', '5 km kaç mil', 'formüller', 'amaç panosu', 'kendini tanıt', 'sabitler', 'mol kütlesi H2O'].every(c => typeof localCommand(c) === 'string'));
+    await T('Altyapı', 'komut yönlendirme (8 komut)', () => ['hesapla: 2+2', 'türev: x^2', 'saat kaç', 'formüller', 'amaç panosu', 'kendini tanıt', 'sabitler', 'mol kütlesi H2O'].every(c => typeof localCommand(c) === 'string') /* 52.10: “5 km kaç mil” sonucu eşzamansız balon olarak Beyhan'ın sohbetine düşüyordu → aynı yönlendirmeyi sınayan, balon açmayan komutla değiştirildi */);
     // MATEMATİK
     await T('Matematik', '2^10 = 1024', () => B.ev(B.parse('2^10')) === 1024);
     await T('Matematik', 'sin(30°) = 0,5', () => near(B.ev(B.parse('sin(30°)')), 0.5));

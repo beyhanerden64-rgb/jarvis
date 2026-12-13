@@ -65,6 +65,7 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
     S.set('kanalGoren', [...Sn].slice(-200)); S.set('kanalT', Date.now());
     const mine = out.filter(x => plat().mobile ? !/^bilgisayarda\b/i.test(x.cmd) : /^bilgisayarda\b/i.test(x.cmd));
     for (const x of mine) { const L = S.get('kanalLog', []); L.push({ t: Date.now(), cmd: short(x.cmd, 120) }); S.set('kanalLog', L.slice(-40)); }
+    if (mine.length) try { window.jarvisButce?.mark?.(); } catch {} /* Siri kanalından gelen komut = Beyhan'ın isteği */
     if (!force) for (const x of mine) setTimeout(() => { try { note(`🎙 Siri’den gelen komut: “${short(x.cmd, 80)}”`); typedTurn(x.cmd.replace(/^bilgisayarda\s*[:,]?\s*/i, ''), store.get('set.speakOn', '') === '1'); } catch {} }, 1500);
     return mine;
   }
@@ -187,6 +188,7 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
     if (NET.timer) return; let delay = 2000, n = 0;
     const step = async () => {
       n++; const ok = navigator.onLine !== false && await probe();
+      if (ok && n === 1 && src === 'hata') { NET.timer = null; NET.fail = 0; return; } /* 52.10 KÖK NEDEN: bir dış servis (ör. borsa API'si) erişilemez diye ağ “kopmuş” sayılıyor, her seferinde eşitleme + kanal yoklaması yapılıyordu (boşta dakikada ~4 gereksiz istek). Kendi sunucumuz ilk denemede yanıt veriyorsa ağ sağlamdır. */
       if (ok) { NET.timer = null; const R = S.get('kurtarma', []); R.push({ t: Date.now(), deneme: n, src }); S.set('kurtarma', R.slice(-20)); try { if (syncOn()) await window.jarvisSync.pull?.(); } catch {} try { await pollChannel(); } catch {} if (n > 1 || src === 'online') try { note(`🔌 Bağlantı güvenle yeniden kuruldu (${n}. denemede) — eşitleme ve bekleyen işler sürüyor.`); } catch {} return; }
       delay = Math.min(60000, delay * 2); NET.timer = setTimeout(step, delay);
     };

@@ -377,6 +377,8 @@
   async function restPollOnce() {
     if (live.ws?.readyState === 1 && Date.now() - live.last < 30000) { clearInterval(live.poll); live.poll = 0; return; }
     if (document.hidden) return;
+    /* 52.10: sade görünümde fiyat gösteren yer yoksa ve fiyat alarmı kurulu değilse 15 sn'lik yedek sorgu boşa çalışmasın (pil/kota) */
+    { const mpEl = document.getElementById('p-market'), shown = !document.body.classList.contains('sade') || (mpEl && !mpEl.hidden && mpEl.offsetParent); if (!shown && !(window.jarvisMarkets?.alarms?.() || []).length) return; }
     try {
       const d = await withTimeout(fetch('https://data-api.binance.vision/api/v3/ticker/24hr?type=MINI&symbols=' + encodeURIComponent(JSON.stringify([...live.subs]))), 10000, 'zaman aşımı').then(r => r.ok ? r.json() : []);
       for (const x of d) { const p = +x.lastPrice, o = +x.openPrice; live.prices[x.symbol] = { p, ch: o ? (p / o - 1) * 100 : 0, t: Date.now(), h: +x.highPrice || 0, l: +x.lowPrice || 0, q: +x.quoteVolume || 0 }; for (const f of live.fn) { try { f(x.symbol, live.prices[x.symbol]); } catch {} } }

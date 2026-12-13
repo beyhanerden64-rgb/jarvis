@@ -24,6 +24,7 @@
   const _tt = typedTurn; typedTurn = async (text, v) => { reset(); return _tt(text, v); };
   function card() {
     if (turn.steps.length < 2) return;
+    if (!((typeof answering !== 'undefined' && answering) || window.jarvisLive?.active?.())) return; /* 52.10: arka plan işleri (öz-test, nöbet, proaktif) son balona “İlerleme” kartı eklemesin; tekrar-engeli yine her çağrıda geçerli */
     const b = [...document.querySelectorAll('#feed .msg.ai')].at(-1); if (!b) return;
     if (!turn.card || !b.contains(turn.card)) { turn.card = el('div', { class: 'pcard', style: 'margin-top:6px;padding:6px 8px;border:1px solid var(--line-2);border-radius:8px;font:12px var(--f-mono);opacity:.9' }); b.append(turn.card); inc('kart'); }
     turn.card.textContent = `🗂 İlerleme — ${turn.steps.filter(s => s.d).length}/${turn.steps.length} adım\n` + turn.steps.map(s => `${s.d ? (s.ok ? '✓' : '✗') : '⏳'} ${s.ad}${s.ms != null ? ` (${(s.ms / 1000).toFixed(1)} sn)` : ''}`).join('\n');
