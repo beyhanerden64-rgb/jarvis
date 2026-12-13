@@ -31,6 +31,8 @@
 
   const _lc = localCommand;
   localCommand = t => { const f = fold(String(t || '')).replace(/[?!.]+$/, '').trim();
+    if (/^(cihaz sesini kapat|yelda sesini kapat|yeldayi kapat|robot sesini kapat|telefon sesini kapat)$/.test(f)) { store.set('set.deviceFallback', '0'); try { const e = document.getElementById('deviceFallback'); if (e) e.value = '0'; } catch {} return '🔇 Cihaz sesi (Yelda) kapalı: doğal Gemini sesi hazırlanamazsa cevap yalnız ekranda yazılır, telefonun robot sesiyle okunmaz. Geri açmak için “cihaz sesini aç”.'; }
+    if (/^(cihaz sesini ac|yelda sesini ac|yeldayi ac)$/.test(f)) { store.set('set.deviceFallback', '1'); try { const e = document.getElementById('deviceFallback'); if (e) e.value = '1'; } catch {} return '🔊 Cihaz sesi açık: doğal ses hazırlanamazsa telefonun Türkçe sesiyle okunur.'; }
     if (/^(ses trafigi|ses trafiği|kim konusuyor|neden iki ses)$/.test(f)) return `🚦 SES TRAFİĞİ — şu an: ${liveOn() ? 'CANLI açık (tek ses: Gemini canlı)' : 'klasik mod'} · klasik kayıt ${(() => { try { return recorder.active ? 'açık' : 'kapalı'; } catch { return '—'; } })()}\n` + (LOG.length ? LOG.slice(-10).reverse().map(x => `• ${new Date(x.t).toLocaleTimeString('tr-TR')} ${x.k} — ${x.why}`).join('\n') : '• Henüz çakışma olmadı.');
     return _lc(t); };
   window.jarvisSesTrafik = { LOG, liveOn, stopClassic, dup };
