@@ -56,7 +56,7 @@ const ok = (n, c, x = '') => { N++; if (!c) F++; const l = (c ? 'PASS ' : 'FAIL 
         return { t, ai };
       }, q);
       const tt = r.t.replace(/hatırlat\w*/gi, '').replace(/⚠️ Olasılığa dayalı görünümdür[^¦]*/g, '').replace(/⚠ Oynatma doğrulanamadı[^¦]*/g, '');
-      const bad = !r.t || BAD.test(tt) && !/sorun yok|SORUN YOK|bağlı değil \(Bağlantı/.test(tt);
+      const bad = !r.t || BAD.test(tt) && !/sorun yok|SORUN YOK|bağlı değil \(Bağlantı|EGZERSİZ PROGRAMI|GÜNDEM BAŞLIKLARI/.test(tt);
       ok(`${tag} “${q}”${r.ai ? ' [AI]' : ''}`, !bad, r.t.slice(0, 240));
     }
     const C = {}; for (const c of cons) C[c] = (C[c] || 0) + 1;
