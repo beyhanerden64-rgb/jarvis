@@ -125,6 +125,19 @@ YALNIZ JSON:
   window.jarvisZoiRecord = zoiRecord;
   /* ---------- hava durumu tahmini (Open-Meteo, ücretsiz, kotasız) ---------- */
   const WMO = c => c === 0 ? 'açık' : c <= 2 ? 'az bulutlu' : c === 3 ? 'kapalı' : c <= 48 ? 'sisli' : c <= 57 ? 'çiseleme' : c <= 67 ? 'yağmurlu' : c <= 77 ? 'karlı' : c <= 82 ? 'sağanak' : c <= 86 ? 'kar sağanağı' : 'gök gürültülü fırtına';
+  async function weatherAlt(lat, lon, name, dayOffset, span, why) {
+    try {
+      const j = await withTimeout(fetch(`https://wttr.in/${lat.toFixed(3)},${lon.toFixed(3)}?format=j1&lang=tr`).then(r => { if (!r.ok) throw Error('HTTP ' + r.status); return r.json(); }), 12000, 'zaman aşımı');
+      const W = j.weather || []; if (!W.length) throw Error('boş');
+      const rows = W.slice(dayOffset, dayOffset + Math.min(span, 3)).map((w, k) => { const i = dayOffset + k, h = w.hourly || [], rain = Math.max(0, ...h.map(x => +x.chanceofrain || 0)), desc = (h[4] || h[0])?.lang_tr?.[0]?.value || (h[4] || h[0])?.weatherDesc?.[0]?.value || '';
+        const gun = i === 0 ? 'Bugün' : i === 1 ? 'Yarın' : new Date(w.date + 'T12:00:00').toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'short' });
+        return `${gun}: ${desc.toLocaleLowerCase('tr-TR')}, ${w.mintempC}–${w.maxtempC}°C, yağış olasılığı %${rain}, UV ${w.uvIndex ?? '—'}`; });
+      const out = `🌤 ${name} hava tahmini\n${rows.join('\n')}\n(kaynak: wttr.in — ana kaynak şu an yanıt vermedi)`; store.set('wxLast', { t: Date.now(), name, text: out }); return out;
+    } catch (e) {
+      const c = store.get('wxLast', null); if (c && c.name === name && Date.now() - c.t < 12 * 3600e3) return c.text + `\n(⚠ ${Math.round((Date.now() - c.t) / 60000)} dk önceki veri — hava kaynakları şu an yanıt vermiyor)`;
+      throw Error('hava verisi alınamadı (' + why + ')');
+    }
+  }
   async function weather(place = 'Cizre', dayOffset = 0, span = 1) {
     let lat = 37.33, lon = 42.19, name = 'Cizre';
     const pl = String(place || '').trim();
@@ -132,14 +145,15 @@ YALNIZ JSON:
       const g = await withTimeout(fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(pl)}&count=1&language=tr`).then(r => r.json()), 8000, 'zaman aşımı');
       const x = g.results?.[0]; if (!x) throw Error(`“${pl}” bulunamadı`); lat = x.latitude; lon = x.longitude; name = x.name + (x.admin1 && x.admin1 !== x.name ? ', ' + x.admin1 : '');
     }
-    const d = await withTimeout(fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max&timezone=Europe%2FIstanbul&forecast_days=${Math.min(16, dayOffset + span)}`).then(r => r.json()), 8000, 'zaman aşımı');
+    let d = null; try { d = await withTimeout(fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max&timezone=Europe%2FIstanbul&forecast_days=${Math.min(16, dayOffset + span)}`).then(r => r.json()), 8000, 'zaman aşımı'); } catch (e) { d = { err: e.message }; }
+    if (!d?.daily?.time) return weatherAlt(lat, lon, name, dayOffset, span, d?.reason || d?.err || 'Open-Meteo yanıt vermedi'); /* 52.20: Open-Meteo 429/kesinti → ikinci kaynak */
     const D = d.daily; if (!D?.time) throw Error('hava verisi alınamadı');
     const rows = [];
     for (let i = dayOffset; i < Math.min(D.time.length, dayOffset + span); i++) {
       const gun = i === 0 ? 'Bugün' : i === 1 ? 'Yarın' : new Date(D.time[i] + 'T12:00:00').toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'short' });
       rows.push(`${gun}: ${WMO(D.weather_code[i])}, ${Math.round(D.temperature_2m_min[i])}–${Math.round(D.temperature_2m_max[i])}°C, yağış olasılığı %${D.precipitation_probability_max?.[i] ?? '—'}${D.precipitation_sum?.[i] ? ' (' + D.precipitation_sum[i] + ' mm)' : ''}, rüzgâr ${Math.round(D.wind_speed_10m_max[i])} km/s${D.uv_index_max?.[i] >= 6 ? ', UV yüksek' : ''}`);
     }
-    return `🌤 ${name} hava tahmini\n` + rows.join('\n');
+    const out0 = `🌤 ${name} hava tahmini\n` + rows.join('\n'); try { store.set('wxLast', { t: Date.now(), name, text: out0 }); } catch {} return out0;
   }
   Object.assign(TOOLS, {
     hava_tahmini: { d: 'hava_tahmini|şehir (boş: Cizre)|gün (bugün/yarın/hafta/3 gün) — günlük hava tahmini: durum, sıcaklık, yağış olasılığı, rüzgâr, UV (16 güne kadar)', run: ([pl, g]) => { const f = fold(g || ''); return weather(pl || 'Cizre', /yarin/.test(f) ? 1 : 0, /hafta|7/.test(f) ? 7 : /(\d+)\s*gun/.test(f) ? +f.match(/(\d+)\s*gun/)[1] : /yarin/.test(f) ? 1 : 1); } },

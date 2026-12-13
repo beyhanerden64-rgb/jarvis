@@ -48,7 +48,7 @@
       try {
       for (const [ad, fn] of PACKS) {
         onStep?.(ad);
-        try { const r = await Promise.race([fn(), new Promise((_, j) => setTimeout(() => j(Error('zaman aşımı (60 sn)')), 60000))]); P.push({ ad, ok: r.ok, n: r.n, bad: (r.R || []).map(x => Array.isArray(x) ? { ad: x[0], ok: x[1], k: x[2] } : x).filter(x => !x.ok).map(x => `${x.no ?? ''} ${x.ad || ''}${x.k ? ' — ' + short(x.k, 110) : ''}`.trim()) }); }
+        try { const r = await Promise.race([fn(), new Promise((_, j) => setTimeout(() => j(Error('zaman aşımı (100 sn)')), 100000))]); P.push({ ad, ok: r.ok, n: r.n, bad: (r.R || []).map(x => Array.isArray(x) ? { ad: x[0], ok: x[1], k: x[2] } : x).filter(x => !x.ok).map(x => `${x.no ?? ''} ${x.ad || ''}${x.k ? ' — ' + short(x.k, 110) : ''}`.trim()) }); }
         catch (e) { P.push({ ad, ok: 0, n: 1, bad: ['paket çalışmadı: ' + e.message] }); }
       }
       } finally { window.__sinama--; }
