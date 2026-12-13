@@ -86,8 +86,13 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   function speakerOk() { try { const E = window.jarvisElsiz, P = store.get('elsiz.sesImza', null); if (!E?.voiceprint || !store.get('elsiz.kilit', false) || !P || !S.utt?.n || S.utt.n < (S.uttRate || 48000) * 0.8) return null;
       const x = new Float32Array(S.utt.n); let o = 0; for (const a of S.utt.a) { x.set(a, o); o += a.length; } const vp = E.voiceprint(x, S.uttRate); if (!vp) return null; const sim = E.vpSim(vp, P); S.lastSim = +sim.toFixed(3); return sim >= P.thr; } catch { return null; } }
   /** bu turun cevabı seslendirilsin mi? */
+  /* 52.13 KONUŞMA BİTTİ Mİ (smart-turn fikri, kod kopyalanmadı): cümle “ve / ama / çünkü / yani / şey …” gibi yarım kalmış bir bağlaçla bitiyorsa
+   * Beyhan düşünmek için durmuştur → bu turun cevabı SESLENDİRİLMEZ, söz devam edince bütün cümleye cevap verilir (en çok 2 kez üst üste bekler). */
+  const HALF = /( ve| ama| fakat| ancak| cunku| yani| sey| mesela| ile| veya| ya da| hem| eger| ayrica| bir de| diye| hani| ondan| sonra da| ki)$/;
   function judgeTurn() {
-    const t = S.turnUser || '', f = FN(t), named = LNAME.test(f);
+    const t = ((S.carry ? S.carry + ' ' : '') + (S.turnUser || '')).trim(), f = FN(t), named = LNAME.test(f);
+    if (!S.hush && f.split(' ').length >= 2 && HALF.test(f) && (S.carryN || 0) < 2) { S.carry = t; S.carryN = (S.carryN || 0) + 1; S.halfN = (S.halfN || 0) + 1; return false; }
+    if (S.carry && S.turnUser) S.userText = t; S.carry = ''; S.carryN = 0;
     if (speakerOk() === false) { S.notMe = (S.notMe || 0) + 1; if (named) note('🔐 Bu ses kayıtlı ses imzana uymadı; konuşmacı kilidi açık olduğu için cevap vermedim.'); return false; }
     if (S.hush) return named ? (hushOff(), true) : false;
     if (!f) return true; // döküm yok → ölçülemedi, engelleme
@@ -122,6 +127,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   const filmReq = t => { try { const pf = window.jarvisMedya?.parseFilm?.(t) || window.jarvisMedya?.filmLoose?.(t); return pf && !/film önerisi|film öner|ne izlesem/iu.test(t) ? pf : null; } catch { return null; } };
   const directReq = t => { try { return !!window.jarvisMedya?.directCmd?.(t); } catch { return false; } };
   const flushUser = () => { if (S?.userText.trim()) { const t = S.userText.trim(); bubble('me', t); S.lastUser = t;
+      try { const RU = window.jarvisRuh; if (RU) { if (/^(?:gunaydin|uyan)(?: saturn)?$|^(?:saturn )?(?:gunaydin|uyan)$/.test(FN(t))) RU.wake(); else RU.learnFrom(t, true); } } catch {}
       /* 52.12 GÖREREK YARDIM: sesle kamera aç/kapat, ön/arka kamera; ekran paylaşımı tarayıcı gereği dokunuş ister → düğme */
       { const V = FN(t).replace(/^(hey )?(saturn|jarvis) /, '');
         if (/(on|arka) kamera(ya)? (gec|ac)|(on|arka) kamerayi ac/.test(V)) { store.set('set.camFacing', /^on|\bon kamera/.test(V) ? 'user' : 'environment'); if (cam?.kind === 'camera') camStop(); camStart('camera'); }
@@ -393,5 +399,6 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   /** 52.12: modele bağlam ver (respond=false → yalnız bilgi, cevap üretmez; true → kısa sesli bildirim). Sus kipinde konuşturmaz. */
   function context(text, respond = false) { if (!S?.ready || !S.ws || (respond && S.hush)) return false; try { S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: String(text).slice(0, 6000) }] }], turnComplete: !!respond } })); if (respond) { S.turnJudged = true; S.dropTurn = false; S.lastOk = Date.now(); } return true; } catch { return false; } }
   const busy = () => !!S && (S.sources.size > 0 || Date.now() - (S.lastHeard || 0) < 20000);
-  window.jarvisLive = { context, busy, diag, start, stop, camStart, camStop, screenStart: () => camStart('screen'), cam: () => cam && { frames: cam.n, kind: cam.kind }, active: () => !!S, state: () => S && { model: S.model, ready: S.ready, hush: !!S.hush, ignored: S.ignored || 0, notMe: S.notMe || 0, sim: S.lastSim, gate: S.gate && { floor: +S.gate.floor.toFixed(5), opened: S.gate.opened, shut: S.gate.shut } }, _re: { FN, LNAME, LSTOP } };
+  const hushApi = (on, why) => { if (!S) return false; on ? hushOn(why || 'uyku') : hushOff(); return true; };
+  window.jarvisLive = { hush: hushApi, context, busy, diag, start, stop, camStart, camStop, screenStart: () => camStart('screen'), cam: () => cam && { frames: cam.n, kind: cam.kind }, active: () => !!S, state: () => S && { model: S.model, ready: S.ready, hush: !!S.hush, half: S.halfN || 0, ignored: S.ignored || 0, notMe: S.notMe || 0, sim: S.lastSim, gate: S.gate && { floor: +S.gate.floor.toFixed(5), opened: S.gate.opened, shut: S.gate.shut } }, _re: { FN, LNAME, LSTOP } };
 })();
