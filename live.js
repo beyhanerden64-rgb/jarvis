@@ -6,7 +6,7 @@
 (() => {
   const WS = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=';
   // Google 17 Kasım 2026'da 3.1-live-preview ve 2.5-native-audio modellerini kapattı → yeni model gemini-3.8-live (kararlı) ilk sırada.
-  const MODELS = ['gemini-3.8-live'];
+  const MODELS = ['gemini-3.8-live', 'gemini-4-live']; // 4-live: 2 Ara 2026'da çıktı — 3.8 açılmazsa (kota/bölge) yedek
   const DEAD = /^(gemini-2\.0-flash-live-001|gemini-live-2\.5-flash-preview|gemini-2\.5-flash-native-audio-preview-(09|12)-2025|gemini-3\.1-flash-live-preview)$/;
   // hatırlanan model kapatılmış ya da listede yoksa unut (ölü modeli her seferinde ilk denemek bağlantıyı geciktiriyordu)
   try { const lm = JSON.parse(localStorage.getItem('jarvisapp.liveModel') || '""'); if (lm && (DEAD.test(lm) || !MODELS.includes(lm))) localStorage.removeItem('jarvisapp.liveModel'); } catch { localStorage.removeItem('jarvisapp.liveModel'); }
@@ -286,7 +286,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     for (const x of s.sources) { try { x.stop(); } catch {} }
     try { s.cap?.stop(); AudioHub.releaseMic(); } catch {} // ortak ses bağlamı kapatılmaz
     camStop();
-    try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch {}
+    AudioHub.toSpeaker?.(); // canlı bitince ses yolu hoparlöre dönsün (iPhone ahizede bırakıyordu)
     document.body.classList.remove('live-on'); $('liveBtn')?.setAttribute('aria-pressed', 'false');
     window.jarvisAvatarLevel?.(0);
     if (s.userText || s.aiText) { S = s; flushUser(); flushAi(); S = null; }

@@ -747,6 +747,7 @@ const recorder = {
   finish() {
     if (!this.active) return;
     this.active = false; micOn = false; clearInterval(this.timer); this.cap?.stop(); this.cap = null; window.jarvisAvatarLevel?.(0);
+    AudioHub.releaseMic(); // cevap hoparlörden TAM sesle çıksın (açık mikrofon iPhone’da sesi ahizeye/yarıya düşürür)
     const chunks = this.chunks; this.chunks = [];
     const secs = chunks.reduce((s, c) => s + c.length, 0) / this.rate;
     let peak = 0; for (const c of chunks) for (let i = 0; i < c.length; i += 64) peak = Math.max(peak, Math.abs(c[i]));
@@ -761,7 +762,10 @@ const recorder = {
       let d = {}; try { d = await r.json(); } catch {}
       if (!r.ok || !d.text) { setPhase('idle', 'Hazır.'); note((d.error || 'Konuşma anlaşılamadı.') + (r.status === 429 ? ' (Gemini ücretsiz kotası doldu.)' : '')); if (continuous && !document.hidden && r.ok) this.start(); return; }
       await typedTurn(d.text, true);
-      if (continuous && !document.hidden) this.start();
+      if (continuous && !document.hidden) { /* sürekli sohbet: SATÜRN konuşmayı bitirmeden mikrofonu açma (kendi sesini kaydediyor, iPhone sesi ahizeye düşürüyordu) */
+        const t0 = Date.now(); while (Date.now() - t0 < 90000 && ['speaking', 'thinking'].includes(voiceSession.phase) && voiceSession.active) await new Promise(r => setTimeout(r, 250));
+        if (continuous && !document.hidden && !this.active) setTimeout(() => this.start(), 250);
+      }
     } catch (e) { setPhase('idle', 'Hazır.'); note('Ses gönderilemedi: ' + (e.message || 'ağ hatası')); }
   },
   stop() { this.active = false; micOn = false; clearInterval(this.timer); this.cap?.stop(); this.cap = null; this.chunks = []; window.jarvisAvatarLevel?.(0); AudioHub.releaseMic(); }

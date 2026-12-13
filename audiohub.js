@@ -24,12 +24,19 @@
     async mic() {
       if (this.stream?.getAudioTracks().some(t => t.readyState === 'live')) return this.stream;
       if (!navigator.mediaDevices?.getUserMedia) throw Error('Bu tarayıcı mikrofona izin vermiyor (Safari/Chrome kullan).');
+      this.session('play-and-record');
       try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
       catch (e) { this.lastError = e.name; throw Error(e.name === 'NotAllowedError' ? 'Mikrofon izni verilmedi. iPhone: Ayarlar → Safari → Mikrofon → İzin Ver (ana ekrandaki uygulamada ilk açılışta sorulur).' : e.name === 'NotFoundError' ? 'Mikrofon bulunamadı.' : 'Mikrofon açılamadı: ' + e.message); }
       this.stream.getAudioTracks().forEach(t => { t.onended = () => { this.stream = null; }; });
+      this.session('auto'); this.session('play-and-record'); // iPhone: mikrofon açılınca ses yolunu yeniden “dürt” (WebKit 282939)
       return this.stream;
     },
-    releaseMic() { try { this.stream?.getTracks().forEach(t => t.stop()); } catch {} this.stream = null; },
+    /* iPhone ses oturumu: mikrofon açıkken iOS sesi “telefon görüşmesi” moduna alır (ahize/kulaklık hoparlörü, yarım ses).
+     * Mikrofon kapanınca da bu modda KALIR → SATÜRN’ün cevabı neredeyse duyulmaz. Çözüm (WebKit 236219/282939/295889):
+     * kayıttan önce 'play-and-record', kayıt bitince 'playback' → 'auto' ile ses yolunu hoparlöre geri döndür. */
+    session(type) { try { if (navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type; } catch {} },
+    toSpeaker() { this.session('playback'); this.session('auto'); },
+    releaseMic() { try { this.stream?.getTracks().forEach(t => t.stop()); } catch {} this.stream = null; this.toSpeaker(); },
     // PCM yakalama: onFrame(Float32Array, sampleRate) ~85 ms'de bir
     capture(stream, onFrame) {
       this.prime();

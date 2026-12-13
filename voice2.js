@@ -79,8 +79,9 @@
       if (!act && userClosing) return; // kullanıcı kendisi kapattı
       liveBroken = 'açılamadı';
       try { if (act) window.jarvisLive.stop(); } catch {}
-      note('CANLI ses şu an açılamadı; mikrofon düğmesi bu oturumda klasik dinlemeye döndü — tekrar dokun. (Nedenini görmek için: Ayarlar → “Ses ve CANLI testi”.)');
+      note('CANLI ses şu an açılamadı; klasik dinlemeye geçtim — konuşabilirsin. (Nedenini görmek için: Ayarlar → “Ses ve CANLI testi”.)');
       logOp('akıcı ses', ['CANLI → klasik'], 'başarısız', 'canlı bağlantı kurulamadı');
+      setTimeout(() => { try { if (!window.jarvisLive.active() && !(typeof recorder !== 'undefined' && recorder.active)) $('mic')?.click(); } catch {} }, 400); // bekletme: hemen klasik dinlemeyi başlat
     }, 500);
   }
   // canlı mod açıkken mikrofon düğmesi de "açık" görünsün
