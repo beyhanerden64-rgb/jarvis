@@ -193,7 +193,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     else S.retryT = setTimeout(go, d);
   }
 
-  function connect(mi = 0, shape = 0) {
+  function connect(mi = 0, shape = (Date.now() - (store.get('live.noShape0', 0) || 0) < 7 * 864e5 ? 1 : 0)) {
     const order = liveOrder();
     if (mi >= order.length) {
       const a = S.attempts, why = [...new Set(a.map(explain))];
@@ -218,7 +218,11 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       if (!S || S.ws !== ws) return;
       if (!S.ready) return next({ code: e.code, reason: e.reason });
       if (S.stopping) return;
-      S.lastClose = explain({ code: e.code, reason: e.reason }); stopPlayback(); return recover(mi, shape); // oturum sınırı (~10 dk) ya da ağ kopması → yeniden bağlan
+      S.lastClose = explain({ code: e.code, reason: e.reason }); stopPlayback();
+      /* 52.17.1: yeni biçim (Google arama + düşük hassasiyet) kurulumda kabul edilip KONUŞMA SIRASINDA reddedilirse (1007/1008/1011 ya da
+         alan/araç hatası) aynı biçimle sonsuz yeniden bağlanma olmasın → kanıtlanmış eski biçime (1) inilir ve bu cihazda hatırlanır. */
+      if (shape === 0 && (/^(1007|1008|1011)$/.test(String(e.code)) || /search|tool|realtime|activity|unknown name|invalid|not supported|unsupported/i.test(e.reason || ''))) { S.attempts.push({ model: S.model, shape, code: e.code, reason: e.reason }); store.set('live.noShape0', Date.now()); return recover(mi, 1); }
+      return recover(mi, shape); // oturum sınırı (~10 dk) ya da ağ kopması → yeniden bağlan
     };
     ws.onerror = () => {};
   }
@@ -406,5 +410,5 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   function context(text, respond = false) { if (!S?.ready || !S.ws || (respond && S.hush)) return false; try { S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: String(text).slice(0, 6000) }] }], turnComplete: !!respond } })); if (respond) { S.turnJudged = true; S.dropTurn = false; S.lastOk = Date.now(); } return true; } catch { return false; } }
   const busy = () => !!S && (S.sources.size > 0 || Date.now() - (S.lastHeard || 0) < 20000);
   const hushApi = (on, why) => { if (!S) return false; on ? hushOn(why || 'uyku') : hushOff(); return true; };
-  window.jarvisLive = { hush: hushApi, context, busy, diag, start, stop, camStart, camStop, screenStart: () => camStart('screen'), cam: () => cam && { frames: cam.n, kind: cam.kind }, active: () => !!S, state: () => S && { model: S.model, ready: S.ready, shape: S.shape, attempts: (S.attempts || []).slice(-6), drops: (S.drops || []).map(d => d.why), hush: !!S.hush, half: S.halfN || 0, ignored: S.ignored || 0, notMe: S.notMe || 0, sim: S.lastSim, gate: S.gate && { floor: +S.gate.floor.toFixed(5), opened: S.gate.opened, shut: S.gate.shut } }, _re: { FN, LNAME, LSTOP }, _noisy: v => { if (S) S.forceNoisy = v; } };
+  window.jarvisLive = { hush: hushApi, context, busy, diag, start, stop, camStart, camStop, screenStart: () => camStart('screen'), cam: () => cam && { frames: cam.n, kind: cam.kind }, active: () => !!S, state: () => S && { model: S.model, ready: S.ready, shape: S.shape, attempts: (S.attempts || []).slice(-6), drops: (S.drops || []).map(d => d.why), okAgo: Date.now() - (S.lastOk || 0), floor: S.gate?.floor, hush: !!S.hush, half: S.halfN || 0, ignored: S.ignored || 0, notMe: S.notMe || 0, sim: S.lastSim, gate: S.gate && { floor: +S.gate.floor.toFixed(5), opened: S.gate.opened, shut: S.gate.shut } }, _re: { FN, LNAME, LSTOP }, _noisy: v => { if (S) S.forceNoisy = v; } };
 })();

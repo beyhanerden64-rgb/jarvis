@@ -20,7 +20,10 @@
      Modüllerin kendi içinden çağırdığı think()/localCommand() kullanıcı isteği SAYILMAZ (ölçümde açılış işleri böyle kota harcıyordu). */
   addEventListener('pointerdown', e => { if (e.isTrusted) markReal(); }, { passive: true, capture: true });
   addEventListener('keydown', e => { if (e.isTrusted) markReal(); }, { capture: true });
-  for (const k of ['SpeechRecognition', 'webkitSpeechRecognition']) { const P = window[k]?.prototype, d = P && Object.getOwnPropertyDescriptor(P, 'onresult'); if (!d?.set || P.__b) continue; P.__b = true; Object.defineProperty(P, 'onresult', { configurable: true, enumerable: d.enumerable, get() { return d.get.call(this); }, set(fn) { d.set.call(this, typeof fn === 'function' ? function (e) { markReal(); return fn.call(this, e); } : fn); } }); } /* konuşma tanıma sonucu = Beyhan konuştu (tanıyıcı her yeniden başlatmada onresult'u yeniden atar) */
+  /* 52.17.1: konuşma tanıma sinyali artık özellik sarmalayıcısıyla DEĞİL olay dinleyicisiyle alınır (iPhone Safari'de sarmalayıcı güvenilir değildi →
+     eller serbest sesli sorular “arka plan işi” sanılıp bekletiliyordu). Ayrıca sohbete Beyhan'ın sözü düştüğü an (me balonu) istek her zaman ön plandır. */
+  { const SRc = window.SpeechRecognition || window.webkitSpeechRecognition; if (SRc?.prototype?.start && !SRc.prototype.__b2) { SRc.prototype.__b2 = true; const os = SRc.prototype.start;
+    SRc.prototype.start = function (...a) { try { if (!this.__bm) { this.__bm = true; this.addEventListener('result', () => markReal()); this.addEventListener('speechstart', () => markReal()); } } catch {} return os.apply(this, a); }; } }
   const foreground = () => !!window.jarvisLive?.active?.() || Date.now() - lastUser < 120e3;
   function why() {
     const c = CFG(), x = st(), now = Date.now();
@@ -68,6 +71,7 @@
   let lastTurn = 0; const _tt = typedTurn; typedTurn = function (...a) { lastTurn = Date.now(); return _tt.apply(this, a); }; const _th = think; think = function (...a) { lastTurn = Date.now(); return _th.apply(this, a); };
   const _bubble = bubble;
   bubble = function (kind, text, opts) {
+    if (kind === 'me') markReal(); /* Beyhan'ın sözü sohbete düştü → bu tur kesin kullanıcı isteği */
     if (window.__sinama > 0 && (kind === 'note' || kind === 'ai') && Date.now() - lastReal > 8000) { const L = S.get('sinamaLog', []); L.push({ t: Date.now(), kind, text: String(text || '').slice(0, 300) }); S.set('sinamaLog', L.slice(-60)); const el = document.createElement('div'), body = document.createElement('span'); el.append(body); body.textContent = String(text || ''); return { el, body }; } /* tam tarama sırasında sınama yan etkileri: sohbete değil, sınama kaydına */
     if (kind === 'ai' && Date.now() - T0 < 5 * MIN && !foreground() && Date.now() - lastTurn > 120e3 && !S.get('sessizKapali', false)) {
       if (shownAuto++ >= 1) {

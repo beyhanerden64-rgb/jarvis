@@ -176,6 +176,8 @@
   /* ---------- motor ---------- */
   let busy = false;
   async function tick(force) {
+    /* 52.17.1: “kendiliğinden konuşmayı kapat”, uyku ve SESSİZ mod iç bildirimleri de durdurur (önce yalnız dış çağrıları durduruyordu) */
+    if (!force && (store.get('sz.konus', true) === false || window.jarvisRuh?.asleep?.() || window.jarvisRuh?.mode?.() === 'SESSİZ')) return 0;
     if (busy || LEVEL() === 'kapali' || window.jarvisUltra?.guest?.()) return 0; busy = true; let n = 0;
     try {
       await morning(); await evening(); await weekOpen();
@@ -184,7 +186,7 @@
       const rules = RULES.filter(r => !s.mute[r.id] && (opt('clinicNudges') === '1' || !CLINIC.has(r.id)) && (!r.when || force || r.when())).sort((a, b) => weight(b.id) - weight(a.id));
       for (const r of rules) {
         let list = []; try { list = await r.check(); } catch {}
-        for (const o of list || []) { if (later[o.key]) continue; if (card({ ...o, rule: r.id, force })) n++; if (S().shown >= CAP[LEVEL()] && !force) break; }
+        for (const o of list || []) { if (later[o.key]) continue; if ((window.jarvisProaktif?.card || card)({ ...o, rule: r.id, force })) n++; /* dış sarmalayıcılar (sesli bildirim, aç/kapa) iç kartlarda da çalışsın */ if (S().shown >= CAP[LEVEL()] && !force) break; }
         if (!force && n >= 2) break; // kendiliğinden gelen öneriler bir seferde en çok 2 kart: boğmasın, gün içine yayılsın
       }
     } finally { busy = false; }
@@ -229,7 +231,7 @@
     let d = new Date(now()); if (/yarin/.test(f)) d = new Date(d.getTime() + DAY); else if (/haftaya/.test(f)) d = new Date(d.getTime() + 7 * DAY); else { const i = DAYS.findIndex(x => new RegExp('\\b' + x + '\\b').test(f)); if (i >= 0) { let k = (i - d.getDay() + 7) % 7 || 7; d = new Date(d.getTime() + k * DAY); } }
     const tm = f.match(/(\d{1,2})[:.](\d{2})/) || f.match(/saat (\d{1,2})/); const H = tm ? String(+tm[1]).padStart(2, '0') + ':' + (tm[2] || '00') : /aksam/.test(f) ? '19:00' : /sabah/.test(f) ? '09:00' : '10:00';
     const due = isoLocal(d).slice(0, 10) + 'T' + H;
-    setTimeout(() => card({ rule: 'soz', key: 'soz' + hash32(t), icon: '📝', force: true, text: `“${short(t, 90)}” — bunu ${new Date(due).toLocaleString('tr-TR', { weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} için görev/hatırlatma olarak ekleyeyim mi?`,
+    setTimeout(() => (window.jarvisProaktif?.card || card)({ rule: 'soz', key: 'soz' + hash32(t), icon: '📝', force: true, text: `“${short(t, 90)}” — bunu ${new Date(due).toLocaleString('tr-TR', { weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} için görev/hatırlatma olarak ekleyeyim mi?`,
       actions: [{ label: '＋ Görev ekle', main: true, run: () => { saveItem({ kind: 'task', text: t.replace(/\s+/g, ' ').slice(0, 200), due }); note('Görev eklendi: ' + due.replace('T', ' ')); } }] }), 1500);
   }
   const hash32 = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
