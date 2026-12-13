@@ -54,7 +54,7 @@
     const ctx = S.out; if (!ctx) return;
     const n = bytes.length >> 1, dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), buf = ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
     let peak = 0; for (let i = 0; i < n; i++) { const v = dv.getInt16(i * 2, true) / 32768; ch[i] = v; peak = Math.max(peak, Math.abs(v)); }
-    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination);
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(window.jarvisSesFx?.input(ctx) || ctx.destination); /* 52.8: isteğe bağlı ULTRON ses efekti */
     const at = Math.max(ctx.currentTime + 0.03, S.playAt); src.start(at); S.playAt = at + buf.duration;
     S.sources.add(src); src.onended = () => { S?.sources.delete(src); if (S && !S.sources.size) { setPhase('listening', 'Canlı · dinliyorum'); window.jarvisAvatarLevel?.(0); } };
     window.jarvisAvatarLevel?.(Math.min(1, peak * 1.6));

@@ -864,7 +864,7 @@ class JarvisSpeechPlayer {
           analyser.fftSize = 256;
           source.buffer = buffer;
           source.connect(analyser);
-          analyser.connect(this.context.destination);
+          analyser.connect(globalThis.jarvisSesFx?.input(this.context) || this.context.destination); // 52.8: isteğe bağlı ULTRON ses efekti
           const samples = new Float32Array(analyser.fftSize);
           this.frame = this.timers.setInterval(() => {
             if (!live() || !this.analyser) return;

@@ -47,6 +47,7 @@
   const sadeOn = () => document.body.classList.contains('sade');
   const centre = () => [W / 2, H * (sadeOn() ? 0.47 : small ? 0.34 : 0.4)];
 
+  let uClr = false;
   function frame() {
     requestAnimationFrame(frame);
     if (document.hidden) return;
@@ -63,6 +64,8 @@
     listen = mix(listen, ph === 'listening' || ph === 'starting' ? 1 : 0, 0.08);
 
     const [cx, cy] = centre();
+    if (bgMode() === 'ultron') { if (!uClr) { g.clearRect(0, 0, W, H); hg.clearRect(0, 0, W, H); uClr = true; } return; } /* 52.8: ULTRON 3B küresi (ultron3d.js) kendi WebGL tuvalinde çizer */
+    uClr = false;
     if (bgMode() === 'ikili') { drawBinary(ph, cx, cy); if (!sadeOn()) drawHud(ph, cx, cy); return; }
     const band = H * (small ? 0.2 : 0.26);              // vertical spread of the beams
     const speedK = (reduce ? 0.25 : 1) * (1 + level * 2.2 + think * 1.6);
