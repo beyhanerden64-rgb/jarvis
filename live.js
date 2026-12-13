@@ -127,7 +127,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   const filmReq = t => { try { const pf = window.jarvisMedya?.parseFilm?.(t) || window.jarvisMedya?.filmLoose?.(t); return pf && !/film önerisi|film öner|ne izlesem/iu.test(t) ? pf : null; } catch { return null; } };
   const directReq = t => { try { return !!window.jarvisMedya?.directCmd?.(t); } catch { return false; } };
   const flushUser = () => { if (S?.userText.trim()) { const t = S.userText.trim(); bubble('me', t); S.lastUser = t;
-      try { const RU = window.jarvisRuh; if (RU) { if (/^(?:gunaydin|uyan)(?: saturn)?$|^(?:saturn )?(?:gunaydin|uyan)$/.test(FN(t))) RU.wake(); else RU.learnFrom(t, true); } } catch {}
+      try { const RU = window.jarvisRuh; if (RU) { if (/^(?:gunaydin|uyan)(?: saturn)?$|^(?:saturn )?(?:gunaydin|uyan)$/.test(FN(t))) RU.wake(); else if (!RU.liveHook?.(t)) RU.learnFrom(t, true); } } catch {}
       /* 52.12 GÖREREK YARDIM: sesle kamera aç/kapat, ön/arka kamera; ekran paylaşımı tarayıcı gereği dokunuş ister → düğme */
       { const V = FN(t).replace(/^(hey )?(saturn|jarvis) /, '');
         if (/(on|arka) kamera(ya)? (gec|ac)|(on|arka) kamerayi ac/.test(V)) { store.set('set.camFacing', /^on|\bon kamera/.test(V) ? 'user' : 'environment'); if (cam?.kind === 'camera') camStop(); camStart('camera'); }
