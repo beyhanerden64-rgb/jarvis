@@ -29,9 +29,16 @@
   const setSoul = patch => { const k = { ...S.get('kart', {}), ...patch }; S.set('kart', k); return soul(); };
   const MZ = ['mizah yok', 'ara sıra ince bir espri', 'yeri geldikçe espri ve hazırcevaplık', 'bol espri, takılmayı sever (kırıcı değil)'];
   const lessons = () => (typeof items !== 'undefined' ? items : []).filter(i => i.kind === 'lesson');
+  /* 52.15 KİŞİLİK AYARLARI (0-100) — Beyhan'ın JARVIS PERSONALITY CONFIG'i varsayılan (hepsi 100). Mod (ör. PROFESYONEL) ve değişmez sınırlar önce gelir. */
+  const AY = [['insan', 'İnsan benzeri konuşma', /insan benzeri|insan gibi|dogallik/], ['mizah', 'Mizah', /^mizah|espri/], ['kufur', 'Küfür ve argo', /kufur|argo/], ['samimiyet', 'Samimiyet', /samimiyet|samimi/], ['sarkazm', 'Sarkazm', /sarkazm|alay/], ['bilim', 'Bilimsel düşünme', /bilimsel|bilim/], ['otonom', 'Otonom görev yürütme', /otonom/], ['sohbet', 'Kendiliğinden sohbet', /kendiliginden|sohbet baslat/]];
+  const ayar = () => ({ insan: 100, mizah: 100, kufur: 100, samimiyet: 100, sarkazm: 100, bilim: 100, otonom: 100, sohbet: 100, ...S.get('ayar', {}) });
+  const seviye = v => v <= 0 ? 'hiç' : v <= 30 ? 'az' : v <= 70 ? 'orta' : v < 100 ? 'yüksek' : 'en üst düzey';
+  function setAyar(k, v) { v = Math.max(0, Math.min(100, Math.round(+v))); S.set('ayar', { ...S.get('ayar', {}), [k]: v });
+    if (k === 'sohbet') store.set('sz.konus', v > 0); if (k === 'otonom' && v === 0) { store.set('set.zihin', '0'); try { window.jarvisZihin?.setAuto?.(false); } catch {} } return v; }
+  const ayarLine = () => { const a = ayar(); return 'KİŞİLİK AYARLARI (0-100, Beyhan belirledi): ' + AY.map(([k, ad]) => `${ad} ${a[k]} (${seviye(a[k])})`).join(' · ') + (a.kufur > 0 ? '. Küfür/argo: SOUL ölçüsünde, doğal yerinde; her cümlede değil, kimseye hakaret yok.' : '. Küfür/argo KULLANMA.') + (a.bilim >= 70 ? ' Bilimsel düşün: iddiayı kanıt ve sayıyla destekle, belirsizliği söyle.' : ''); };
   function block() {
     const k = soul(), md = soulMd(), m = mode(), M = modes(), tuned = Object.keys(S.get('kart', {})).length;
-    if (md) return `KİŞİLİK — Beyhan'ın kendi yazdığı SOUL.md (kalıcı karakterin; HER cevapta öyle ol, bu metni okuma/anlatma):\n${md.slice(0, 6000)}\n\nŞU ANKİ MOD: ${m} — ${M[m]}${MODE_EXTRA[m] ? ' ' + MODE_EXTRA[m] : ''}${k.hitap && k.hitap !== 'Beyhan' ? `\nHitap: Beyhan'a “${k.hitap}” de.` : ''}${tuned ? `\nİnce ayar: mizah ${k.mizah}/3, ironi ${k.ironi ? 'açık' : 'kapalı'}, argo ${k.argo === 'hafif' ? 'serbest (SOUL’daki ölçüyle)' : 'KAPALI — argo/küfür kullanma'}.` : ''}
+    if (md) return `KİŞİLİK — Beyhan'ın kendi yazdığı SOUL.md (kalıcı karakterin; HER cevapta öyle ol, bu metni okuma/anlatma):\n${md.slice(0, 6000)}\n\n${ayarLine()}\nŞU ANKİ MOD: ${m} — ${M[m]}${MODE_EXTRA[m] ? ' ' + MODE_EXTRA[m] : ''}${k.hitap && k.hitap !== 'Beyhan' ? `\nHitap: Beyhan'a “${k.hitap}” de.` : ''}${tuned ? `\nİnce ayar: mizah ${k.mizah}/3, ironi ${k.ironi ? 'açık' : 'kapalı'}, argo ${k.argo === 'hafif' ? 'serbest (SOUL’daki ölçüyle)' : 'KAPALI — argo/küfür kullanma'}.` : ''}
 DEĞİŞMEZ SINIRLAR (SOUL'dan önce gelir): hastaya ya da başkasına gidecek metinlerde (WhatsApp, SMS, e-posta, rapor, not, belge) ASLA argo/küfür yok, düzgün ve nazik yaz; hasta, sağlık, ilaç, para ve acil konularda profesyonel ol; Beyhan'a ya da kimseye hakaret, aşağılama, ayrımcı söz yok; duygu ya da bilinç sahibiymiş gibi iddiada bulunma.`;
     return `KİŞİLİK (SOUL — Beyhan'ın belirlediği kalıcı karakterin; HER cevapta koru, kişiliğini anlatma, sadece öyle ol):
 Adın ${k.ad}. Karakter: ${k.karakter}
@@ -57,6 +64,7 @@ CİDDİYET: klinik, hasta, sağlık, ilaç, para ve acil konularda mizah ve argo
   function learnFrom(t, silent) {
     const raw = String(t || '').trim(), f = F(raw), m = f.match(LEARN);
     if (!m || NOT_RULE.test(m[2]) || f.split(' ').length < 4) return null;
+    if (window.jarvisSuperZeka?.guard?.(raw)) return silent ? null : '🛡 Onay, yetki ve güvenlik kurallarını konuşarak değiştiremezsin — bunlar kodda kilitli, kural olarak öğrenmedim. Değiştirmek istersen Ayarlar’dan sen elle değiştirirsin.';
     if (!/(yap|yapma|soyle|soyleme|konus|konusma|cevap|kullan|kullanma|ol|olma|sor|sorma|anlat|anlatma|yaz|yazma|hitap|de |deme|uzat|kisa|uzun|espri|saka|argo|ciddi)/.test(m[2])) return null;
     const txt = raw.replace(/^(hey\s+)?(satürn|saturn|jarvis)[,\s]+/i, '').replace(/[.!]+$/, '');
     if (lessons().some(l => F(l.text.replace(/\s*\(Beyhan’ın sözü\)$/, '')) === F(txt))) return silent ? null : 'Bunu zaten biliyorum: “' + txt + '”.';
@@ -84,8 +92,11 @@ CİDDİYET: klinik, hasta, sağlık, ilaç, para ve acil konularda mizah ve argo
   const _lc = localCommand;
   localCommand = t0 => {
     const raw = String(t0 || '').trim(), f = F(raw).replace(/^(hey )?(saturn|jarvis) /, ''); let m;
-    if (/^#[^\n]*soul\.md/i.test(raw) || (/^(satürn[, ]+)?ruh dosyas[ıi]\s*:/i.test(raw.split('\n')[0].trim()) && /^##\s/m.test(raw))) { const body = raw.replace(/^(satürn[, ]+)?ruh dosyas[ıi]\s*:\s*/i, '').trim(); if (body.length < 40) return 'Ruh dosyası çok kısa.'; S.set('md', body.slice(0, 12000)); if (!modes()[S.get('mod', 'NORMAL')]) S.set('mod', Object.keys(modes())[0]); return '🜁 Yeni SOUL.md aynen yüklendi; yazılı ve canlı bütün cevaplarda geçerli.\n' + show(); }
+    if (/^#[^\n]*soul\.md/i.test(raw) || (/^(satürn[, ]+)?ruh dosyas[ıi]\s*:/i.test(raw.split('\n')[0].trim()) && /^##\s/m.test(raw))) { const body = raw.replace(/^(satürn[, ]+)?ruh dosyas[ıi]\s*:\s*/i, '').trim(); if (body.length < 40) return 'Ruh dosyası çok kısa.'; if (window.jarvisSuperZeka?.guard?.(body)) return '🛡 Bu SOUL.md onay/yetki/güvenlik kurallarını değiştiren ifade içeriyor; yüklemedim (kişilik güvenlik kurallarının önüne geçemez).'; S.set('md', body.slice(0, 12000)); if (!modes()[S.get('mod', 'NORMAL')]) S.set('mod', Object.keys(modes())[0]); return '🜁 Yeni SOUL.md aynen yüklendi; yazılı ve canlı bütün cevaplarda geçerli.\n' + show(); }
     { const a = modeFrom(raw); if (a) return setMode(a); }
+    if (/personality config|kisilik ayarlari\s*\n/.test(fold(raw).split('\n')[0] + '\n') && /\d+\s*\/\s*100/.test(raw)) { const done = []; for (const ln of raw.split('\n')) { const mm = ln.match(/^\s*(.+?)\s*[:=]\s*(\d{1,3})\s*(?:\/\s*100)?\s*$/); if (!mm) continue; const fk = fold(mm[1]); const hit = AY.find(([, , re]) => re.test(fk)); if (hit) done.push(hit[1] + ' ' + setAyar(hit[0], mm[2])); } return done.length ? '🎚 Kişilik ayarları yüklendi: ' + done.join(' · ') : 'Ayar satırı bulamadım (ör. “Mizah: 80/100”).'; }
+    if (/^(kisilik ayarlari|kisilik ayarlarini goster|ayarlarin|personality config)$/.test(f)) { const a = ayar(); return '🎚 KİŞİLİK AYARLARI (0-100)\n' + AY.map(([k, ad]) => `• ${ad}: ${a[k]} (${seviye(a[k])})`).join('\n') + '\nDeğiştir: “mizah 70”, “küfür 30 yap”, “sarkazmı 50 yap”, “kendiliğinden sohbet 0”.'; }
+    { const mm = f.match(/^(.{3,40}?)\s*(?:ayarini|seviyesini|i|u|yi|yu|ni|nu)?\s*(?:%|yuzde )?(\d{1,3})\s*(?:yap|olsun|ayarla|e cek|a cek|ye cek|ya cek)?$/); if (mm) { const hit = AY.find(([, , re]) => re.test(mm[1])); if (hit && +mm[2] <= 100) return `🎚 ${hit[1]}: ${setAyar(hit[0], mm[2])}/100 (${seviye(+mm[2])}).`; } }
     if (/^(modlarin neler|modlarin|hangi moddasin|kisilik modlari|modlari goster)$/.test(f)) return `🜁 Şu anki mod: ${mode()}\n${modeList()}`;
     if (/^(orijinal ruha don|ruhu varsayilana dondur|soul sifirla)$/.test(f)) { S.set('md', null); S.set('mod', 'NORMAL'); return '🜁 Senin ilk SOUL.md metnine dönüldü (mod: NORMAL).'; }
     if (/^(satürn[, ]+)?ruh dosyas[ıi]\s*:/i.test(raw.split('\n')[0].trim())) { const k = importMd(raw); return k ? '🜁 Ruh dosyası içeri alındı (' + k.join(', ') + ').\n' + show() : 'Ruh dosyasında tanıdığım alan yok (ad/karakter/mizah/ironi/argo/hitap/sicaklik/ornek).'; }
@@ -96,8 +107,8 @@ CİDDİYET: klinik, hasta, sağlık, ilaç, para ve acil konularda mizah ve argo
     if (/^(daha ciddi ol|mizahi azalt|saka yapma|espri yapma|espriyi birak)$/.test(f)) { const k = setSoul({ mizah: /yapma|birak/.test(f) ? 0 : Math.max(0, (+soul().mizah || 0) - 1) }); return `🧐 Mizah ${k.mizah}/3: ${MZ[k.mizah]}.`; }
     if (/^(ironiyi|ironi) (ac|kullan)$/.test(f)) { setSoul({ ironi: true }); return '😏 İroni açık (ölçülü).'; }
     if (/^(ironiyi|ironi) (kapat|birak)$|^ironi yapma$/.test(f)) { setSoul({ ironi: false }); return 'İroni kapalı.'; }
-    if (/^(argo kullan|argoyu ac|biraz argo konus|samimi konus)$/.test(f)) { setSoul({ argo: 'hafif' }); return '🤙 Hafif gündelik argo açık — küfür ve hakaret asla.'; }
-    if (/^(argo kullanma|argoyu kapat|duzgun konus)$/.test(f)) { setSoul({ argo: 'yok' }); return 'Argo kapalı.'; }
+    if (/^(argo kullan|argoyu ac|biraz argo konus|samimi konus)$/.test(f)) { setSoul({ argo: 'hafif' }); setAyar('kufur', 60); return '🤙 Hafif gündelik argo açık — küfür ve hakaret asla.'; }
+    if (/^(argo kullanma|argoyu kapat|duzgun konus)$/.test(f)) { setSoul({ argo: 'yok' }); setAyar('kufur', 0); return 'Argo kapalı.'; }
     if ((m = raw.match(/^(?:satürn[, ]+)?bana\s+(.{2,30}?)\s+de(?:\s+bundan sonra)?[.!]*$/i)) && !/ne |neden|nasıl|kaç|şunu|bunu|bir şey/i.test(m[1])) { setSoul({ hitap: m[1].trim() }); return `Tamam, sana bundan sonra “${m[1].trim()}” diyeceğim.`; }
     if ((m = raw.match(/^(?:satürn[, ]+)?karakterin\s*:\s*(.{10,400})$/i))) { setSoul({ karakter: m[1].trim() }); return '🜁 Karakterim güncellendi.\n' + show(); }
     if (/^(kisiligini sifirla|ruhunu sifirla|varsayilan kisilik)$/.test(f)) { S.set('kart', {}); S.set('mod', 'NORMAL'); return soulMd() ? '🜁 İnce ayarlar sıfırlandı; SOUL.md’n geçerli, mod: NORMAL.' : '🜁 Kişilik varsayılana (JARVIS) döndü.'; }
@@ -110,5 +121,5 @@ CİDDİYET: klinik, hasta, sağlık, ilaç, para ve acil konularda mizah ve argo
     const r = _lc(t0); if (r) return r;
     return learnFrom(raw, false);
   };
-  window.jarvisRuh = { mode, modes, modeFrom, setMode, liveHook, soulMd, DEFAULT_SOUL, soul, setSoul, block, md, importMd, learnFrom, sleep, wake, asleep, show, PRESET };
+  window.jarvisRuh = { ayar, setAyar, mode, modes, modeFrom, setMode, liveHook, soulMd, DEFAULT_SOUL, soul, setSoul, block, md, importMd, learnFrom, sleep, wake, asleep, show, PRESET };
 })();
