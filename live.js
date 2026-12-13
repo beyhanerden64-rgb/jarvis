@@ -75,11 +75,13 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
    * 3 YÖNELİKLİK: sus kipi dışında da, son konuşmadan 25 sn sonra gelen, soru/emir/isim içermeyen cümleler (ortam sohbeti) yok sayılır; metni saklanmaz.
    * Ölçülemeyen durumda (döküm gelmediyse) engellemez — uydurma red yok. */
   const FN = x => String(x || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').replace(/[^\p{L}\p{N}\s?]/gu, ' ').replace(/\s+/g, ' ').trim();
-  const LNAME = /(^| )(hey )?(j[ae]rv[i]?[sz]|carvis|ceyvis|saturn|saturun|satur)( |$)/;
+  const LNAME = /(^| )(hey |hay |ey )?(j[ae]rv[i]?[sz]|carvis|cervis|ceyvis|jervis|saturn|saturun|satur|saturne|saturnu|saturum|satirn|satirin|saturen|seturn|sat urn|saten|satun)( |$)/; /* 52.16: Gemini dökümü adı farklı yazabiliyor → geniş eşleşme */
   const LSTOP = /^(?:(?:hey )?(?:saturn|jarvis) )?(?:sus|sus artik|dur|yeter|sessiz ol|kes|kes sesini|tamam sus|bi sus|bir sus|sus lutfen|lutfen sus|konusma|sesini kes)(?: (?:saturn|jarvis|artik|lutfen))?$/;
   const gateOn = () => store.get('live.gate', true);
   function hushOn(why) { if (!S || S.hush) return; S.hush = true; stopPlayback(); S.aiText = ''; S.dropTurn = true; setPhase('listening', 'Canlı · sustum — “Satürn” deyince dinlerim');
-    note('🤫 Sustum. Ortamdaki seslere cevap vermeyeceğim; yeniden konuşmak için “Satürn” diye başla.'); logOp('canlı sus', [why || 'sus'], 'başarılı', ''); }
+    note('🤫 Sustum. Ortamdaki seslere cevap vermeyeceğim; yeniden konuşmak için “Satürn” diye başla ya da ekrana dokun.'); logOp('canlı sus', [why || 'sus'], 'başarılı', ''); }
+  /* 52.16: sus kipinden ekrana dokunarak da çıkılır (isim anlaşılmasa bile SATÜRN asla “sağır” kalmaz) */
+  addEventListener('pointerdown', e => { if (S?.hush && e.isTrusted) { hushOff(); note('👂 Dinliyorum (ekrana dokundun).'); } }, true);
   function hushOff() { if (!S?.hush) return; S.hush = false; setPhase('listening', 'Canlı · dinliyorum'); }
   /** 52.12 KONUŞMACI KİLİDİ canlı modda da: “konuşmacı kilidi” açıksa ve ses imzan kayıtlıysa, cümle SENİN sesinle eşleşmezse cevap verilmez.
    *  Ölçemezse (imza yok, ses çok kısa) engellemez. Ses saklanmaz: yalnız bu turun bellekteki örneği kullanılır, tur bitince silinir. */
@@ -89,16 +91,20 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   /* 52.13 KONUŞMA BİTTİ Mİ (smart-turn fikri, kod kopyalanmadı): cümle “ve / ama / çünkü / yani / şey …” gibi yarım kalmış bir bağlaçla bitiyorsa
    * Beyhan düşünmek için durmuştur → bu turun cevabı SESLENDİRİLMEZ, söz devam edince bütün cümleye cevap verilir (en çok 2 kez üst üste bekler). */
   const HALF = /( ve| ama| fakat| ancak| cunku| yani| sey| mesela| ile| veya| ya da| hem| eger| ayrica| bir de| diye| hani| ondan| sonra da| ki)$/;
+  const drop = why => { const L = S.drops || (S.drops = []); L.push({ t: Date.now(), why }); if (L.length > 12) L.shift(); };
   function judgeTurn() {
     const t = ((S.carry ? S.carry + ' ' : '') + (S.turnUser || '')).trim(), f = FN(t), named = LNAME.test(f);
     if (!S.hush && f.split(' ').length >= 2 && HALF.test(f) && (S.carryN || 0) < 2) { S.carry = t; S.carryN = (S.carryN || 0) + 1; S.halfN = (S.halfN || 0) + 1; return false; }
     if (S.carry && S.turnUser) S.userText = t; S.carry = ''; S.carryN = 0;
-    if (speakerOk() === false) { S.notMe = (S.notMe || 0) + 1; if (named) note('🔐 Bu ses kayıtlı ses imzana uymadı; konuşmacı kilidi açık olduğu için cevap vermedim.'); return false; }
-    if (S.hush) return named ? (hushOff(), true) : false;
+    if (speakerOk() === false) { drop('ses imzası uymadı'); S.notMe = (S.notMe || 0) + 1; if (named) note('🔐 Bu ses kayıtlı ses imzana uymadı; konuşmacı kilidi açık olduğu için cevap vermedim.'); return false; }
+    if (S.hush) { if (named) { hushOff(); return true; } drop('sus kipi (isim duyulmadı)'); return false; }
     if (!f) return true; // döküm yok → ölçülemedi, engelleme
-    if (f.replace(/[^\p{L}]/gu, '').length < 2) return false; // anlamsız gürültü
-    if (named || Date.now() - (S.lastOk || 0) < 25000 || !(window.jarvisOdak?.on?.() ?? true)) return true;
-    const d = window.jarvisOdak?.directed?.(t); return d ? !!d.ok : true;
+    if (f.replace(/[^\p{L}]/gu, '').length < 2) { drop('anlamsız ses'); return false; }
+    /* 52.16: ortam süzgeci YALNIZ gerçekten gürültülü ortamda (sürekli arka plan sesi: TV, kalabalık) çalışır; sessiz odada SATÜRN her söylediğine cevap verir.
+       Kısa komutlar (≤ 3 kelime: “hava durumu”, “YouTube aç”) hiçbir zaman süzülmez. */
+    const noisy = S.forceNoisy ?? (S.gate?.floor || 0) > 0.008, n = f.split(' ').length;
+    if (named || !noisy || n <= 3 || Date.now() - (S.lastOk || 0) < 25000 || !(window.jarvisOdak?.on?.() ?? true)) return true;
+    const d = window.jarvisOdak?.directed?.(t); if (d && !d.ok) { drop('gürültülü ortamda SATÜRN’e yönelik görünmedi'); return false; } return true;
   }
   function startTurnOut() { if (S.turnJudged) return !S.dropTurn; S.turnJudged = true; S.dropTurn = !judgeTurn(); if (S.dropTurn) { S.ignored = (S.ignored || 0) + 1; S.userText = ''; S.turnUser = ''; } else S.lastOk = Date.now(); return !S.dropTurn; }
   function endTurn() { S.utt = null; S.turnJudged = false; S.dropTurn = !!S.hush; S.turnUser = ''; }
@@ -115,7 +121,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       if (!S.sources.size) window.jarvisAvatarLevel?.(Math.min(1, peak * 3));
       const G = S.gate || (S.gate = { floor: rms || 0.003, open: 0, pre: [], opened: 0, shut: 0 }), now = Date.now();
       G.floor = rms < G.floor ? G.floor * 0.8 + rms * 0.2 : G.floor * 0.997 + rms * 0.003; G.floor = Math.max(G.floor, 0.0008);
-      const thr = Math.max(G.floor * (S.sources.size ? 5 : 3.2), S.sources.size ? 0.02 : 0.006);
+      const thr = Math.max(G.floor * (S.sources.size ? 5 : 3.2), S.sources.size ? 0.02 : 0.004);
       if (rms > thr) G.open = now + 700; // konuşma + 0,7 sn kuyruk
       const send = buf => { try { S.ws?.send(JSON.stringify({ realtimeInput: { audio: { data: b64(buf), mimeType: 'audio/pcm;rate=16000' } } })); } catch {} };
       if (!gateOn() || now < G.open) { for (const p of G.pre.splice(0)) send(p); send(out.buffer); G.opened++; if (rms > thr) { const U = S.utt || (S.utt = { a: [], n: 0 }); S.uttRate = rate; if (U.n < rate * 8) { U.a.push(Float32Array.from(f)); U.n += f.length; } } }
@@ -400,5 +406,5 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   function context(text, respond = false) { if (!S?.ready || !S.ws || (respond && S.hush)) return false; try { S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: String(text).slice(0, 6000) }] }], turnComplete: !!respond } })); if (respond) { S.turnJudged = true; S.dropTurn = false; S.lastOk = Date.now(); } return true; } catch { return false; } }
   const busy = () => !!S && (S.sources.size > 0 || Date.now() - (S.lastHeard || 0) < 20000);
   const hushApi = (on, why) => { if (!S) return false; on ? hushOn(why || 'uyku') : hushOff(); return true; };
-  window.jarvisLive = { hush: hushApi, context, busy, diag, start, stop, camStart, camStop, screenStart: () => camStart('screen'), cam: () => cam && { frames: cam.n, kind: cam.kind }, active: () => !!S, state: () => S && { model: S.model, ready: S.ready, shape: S.shape, attempts: (S.attempts || []).slice(-6), hush: !!S.hush, half: S.halfN || 0, ignored: S.ignored || 0, notMe: S.notMe || 0, sim: S.lastSim, gate: S.gate && { floor: +S.gate.floor.toFixed(5), opened: S.gate.opened, shut: S.gate.shut } }, _re: { FN, LNAME, LSTOP } };
+  window.jarvisLive = { hush: hushApi, context, busy, diag, start, stop, camStart, camStop, screenStart: () => camStart('screen'), cam: () => cam && { frames: cam.n, kind: cam.kind }, active: () => !!S, state: () => S && { model: S.model, ready: S.ready, shape: S.shape, attempts: (S.attempts || []).slice(-6), drops: (S.drops || []).map(d => d.why), hush: !!S.hush, half: S.halfN || 0, ignored: S.ignored || 0, notMe: S.notMe || 0, sim: S.lastSim, gate: S.gate && { floor: +S.gate.floor.toFixed(5), opened: S.gate.opened, shut: S.gate.shut } }, _re: { FN, LNAME, LSTOP }, _noisy: v => { if (S) S.forceNoisy = v; } };
 })();

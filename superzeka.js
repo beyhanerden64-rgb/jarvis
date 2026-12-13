@@ -68,6 +68,13 @@
   const _lc = localCommand;
   localCommand = t0 => {
     const raw = String(t0 || '').trim(), f = fold(raw).replace(/[?!.]+$/, '').replace(/^(hey\s+)?(saturn|jarvis)[,\s]+/, '').trim(); let m;
+    if (/^(ses tanisi|canli tanisi|ses teshisi|neden cevap vermiyorsun|neden duymuyorsun)$/.test(f)) {
+      const L = W('Live'), st = L?.state?.(), ua = navigator.userAgent, dev = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'diğer';
+      const v = document.querySelector('script[src*="app.js"]')?.src.match(/v=([\d.]+)/)?.[1] || '?';
+      if (!st) return `🩺 SES TANISI · sürüm ${v} · ${dev}\n• CANLI mod şu an KAPALI. Açıp 10 sn konuş, sonra yine “ses tanısı” de.\n• Kendiliğinden konuşma: ${S.get('konus', true) ? 'açık' : 'kapalı'} · Konuşmacı kilidi: ${store.get('elsiz.kilit', false) ? 'AÇIK (yalnız kayıtlı sesine cevap verir)' : 'kapalı'}`;
+      const g = st.gate || {}, tot = (g.opened || 0) + (g.shut || 0);
+      return `🩺 SES TANISI · sürüm ${v} · ${dev}\n• Bağlantı: ${st.ready ? 'HAZIR' : 'kuruluyor/kopuk'} · model ${st.model} · biçim ${(st.shape ?? 0) + 1}/4${st.shape > 0 ? ' (Google arama/düşük hassasiyet sunucuca kabul edilmedi, eski biçim)' : ''}\n• Son bağlantı denemeleri: ${(st.attempts || []).map(a => `${a.model}/${a.shape + 1}:${a.code || ''}`).join(', ') || 'sorunsuz'}\n• Mikrofon: ortam tabanı ${g.floor ?? '?'} ${(g.floor || 0) > 0.008 ? '(GÜRÜLTÜLÜ — ortam süzgeci devrede)' : '(sessiz)'} · modele giden ses ${tot ? Math.round(100 * (g.opened || 0) / tot) : 0}%\n• Sus kipi: ${st.hush ? 'AÇIK — “Satürn” de ya da ekrana dokun' : 'kapalı'} · Konuşmacı kilidi: ${store.get('elsiz.kilit', false) ? 'AÇIK' : 'kapalı'}${st.sim != null ? ' (son benzerlik ' + st.sim + ')' : ''}\n• Yok sayılan: ${st.ignored} · yarım cümlede beklenen: ${st.half}${st.drops?.length ? '\n• Son yok sayma nedenleri: ' + st.drops.slice(-5).join(' | ') : ''}\nBu metni kopyalayıp Claude'a gönderebilirsin.`;
+    }
     if (/^(super zeka|super zeka durumu|super zeka raporu|20 modul( durumu)?|super intelligence)$/.test(f)) return reportText();
     if (/^(kendiliginden konusmayi|kendiliginden konusma|proaktif konusmayi) (kapat|durdur)$/.test(f)) { S.set('konus', false); return '🔕 Kendiliğinden konuşma KAPALI: sormadan bildirim ya da sohbet başlatmam (acil hariç).'; }
     if (/^(kendiliginden konusmayi|kendiliginden konusma|proaktif konusmayi) (ac|baslat)$/.test(f)) { S.set('konus', true); return '🔔 Kendiliğinden konuşma AÇIK.'; }
