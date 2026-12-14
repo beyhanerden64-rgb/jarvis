@@ -183,7 +183,7 @@ Son satır: "Bu bir ön değerlendirmedir; kesin yorum radyolog raporuna aittir.
   const fmt = list => list.length ? list.map((x, i) => `[${i + 1}] ${x.title} — ${x.journal || x.src} ${x.year || ''} · ${x.level} · ${x.id || ''}\n${short(x.abstract || '', 500)}`).join('\n\n') : 'Sonuç yok.';
   Object.assign(TOOLS, {
     pubmed: { d: 'pubmed|İngilizce sorgu|güçlü (yalnız meta-analiz/sistematik derleme/RKÇ/kılavuz) — PubMed makaleleri ve özetleri', run: async ([q, s]) => fmt(await pubmed(q, 6, /g[uü]?c|strong|1/i.test(s || ''), 0)) },
-    europepmc: { d: 'europepmc|İngilizce sorgu — Europe PMC: çok atıf alan güncel makaleler ve özetleri', run: async ([q]) => fmt(await europepmc(q, 6)) },
+    europepmc: { d: 'europepmc|İngilizce sorgu — Europe PMC: çok atıf alan güncel makaleler ve özetleri', run: async ([q]) => { try { return fmt(await europepmc(q, 6)); } catch (e) { if (!TOOLS.pubmed?.run) throw e; return '(Europe PMC şu an yanıt vermedi — PubMed’den getirildi)\n' + await TOOLS.pubmed.run([q]); } } }, /* 52.26.2 */
     klinik_calisma: { d: 'klinik_calisma|İngilizce sorgu — ClinicalTrials.gov kayıtlı klinik çalışmalar', run: async ([q]) => fmt(await trials(q, 5)) },
     ilac_bilgi: { d: 'ilac_bilgi|İngilizce jenerik ad — FDA ilaç etiketi: endikasyon, uyarılar, etkileşim, yan etki', run: async ([q]) => { const r = await drug(q); return r ? fmt([r]) : 'FDA etiketinde bulunamadı.'; } },
     gen: { d: 'gen|gen sembolü (ör. COL1A1) — NCBI Gene özeti ve ClinVar patojenik varyant sayısı', run: async ([q]) => { const r = await gene(q); return r ? fmt([r]) : 'Gen bulunamadı.'; } },

@@ -20,7 +20,25 @@
   const pct = x => (x >= 0 ? '+' : '') + Math.round(x * 100) + '%';
   async function epmc(query, { size = 25, type = 'core', sort = '' } = {}) {
     const u = `${EP}?format=json&resultType=${type}&pageSize=${size}${sort ? '&sort=' + encodeURIComponent(sort) : ''}&query=${encodeURIComponent(query)}`;
-    const r = await withTimeout(fetch(u), 20000, 'Europe PMC'); if (!r.ok) throw Error('Europe PMC HTTP ' + r.status); return r.json();
+    try { const r = await withTimeout(fetch(u), 15000, 'Europe PMC'); if (!r.ok) throw Error('Europe PMC HTTP ' + r.status); return await r.json(); }
+    catch (e) { if (/SRC:PPR/.test(query)) throw e; /* ön baskılar yalnız Europe PMC'de */ return pubmedAs(query, { size, type, sort }); } /* 52.26.2: Europe PMC kesik/yavaşsa PubMed (NCBI) yedeği */
+  }
+  /* Europe PMC sorgusunu PubMed'e çevirip sonucu Europe PMC biçiminde döndürür (çağıran kod değişmeden çalışır) */
+  const NC = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/';
+  const toPubmed = q => String(q)
+    .replace(/TITLE_ABS:\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g, (_, x) => '(' + x.replace(/"[^"]+"|[^\s()"]+/g, w => /^(AND|OR|NOT)$/.test(w) ? w : w + '[tiab]') + ')').replace(/TITLE_ABS:("[^"]+"|\S+)/g, '$1[tiab]')
+    .replace(/PUB_YEAR:\[(\d{4}) TO (\d{4})\]/g, '$1:$2[dp]').replace(/PUB_YEAR:(\d{4})/g, '$1[dp]')
+    .replace(/PUB_TYPE:"([^"]+)"/g, '"$1"[pt]').replace(/\bSRC:MED\b/g, 'medline[sb]').replace(/\bHAS_ABSTRACT:y\b/gi, 'hasabstract');
+  async function pubmedAs(query, { size = 25, type = 'core', sort = '' } = {}) {
+    const term = toPubmed(query), srt = /CITED/.test(sort) ? 'relevance' : /P_PDATE/.test(sort) ? 'pub_date' : 'relevance';
+    const j = await withTimeout(fetch(`${NC}esearch.fcgi?db=pubmed&retmode=json&retmax=${type === 'idlist' ? 0 : Math.min(size, 100)}&sort=${srt}&term=${encodeURIComponent(term)}`).then(r => r.json()), 15000, 'PubMed');
+    const ids = j.esearchresult?.idlist || [], hitCount = +j.esearchresult?.count || 0;
+    if (!ids.length || type === 'idlist') return { hitCount, resultList: { result: [] }, kaynak: 'PubMed' };
+    const sm = await withTimeout(fetch(`${NC}esummary.fcgi?db=pubmed&retmode=json&id=${ids.join(',')}`).then(r => r.json()), 15000, 'PubMed');
+    let abs = {};
+    if (type === 'core') { try { const x = await withTimeout(fetch(`${NC}efetch.fcgi?db=pubmed&rettype=abstract&retmode=xml&id=${ids.slice(0, 40).join(',')}`).then(r => r.text()), 15000, 'PubMed'); const doc = new DOMParser().parseFromString(x, 'text/xml'); for (const a of doc.querySelectorAll('PubmedArticle')) { const id = a.querySelector('PMID')?.textContent; abs[id] = [...a.querySelectorAll('AbstractText')].map(t => t.textContent).join(' '); } } catch {} }
+    const result = ids.map(id => { const d = sm.result?.[id] || {}; return { id, source: 'MED', pmid: id, title: d.title || '', authorString: (d.authors || []).map(a => a.name).join(', '), journalTitle: d.fulljournalname || d.source || '', pubYear: String(d.pubdate || '').slice(0, 4), doi: (d.articleids || []).find(a => a.idtype === 'doi')?.value || '', pubTypeList: { pubType: d.pubtype || [] }, citedByCount: 0, abstractText: abs[id] || '', isOpenAccess: 'N' }; });
+    return { hitCount, resultList: { result }, kaynak: 'PubMed' };
   }
   const hitCache = new Map();
   async function hits(query) { if (hitCache.has(query)) return hitCache.get(query); const d = await epmc(query, { size: 1, type: 'idlist' }); const n = +d.hitCount || 0; hitCache.set(query, n); return n; }
