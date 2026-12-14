@@ -29,7 +29,18 @@
   /* 52.24.2: YELDA (telefonun robot sesi) VARSAYILAN OLARAK TAMAMEN KAPALI — Beyhan istedi. Doğal Gemini sesi hazırlanamazsa cevap yalnız ekranda yazılır.
      Yalnız “cihaz sesini aç” denirse (set.deviceFallback = '1') telefon sesi kullanılır. Bir kez uygulanır; sonra Beyhan'ın seçimi geçerli. */
   try { if (!store.get('yeldaKapali.v1', false)) { store.set('yeldaKapali.v1', true); if (store.get('set.deviceFallback', 'auto') !== '1' || true) { store.set('set.deviceFallback', '0'); const e = document.getElementById('deviceFallback'); if (e) e.value = '0'; } } } catch {}
-  const yeldaOn = () => store.get('set.deviceFallback', '0') === '1';
+  /* 52.25: “YALNIZ KOTADA” (varsayılan, Beyhan istedi): Gemini'nin doğal ses kotası doluyken Yelda okur; kota yenilenip doğal ses
+     çalıştığı an Yelda KESİNLİKLE susar. Kota durumu, seslendiricinin kota hatası (429/kota) + bekleme süresinden ölçülür; tahmin yok.
+     '1' = her zaman Yelda yedeği · '0' = asla · 'kota' = yalnız kota doluyken. */
+  try { if (!store.get('yeldaKota.v1', false)) { store.set('yeldaKota.v1', true); if (store.get('set.deviceFallback', '0') !== '1') store.set('set.deviceFallback', 'kota'); } } catch {}
+  let quotaUntil = 0, seenCool = 0;
+  const QRE = /429|kota|quota|RESOURCE_EXHAUSTED/i;
+  function quotaNow() { try { const c = player.coolUntil || 0; if (c !== seenCool) { seenCool = c; if (c > Date.now() && QRE.test(player.lastError || '')) quotaUntil = c + 60e3; } } catch {} return Date.now() < quotaUntil; }
+  const fbMode = () => store.get('set.deviceFallback', 'kota');
+  const yeldaOn = () => { const m = fbMode(); return m === '1' || (m === 'kota' && quotaNow()); };
+  try { const sel = document.getElementById('deviceFallback'); if (sel && ![...sel.options].some(o => o.value === 'kota')) { sel.prepend(new Option('Yalnız kota doluyken telefon sesi (Yelda) — kota gelince susar', 'kota')); } if (sel) { sel.value = fbMode(); sel.addEventListener('change', () => store.set('set.deviceFallback', sel.value)); } } catch {}
+  /* seslendiricinin “cihaz sesine düş” kararı da aynı kurala bağlanır (kota yoksa düşmez → Yelda konuşmaz) */
+  try { if (typeof player !== 'undefined' && typeof player.deviceFallback === 'function' && !Object.prototype.hasOwnProperty.call(player, '__sgFb')) { player.__sgFb = true; player.deviceFallback = () => { const m = fbMode(); if (m === '1') return true; if (m === '0') return false; return QRE.test(player.lastError || '') && (quotaNow() || true); }; } } catch {}
   try { if (window.speechSynthesis && !speechSynthesis.__sg) { speechSynthesis.__sg = true; const ss = speechSynthesis.speak.bind(speechSynthesis);
     /* 52.24.5: SESSİZ (boş metin ya da ses düzeyi 0) konuşmalar iPhone'da ses kilidini açma / canlı tutma hileleridir — ASLA engellenmez
        (52.24.2'de bunlar da engellenince doğal Gemini sesi de çalamaz oldu). Yalnız gerçekten METİN OKUYAN Yelda konuşması engellenir. */
@@ -37,7 +48,7 @@
 
   /* 52.24.3: doğal ses hazırlanamayıp cevap SESSİZ geçerse Beyhan bunu bilsin (nedeniyle) — sessiz kalış gizli kalmasın */
   let lastSilentNote = 0;
-  const why = () => { try { const e = player.lastError || ''; const cool = player.coolUntil > Date.now() ? ` · ${Math.ceil((player.coolUntil - Date.now()) / 60000)} dk sonra yeniden denenecek` : ''; return (e || (player.mode?.() ? 'doğal ses şu an hazırlanamadı' : 'ayarlarda doğal ses seçili değil')) + cool; } catch { return 'doğal ses hazırlanamadı'; } };
+  const why = () => { quotaNow(); try { const e = player.lastError || ''; const cool = player.coolUntil > Date.now() ? ` · ${Math.ceil((player.coolUntil - Date.now()) / 60000)} dk sonra yeniden denenecek` : ''; return (e || (player.mode?.() ? 'doğal ses şu an hazırlanamadı' : 'ayarlarda doğal ses seçili değil')) + cool; } catch { return 'doğal ses hazırlanamadı'; } };
   try { if (typeof player !== 'undefined' && player?.silent && !Object.prototype.hasOwnProperty.call(player, "__sgSilent")) { player.__sgSilent = true; const s0 = player.silent.bind(player);
     player.silent = function (u, live) { log('cevap sessiz geçti', why()); if (Date.now() - lastSilentNote > 120000) { lastSilentNote = Date.now(); setTimeout(() => { try { note('🔇 Güzel (doğal) ses şu an çalışmıyor: ' + why() + '. Cevaplar ekranda yazılıyor. Güzel sesle konuşmak için mikrofonun yanındaki CANLI düğmesini kullan; telefonun kendi sesiyle okusun dersen “cihaz sesini aç”.'); } catch {} }, 50); } return s0(u, live); }; } } catch {}
   /* 52.24.8: SES HATTI TESTİ — cevabın seslendirilme yolu telefonda adım adım ölçülür; ilk kopan adım ve nedeni yazılır (tahmin yok). */
@@ -66,8 +77,9 @@
   localCommand = t => { const f = fold(String(t || '')).replace(/[?!.]+$/, '').trim();
     if (/^(ses hattini test et|ses hatti testi|ses tam test|sesi test et|neden konusmuyorsun)$/.test(f)) { setTimeout(async () => { try { bubble('ai', await hatTest()); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 10); return '🔬 Ses hattı adım adım sınanıyor (10-20 sn)…'; }
     if (/^(cihaz sesini kapat|yelda sesini kapat|yeldayi kapat|robot sesini kapat|telefon sesini kapat)$/.test(f)) { store.set('set.deviceFallback', '0'); try { const e = document.getElementById('deviceFallback'); if (e) e.value = '0'; } catch {} return '🔇 Cihaz sesi (Yelda) kapalı: doğal Gemini sesi hazırlanamazsa cevap yalnız ekranda yazılır, telefonun robot sesiyle okunmaz. Geri açmak için “cihaz sesini aç”.'; }
+    if (/^(cihaz sesi yalniz kotada|yelda yalniz kotada|kotada yelda)$/.test(f)) { store.set('set.deviceFallback', 'kota'); try { const e = document.getElementById('deviceFallback'); if (e) e.value = 'kota'; } catch {} return '🔈 Yelda yalnız Gemini ses kotası doluyken konuşacak; kota gelince susar.'; }
     if (/^(cihaz sesini ac|yelda sesini ac|yeldayi ac)$/.test(f)) { store.set('set.deviceFallback', '1'); try { const e = document.getElementById('deviceFallback'); if (e) e.value = '1'; } catch {} return '🔊 Cihaz sesi açık: doğal ses hazırlanamazsa telefonun Türkçe sesiyle okunur.'; }
-    if (/^(ses trafigi|ses trafiği|kim konusuyor|neden iki ses|neden konusmuyorsun|neden sesin yok)$/.test(f)) return `🚦 SES TRAFİĞİ — şu an: ${liveOn() ? 'CANLI açık (tek ses: Gemini canlı)' : 'klasik mod'} · doğal ses: ${why()} · cihaz sesi (Yelda): ${yeldaOn() ? 'açık' : 'kapalı'} · klasik kayıt ${(() => { try { return recorder.active ? 'açık' : 'kapalı'; } catch { return '—'; } })()}\n` + (LOG.length ? LOG.slice(-10).reverse().map(x => `• ${new Date(x.t).toLocaleTimeString('tr-TR')} ${x.k} — ${x.why}`).join('\n') : '• Henüz çakışma olmadı.');
+    if (/^(ses trafigi|ses trafiği|kim konusuyor|neden iki ses|neden konusmuyorsun|neden sesin yok)$/.test(f)) return `🚦 SES TRAFİĞİ — şu an: ${liveOn() ? 'CANLI açık (tek ses: Gemini canlı)' : 'klasik mod'} · doğal ses: ${why()} · cihaz sesi (Yelda): ${fbMode() === '1' ? 'her zaman açık' : fbMode() === 'kota' ? 'yalnız kotada' + (quotaNow() ? ' (ŞU AN kota dolu → Yelda okuyor)' : ' (kota yok → susuyor)') : 'kapalı'} · klasik kayıt ${(() => { try { return recorder.active ? 'açık' : 'kapalı'; } catch { return '—'; } })()}\n` + (LOG.length ? LOG.slice(-10).reverse().map(x => `• ${new Date(x.t).toLocaleTimeString('tr-TR')} ${x.k} — ${x.why}`).join('\n') : '• Henüz çakışma olmadı.');
     return _lc(t); };
-  window.jarvisSesTrafik = { hatTest, LOG, liveOn, stopClassic, dup };
+  window.jarvisSesTrafik = { quotaNow, _setQuota: ms => { quotaUntil = Date.now() + ms; }, hatTest, LOG, liveOn, stopClassic, dup };
 })();
