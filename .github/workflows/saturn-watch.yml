@@ -90,16 +90,23 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'ort-indir' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
-      - name: onnxruntime-web 1.20.1 (MIT) dosyalarını indir
-        run: |
-          mkdir -p o && cd o && npm pack onnxruntime-web@1.20.1 >/dev/null 2>&1 && tar xzf onnxruntime-web-1.20.1.tgz
-          mkdir -p ../ort && cp package/dist/ort.wasm.min.js package/dist/ort-wasm-simd-threaded.wasm package/dist/ort-wasm-simd-threaded.mjs package/LICENSE ../ort/ 2>/dev/null || true
-          ls -la ../ort && sha256sum ../ort/*
-      - uses: actions/upload-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: ort
-          path: ort
+          ref: jarvis-gemini
+      - name: onnxruntime-web 1.20.1 (MIT) → zerre/ort (yerel ses dış CDN'siz çalışsın)
+        run: |
+          mkdir -p /tmp/o && cd /tmp/o && npm pack onnxruntime-web@1.20.1 >/dev/null 2>&1 && tar xzf onnxruntime-web-1.20.1.tgz
+          cd "$GITHUB_WORKSPACE" && mkdir -p zerre/ort
+          cp /tmp/o/package/dist/ort.wasm.min.js /tmp/o/package/dist/ort-wasm-simd-threaded.wasm /tmp/o/package/dist/ort-wasm-simd-threaded.mjs zerre/ort/
+          cp /tmp/o/package/LICENSE zerre/ort/LICENSE 2>/dev/null || curl -fsSL https://raw.githubusercontent.com/microsoft/onnxruntime/main/LICENSE -o zerre/ort/LICENSE
+          echo "e66568724f8848e57cc2a56e4bea3a5b86ce3ff81b2da11eac8ed7ab02b27bd4  zerre/ort/ort.wasm.min.js
+          207d02be4591c156b0a98f024f3d58005b5b04c92274d759fb390338c63559ea  zerre/ort/ort-wasm-simd-threaded.wasm
+          745eb7c0ce6f18a6aa521971b2877babc7ffb27eecb58ab3bc6e5ef4692672e8  zerre/ort/ort-wasm-simd-threaded.mjs" | sed 's/^ *//' | sha256sum -c -
+          git config user.name "saturn-bot" && git config user.email "saturn-bot@users.noreply.github.com"
+          git add zerre/ort && git commit -m "yerel ses: onnxruntime-web 1.20.1 (MIT) dosyaları siteye alındı — dış CDN bağımlılığı kalktı" && git push origin HEAD:jarvis-gemini
   yerelses-e2e:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'yerelses-e2e' }}
     strategy:
