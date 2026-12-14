@@ -97,7 +97,11 @@
 Sınır: tarayıcıda sesleri birbirinden AYIRAN gerçek zamanlı model yok; odak, cümleyi kimin söylediğine (imza) ve kime söylendiğine (içerik) bakarak SÜZER. Yok sayılan konuşmaların metni saklanmaz.`;
   }
 
-  async function selfTest() {
+  async function selfTest() { const isim0 = S.get('isim', false); S.set('isim', false); /* öz-test cümle sınıflandırmasını ölçer; isim şartı ayrıca (aşağıda) sınanır */
+    try { const r = await selfTest0(); S.set('isim', true); const t1 = directed('bugün hava çok güzel değil mi').ok === false, t2 = directed('dur').ok === true; S.set('isim', isim0);
+      const okN = r.ok + (t1 ? 1 : 0) + (t2 ? 1 : 0), n = r.n + 2; return { ...r, ok: okN, n, text: r.text.replace(/TESTİ \d+\/\d+/, `TESTİ ${okN}/${n}`) + `\n${t1 ? '✓' : '✗'} isim şartı: isimsiz soru reddedildi\n${t2 ? '✓' : '✗'} isim şartında “dur” yine çalışır (şu an isim şartı ${isim0 ? 'AÇIK' : 'kapalı'})` }; }
+    finally { S.set('isim', isim0); } }
+  async function selfTest0() {
     const R = []; const T = (ad, ok, k = '') => R.push({ ad, ok: !!ok, k });
     const cases = [
       ['peki yarın hava nasıl', '', true], ['ışığı kapat', '', true], ['müziği aç', '', true], ['bana bir hatırlatma kurar mısın', '', true], ['saat kaç', '', true], ['dur', '', true],
