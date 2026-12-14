@@ -86,6 +86,28 @@ jobs:
         run: |
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
           node beden-e2e.cjs
+  yerelses-e2e:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'yerelses-e2e' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, br: chromium }
+          - { os: windows-latest, br: chromium }
+          - { os: ubuntu-latest, br: webkit }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bg
+      - name: Yerel Türkçe ses (gerçek model, yayındaki SATÜRN)
+        shell: bash
+        env:
+          BR: ${{ matrix.br }}
+        run: |
+          cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps ${{ matrix.br }} >/dev/null 2>&1
+          node yerelses-e2e.cjs
   finans-e2e:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'finans-e2e' }}
     runs-on: ubuntu-latest

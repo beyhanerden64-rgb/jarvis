@@ -1,0 +1,83 @@
+'use strict';
+/* SATÜRN 52.26 — YEREL TÜRKÇE SES (zerre-tts, Apache-2.0 — © erkinemreta1; mimari tiny-voca © Muhammed Nazeem; ayrıntı: zerre/NOTICE, zerre/LICENSE).
+ * Gemini'nin doğal ses KOTASI dolunca Yelda yerine bu ses konuşur: model telefonda/bilgisayarda çalışır (8,5 MB, bir kez indirilir, sonra
+ * internetsiz ve kotasız). Ses hiçbir sunucuya gitmez. Kural sestrafik.js'de: kota yokken HİÇBİR yedek ses konuşmaz (doğal Gemini sesi konuşur).
+ * Komutlar: “yerel sesi dene”, “yedek ses yerel / yedek ses yelda”, “yerel ses 1 / yerel ses 2”, “yerel ses hızı 1.1”. */
+(() => {
+  const S = { get: (k, d) => store.get('yerelses.' + k, null) ?? d, set: (k, v) => store.set('yerelses.' + k, v) };
+  let W = null, ready = false, loading = null, voices = [], seq = 0, cur = null, lastErr = '', progress = 0;
+  const actx = () => { try { if (window.AudioHub) { if (!AudioHub.ctx || AudioHub.ctx.state === 'closed') AudioHub.prime?.(); if (AudioHub.ctx) return AudioHub.ctx; } } catch {} return (actx.c ||= new (window.AudioContext || window.webkitAudioContext)()); };
+
+  /* ---------- Türkçe sayı okuma (model rakamları okumaz) ---------- */
+  const B = ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'], O = ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan'];
+  function uc(n) { const y = Math.floor(n / 100), o = Math.floor(n % 100 / 10), b = n % 10; return [y ? (y > 1 ? B[y] + ' ' : '') + 'yüz' : '', O[o], B[b]].filter(Boolean).join(' '); }
+  function sayi(n) { n = Math.floor(Math.abs(n)); if (n === 0) return 'sıfır'; const K = [[1e12, 'trilyon'], [1e9, 'milyar'], [1e6, 'milyon'], [1e3, 'bin']]; const out = []; for (const [v, ad] of K) { const q = Math.floor(n / v); if (q) { out.push(v === 1e3 && q === 1 ? 'bin' : uc(q) + ' ' + ad); n %= v; } } if (n) out.push(uc(n)); return out.join(' ').replace(/\s+/g, ' ').trim(); }
+  function normalize(t) {
+    return String(t || '')
+      .replace(/[*_#`>|~]+/g, ' ').replace(/https?:\/\/\S+/g, ' bağlantı ')
+      .replace(/(\d{1,2})[:.](\d{2})(?!\d)/g, (m, h, d) => sayi(+h) + (+d ? ' ' + sayi(+d) : ''))
+      .replace(/%\s?(\d+(?:[.,]\d+)?)/g, (m, x) => 'yüzde ' + x)
+      .replace(/(\d+)[.,](\d+)/g, (m, a, b) => /^\d{3}$/.test(b) && m.includes('.') ? sayi(+(a + b)) : sayi(+a) + ' virgül ' + sayi(+b))
+      .replace(/\d+/g, m => sayi(+m))
+      .replace(/₺|\bTL\b/g, ' lira').replace(/\$/g, ' dolar').replace(/€/g, ' avro').replace(/°C?/g, ' derece')
+      .replace(/[^\p{L}\s.,!?;:—…'"()-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  /* ---------- model ---------- */
+  function load() {
+    if (ready) return Promise.resolve(true); if (loading) return loading;
+    loading = new Promise((res, rej) => {
+      try { W = new Worker('zerre/worker.js?v=1'); } catch (e) { loading = null; lastErr = 'çalışan (worker) açılamadı: ' + e.message; return rej(Error(lastErr)); }
+      const to = setTimeout(() => { loading = null; lastErr = 'model 120 sn içinde yüklenemedi'; rej(Error(lastErr)); }, 120000);
+      W.onmessage = ({ data }) => {
+        if (data.type === 'status') { progress = data.progress || progress; return; }
+        if (data.type === 'ready') { clearTimeout(to); ready = true; voices = data.voices || []; return res(true); }
+        if (data.type === 'error' && !ready) { clearTimeout(to); loading = null; lastErr = data.message; W = null; return rej(Error(data.message)); }
+        cur?.onMsg?.(data);
+      };
+      W.onerror = e => { if (!ready) { clearTimeout(to); loading = null; lastErr = e.message || 'çalışan hatası'; rej(Error(lastErr)); } };
+      W.postMessage({ type: 'load' });
+    });
+    return loading;
+  }
+  function cancel() { if (!cur) return; const c = cur; cur = null; c.cancelled = true; for (const s of c.srcs) { try { s.stop(); } catch {} } try { c.u?.onend?.({}); } catch {} }
+  async function speak(text, u = {}) {
+    cancel(); const clean = normalize(text); if (!/\p{L}/u.test(clean)) { u.onend?.({}); return true; }
+    await load(); const ctx = actx(); try { if (ctx.state !== 'running') await ctx.resume(); } catch {}
+    const id = ++seq, c = { id, u, srcs: [], t: 0, started: false, cancelled: false };
+    cur = c;
+    return new Promise((res, rej) => {
+      let pending = 0, done = false;
+      const finish = () => { if (c.cancelled || cur !== c) return; cur = null; try { u.onend?.({}); } catch {} res(true); };
+      c.onMsg = data => {
+        if (data.id !== id || c.cancelled) return;
+        if (data.type === 'sentence') {
+          const buf = ctx.createBuffer(1, data.audio.length, data.sampleRate); buf.getChannelData(0).set(data.audio);
+          const s = ctx.createBufferSource(); s.buffer = buf; s.connect(ctx.destination);
+          const at = Math.max(ctx.currentTime + 0.03, c.t); s.start(at); c.t = at + buf.duration; c.srcs.push(s); pending++;
+          if (!c.started) { c.started = true; try { u.onstart?.({}); } catch {} }
+          s.onended = () => { pending--; if (done && pending <= 0) finish(); };
+        } else if (data.type === 'done') { done = true; if (pending <= 0) finish(); }
+        else if (data.type === 'error') { cur = null; lastErr = data.message; try { u.onerror?.({ error: data.message }); } catch {} rej(Error(data.message)); }
+      };
+      W.postMessage({ type: 'speak', id, text: clean, voice: +S.get('ses', 0) || 0, speed: +S.get('hiz', 1) || 1 });
+    });
+  }
+  /* sestrafik.js kapısı bunu çağırır: Yelda'nın yerine konuş. Başarısız olursa fallback (Yelda) çağrılır. */
+  function speakUtter(u, fallback) { speak(u?.text || '', u).catch(e => { lastErr = e.message; try { note('🔈 Yerel ses çalışmadı (' + e.message + ') — bu cevap telefon sesiyle okunuyor.'); } catch {} fallback?.(); }); }
+  const mode = () => S.get('yedek', 'yerel');
+  const info = () => `🔈 YEREL TÜRKÇE SES (zerre-tts, Apache-2.0)\n• Durum: ${ready ? 'HAZIR (bu cihazda, internetsiz çalışır)' : loading ? `indiriliyor %${Math.round(progress * 100)}` : 'henüz indirilmedi (ilk kullanımda ~10 MB iner)'}${lastErr ? ' · son hata: ' + lastErr : ''}\n• Ne zaman konuşur: yalnız Gemini'nin doğal ses kotası doluyken (kota yokken susar)\n• Yedek ses: ${mode() === 'yerel' ? 'YEREL (bu ses)' : 'Yelda (telefon sesi)'} · ses ${+S.get('ses', 0) + 1}/${voices.length || 2} · hız ${S.get('hiz', 1)}\nKomutlar: “yerel sesi dene”, “yerel ses 1/2”, “yerel ses hızı 1.1”, “yedek ses yelda / yedek ses yerel”.`;
+
+  const _lc = localCommand;
+  localCommand = t0 => {
+    const f = fold(String(t0 || '')).replace(/[?!.]+$/, '').trim(); let m;
+    if (/^(yerel sesi dene|yerel ses dene|yeni sesi dene|yedek sesi dene)$/.test(f)) { setTimeout(async () => { try { const t1 = Date.now(); await speak('Merhaba Beyhan. Ben Satürn. Gemini kotası dolduğunda seninle bu sesle konuşacağım. Saat ' + new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) + '.'); bubble('ai', `🔈 Yerel ses çalıştı (${((Date.now() - t1) / 1000).toFixed(1)} sn, ilk seferde indirme dahil). Beğendin mi? Diğer ses için “yerel ses 2”.`); } catch (e) { bubble('ai', '⚠ Yerel ses çalışmadı: ' + e.message); } }, 10); return '🔈 Yerel ses hazırlanıyor (ilk seferde ~10 MB indirilir)…'; }
+    if ((m = f.match(/^yerel ses (1|2|bir|iki)$/))) { const v = /1|bir/.test(m[1]) ? 0 : 1; S.set('ses', v); setTimeout(() => speak('Bu benim ' + (v ? 'ikinci' : 'birinci') + ' sesim.').catch(e => bubble('ai', '⚠ ' + e.message)), 10); return `🔈 Yerel ses ${v + 1} seçildi.`; }
+    if ((m = f.match(/^yerel ses hizi (\d(?:[.,]\d+)?)$/))) { const h = Math.max(0.6, Math.min(1.6, +m[1].replace(',', '.'))); S.set('hiz', h); return `🔈 Yerel ses hızı ${h}.`; }
+    if (/^(yedek ses yelda|yedek sesi yelda yap)$/.test(f)) { S.set('yedek', 'yelda'); return 'Kota dolunca Yelda (telefon sesi) okuyacak.'; }
+    if (/^(yedek ses yerel|yedek sesi yerel yap)$/.test(f)) { S.set('yedek', 'yerel'); return 'Kota dolunca yerel Türkçe ses okuyacak.'; }
+    if (/^(yerel ses|yerel ses durumu|yedek ses)$/.test(f)) return info();
+    return _lc(t0);
+  };
+  window.jarvisYerelSes = { load, speak, speakUtter, cancel, normalize, sayi, mode, info, get ready() { return ready; }, get lastErr() { return lastErr; } };
+})();
