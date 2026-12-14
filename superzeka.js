@@ -68,6 +68,13 @@
   const _lc = localCommand;
   localCommand = t0 => {
     const raw = String(t0 || '').trim(), f = fold(raw).replace(/[?!.]+$/, '').replace(/^(hey\s+)?(saturn|jarvis)[,\s]+/, '').trim(); let m;
+    /* 52.24.4: “sağ tıkla / çift tıkla” — model uydurma rapor üretiyordu. Artık GERÇEKTEN bilgisayarda (SATÜRN yardımcısı, Windows) farenin bulunduğu yerde yapılır;
+       bilgisayar bağlı değilse bunu dürüstçe söyler. Telefonda sağ tık yoktur. */
+    { const mm = f.match(/^(sag tikla|sag tik|sag tikla simdi|sag tus|fareyle sag tikla|cift tikla|cift tik|fareyle cift tikla)$/); if (mm) { const sag = /^(sag|fareyle sag)/.test(mm[1]);
+      setTimeout(async () => { try { if (typeof pcCall !== 'function') throw Error('yardımcı yok'); const ok = await (typeof pcPing === 'function' ? pcPing().catch(() => false) : false); if (!ok) throw Error('bilgisayar bağlı değil');
+          const r = await pcCall('fare', [sag ? 'sagtik' : 'ciftik'], true); bubble('ai', `🖱 ${r?.text || r?.sonuc || (sag ? 'Sağ tıklandı' : 'Çift tıklandı')} (bilgisayarda, farenin bulunduğu yerde).`); }
+        catch (e) { bubble('ai', `🖱 ${sag ? 'Sağ' : 'Çift'} tıklamayı yapamadım: ${/bağlı değil|yardımcı yok|ulaşıl/i.test(e.message) ? 'bilgisayardaki SATÜRN yardımcısına şu an bağlı değilim' : e.message}. Bu işlem yalnız Windows bilgisayarda, SATÜRN yardımcısı açıkken çalışır. Telefonda sağ tık yoktur; parmağınla uzun basman aynı menüyü açar.`); } }, 10);
+      return sag ? '🖱 Sağ tık deneniyor…' : '🖱 Çift tık deneniyor…'; } }
     if (/^(ses tanisi|canli tanisi|ses teshisi|neden cevap vermiyorsun|neden duymuyorsun)$/.test(f)) {
       const L = W('Live'), st = L?.state?.(), ua = navigator.userAgent, dev = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'diğer';
       const v = document.querySelector('script[src*="app.js"]')?.src.match(/v=([\d.]+)/)?.[1] || '?';
