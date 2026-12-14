@@ -169,7 +169,7 @@
     if (best.guven < 40) best.text = ''; /* düşük güvenli çöp metni gösterme */
     return { ...best, plaka: plates(best.text) };
   }
-  const ocrText = r => r.text ? `📝 OKUNAN YAZI (cihaz içinde, okuma güveni %${r.guven}):\n${r.text.slice(0, 1500)}${r.plaka.length ? `\n🚗 Plaka biçiminde: ${r.plaka.join(', ')}` : ''}\n(Plaka deftere yazılmaz.)` : '📝 Okunabilir yazı bulamadım; yazıya daha yakın ve düz tut, ışığı artır.';
+  const ocrText = r => r.text ? `📝 OKUNAN YAZI (cihaz içinde, okuma güveni %${r.guven}):\n${r.text.slice(0, 1500)}${r.plaka.length ? `\n🚗 Plaka biçiminde: ${r.plaka.join(', ')}` : ''}\n(Plaka deftere yazılmaz.)` : `📝 Cihazdaki okuyucu güvenilir yazı çıkaramadı (okuma güveni %${r.guven}). Yazıya daha yakın ve düz tut, ışığı artır. Uzaktaki tabela/sahne yazısı için “bunu ayrıntılı tanı” de (kare yapay zekâya gider).`;
   async function grab() {
     if (V?.v?.readyState >= 2) return V.v;
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 } }, audio: false });
