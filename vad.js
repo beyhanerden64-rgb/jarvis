@@ -7,17 +7,20 @@
 (() => {
   const V = (document.querySelector('script[src*="vad.js"]')?.getAttribute('src') || '').match(/v=([\d.]+)/)?.[1] || '1';
   const S = { get: (k, d) => store.get('vad.' + k, null) ?? d, set: (k, v) => store.set('vad.' + k, v) };
-  let w = null, ready = false, err = '', seq = 0;
+  let w = null, ready = false, err = '', seq = 0, turnReady = false, turnErr = '', tid = 0; const turnCbs = new Map();
   const st = { speechMs: 0, lastSpeechAt: 0, prob: 0, frames: 0 };
   function load() {
     if (w || !S.get('acik', true) || typeof Worker === 'undefined' || typeof WebAssembly === 'undefined') return;
     try {
       w = new Worker('vad/worker.js?v=' + V);
       w.onmessage = ({ data }) => {
-        if (data.type === 'ready') { ready = true; err = ''; }
+        if (data.type === 'ready') { ready = true; err = ''; if (S.get('tur', true)) w.postMessage({ type: 'turnLoad' }); }
         else if (data.type === 'error') { err = data.message; if (!ready) { try { w.terminate(); } catch {} w = null; } }
         else if (data.type === 'p' && data.id === seq) for (const p of data.probs) { st.frames++; st.prob = p; if (p > 0.5) { st.speechMs += 32; st.lastSpeechAt = Date.now(); } else if (p < 0.35 && st.speechMs < 150) st.speechMs = Math.max(0, st.speechMs - 16); }
         else if (data.type === 'test') api._test?.(data);
+        else if (data.type === 'turnReady') turnReady = true;
+        else if (data.type === 'turnP') { const cb = turnCbs.get(data.id); turnCbs.delete(data.id); cb?.(data.p); }
+        else if (data.type === 'error' && ready) turnErr = data.message;
       };
       w.onerror = e => { err = e.message || 'işçi hatası'; ready = false; w = null; };
       w.postMessage({ type: 'load', v: V });
@@ -30,7 +33,10 @@
     push(f, rate) { if (ready) w.postMessage({ type: 'audio', f, rate, id: seq }); },
     state: st,
     test: () => new Promise(res => { if (!ready) return res(null); api._test = d => res(d); w.postMessage({ type: 'test' }); setTimeout(() => res(null), 5000); }),
-    load
+    load,
+    get turnReady() { return turnReady && S.get('tur', true); },
+    /* 16 kHz ses (son ≤8 sn) → söz bitti olasılığı (0–1); hazır değilse null */
+    turn: a16 => new Promise(res => { if (!turnReady || !w) return res(null); const id = ++tid; turnCbs.set(id, res); w.postMessage({ type: 'turn', a: a16, id }); setTimeout(() => { if (turnCbs.delete(id)) res(null); }, 1500); })
   };
   window.jarvisVAD = api;
   setTimeout(load, 2500);
@@ -38,7 +44,7 @@
   const _lc = localCommand;
   localCommand = t0 => {
     const f = fold(String(t0 || '')).replace(/[?!.]+$/, '').replace(/^(saturn|jarvis)[, ]+/, '').trim();
-    if (/^(konusma algilayici|vad) (durum|durumu)$/.test(f)) return `🎙 Sinirsel konuşma algılayıcı (Silero VAD v5, açık kaynak): ${!S.get('acik', true) ? 'KAPALI' : ready ? 'HAZIR — gürültüyü konuşma saymaz, söz bitince ≈0,6 sn’de gönderir' : err ? 'yüklenemedi (' + err + ') — eski yöntem çalışıyor' : 'yükleniyor'}.`;
+    if (/^(konusma algilayici|vad) (durum|durumu)$/.test(f)) return `🎙 Sinirsel konuşma algılayıcı (Silero VAD v5, açık kaynak): ${!S.get('acik', true) ? 'KAPALI' : ready ? 'HAZIR — gürültüyü konuşma saymaz' + (turnReady ? '; akıllı söz sonu (Smart Turn, Türkçe) AÇIK: cümle bitince hemen, yarım kalınca bekler' : turnErr ? '; akıllı söz sonu yüklenemedi' : '; akıllı söz sonu yükleniyor') : err ? 'yüklenemedi (' + err + ') — eski yöntem çalışıyor' : 'yükleniyor'}.`;
     if (/^(konusma algilayici|vad) (kapat|kapali)$/.test(f)) { S.set('acik', false); return 'Konuşma algılayıcı kapalı; ses düzeyine bakan eski yöntem kullanılacak.'; }
     if (/^(konusma algilayici|vad) (ac|acik)$/.test(f)) { S.set('acik', true); load(); return 'Konuşma algılayıcı açılıyor.'; }
     return _lc(t0);

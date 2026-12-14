@@ -2,7 +2,7 @@
  * Ana iş parçacığından Float32 ses parçaları (herhangi bir örnekleme hızı) gelir; her 32 ms için konuşma olasılığı döner. */
 const ORT = new URL("../zerre/ort/", self.location.href).href;
 importScripts(ORT + "ort.wasm.min.js");
-let session = null, state = null, ctx = new Float32Array(64), buf = new Float32Array(0), busy = Promise.resolve();
+let turn = null, session = null, state = null, ctx = new Float32Array(64), buf = new Float32Array(0), busy = Promise.resolve();
 const sr = new ort.Tensor("int64", BigInt64Array.from([16000n]), []);
 function resample(x, rate) {
   if (rate === 16000) return x;
@@ -32,6 +32,16 @@ onmessage = ({ data }) => {
         const probs = [];
         while (buf.length >= 512) { probs.push(await run(buf.slice(0, 512))); buf = buf.slice(512); }
         if (probs.length) postMessage({ type: "p", probs, id: data.id });
+      }
+      /* 52.45 Smart Turn v3.2 (pipecat-ai, BSD-2; ONNX: soniqo/Smart-Turn-v3.2-ONNX, int8 11 MB, 23 dil, Türkçe dahil): “söz gerçekten bitti mi?” */
+      if (data.type === "turnLoad" && !turn) {
+        const URLM = "https://huggingface.co/soniqo/Smart-Turn-v3.2-ONNX/resolve/main/smart-turn-v3.2-int8.onnx";
+        let bytes = null; try { const c = await caches.open("saturn-smartturn"); let r = await c.match(URLM); if (!r) { r = await fetch(URLM); if (r.ok) await c.put(URLM, r.clone()); } bytes = new Uint8Array(await r.arrayBuffer()); } catch { bytes = new Uint8Array(await (await fetch(URLM)).arrayBuffer()); }
+        turn = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] }); postMessage({ type: "turnReady" }); return;
+      }
+      if (data.type === "turn" && turn) {
+        const L = 128000, inp = new Float32Array(L), a = data.a.length > L ? data.a.subarray(data.a.length - L) : data.a; inp.set(a, L - a.length);
+        const o = await turn.run({ audio: new ort.Tensor("float32", inp, [1, L]) }); postMessage({ type: "turnP", p: o.probability.data[0], id: data.id }); return;
       }
       if (data.type === "test" && session) {
         const t = new Float32Array(512 * 20); const a = []; for (let k = 0; k < 20; k++) a.push(await run(t.subarray(k * 512, k * 512 + 512)));

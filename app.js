@@ -735,7 +735,14 @@ const recorder = {
       const VD = window.jarvisVAD; VD?.push?.(f, rate);
       if (VD?.ready && VD.state.frames > 4) { /* 52.41 Silero sinirsel algılayıcı: yalnız insan konuşması sayılır, söz bitince ≈0,6 sn'de gönderilir */
         if (VD.state.speechMs >= 160) heard = true;
-        if (heard && Date.now() - VD.state.lastSpeechAt > Math.min(750, JarvisLiveDictation.endPause(Number(setting('pause')) || 1000, ''))) this.finish();
+        const sus = Date.now() - VD.state.lastSpeechAt;
+        if (heard && VD.turnReady) { /* 52.45 akıllı söz sonu: 250 ms sessizlikte Smart Turn'e sor — cümle bittiyse hemen gönder, yarımsa 1,8 sn'ye kadar bekle */
+          const T = this.turnQ || (this.turnQ = { at: 0, p: null, busy: false });
+          if (sus > 250 && !T.busy && T.at !== VD.state.lastSpeechAt) { T.busy = true; T.at = VD.state.lastSpeechAt; T.p = null;
+            const all = this.chunks.slice(-Math.ceil(8 * rate / f.length)), n = all.reduce((a, c) => a + c.length, 0), m = new Float32Array(n); let o = 0; for (const c of all) { m.set(c, o); o += c.length; }
+            VD.turn((() => { const r = rate / 16000, k = Math.floor(m.length / r), y = new Float32Array(k); for (let i = 0; i < k; i++) { const a = Math.floor(i * r), b = Math.max(a + 1, Math.floor((i + 1) * r)); let t = 0; for (let j = a; j < b; j++) t += m[j]; y[i] = t / (b - a); } return y; })()).then(p => { T.p = p; T.busy = false; }); }
+          if ((T.p != null && T.p >= 0.5 && T.at === VD.state.lastSpeechAt && sus > 250) || sus > 1800 || (T.p == null && !T.busy && sus > 750)) this.finish();
+        } else if (heard && sus > Math.min(750, JarvisLiveDictation.endPause(Number(setting('pause')) || 1000, ''))) this.finish();
       } else if (rms > Math.max(0.008, floor.noise * 2.8)) { voiced += ms; if (voiced >= 180) heard = true; last = Date.now(); }
       else if (heard && Date.now() - last > JarvisLiveDictation.endPause(Number(setting('pause')) || 1000, '')) this.finish();
       if (Date.now() - begun > 30000 || (!heard && Date.now() - begun > 10000)) this.finish();
