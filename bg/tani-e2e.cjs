@@ -16,6 +16,11 @@ let F = 0, N = 0; const ok = (n, c, x = '') => { N++; if (!c) F++; console.log((
   for (const [title, want, ad] of [['Giant_panda', r => r.rec.tur.some(t => /panda/i.test(t.en)), 'dev panda'], ['Pickup_truck', r => r.rec.nesneler.some(n => n.kat === 'araç') || r.rec.tur.some(t => t.kat === 'araç'), 'pikap/araç'], ['Golden_Retriever', r => r.rec.tur.some(t => t.kat === 'köpek') || r.rec.nesneler.some(n => n.en === 'dog'), 'köpek']]) {
     try { const { u, d } = await img(title); const r = await run(d); ok(`gerçek fotoğraf: ${ad} tanındı (${r.ms} ms)`, want(r), r.say + ' · ' + JSON.stringify(r.rec.tur) + ' · ' + u); } catch (e) { ok(`gerçek fotoğraf: ${ad}`, false, e.message); }
   }
+  ok('1000 türün tamamı Türkçe', await p.evaluate(() => window.jarvisTani.TRI.length === 1000 && window.jarvisTani.trName('giant panda', 388) === 'dev panda'));
+  try { const { u, d } = await img('QR_code'); const r = await p.evaluate(async d0 => { const im = new Image(); im.src = d0; await im.decode(); return await window.jarvisTani.barcodes(im); }, d); ok('QR kod okundu (iPhone dahil)', Array.isArray(r) && r.some(x => /wikipedia/i.test(x.deger)), JSON.stringify(r) + ' · ' + u); } catch (e) { ok('QR kod okundu', false, e.message); }
+  for (const [title, want, ad] of [['Vehicle_registration_plates_of_Turkey', r => r.plaka.length > 0, 'Türk plakası'], ['Stop_sign', r => /STOP/i.test(r.text), 'tabela yazısı (STOP)']]) {
+    try { const { u, d } = await img(title); const t = Date.now(); const r = await p.evaluate(async d0 => { const im = new Image(); im.src = d0; await im.decode(); return await window.jarvisTani.ocr(im); }, d); ok(`yazı okuma: ${ad} (${Date.now() - t} ms)`, want(r), JSON.stringify(r).slice(0, 300) + ' · ' + u); } catch (e) { ok(`yazı okuma: ${ad}`, false, e.message); }
+  }
   ok('tanıma defterine veri olarak yazıldı', await p.evaluate(() => (store.get('tani.defter', []) || []).length >= 2));
   ok('sayfa hatası yok', !errs.length, errs.slice(0, 2).join(' | '));
   console.log('SONUÇ', `${N - F}/${N}`); await b.close(); process.exit(F ? 1 : 0);
