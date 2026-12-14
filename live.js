@@ -374,7 +374,9 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
         if (m.setupComplete) { clearTimeout(dog); res(o); return; }
         const c = o.cur; if (!c) return;
         for (const p of m.serverContent?.modelTurn?.parts || []) if (p.inlineData?.data) { c.chunks.push(unb64(p.inlineData.data)); c.rate = Number((p.inlineData.mimeType || '').match(/rate=(\d+)/)?.[1]) || 24000; c.last = Date.now(); }
-        if (m.serverContent?.turnComplete || m.serverContent?.generationComplete) c.done();
+        /* 52.25: yalnız turnComplete bitirir. generationComplete ÖNCE gelir, turnComplete SONRA — eskiden ikisi de done() çağırıyordu;
+         * önceki cümlenin geç gelen turnComplete'i sıradaki cümleyi 0 sesle “bitmiş” sayıyordu → “ses çok kısa” → (503) → sessizlik, 3 kezde hat kapanıyordu. */
+        if (m.serverContent?.turnComplete) { if (c.chunks.length || Date.now() - c.t0 > 1500) c.done(); }
       };
       ws.onclose = e => { clearTimeout(dog); if (T === o) T = null; o.cur?.fail(Error('canlı ses hattı kapandı (' + e.code + ')')); rej(Error('kapandı ' + e.code + ' ' + (e.reason || ''))); };
     });
@@ -387,7 +389,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       clearTimeout(T.idle);
       const o = T;
       const out = await new Promise((res, rej) => {
-        const c = { chunks: [], rate: 24000, last: Date.now() };
+        const c = { chunks: [], rate: 24000, last: Date.now(), t0: Date.now() };
         const dog = setInterval(() => { if (Date.now() - c.last > 8000) { clearInterval(dog); c.chunks.length ? c.done() : c.fail(Error('ses gelmedi')); } }, 500);
         c.done = () => { clearInterval(dog); o.cur = null; res(c); };
         c.fail = e => { clearInterval(dog); o.cur = null; rej(e); };
@@ -402,10 +404,12 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       tFail = 0;
       return { bytes, rate: out.rate, model: o.model };
     };
-    const p = tq.then(run, run); tq = p.catch(() => { tFail++; });
+    const once = () => run().catch(e => { if (/durduruldu|anahtar yok|CANLI sohbet/.test(e.message)) throw e; tClose(); return run(); }); // bir kez yeni hatla yeniden dene
+    const p = tq.then(once, once); tq = p.catch(() => { tFail++; });
     return p;
   }
-  window.jarvisLiveTts = (text, signal) => (opt('liveTts') === '0' || tFail >= 3 ? Promise.reject(Error('kapalı')) : liveTts(text, signal));
+  let tFailT = 0; setInterval(() => { if (tFail >= 3 && tFailT && Date.now() - tFailT > 600000) { tFail = 0; tFailT = 0; } }, 60000); /* 3 hatada 10 dk dinlen, sonra yeniden dene (eskiden oturum boyu kapalı kalıyordu) */
+  window.jarvisLiveTts = (text, signal) => (opt('liveTts') === '0' || tFail >= 3 && (tFailT ||= Date.now()) ? Promise.reject(Error('kapalı')) : liveTts(text, signal));
   /** 52.12: modele bağlam ver (respond=false → yalnız bilgi, cevap üretmez; true → kısa sesli bildirim). Sus kipinde konuşturmaz. */
   function context(text, respond = false) { if (!S?.ready || !S.ws || (respond && S.hush)) return false; try { S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: String(text).slice(0, 6000) }] }], turnComplete: !!respond } })); if (respond) { S.turnJudged = true; S.dropTurn = false; S.lastOk = Date.now(); } return true; } catch { return false; } }
   const busy = () => !!S && (S.sources.size > 0 || Date.now() - (S.lastHeard || 0) < 20000);
