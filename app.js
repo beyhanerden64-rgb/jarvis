@@ -756,7 +756,8 @@ const recorder = {
     const secs = chunks.reduce((s, c) => s + c.length, 0) / this.rate;
     let peak = 0; for (const c of chunks) for (let i = 0; i < c.length; i += 64) peak = Math.max(peak, Math.abs(c[i]));
     if (secs < 0.4 || peak < 0.01) { setPhase('idle', 'Ses algılanmadı.'); note('Sesini duyamadım. Mikrofona dokunup biraz daha yüksek sesle konuş.'); if (continuous && !document.hidden) setTimeout(() => this.start(), 400); return; }
-    this.transcribe(AudioHub.wav(chunks, this.rate));
+    const temiz = window.jarvisDenoise?.ready ? window.jarvisDenoise.clean(chunks, this.rate) : chunks; /* 52.43 RNNoise: gürültü temizlenip gönderilir */
+    this.transcribe(AudioHub.wav(temiz, this.rate));
   },
   async transcribe(blob) {
     setPhase('thinking', 'Sözlerini yazıya çeviriyorum…');

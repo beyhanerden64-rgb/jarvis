@@ -1,1 +1,2 @@
 Silero VAD v5 (silero_vad_16k_op15.onnx) — https://github.com/snakers4/silero-vad — MIT License, Copyright (c) 2020-present Silero Team. Tam metin: LICENSE
+RNNoise — Xiph.Org / Jean-Marc Valin, BSD-3-Clause (https://github.com/xiph/rnnoise). WebAssembly derlemesi: jitsi/rnnoise-wasm, Apache-2.0 (LICENSE-rnnoise-wasm).
