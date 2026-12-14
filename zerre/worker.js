@@ -5,6 +5,7 @@
 // Messages out: status, ready, sentence, done, error.
 
 const CDNS = [
+  new URL("ort/", self.location.href).href, // SATÜRN: önce kendi sitesi (dış CDN'e bağımlı değil); aşağıdakiler yalnız yedek
   "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/",
   "https://unpkg.com/onnxruntime-web@1.20.1/dist/",
 ];

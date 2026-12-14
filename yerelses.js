@@ -76,8 +76,13 @@
     if ((m = f.match(/^yerel ses hizi (\d(?:[.,]\d+)?)$/))) { const h = Math.max(0.6, Math.min(1.6, +m[1].replace(',', '.'))); S.set('hiz', h); return `🔈 Yerel ses hızı ${h}.`; }
     if (/^(yedek ses yelda|yedek sesi yelda yap)$/.test(f)) { S.set('yedek', 'yelda'); return 'Kota dolunca Yelda (telefon sesi) okuyacak.'; }
     if (/^(yedek ses yerel|yedek sesi yerel yap)$/.test(f)) { S.set('yedek', 'yerel'); return 'Kota dolunca yerel Türkçe ses okuyacak.'; }
+    if (/^yerel ses onceden hazirlama (kapat|ac)$/.test(f)) { S.set('onceden', /ac$/.test(f)); return 'Yerel sesin önceden hazırlanması ' + (/ac$/.test(f) ? 'AÇIK.' : 'KAPALI (ilk kota anında indirilir).'); }
     if (/^(yerel ses|yerel ses durumu|yedek ses)$/.test(f)) return info();
     return _lc(t0);
   };
+  /* ÖNCEDEN HAZIRLIK: kota dolduğu an beklemeden konuşabilsin diye model, uygulama açıldıktan ~25 sn sonra sessizce bir kez indirilir/ısıtılır
+     (sonraki açılışlarda önbellekten gelir). Mobil veri / veri tasarrufu açıksa İNDİRMEZ; “yerel ses önceden hazırlama kapat” ile kapatılır. */
+  const autoOk = () => { const c = navigator.connection; return S.get('onceden', true) && mode() === 'yerel' && !(c && (c.saveData || c.type === 'cellular' || /2g/.test(c.effectiveType || ''))); };
+  setTimeout(() => { if (autoOk() && document.visibilityState === 'visible') load().then(() => { try { window.jarvisSesTrafik?.LOG?.push({ t: Date.now(), k: 'yerel ses önceden hazırlandı', why: 'kota dolarsa beklemeden konuşur' }); } catch {} }).catch(() => {}); }, 25000);
   window.jarvisYerelSes = { load, speak, speakUtter, cancel, normalize, sayi, mode, info, get ready() { return ready; }, get lastErr() { return lastErr; } };
 })();
