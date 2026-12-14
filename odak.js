@@ -12,6 +12,8 @@
 (() => {
   const S = { get: (k, d) => store.get('odak.' + k, null) ?? d, set: (k, v) => store.set('odak.' + k, v) };
   const on = () => S.get('on', true);
+  /* 52.28: Beyhan dışarıdaki seslerden etkilenmeyi kesin olarak istemedi → isim şartı bir kez varsayılan AÇIK yapılır (sonra onun seçimi geçerli) */
+  try { if (!store.get('isimSarti.v1', false)) { store.set('isimSarti.v1', true); S.set('isim', true); } } catch {}
   const guest = () => !!window.jarvisUltra?.guest?.();
   const F = s => String(s || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').replace(/[^\p{L}\p{N}\s?]/gu, ' ').replace(/\s+/g, ' ').trim();
   const NAME = /(^|[\s,;:])(?:hey\s+)?(?:j[ae]rv[ıi][sz]|[cç][ae]rv[ıi][sz]|jarviz|ceyvis|s[aâ]t[uüıi]r[uüı]?n(?![\s,]*gezegen))(?=[\s,;:.!?]|$)/iu;
@@ -28,6 +30,8 @@
     const f = F(text), n = f ? f.split(' ').length : 0;
     if (!f) return { ok: false, why: 'boş' };
     if (STOP.test(f)) return { ok: true, why: 'durdurma' };
+    /* 52.28 İSİM ŞARTI: açıkken “Satürn/Jarvis” denmeyen hiçbir cümle alınmaz (TV/ortam sorusu tahminle geçemez) */
+    if (S.get('isim', false) && !NAME.test(String(text || ''))) return { ok: false, why: 'isim şartı (Satürn denmedi)' };
     if (n > 16) return { ok: false, why: 'uzun anlatım (TV/sohbet gibi)' };
     if (/\?\s*$/.test(String(prevAI)) && n <= 10) return { ok: true, why: 'SATÜRN’ün sorusuna cevap' };
     if (YESNO.test(f) && n <= 4 && /\?\s*$|onay|emin misin|ister misin/i.test(String(prevAI))) return { ok: true, why: 'onay cevabı' };
@@ -83,7 +87,7 @@
 
   function status() {
     const kilit = store.get('elsiz.kilit', false), hasP = !!store.get('elsiz.sesImza', null);
-    return `🎯 SES ODAĞI — ${on() ? 'AÇIK' : 'kapalı'}
+    return `🎯 SES ODAĞI — ${on() ? 'AÇIK' : 'kapalı'} · İSİM ŞARTI ${S.get('isim', false) ? 'AÇIK (yalnız “Satürn …” cümleleri)' : 'kapalı'}
 • “Jarvis/Satürn” denmeden gelen cümle: ${on() ? 'yalnız soru, emir ya da SATÜRN’ün sorusuna cevapsa alınır; TV/sohbet yok sayılır ve dinleme penceresini uzatmaz' : 'cevaptan sonraki 10 sn içinde her cümle alınır'}
 • Sürekli konuşma modu: ${on() ? 'aynı süzgeçten geçer' : 'her cümleyi alır'}
 • Konuşmacı kilidi (ses imzası): ${kilit ? 'AÇIK — yalnız senin sesin' : hasP ? 'imza var, kilit kapalı → “sadece benim sesimi dinle”' : 'ses imzası yok → “sesimi öğren” (3 kez kısa konuş, cihazda kalır)'}
@@ -124,6 +128,8 @@ Ses imzası (var olan): “sesimi öğren” → “sadece benim sesimi dinle”
     if (/^(ses odagi komutlari|ses odagi yardim)$/.test(f)) return HELP;
     if (/^(ses odagi(ni)? ac|sadece konusana odaklan|disaridaki seslere tepki verme|disaridan gelen seslere tepki verme|ortam seslerini yok say)$/.test(f)) { S.set('on', true); return '🎯 Ses odağı açık: “Jarvis” denmeden gelen cümleye yalnız soru/emirse ya da benim soruma cevapsa tepki veririm; TV ve ortam konuşmasını yok sayarım.' + (store.get('elsiz.kilit', false) ? ' Konuşmacı kilidi de açık.' : ' Yalnız senin sesine kilitlemek için: “sesimi öğren”, sonra “sadece benim sesimi dinle”.'); }
     if (/^(ses odagi(ni)? kapat|ortam seslerini dinle)$/.test(f)) { S.set('on', false); return 'Ses odağı kapalı: cevaptan sonraki 10 sn içinde her cümleyi alırım.'; }
+    if (/^(isim sarti(ni)? ac|sadece ismimle|yalniz ismimle|ismimi duymadan cevap verme|isimsiz cevap verme)$/.test(f)) { S.set('isim', true); return '🔒 İsim şartı AÇIK: yalnız “Satürn …” (ya da “Jarvis …”) diye başlayan cümlelere cevap veririm — CANLI dahil. TV ve ortam sesleri tahminle geçemez. “Dur / sus” her zaman çalışır. Kapatmak için “isim şartını kaldır”.'; }
+    if (/^(isim sarti(ni)? (kaldir|kapat)|isimsiz de dinle)$/.test(f)) { S.set('isim', false); return '🔓 İsim şartı kapalı: cevaptan sonra ve CANLI sohbette, SATÜRN\'e yönelik görünen cümleler isimsiz de alınır.'; }
     if (/^(ses odagi durumu|ses odagi)$/.test(f)) return status();
     if (/^(ses odagi testi)$/.test(f)) return later(async () => (await selfTest()).text, '🧪 Sınanıyor…');
     return _lc(t0);

@@ -98,6 +98,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     if (S.carry && S.turnUser) S.userText = t; S.carry = ''; S.carryN = 0;
     if (speakerOk() === false) { drop('ses imzası uymadı'); S.notMe = (S.notMe || 0) + 1; if (named) note('🔐 Bu ses kayıtlı ses imzana uymadı; konuşmacı kilidi açık olduğu için cevap vermedim.'); return false; }
     if (S.hush) { if (named) { hushOff(); return true; } drop('sus kipi (isim duyulmadı)'); return false; }
+    if (store.get('odak.isim', false) && !named) { drop('isim şartı (Satürn denmedi)'); return false; } /* 52.28: isim şartı CANLI'da da */
     if (!f) return true; // döküm yok → ölçülemedi, engelleme
     if (f.replace(/[^\p{L}]/gu, '').length < 2) { drop('anlamsız ses'); return false; }
     /* 52.16: ortam süzgeci YALNIZ gerçekten gürültülü ortamda (sürekli arka plan sesi: TV, kalabalık) çalışır; sessiz odada SATÜRN her söylediğine cevap verir.
