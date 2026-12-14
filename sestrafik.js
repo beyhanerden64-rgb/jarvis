@@ -40,11 +40,34 @@
   const why = () => { try { const e = player.lastError || ''; const cool = player.coolUntil > Date.now() ? ` · ${Math.ceil((player.coolUntil - Date.now()) / 60000)} dk sonra yeniden denenecek` : ''; return (e || (player.mode?.() ? 'doğal ses şu an hazırlanamadı' : 'ayarlarda doğal ses seçili değil')) + cool; } catch { return 'doğal ses hazırlanamadı'; } };
   try { if (typeof player !== 'undefined' && player?.silent && !Object.prototype.hasOwnProperty.call(player, "__sgSilent")) { player.__sgSilent = true; const s0 = player.silent.bind(player);
     player.silent = function (u, live) { log('cevap sessiz geçti', why()); if (Date.now() - lastSilentNote > 120000) { lastSilentNote = Date.now(); setTimeout(() => { try { note('🔇 Güzel (doğal) ses şu an çalışmıyor: ' + why() + '. Cevaplar ekranda yazılıyor. Güzel sesle konuşmak için mikrofonun yanındaki CANLI düğmesini kullan; telefonun kendi sesiyle okusun dersen “cihaz sesini aç”.'); } catch {} }, 50); } return s0(u, live); }; } } catch {}
+  /* 52.24.8: SES HATTI TESTİ — cevabın seslendirilme yolu telefonda adım adım ölçülür; ilk kopan adım ve nedeni yazılır (tahmin yok). */
+  async function hatTest() {
+    const R = [], t0 = Date.now(), add = (ok, ad, k) => R.push(`${ok === true ? '✓' : ok === false ? '✗' : '•'} ${ad}${k ? ' — ' + k : ''}`);
+    const ua = navigator.userAgent, ios = /iPhone|iPad/.test(ua);
+    try { add(null, 'Cihaz', `${ios ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : 'bilgisayar'} · ses oturumu ${navigator.audioSession?.type || '—'} · sesli yanıt ${setting('speakOn') === '1' ? 'AÇIK' : 'KAPALI'} · ses türü ${setting('voice')} · Yelda ${yeldaOn() ? 'açık' : 'kapalı'} · CANLI ${liveOn() ? 'açık' : 'kapalı'}`); } catch {}
+    if (setting('speakOn') !== '1') add(false, 'Sesli yanıt ayarı KAPALI', 'Ayarlar → Sesli yanıt → Açık');
+    let blob = null;
+    try { const s0 = Date.now(), r = await authFetch('/api/speech', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'Merhaba Beyhan, sesim geliyor mu?' }) });
+      const ct = r.headers.get('content-type') || '';
+      if (r.ok && /audio/.test(ct)) { blob = await r.blob(); add(true, '1 Ses isteği (Gemini)', `${r.headers.get('X-Jarvis-Speech') || 'Gemini'} · ${Math.round(blob.size / 1024)} KB · ${Date.now() - s0} ms`); }
+      else { let d = {}; try { d = await r.json(); } catch {} add(false, '1 Ses isteği (Gemini)', `${r.status} ${d.error || ''}${r.status === 429 ? ' → ücretsiz ses kotası DOLDU' : ''}`); } }
+    catch (e) { add(false, '1 Ses isteği', e.message); }
+    if (blob) { const a = (typeof player !== 'undefined' && player.sharedAudio) || new Audio(), url = URL.createObjectURL(blob);
+      try { a.src = url; a.volume = 1; const pr = a.play(); await Promise.race([pr, new Promise((_, j) => setTimeout(() => j(Error('play() 6 sn içinde başlamadı')), 6000))]);
+        await new Promise(r => setTimeout(r, 700)); add(!a.paused && a.currentTime > 0 ? true : false, '2 Ses dosyası çalma', !a.paused && a.currentTime > 0 ? `çalıyor (${a.currentTime.toFixed(1)} sn) — duyuyor musun?` : 'play() kabul edildi ama ses ilerlemiyor (sessiz/ahize?)'); }
+      catch (e) { add(false, '2 Ses dosyası çalma', `${e.name || ''} ${e.message}${/NotAllowed/i.test(e.name + e.message) ? ' → iPhone otomatik çalmayı ENGELLEDİ (dokunuş sonrası çalma izni yok)' : ''}`); } }
+    if (typeof player !== 'undefined' && player.speak) { const before = player.lastError, sil0 = LOG.filter(x => /sessiz geçti/.test(x.k)).length; const res = await new Promise(res => { const u = { text: 'Ses hattı testi.', lang: 'tr-TR', onstart() { res.started = true; }, onend() { res({ ok: true, st: !!res.started }); }, onerror(e) { res({ ok: false, e: e?.message || String(e) }); } }; try { player.speak(u); } catch (e) { res({ ok: false, e: e.message }); } setTimeout(() => res({ ok: false, e: '15 sn içinde bitmedi' }), 15000); });
+      const silent = LOG.filter(x => /sessiz geçti/.test(x.k)).length > sil0;
+      add(res.ok && !silent ? true : false, '3 SATÜRN seslendiricisi', silent ? 'cevap SESSİZ geçti (doğal ses yok, Yelda kapalı): ' + why() : res.ok ? 'seslendirdi' : res.e); }
+    const bad = R.find(x => x.startsWith('✗'));
+    return `🔬 SES HATTI TESTİ (${Math.round((Date.now() - t0) / 1000)} sn)\n${R.join('\n')}\n${bad ? 'İLK KOPAN ADIM: ' + bad.slice(2) : 'Bütün adımlar çalıştı. Ses gelmiyorsa telefonun sessiz anahtarı / ses düzeyi / Bluetooth çıkışını kontrol et.'}\nBu metni kopyalayıp Claude'a gönder.`;
+  }
   const _lc = localCommand;
   localCommand = t => { const f = fold(String(t || '')).replace(/[?!.]+$/, '').trim();
+    if (/^(ses hattini test et|ses hatti testi|ses tam test|sesi test et|neden konusmuyorsun)$/.test(f)) { setTimeout(async () => { try { bubble('ai', await hatTest()); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 10); return '🔬 Ses hattı adım adım sınanıyor (10-20 sn)…'; }
     if (/^(cihaz sesini kapat|yelda sesini kapat|yeldayi kapat|robot sesini kapat|telefon sesini kapat)$/.test(f)) { store.set('set.deviceFallback', '0'); try { const e = document.getElementById('deviceFallback'); if (e) e.value = '0'; } catch {} return '🔇 Cihaz sesi (Yelda) kapalı: doğal Gemini sesi hazırlanamazsa cevap yalnız ekranda yazılır, telefonun robot sesiyle okunmaz. Geri açmak için “cihaz sesini aç”.'; }
     if (/^(cihaz sesini ac|yelda sesini ac|yeldayi ac)$/.test(f)) { store.set('set.deviceFallback', '1'); try { const e = document.getElementById('deviceFallback'); if (e) e.value = '1'; } catch {} return '🔊 Cihaz sesi açık: doğal ses hazırlanamazsa telefonun Türkçe sesiyle okunur.'; }
     if (/^(ses trafigi|ses trafiği|kim konusuyor|neden iki ses|neden konusmuyorsun|neden sesin yok)$/.test(f)) return `🚦 SES TRAFİĞİ — şu an: ${liveOn() ? 'CANLI açık (tek ses: Gemini canlı)' : 'klasik mod'} · doğal ses: ${why()} · cihaz sesi (Yelda): ${yeldaOn() ? 'açık' : 'kapalı'} · klasik kayıt ${(() => { try { return recorder.active ? 'açık' : 'kapalı'; } catch { return '—'; } })()}\n` + (LOG.length ? LOG.slice(-10).reverse().map(x => `• ${new Date(x.t).toLocaleTimeString('tr-TR')} ${x.k} — ${x.why}`).join('\n') : '• Henüz çakışma olmadı.');
     return _lc(t); };
-  window.jarvisSesTrafik = { LOG, liveOn, stopClassic, dup };
+  window.jarvisSesTrafik = { hatTest, LOG, liveOn, stopClassic, dup };
 })();
