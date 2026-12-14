@@ -44,8 +44,13 @@
   try { if (window.speechSynthesis && !speechSynthesis.__sg) { speechSynthesis.__sg = true; const ss = speechSynthesis.speak.bind(speechSynthesis);
     /* 52.24.5: SESSİZ (boş metin ya da ses düzeyi 0) konuşmalar iPhone'da ses kilidini açma / canlı tutma hileleridir — ASLA engellenmez
        (52.24.2'de bunlar da engellenince doğal Gemini sesi de çalamaz oldu). Yalnız gerçekten METİN OKUYAN Yelda konuşması engellenir. */
-    speechSynthesis.speak = u => { const t = u?.text || ''; if (!/[\p{L}\p{N}]/u.test(t) || (u && u.volume === 0)) return ss(u); if (!yeldaOn() && !u?.__izin) { log('cihaz sesi (Yelda) konuşmadı', 'Yelda kapalı'); setTimeout(() => { try { u?.onend?.({}); } catch {} }, 0); return; } if (liveOn() && !u?.__izin) { log('cihaz sesi (Yelda) susturuldu', 'CANLI açık'); setTimeout(() => { try { u?.onend?.({}); } catch {} }, 0); return; } /* yineleme denetimi yalnız seslendirici katmanında: seslendirici cevabı cihaz sesine devredince aynı konuşma “tekrar” sayılmamalı */ /* 52.26: Yelda'nın konuşacağı yerde (yalnız kota doluyken / “cihaz sesini aç” iken) önce YEREL Türkçe ses (zerre-tts) dener; o da olmazsa Yelda */
-      if (window.jarvisYerelSes && window.jarvisYerelSes.mode() === 'yerel' && !u?.__izin) { log('yerel Türkçe ses okudu', 'Yelda yerine'); window.jarvisYerelSes.speakUtter(u, () => ss(u)); return; }
+    speechSynthesis.speak = u => { const t = u?.text || ''; if (!/[\p{L}\p{N}]/u.test(t) || (u && u.volume === 0) || u?.__izin) return ss(u);
+      const sus = why => { log('cihaz sesi konuşmadı', why); setTimeout(() => { try { u?.onend?.({}); } catch {} }, 0); };
+      if (liveOn()) return sus('CANLI açık');
+      /* 52.27.2: Yelda kapalı diye ASLA sessiz kalınmaz — önce yerel Türkçe ses okur; o da olmazsa (Yelda açıksa) Yelda, değilse ekranda kalır */
+      const Y = window.jarvisYerelSes;
+      if (Y && Y.mode() === 'yerel') { log('yerel Türkçe ses okudu', yeldaOn() ? 'Yelda yerine' : 'doğal ses yok'); Y.speak(t, { onstart: e => { try { u.onstart?.(e); } catch {} }, onend: e => { try { u.onend?.(e); } catch {} }, onerror: () => {} }).catch(e => { log('yerel ses çalışmadı', e.message); if (yeldaOn()) ss(u); else sus('yerel ses hatası, Yelda kapalı'); }); return; }
+      if (!yeldaOn()) return sus('Yelda kapalı');
       return ss(u); };
     const sc = speechSynthesis.cancel.bind(speechSynthesis); speechSynthesis.cancel = () => { try { window.jarvisYerelSes?.cancel(); } catch {} return sc(); }; } } catch {}
 

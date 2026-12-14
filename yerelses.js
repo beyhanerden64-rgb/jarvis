@@ -43,7 +43,7 @@
   function cancel() { if (!cur) return; const c = cur; cur = null; c.cancelled = true; for (const s of c.srcs) { try { s.stop(); } catch {} } try { c.u?.onend?.({}); } catch {} }
   async function speak(text, u = {}) {
     cancel(); const clean = normalize(text); if (!/\p{L}/u.test(clean)) { u.onend?.({}); return true; }
-    await load(); const ctx = actx(); try { if (ctx.state !== 'running') await ctx.resume(); } catch {}
+    await load(); try { const as = navigator.audioSession; if (as && /^(auto|ambient|transient)/.test(as.type || 'auto')) as.type = 'playback'; /* iPhone sessiz anahtarında Web Audio susmasın */ } catch {} const ctx = actx(); try { if (ctx.state !== 'running') await ctx.resume(); } catch {}
     const id = ++seq, c = { id, u, srcs: [], t: 0, started: false, cancelled: false };
     cur = c;
     return new Promise((res, rej) => {
