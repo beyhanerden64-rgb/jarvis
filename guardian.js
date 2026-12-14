@@ -93,6 +93,7 @@
       const tr = v.filter(x => /^tr/i.test(x.lang || '')); if (!tr.length) throw Error('Türkçe ses yüklü değil — iPhone: Ayarlar → Erişilebilirlik → Seslendirilen İçerik → Sesler → Türkçe');
       deviceVoiceName = tr.map(x => x.name).slice(0, 3).join(', ');
     }],
+    ['ses', 'Yerel Türkçe ses (kendi sesi, kotasız)', async () => { const Y = window.jarvisYerelSes; if (!Y) throw Error('modül yüklenmedi'); if (Y.ready) return; const r = await fetch('zerre/model.json', { cache: 'no-store' }); if (!r.ok) throw Error('model dosyası HTTP ' + r.status); }],
     ['yz', 'Gemini anahtarı', async () => { const k = keyOf(); if (!k) throw Error('anahtar girilmemiş'); const r = await tFetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': k } }); if (r.status === 400 || r.status === 403) throw Error('anahtar geçersiz/izinsiz (HTTP ' + r.status + ')'); if (r.status === 429) throw Error('kota dolu (TSİ 11:00 yenilenir)'); if (!r.ok) throw Error('HTTP ' + r.status); }, 1]
   ];
   const CAT = { kripto: 'Kripto', doviz: 'Döviz', altin: 'Altın', hisse: 'Hisse', haber: 'Haber', afet: 'Afet', hava: 'Hava', ses: 'Ses', gorsel: 'Görsel', arastirma: 'Araştırma', yz: 'Yapay zekâ' };

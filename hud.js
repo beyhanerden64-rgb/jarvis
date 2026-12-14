@@ -418,5 +418,6 @@ try { const b = document.querySelector('.brand small'); if (b) b.textContent = '
     n.addEventListener('change', () => store.set('set.' + id, n.value));
   }
   window.jarvisRunRoutine = runRoutine;
-  $('edgeR').textContent = `ARAÇ ${Object.keys(TOOLS).length} · AJAN ${Object.keys(AGENTS).length} · v${window.SATURN_V}`;
+  const edge = () => { try { $('edgeR').textContent = `ARAÇ ${Object.keys(TOOLS).length} · AJAN ${Object.keys(AGENTS).length} · v${window.SATURN_V}`; } catch {} };
+  edge(); addEventListener('load', () => setTimeout(edge, 1500)); /* tüm modüller yüklenince gerçek araç sayısı (önce 23 gösteriyordu) */
 })();
