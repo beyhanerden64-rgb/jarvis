@@ -66,7 +66,7 @@
   /* sestrafik.js kapısı bunu çağırır: Yelda'nın yerine konuş. Başarısız olursa fallback (Yelda) çağrılır. */
   function speakUtter(u, fallback) { speak(u?.text || '', u).catch(e => { lastErr = e.message; try { note('🔈 Yerel ses çalışmadı (' + e.message + ') — bu cevap telefon sesiyle okunuyor.'); } catch {} fallback?.(); }); }
   const mode = () => S.get('yedek', 'yerel');
-  const info = () => `🔈 YEREL TÜRKÇE SES (zerre-tts, Apache-2.0)\n• Durum: ${ready ? 'HAZIR (bu cihazda, internetsiz çalışır)' : loading ? `indiriliyor %${Math.round(progress * 100)}` : 'henüz indirilmedi (ilk kullanımda ~10 MB iner)'}${lastErr ? ' · son hata: ' + lastErr : ''}\n• Ne zaman konuşur: yalnız Gemini'nin doğal ses kotası doluyken (kota yokken susar)\n• Yedek ses: ${mode() === 'yerel' ? 'YEREL (bu ses)' : 'Yelda (telefon sesi)'} · ses ${+S.get('ses', 0) + 1}/${voices.length || 2} · hız ${S.get('hiz', 1)}\nKomutlar: “yerel sesi dene”, “yerel ses 1/2”, “yerel ses hızı 1.1”, “yedek ses yelda / yedek ses yerel”.`;
+  const info = () => `🔈 YEREL TÜRKÇE SES (zerre-tts, Apache-2.0)\n• Durum: ${ready ? 'HAZIR (bu cihazda, internetsiz çalışır)' : loading ? `indiriliyor %${Math.round(progress * 100)}` : 'henüz indirilmedi (ilk kullanımda ~10 MB iner)'}${lastErr ? ' · son hata: ' + lastErr : ''}\n• Ne zaman konuşur: Gemini'nin doğal sesi herhangi bir nedenle (kota, sunucu, ağ) çalışmadığında\n• Yedek ses: ${mode() === 'yerel' ? 'YEREL (bu ses)' : 'Yelda (telefon sesi)'} · ses ${+S.get('ses', 0) + 1}/${voices.length || 2} · hız ${S.get('hiz', 1)}\nKomutlar: “yerel sesi dene”, “yerel ses 1/2”, “yerel ses hızı 1.1”, “yedek ses yelda / yedek ses yerel”.`;
 
   const _lc = localCommand;
   localCommand = t0 => {
@@ -82,7 +82,7 @@
   };
   /* ÖNCEDEN HAZIRLIK: kota dolduğu an beklemeden konuşabilsin diye model, uygulama açıldıktan ~25 sn sonra sessizce bir kez indirilir/ısıtılır
      (sonraki açılışlarda önbellekten gelir). Mobil veri / veri tasarrufu açıksa İNDİRMEZ; “yerel ses önceden hazırlama kapat” ile kapatılır. */
-  const autoOk = () => { const c = navigator.connection; return S.get('onceden', true) && mode() === 'yerel' && !(c && (c.saveData || c.type === 'cellular' || /2g/.test(c.effectiveType || ''))); };
-  setTimeout(() => { if (autoOk() && document.visibilityState === 'visible') load().then(() => { try { window.jarvisSesTrafik?.LOG?.push({ t: Date.now(), k: 'yerel ses önceden hazırlandı', why: 'kota dolarsa beklemeden konuşur' }); } catch {} }).catch(() => {}); }, 25000);
+  const autoOk = () => { const c = navigator.connection; return S.get('onceden', true) && mode() === 'yerel' && !(c && (c.saveData || /2g/.test(c.effectiveType || ''))); };
+  setTimeout(() => { if (autoOk() && document.visibilityState === 'visible') load().then(() => { try { window.jarvisSesTrafik?.LOG?.push({ t: Date.now(), k: 'yerel ses önceden hazırlandı', why: 'kota dolarsa beklemeden konuşur' }); } catch {} }).catch(() => {}); }, 8000);
   window.jarvisYerelSes = { load, speak, speakUtter, cancel, normalize, sayi, mode, info, get ready() { return ready; }, get lastErr() { return lastErr; } };
 })();

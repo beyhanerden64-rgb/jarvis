@@ -53,7 +53,13 @@
   let lastSilentNote = 0;
   const why = () => { quotaNow(); try { const e = player.lastError || ''; const cool = player.coolUntil > Date.now() ? ` · ${Math.ceil((player.coolUntil - Date.now()) / 60000)} dk sonra yeniden denenecek` : ''; return (e || (player.mode?.() ? 'doğal ses şu an hazırlanamadı' : 'ayarlarda doğal ses seçili değil')) + cool; } catch { return 'doğal ses hazırlanamadı'; } };
   try { if (typeof player !== 'undefined' && player?.silent && !Object.prototype.hasOwnProperty.call(player, "__sgSilent")) { player.__sgSilent = true; const s0 = player.silent.bind(player);
-    player.silent = function (u, live) { log('cevap sessiz geçti', why()); if (Date.now() - lastSilentNote > 120000) { lastSilentNote = Date.now(); setTimeout(() => { try { note('🔇 Güzel (doğal) ses şu an çalışmıyor: ' + why() + '. Cevaplar ekranda yazılıyor. Güzel sesle konuşmak için mikrofonun yanındaki CANLI düğmesini kullan; telefonun kendi sesiyle okusun dersen “cihaz sesini aç”.'); } catch {} }, 50); } return s0(u, live); }; } } catch {}
+    player.silent = function (u, live) {
+      /* 52.27.1: doğal Gemini sesi HANGİ nedenle düşerse düşsün (kota, 503, ağ, anahtar, bekleme süresi) cevap sessiz geçmez — önce YEREL Türkçe ses okur (robot Yelda değil). Yerel ses de olmazsa ekranda kalır. */
+      const Y = window.jarvisYerelSes, txt = u?.text || '';
+      if (Y && Y.mode() === 'yerel' && !liveOn() && /[\p{L}\p{N}]/u.test(txt) && !u?.__yerelDenendi) { u.__yerelDenendi = true; log('yerel Türkçe ses okudu', 'doğal ses yok: ' + why());
+        Y.speak(txt, { onstart: e => { try { u.onstart?.(e); } catch {} }, onend: e => { try { if (!live || live()) u.onend?.(e); } catch {} }, onerror: () => {} })
+          .catch(e => { log('yerel ses de çalışmadı', e.message); player.silent(u, live); }); return; }
+      log('cevap sessiz geçti', why()); if (Date.now() - lastSilentNote > 120000) { lastSilentNote = Date.now(); setTimeout(() => { try { note('🔇 Güzel (doğal) ses şu an çalışmıyor: ' + why() + '. Cevaplar ekranda yazılıyor. Güzel sesle konuşmak için mikrofonun yanındaki CANLI düğmesini kullan; telefonun kendi sesiyle okusun dersen “cihaz sesini aç”.'); } catch {} }, 50); } return s0(u, live); }; } } catch {}
   /* 52.24.8: SES HATTI TESTİ — cevabın seslendirilme yolu telefonda adım adım ölçülür; ilk kopan adım ve nedeni yazılır (tahmin yok). */
   async function hatTest() {
     const R = [], t0 = Date.now(), add = (ok, ad, k) => R.push(`${ok === true ? '✓' : ok === false ? '✗' : '•'} ${ad}${k ? ' — ' + k : ''}`);
