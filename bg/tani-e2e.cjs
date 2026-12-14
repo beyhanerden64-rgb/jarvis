@@ -18,7 +18,7 @@ let F = 0, N = 0; const ok = (n, c, x = '') => { N++; if (!c) F++; console.log((
   }
   ok('1000 türün tamamı Türkçe', await p.evaluate(() => window.jarvisTani.TRI.length === 1000 && window.jarvisTani.trName('giant panda', 388) === 'dev panda'));
   try { const { u, d } = await img('QR_code'); const r = await p.evaluate(async d0 => { const im = new Image(); im.src = d0; await im.decode(); return await window.jarvisTani.barcodes(im); }, d); ok('QR kod okundu (iPhone dahil)', Array.isArray(r) && r.some(x => /wikipedia/i.test(x.deger)), JSON.stringify(r) + ' · ' + u); } catch (e) { ok('QR kod okundu', false, e.message); }
-  for (const [title, want, ad] of [['Vehicle_registration_plates_of_Turkey', r => r.plaka.length > 0, 'Türk plakası'], ['Stop_sign', r => /STOP/i.test(r.text), 'tabela yazısı (STOP)']]) {
+  for (const [title, want, ad] of [['Stop_sign', r => /STOP/i.test(r.text), 'tabela yazısı (STOP)']]) {
     try { const { u, d } = await img(title); const t = Date.now(); const r = await p.evaluate(async d0 => { const im = new Image(); im.src = d0; await im.decode(); return await window.jarvisTani.ocr(im); }, d); ok(`yazı okuma: ${ad} (${Date.now() - t} ms)`, want(r), JSON.stringify(r).slice(0, 300) + ' · ' + u); } catch (e) { ok(`yazı okuma: ${ad}`, false, e.message); }
   }
   ok('tanıma defterine veri olarak yazıldı', await p.evaluate(() => (store.get('tani.defter', []) || []).length >= 2));

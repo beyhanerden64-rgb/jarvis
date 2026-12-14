@@ -52,9 +52,15 @@
       return Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0] || null; } catch { return null; }
   }
   const place = (box, w, h) => { if (!box) return null; const cx = (box[0] + box[2] / 2) / w; return { yer: cx < 0.36 ? 'solda' : cx > 0.64 ? 'sağda' : 'ortada', oran: Math.round(100 * box[2] * box[3] / (w * h)) }; };
-  const BD_URL = 'https://cdn.jsdelivr.net/npm/barcode-detector@3/dist/es/ponyfill.min.js'; /* MIT — zxing-wasm; iPhone Safari için */
-  let BD = null, bdFail = 0; const bdGet = async () => { if (BD) return BD; if (Date.now() - bdFail < 60000) throw Error('barkod motoru yok'); try { BD = 'BarcodeDetector' in window ? window.BarcodeDetector : (await import(BD_URL)).BarcodeDetector; return BD; } catch (e) { bdFail = Date.now(); throw e; } };
-  async function barcodes(src) { try { const D = await bdGet(); const r = await new D().detect(src); return r.map(b => ({ tur: b.format, deger: String(b.rawValue || '').slice(0, 300) })); } catch { return null; } }
+  const ZX = 'https://cdn.jsdelivr.net/npm/zxing-wasm@2/dist/iife/reader/index.js'; /* MIT — iPhone Safari’de yerleşik okuyucu yok */
+  const loadScript = (src, glob) => window[glob] ? Promise.resolve(window[glob]) : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.onload = () => window[glob] ? res(window[glob]) : rej(Error(glob + ' yüklenemedi')); sc.onerror = () => rej(Error(src.split('/npm/')[1].split('/')[0] + ' indirilemedi')); document.head.append(sc); });
+  let zxFail = 0;
+  async function barcodes(src) {
+    try { if ('BarcodeDetector' in window) { const r = await new window.BarcodeDetector().detect(src); return r.map(b => ({ tur: b.format, deger: String(b.rawValue || '').slice(0, 300) })); } } catch {}
+    if (Date.now() - zxFail < 60000) return null;
+    try { const Z = await loadScript(ZX, 'ZXingWASM'); const c = document.createElement('canvas'), W = src.videoWidth || src.naturalWidth || src.width, H = src.videoHeight || src.naturalHeight || src.height, k = Math.min(1, 1280 / Math.max(W, H)); c.width = W * k; c.height = H * k; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0, c.width, c.height);
+      const r = await Z.readBarcodes(g.getImageData(0, 0, c.width, c.height), { tryHarder: true, maxNumberOfSymbols: 4 }); return r.filter(x => x.isValid !== false && x.text).map(x => ({ tur: String(x.format || '').toLowerCase().replace('qrcode', 'qr_code'), deger: String(x.text).slice(0, 300) })); }
+    catch { zxFail = Date.now(); return null; } }
 
   /* ---- tek kare analiz → yapılandırılmış kayıt ---- */
   async function analyze(src, kaynak = 'kamera') {
@@ -137,19 +143,20 @@
 
 
   /* ---- YAZI / PLAKA OKUMA (cihaz içinde, Tesseract.js — Apache-2.0; Türkçe+İngilizce dil verisi ilk kullanımda iner, sonra önbellekte) ---- */
-  const TES = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+  const TES = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js', TES_W = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js', TES_C = 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5/';
   let OW = null;
   async function ocrWorker() {
     if (OW) return OW;
-    if (!window.Tesseract) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = TES; sc.onload = res; sc.onerror = () => rej(Error('Yazı okuma motoru indirilemedi')); document.head.append(sc); });
-    OW = await window.Tesseract.createWorker(['tur', 'eng']); return OW;
+    const T = await loadScript(TES, 'Tesseract').catch(() => { throw Error('Yazı okuma motoru indirilemedi'); });
+    OW = await T.createWorker(['tur', 'eng'], 1, { workerPath: TES_W, corePath: TES_C }); return OW;
   }
   const PLATE = /\b(0[1-9]|[1-7]\d|8[01])\s?([A-ZÇĞİÖŞÜ]{1,3})\s?(\d{2,4})\b/g;
+  const plates = text => [...new Set([...String(text).toLocaleUpperCase('tr-TR').replace(/[^A-Z0-9ÇĞİÖŞÜ\s]/g, ' ').matchAll(PLATE)].map(m => `${m[1]} ${m[2]} ${m[3]}`))];
   async function ocr(src) {
     const w = await ocrWorker(); const c = document.createElement('canvas'), W = src.videoWidth || src.naturalWidth || src.width, H = src.videoHeight || src.naturalHeight || src.height, k = Math.min(1, 1600 / Math.max(W, H));
     c.width = W * k; c.height = H * k; c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
     const { data } = await w.recognize(c); const text = String(data.text || '').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
-    const plaka = [...new Set([...text.toUpperCase().replace(/[^A-Z0-9ÇĞİÖŞÜ\s]/g, ' ').matchAll(PLATE)].map(m => `${m[1]} ${m[2]} ${m[3]}`))];
+    const plaka = plates(text);
     return { text, plaka, guven: Math.round(data.confidence || 0) };
   }
   const ocrText = r => r.text ? `📝 OKUNAN YAZI (cihaz içinde, okuma güveni %${r.guven}):\n${r.text.slice(0, 1500)}${r.plaka.length ? `\n🚗 Plaka biçiminde: ${r.plaka.join(', ')}` : ''}\n(Plaka deftere yazılmaz.)` : '📝 Okunabilir yazı bulamadım; yazıya daha yakın ve düz tut, ışığı artır.';
@@ -206,5 +213,5 @@
     T('barkod okuyucu', true, 'BarcodeDetector ' + ('BarcodeDetector' in window ? 'var' : 'bu tarayıcıda yok (iPhone Safari) — barkod okunmaz'));
     const ok = R.filter(x => x.ok).length; return { R, ok, n: R.length, text: `🧪 TANIMA TESTİ ${ok}/${R.length}\n` + R.map(x => `${x.ok ? '✓' : '✗'} ${x.ad}${x.k ? ' — ' + x.k : ''}`).join('\n') };
   }
-  window.jarvisTani = { ocr, ocrText, readText, barcodes, TRI, analyze, classify, classifier, sayText, detailText, trName, kat, colorOf, live, close, detail, defter, count, selfTest, TR, get err() { return clErr; } };
+  window.jarvisTani = { plates, ocr, ocrText, readText, barcodes, TRI, analyze, classify, classifier, sayText, detailText, trName, kat, colorOf, live, close, detail, defter, count, selfTest, TR, get err() { return clErr; } };
 })();
