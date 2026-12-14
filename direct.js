@@ -87,12 +87,17 @@
   setTimeout(discover, 4000);
   const alive = list => { const g = GONE(); const extra = discovered().filter(m => !list.includes(m)); return [...list, ...extra].filter(m => !g.has(m)); };
   const GEMINI_MODELS = BASE_MODELS;
-  window.jarvisGeminiModels = tier => alive(tier === 'complex' ? ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-3.7-flash', ...BASE_MODELS] : BASE_MODELS).filter((m, i, a) => a.indexOf(m) === i);
+  /* 52.37 daha akıllı beyin: karmaşık işler önce Gemini 4 Argon (en güçlü akıl yürütme, 1M bağlam), olağan sohbet önce 3.8 Flash (akıllı + hızlı);
+     yalnız “quick” (kısa komut) en hızlı lite modelle. Argon bu anahtarda yoksa/kapalıysa 404'te kalıcı atlanır, kota/yoğunlukta sıradaki modele geçilir. */
+  const SMART = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.7-flash', 'gemini-3-flash-preview'];
+  window.jarvisGeminiModels = tier => alive(tier === 'complex' ? ['gemini-4-argon', ...SMART, ...BASE_MODELS] : tier === 'quick' ? BASE_MODELS : [...SMART, ...BASE_MODELS]).filter((m, i, a) => a.indexOf(m) === i);
   const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models/';
   // Automatic model choice: quick/default questions → fastest lite model; complex ones (analysis, planning, maths) → stronger flash model first.
   const geminiOrder = tier => {
     if (tier === 'complex') { const L = window.jarvisGeminiModels('complex'), ok = localStorage.getItem('jarvisapp.geminiModelC'); return ok && L.includes(ok) ? [ok, ...L.filter(m => m !== ok)] : L; } // son çalışan öne: boşuna yoğun modelleri beklemesin
-    const L = alive(GEMINI_MODELS), ok = localStorage.getItem('jarvisapp.geminiModel'); return ok && L.includes(ok) ? [ok, ...L.filter(m => m !== ok)] : L;
+    if (tier === 'quick') { const Lq = alive(GEMINI_MODELS); return Lq; }
+    try { if (!localStorage.getItem('jarvisapp.akilli.v1')) { localStorage.setItem('jarvisapp.akilli.v1', '1'); localStorage.removeItem('jarvisapp.geminiModel'); } } catch {}
+    const L = window.jarvisGeminiModels('default'), ok = localStorage.getItem('jarvisapp.geminiModel'); return ok && L.includes(ok) ? [ok, ...L.filter(m => m !== ok)] : L;
   };
   // Akıllı yönlendirici (brain.js) varsa: soğumadaki modelleri atlar, sağlıklı/hızlı olanı öne alır, sonuçları öğrenir.
   const gate = () => window.jarvisModelGate;
