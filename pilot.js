@@ -46,7 +46,7 @@
     if (S.get('yenile', false) && idle(2 * MIN)) { S.set('yenile', false); log('güncelleme', 'yeni sürüm boştayken yüklendi'); try { const reg = await navigator.serviceWorker?.getRegistration?.(); reg?.waiting?.postMessage?.({ type: 'SKIP_WAITING' }); } catch {} setTimeout(() => location.reload(), 600); }
   }
   setTimeout(() => cycle('açılış'), 45000);
-  setInterval(() => cycle('10 dk'), 10 * MIN);
+  setInterval(() => { if (S.get('max', false) || Date.now() - (S.get('son', {}).t || 0) >= 10 * MIN - 5000) cycle(S.get('max', false) ? '5 dk' : '10 dk'); }, 5 * MIN);
   addEventListener('online', () => { log('bağlantı', 'internet geri geldi → veriler yenileniyor'); try { window.jarvisNews?.refresh?.(); } catch {} setTimeout(() => cycle('internet geldi'), 5000); });
   let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hid = Date.now(); else if (hid && Date.now() - hid > 30 * MIN) setTimeout(() => cycle('geri dönüş'), 6000); });
 
@@ -54,16 +54,36 @@
   const ozet = (since) => { const L = LOG().filter(x => x.t >= since && !/sorun izleniyor/.test(x.ne)); return L.length ? `Bu arada senden habersiz şunları hallettim: ${[...new Set(L.map(x => x.ne + (x.sonuc ? ' (' + x.sonuc.slice(0, 80) + ')' : '')))].slice(0, 4).join('; ')}.` : ''; };
   try { const G = window.jarvisGunaydin; if (G?.build && !G.__pilot) { G.__pilot = true; const b0 = G.build; G.build = async () => { const r = await b0(); const o = ozet(S.get('raporT', Date.now() - 864e5)); S.set('raporT', Date.now()); if (o) r.text = r.text.replace(/(Kliniğe rota, nöbetçi eczane)/, o + ' $1'); return r; }; } } catch {}
 
+
+  /* 52.34: MAKSİMUM OTONOMİ (Beyhan 14.12 istedi) — tüm otonom katmanlar en üst seviyede. Geri ALINAMAYAN işler (silme, para, başkasına mesaj,
+     bilgisayarı kapatma/yeniden başlatma, program kurma) her seviyede onayını ister; bu sınır kod içindedir, Satürn kendisi kaldıramaz. */
+  function maxOtonom(on = true) {
+    const set = (k, v) => { store.set(k, v); try { const id = k.replace(/^set\./, ''), e = document.getElementById(id); if (e && 'value' in e) e.value = v; } catch {} };
+    if (on) {
+      try { localCommand('tam otonom'); } catch {}
+      set('set.autonomy', '2'); set('set.otonomYetki', 'genis'); set('set.proLevel', 'cok'); set('set.zihin', '2'); set('set.fullDisk', '1');
+      store.set('sz.konus', true); S.set('acik', true); S.set('max', true);
+      try { document.getElementById('fullDisk')?.onchange?.(); } catch {}
+      log('maksimum otonomi', 'tüm katmanlar en üst seviyede');
+      setTimeout(() => cycle('maksimum otonomi'), 800);
+      return '🚀 MAKSİMUM OTONOMİ AÇIK\n✓ Otonomi seviyesi: TAM YETKİ — geri alınabilir her işi sormadan yaparım\n✓ Yetki alanı: geniş (iç kayıtlar + akıllı ev)\n✓ Otonom pilot: 5 dk’da bir kendi kendine kontrol + onarım\n✓ Proaktif: ÇOK (günde 12 öneri, gece 22–08 sessiz) · kendiliğinden konuşma açık\n✓ Zihin/otonom görevler: en üst · bilgisayarda tüm disklere erişim\n✓ Kapalı kalmış her otonom özellik açıldı, yetenek keşfi + gelişim radarı açık\n🔒 Yine de onayını isterim: silme, para/ödeme, başkasına mesaj, bilgisayarı kapatma/yeniden başlatma, program kurma.\nGeri almak için: “otonomiyi normale al”.';
+    }
+    S.set('max', false); set('set.autonomy', '1'); set('set.otonomYetki', 'kayit'); try { localCommand('otonomiyi normale al'); } catch {}
+    return '⚖ Otonomi dengeli seviyeye alındı (pilot 10 dk, riskli işlerde onay).';
+  }
+  if (!store.get('pilot.max.v1', false) && !window.jarvisUltra?.guest?.()) { store.set('pilot.max.v1', true); setTimeout(() => { try { maxOtonom(true); } catch {} }, 4000); }
   const durum = () => { const s = S.get('son', null), L = LOG().slice(-12).reverse(); let sp = ''; try { sp = window.jarvisOtonomi?.scoreLine?.(window.jarvisOtonomi.score()) || ''; } catch {}
     return `🤖 OTONOM PİLOT — ${on() ? 'AÇIK' : 'KAPALI'}${s ? ` · son kontrol ${new Date(s.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} (${s.neden})` : ''}\n• Sağlık: ${sp || '—'}\n• Her 10 dk: onarım + teşhis, ses, eksik dosya, güncelleme, proaktif öneriler · günde bir: kapalı özellikleri açma + kısa yollar\n${L.length ? 'Son yaptıklarım:\n' + L.map(x => `• ${new Date(x.t).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} ${x.ne}${x.sonuc ? ' — ' + x.sonuc : ''}`).join('\n') : 'Henüz müdahale gerektiren bir şey olmadı.'}`; };
   const _lc = localCommand;
   localCommand = t0 => {
     const f = fold(String(t0 || '')).replace(/[?!.]+$/, '').replace(/^(saturn|jarvis)[, ]+/, '').trim();
+    if (/^(maksimum otonom|maksimum otonomi|max otonom|en ust seviye otonom|en ust otonom|otonomiyi maksimuma cikar|serbestligi maksimuma cikar|tum yetkiyi ac|ust seviye otonom)$/.test(f)) return maxOtonom(true);
+    if (/^(otonomiyi normale al|otonomiyi azalt|tam otonomu kapat|maksimum otonomu kapat)$/.test(f) && S.get('max', false)) { const r = maxOtonom(false); return r; }
     if (/^(otonom durum|otonom pilot|pilot durumu|pilot gunlugu|otonom gunluk|ne yaptin|kendi kendine ne yaptin)$/.test(f)) return durum();
     if (/^(otonom pilot|otonom mod|otonom) (kapat|kapali|durdur)$/.test(f)) { S.set('acik', false); return '🤖 Otonom pilot KAPALI. Açmak için “otonom pilot aç”.'; }
     if (/^(otonom pilot|otonom mod|otonom) (ac|acik|baslat)$/.test(f)) { S.set('acik', true); setTimeout(() => cycle('elle açıldı'), 500); return '🤖 Otonom pilot AÇIK: sorunları kendim bulup düzelteceğim, sana sonra söyleyeceğim.'; }
     if (/^(simdi kendini kontrol et|kendini kontrol et|sistemi kontrol et|kendini onar)$/.test(f)) { setTimeout(async () => { await cycle('elle'); bubble('ai', durum()); }, 10); return '🤖 Kontrol ediliyor…'; }
     return _lc(t0);
   };
-  window.jarvisPilot = { cycle, durum, log, LOG };
+  window.jarvisPilot = { cycle, durum, log, LOG, maxOtonom };
 })();
