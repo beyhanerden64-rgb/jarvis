@@ -9,7 +9,7 @@ import urllib.parse
 import base64, ctypes, datetime, hashlib, hmac, json, os, platform, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = '9.5.0'
+VERSION = '9.6.0'
 PORT = 8765
 ORIGINS = {'https://beyhanerden64-rgb.github.io', 'http://localhost:8080', 'http://127.0.0.1:8080'}
 HOME = os.path.expanduser('~')
@@ -2156,8 +2156,25 @@ def kanal_loop():
 THREADS = {}
 
 
+def acilis_loop():
+    """9.6: günün ilk açılışında (sabah 05:00'ten sonra, bilgisayar açılınca ya da uykudan uyanınca) SATÜRN tarayıcıda kendiliğinden açılır,
+    Beyhan'a 'merhaba' deyip günün raporunu verir. Kapatmak için Belgeler/JARVIS/acilis_kapali.txt dosyası oluşturulur."""
+    f = os.path.join(WORK, 'acilis_gun.txt'); off = os.path.join(WORK, 'acilis_kapali.txt')
+    time.sleep(20)
+    while True:
+        try:
+            d = datetime.date.today().isoformat()
+            last = open(f, encoding='utf-8').read().strip() if os.path.exists(f) else ''
+            if not os.path.exists(off) and datetime.datetime.now().hour >= 5 and last != d:
+                with open(f, 'w', encoding='utf-8') as h: h.write(d)
+                webbrowser.open('https://beyhanerden64-rgb.github.io/jarvis/?acilis=1')
+        except Exception:
+            pass
+        time.sleep(300)
+
+
 def start_thread(name):
-    t = threading.Thread(target={'relay': relay_loop, 'watch': watch_loop, 'nobet': nobet_loop, 'telegram': telegram_loop, 'uyandirma': wake_loop, 'tepsi': tray_loop, 'kanal': kanal_loop}[name], daemon=True, name=name)
+    t = threading.Thread(target={'relay': relay_loop, 'watch': watch_loop, 'nobet': nobet_loop, 'telegram': telegram_loop, 'uyandirma': wake_loop, 'tepsi': tray_loop, 'kanal': kanal_loop, 'acilis': acilis_loop}[name], daemon=True, name=name)
     t.start(); THREADS[name] = t
 
 
@@ -2185,7 +2202,7 @@ def main():
     except OSError:
         print('Yardımcı zaten çalışıyor.'); return
     # yalnız portu alan tek kopya arka plan işlerini başlatır (bekçi görevi her 10 dk yeni kopya denese de çoğalmaz)
-    for n in ('relay', 'watch', 'nobet', 'telegram', 'uyandirma', 'tepsi', 'kanal'):
+    for n in ('relay', 'watch', 'nobet', 'telegram', 'uyandirma', 'tepsi', 'kanal', 'acilis'):
         start_thread(n)
     push('JARVIS', f'Bilgisayar yardımcısı başladı ({platform.node()}, {VERSION})')
     try:
