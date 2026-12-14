@@ -721,7 +721,7 @@ const recorder = {
     if (!this.active) return;
     const floor = { min: Infinity, blocks: [], noise: 0.004, ticks: 0 };
     let heard = false, voiced = 0, last = Date.now(), lastFrameAt = Date.now();
-    const begun = Date.now();
+    const begun = Date.now(); window.jarvisVAD?.reset?.();
     this.cap = AudioHub.capture(stream, (f, rate) => {
       if (!this.active) return;
       this.rate = rate; lastFrameAt = Date.now();
@@ -732,7 +732,11 @@ const recorder = {
       floor.min = Math.min(floor.min, rms);
       if (++floor.ticks >= 3) { floor.blocks.push(floor.min); if (floor.blocks.length > 6) floor.blocks.shift(); if (floor.blocks.length >= 3) floor.noise = Math.min(0.03, Math.min(...floor.blocks) * 1.1); floor.min = Infinity; floor.ticks = 0; }
       const ms = f.length / rate * 1000;
-      if (rms > Math.max(0.008, floor.noise * 2.8)) { voiced += ms; if (voiced >= 180) heard = true; last = Date.now(); }
+      const VD = window.jarvisVAD; VD?.push?.(f, rate);
+      if (VD?.ready && VD.state.frames > 4) { /* 52.41 Silero sinirsel algılayıcı: yalnız insan konuşması sayılır, söz bitince ≈0,6 sn'de gönderilir */
+        if (VD.state.speechMs >= 160) heard = true;
+        if (heard && Date.now() - VD.state.lastSpeechAt > Math.min(750, JarvisLiveDictation.endPause(Number(setting('pause')) || 1000, ''))) this.finish();
+      } else if (rms > Math.max(0.008, floor.noise * 2.8)) { voiced += ms; if (voiced >= 180) heard = true; last = Date.now(); }
       else if (heard && Date.now() - last > JarvisLiveDictation.endPause(Number(setting('pause')) || 1000, '')) this.finish();
       if (Date.now() - begun > 30000 || (!heard && Date.now() - begun > 10000)) this.finish();
     });
