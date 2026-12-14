@@ -49,7 +49,8 @@
       if (liveOn()) return sus('CANLI açık');
       /* 52.27.2: Yelda kapalı diye ASLA sessiz kalınmaz — önce yerel Türkçe ses okur; o da olmazsa (Yelda açıksa) Yelda, değilse ekranda kalır */
       const Y = window.jarvisYerelSes;
-      if (Y && Y.mode() === 'yerel') { log('yerel Türkçe ses okudu', yeldaOn() ? 'Yelda yerine' : 'doğal ses yok'); Y.speak(t, { onstart: e => { try { u.onstart?.(e); } catch {} }, onend: e => { try { u.onend?.(e); } catch {} }, onerror: () => {} }).catch(e => { log('yerel ses çalışmadı', e.message); if (yeldaOn()) ss(u); else sus('yerel ses hatası, Yelda kapalı'); }); return; }
+      const trYok = () => { try { const v = speechSynthesis.getVoices(); return v.length > 0 && !v.some(x => /^tr/i.test(x.lang)); } catch { return false; } };
+      if (Y && (Y.mode() === 'yerel' || trYok())) { log('yerel Türkçe ses okudu', yeldaOn() ? 'Yelda yerine' : 'doğal ses yok'); Y.speak(t, { onstart: e => { try { u.onstart?.(e); } catch {} }, onend: e => { try { u.onend?.(e); } catch {} }, onerror: () => {} }).catch(e => { log('yerel ses çalışmadı', e.message); if (yeldaOn()) ss(u); else sus('yerel ses hatası, Yelda kapalı'); }); return; }
       if (!yeldaOn()) return sus('Yelda kapalı');
       return ss(u); };
     const sc = speechSynthesis.cancel.bind(speechSynthesis); speechSynthesis.cancel = () => { try { window.jarvisYerelSes?.cancel(); } catch {} return sc(); }; } } catch {}

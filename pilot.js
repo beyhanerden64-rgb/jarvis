@@ -71,6 +71,13 @@
     S.set('max', false); set('set.autonomy', '1'); set('set.otonomYetki', 'kayit'); try { localCommand('otonomiyi normale al'); } catch {}
     return '⚖ Otonomi dengeli seviyeye alındı (pilot 10 dk, riskli işlerde onay).';
   }
+  /* 52.36: Beyhan (14.12 16:39) “önceki gibi aktif çalışan ve konuşan” istedi → bir kez: Gemini sesi yokken ANINDA telefonun akıcı Türkçe sesi
+     (yerel model yavaş ve zorlama geliyordu → yalnız telefon sesi yoksa), isim şartı KAPALI (her cümleye cevap), sürekli sohbet AÇIK
+     (cevaptan sonra mikrofon kendiliğinden açılır), kendiliğinden konuşma açık. Sonra Beyhan'ın seçimi geçerli. */
+  try { if (!store.get('canli.v1', false)) { store.set('canli.v1', true);
+    store.set('set.deviceFallback', '1'); const e = document.getElementById('deviceFallback'); if (e) e.value = '1';
+    store.set('yerelses.yedek', 'yelda'); store.set('odak.isim', false); store.set('set.continuous', true); store.set('sz.konus', true);
+    try { if (typeof continuous !== 'undefined') continuous = true; } catch {} } } catch {}
   if (!store.get('pilot.max.v1', false) && !window.jarvisUltra?.guest?.()) { store.set('pilot.max.v1', true); setTimeout(() => { try { maxOtonom(true); } catch {} }, 4000); }
   const durum = () => { const s = S.get('son', null), L = LOG().slice(-12).reverse(); let sp = ''; try { sp = window.jarvisOtonomi?.scoreLine?.(window.jarvisOtonomi.score()) || ''; } catch {}
     return `🤖 OTONOM PİLOT — ${on() ? 'AÇIK' : 'KAPALI'}${s ? ` · son kontrol ${new Date(s.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} (${s.neden})` : ''}\n• Sağlık: ${sp || '—'}\n• Her 10 dk: onarım + teşhis, ses, eksik dosya, güncelleme, proaktif öneriler · günde bir: kapalı özellikleri açma + kısa yollar\n${L.length ? 'Son yaptıklarım:\n' + L.map(x => `• ${new Date(x.t).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} ${x.ne}${x.sonuc ? ' — ' + x.sonuc : ''}`).join('\n') : 'Henüz müdahale gerektiren bir şey olmadı.'}`; };
