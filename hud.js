@@ -1,4 +1,7 @@
 'use strict';
+/* 52.31: sürüm etiketi elle yazılmaz — yüklenen dosyanın gerçek sürümü gösterilir (eskiden 52.0 / 52.22 donuk kalıyordu) */
+window.SATURN_V = ((document.querySelector('script[src*="app.js"]')?.getAttribute('src') || '').match(/v=([\d.]+)/) || [])[1] || '?';
+try { const b = document.querySelector('.brand small'); if (b) b.textContent = 'FİZYOVİTA · KİŞİSEL ASİSTAN · ' + window.SATURN_V; } catch {}
 /* SATÜRN 3.1 HUD katmanı: açılış dizisi, radar, dairesel göstergeler, canlı ses dalgası, bilgi şeridi, komut paleti, arayüz sesleri,
  * kenar telemetrisi + yeni araçlar (Vikipedi, deprem, namaz vakitleri, birim çevirme) ve rutinler. plus.js'ten sonra yüklenir. */
 (() => {
@@ -415,5 +418,5 @@
     n.addEventListener('change', () => store.set('set.' + id, n.value));
   }
   window.jarvisRunRoutine = runRoutine;
-  $('edgeR').textContent = `ARAÇ ${Object.keys(TOOLS).length} · AJAN ${Object.keys(AGENTS).length} · v52.22`;
+  $('edgeR').textContent = `ARAÇ ${Object.keys(TOOLS).length} · AJAN ${Object.keys(AGENTS).length} · v${window.SATURN_V}`;
 })();

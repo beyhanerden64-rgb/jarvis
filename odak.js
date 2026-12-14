@@ -16,7 +16,7 @@
   try { if (!store.get('isimSarti.v1', false)) { store.set('isimSarti.v1', true); S.set('isim', true); } } catch {}
   const guest = () => !!window.jarvisUltra?.guest?.();
   const F = s => String(s || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').replace(/[^\p{L}\p{N}\s?]/gu, ' ').replace(/\s+/g, ' ').trim();
-  const NAME = /(^|[\s,;:])(?:hey\s+)?(?:j[ae]rv[ıi][sz]|[cç][ae]rv[ıi][sz]|jarviz|ceyvis|s[aâ]t[uüıi]r[uüı]?n(?![\s,]*gezegen))(?=[\s,;:.!?]|$)/iu;
+  const NAME = /(^|[\s,;:])(?:hey\s+)?(?:j[ae]rv[ıi][sz]|[cç][ae]rv[ıi][sz]|jarviz|ceyvis|(?:s[aâe]t[uüıi]?r[uüıi]?[nm]|sat\s?[uü]rn|saten|satun)(?:[uüe]|['’]\p{L}{0,4})?(?![\s,]*gezegen))(?=[\s,;:.!?'’]|$)/iu; /* 52.31: “Satürn'e, Satürnü, Saturne, satırın” gibi ekli/yanlış yazımlar da isim sayılır (yoksa isim şartı Beyhan'ı da duymuyordu) */
   const STOP = /^(?:dur|sus|yeter|bekle|tamam tamam|konusmayi bitir|sesli modu kapat|mikrofonu kapat|dinlemeyi durdur)$/;
   const Q_WORD = /(^| )(ne|neden|niye|nasil|kac|kim|kimi|kime|nerede|nereye|nereden|hangi|hangisi|ne zaman|nedir|kimdir|mi|mu|misin|musun|miyim|muyum|midir|mudur|miydi|muydu|mudir)( |$)/;
   const CMD = /(^| )(ac|kapat|soyle|soyler|goster|oku|yap|ara|bul|hatirlat|ekle|gonder|cal|oynat|anlat|hesapla|yaz|kur|baslat|durdur|sil|ver|getir|kaydet|bak|tara|cevir|koy|dinle|tekrarla|degistir|ogret|kontrol et|devam et|acar|kapatir|yapar|soyle bana|lutfen|ayarla|planla|ozetle|listele|not al|not et|hatirla|unut|kaydir|yukselt|azalt|artir|kis|sustur|bitir|iptal et|onayla|gecir|ac bakalim|bakar)( |$)/;
