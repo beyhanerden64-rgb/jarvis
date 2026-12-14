@@ -13,7 +13,7 @@ on:
         description: 'watch (hareket taraması), brief (özet gönder), istihbarat (30 sistemli fırsat taraması) ya da kure (küresel veri kaynaklarını gerçek istekle sına)'
         default: watch
         type: choice
-        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e, ekip-e2e, bagimlilik, omegax-e2e, gemini-e2e, finans-e2e, tam-e2e, yerelses-e2e]
+        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e, ekip-e2e, bagimlilik, omegax-e2e, gemini-e2e, finans-e2e, tam-e2e, yerelses-e2e, ort-indir]
 permissions:
   contents: read
 concurrency:
@@ -86,6 +86,20 @@ jobs:
         run: |
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
           node beden-e2e.cjs
+  ort-indir:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'ort-indir' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: onnxruntime-web 1.20.1 (MIT) dosyalarını indir
+        run: |
+          mkdir -p o && cd o && npm pack onnxruntime-web@1.20.1 >/dev/null 2>&1 && tar xzf onnxruntime-web-1.20.1.tgz
+          mkdir -p ../ort && cp package/dist/ort.wasm.min.js package/dist/ort-wasm-simd-threaded.wasm package/dist/ort-wasm-simd-threaded.mjs package/LICENSE ../ort/ 2>/dev/null || true
+          ls -la ../ort && sha256sum ../ort/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ort
+          path: ort
   yerelses-e2e:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'yerelses-e2e' }}
     strategy:
