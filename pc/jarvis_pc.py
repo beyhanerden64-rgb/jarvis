@@ -9,7 +9,7 @@ import urllib.parse
 import base64, ctypes, datetime, hashlib, hmac, json, os, platform, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = '9.6.0'
+VERSION = '9.6.1'
 PORT = 8765
 ORIGINS = {'https://beyhanerden64-rgb.github.io', 'http://localhost:8080', 'http://127.0.0.1:8080'}
 HOME = os.path.expanduser('~')
@@ -1820,7 +1820,7 @@ def nb_register():
         if latest and latest != VERSION:
             def update():
                 return tool('kendini_guncelle', [], True)['text']
-            return sorun(f'Yeni yardımcı sürümü var: {latest} (şu an {VERSION})', 'bilgi', ('güncelle', update, False))
+            return sorun(f'Yeni yardımcı sürümü var: {latest} (şu an {VERSION})', 'bilgi', ('güncelle', update, True))
         return ok('güncel')
 
     nb_register_services()
