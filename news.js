@@ -259,7 +259,8 @@
     renderPanel();
   }
   setTimeout(() => liveTick(), 45000);
-  setInterval(() => liveTick(), 15 * 60000);
+  setInterval(() => liveTick(), 5 * 60000); /* 52.26: son dakika 5 dk'da bir (çeviri yok, kotasız) */
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (store.get('newsBreaking', null)?.t || 0) > 5 * 60000) liveTick(); });
 
   /* ---------- araçlar + komutlar ---------- */
   const KEYMAP = [[/son dakika|gündem|haber(ler)?$|dünya gündemi|neler oluyor/i, 'son'], [/merkez bankas|fed\b|ecb|faiz kararı|tcmb/i, 'merkez'], [/ekonomi/i, 'ekonomi'], [/finans|para|borsa haber|piyasa haber/i, 'finans'], [/sağlık|salgın/i, 'saglik'], [/siyaset|politika|dünya/i, 'siyaset'], [/hükümet karar|resmi gazete|kararname|yaptırım/i, 'karar'], [/afet|deprem|sel\b|yangın|kasırga|tsunami|doğal/i, 'afet'], [/abd|amerika|washington|beyaz saray/i, 'abd'], [/avrupa|ab\b|brüksel/i, 'avrupa'], [/çin|pekin/i, 'cin'], [/rusya|kremlin|moskova/i, 'rusya'], [/türkiye/i, 'turkiye']];

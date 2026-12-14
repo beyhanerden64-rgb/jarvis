@@ -224,11 +224,33 @@
   }
   function renderTicker() { if (document.hidden) return;
     const parts = [`CİZRE ${$('wx').textContent}`, tk.btc, tk.fx, tk.quake, '▸ ' + $('hNext').textContent, `GÖREV ${items.filter(i => i.kind === 'task' && !i.done).length} AÇIK`, `HAFIZA ${items.filter(i => i.kind === 'memory').length}`, `HASTA ${patients.length}`, ...(window.jarvisTickerExtra?.() || [])].filter(Boolean);
-    const line = parts.join('   ◆   ');
-    $('tkTrack').replaceChildren(el('span', {}, line), el('span', { 'aria-hidden': 'true' }, line));
-    $('tkTrack').style.animationDuration = Math.max(30, line.length * 0.22) + 's';
+    const line = parts.join('   ◆   '), tr = $('tkTrack');
+    /* 52.26: yazıyı yerinde güncelle — eskiden her güncellemede şerit baştan kayıyordu; artık canlı veri kaymayı bozmadan akar */
+    if (tr.children.length === 2) { tr.children[0].textContent = line; tr.children[1].textContent = line; }
+    else tr.replaceChildren(el('span', {}, line), el('span', { 'aria-hidden': 'true' }, line));
+    const dur = Math.max(30, line.length * 0.22); if (Math.abs(dur - (tk.dur || 0)) > dur * 0.15) { tk.dur = dur; tr.style.animationDuration = dur + 's'; }
   }
-  setTimeout(tickerData, 3000); setInterval(tickerData, 5 * 60000); setInterval(renderTicker, 30000);
+  /* ---------- CANLI AKIŞ: kripto Binance WebSocket ile anlık (saniyede bir), döviz 1 dk, deprem 2 dk ---------- */
+  const fmtC = x => `${x.s.replace('USDT', '')} ${Number(x.c).toLocaleString('tr-TR', { maximumFractionDigits: +x.c < 10 ? 4 : 0 })}$ ${((x.c / x.o - 1) * 100 >= 0 ? '▲' : '▼')}${Math.abs((x.c / x.o - 1) * 100).toFixed(1)}%`;
+  const live = { ws: null, q: {}, last: 0, tries: 0, poll: 0 };
+  function liveWs() {
+    if (document.hidden || live.ws || typeof WebSocket === 'undefined') return;
+    let ws; try { ws = new WebSocket('wss://data-stream.binance.vision/stream?streams=btcusdt@miniTicker/ethusdt@miniTicker/solusdt@miniTicker'); } catch { return; }
+    live.ws = ws;
+    ws.onmessage = ev => { try { const d = JSON.parse(ev.data).data; if (!d?.s) return; live.q[d.s] = d; live.tries = 0;
+      if (Date.now() - live.last > 1500) { live.last = Date.now(); tk.btc = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'].filter(k => live.q[k]).map(k => fmtC(live.q[k])).join('  ·  ') + '  ⚡'; renderTicker(); } } catch {} };
+    ws.onclose = () => { live.ws = null; if (!document.hidden) setTimeout(liveWs, Math.min(60000, 2000 * 2 ** live.tries++)); };
+    ws.onerror = () => { try { ws.close(); } catch {} };
+  }
+  async function slowData() { if (document.hidden) return;
+    try { const d = (await window.jarvisFx('USD', ['TRY', 'EUR'])).rates; tk.fx = `USD/TRY ${d.TRY.toFixed(2)}  ·  EUR/TRY ${(d.TRY / d.EUR).toFixed(2)}`; } catch {}
+    renderTicker();
+  }
+  setTimeout(() => { tickerData(); liveWs(); }, 3000);
+  setInterval(() => { if (!live.ws || Date.now() - live.last > 60000) tickerData(); }, 30000); // akış kopuksa 30 sn'de bir yedek çekim
+  setInterval(slowData, 60000); setInterval(async () => { if (!document.hidden) { try { tk.quake = await lastQuake(); } catch {} } }, 120000);
+  setInterval(renderTicker, 15000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { try { live.ws?.close(); } catch {} } else { tickerData(); setTimeout(liveWs, 500); } });
 
   /* ---------- fare ile hologram paralaksı ---------- */
   window.jarvisPointer = 0;
