@@ -3,10 +3,11 @@
 name: saturn-piyasa-bekcisi
 on:
   schedule:
-    - cron: '*/10 * * * *'   # hareket taraması
-    - cron: '30 6 * * *'     # 09:30 TSİ sabah özeti
-    - cron: '30 15 * * *'    # 18:30 TSİ akşam özeti
-    - cron: '5 * * * *'      # saatlik piyasa istihbaratı (30 sistem)
+    # 52.35: dakika :00 yerine kaydırıldı — GitHub saat başı yoğunluğunda zamanlanmış işleri atlıyor
+    - cron: '7-59/10 * * * *'   # hareket taraması
+    - cron: '34 6 * * *'     # 09:30 TSİ sabah özeti
+    - cron: '31 15 * * *'    # 18:30 TSİ akşam özeti
+    - cron: '23 * * * *'      # saatlik piyasa istihbaratı (30 sistem)
   workflow_dispatch:
     inputs:
       mode:
@@ -17,7 +18,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: saturn-watch
+  # 52.35: zamanlanmış bekçi, elle başlatılan uzun testlerin kuyruğunda düşmesin (önceden günde ~5 kez çalışabiliyordu)
+  group: saturn-watch-${{ github.event_name }}-${{ inputs.mode || 'zaman' }}
   cancel-in-progress: false
 jobs:
   watch:
@@ -30,16 +32,16 @@ jobs:
           sparse-checkout: bg
       - name: Piyasa bekçisi
         env:
-          MODE: ${{ inputs.mode || ((github.event.schedule == '30 6 * * *' || github.event.schedule == '30 15 * * *') && 'brief' || 'watch') }}
+          MODE: ${{ inputs.mode || ((github.event.schedule == '34 6 * * *' || github.event.schedule == '31 15 * * *') && 'brief' || 'watch') }}
         run: node bg/watch.mjs
       - name: Piyasa istihbaratı (saatlik, 30 sistem, yalnız güçlü + doğrulanmış fırsatta bildirim)
         timeout-minutes: 6
         continue-on-error: true
         env:
-          RUN_IST: ${{ (inputs.mode == 'istihbarat' || github.event.schedule == '5 * * * *') && '1' || '0' }}
+          RUN_IST: ${{ (inputs.mode == 'istihbarat' || github.event.schedule == '23 * * * *') && '1' || '0' }}
         run: node bg/istihbarat.mjs
       - name: Bulut görevleri (şifreli, yalnız okuma + bildirim)
-        if: ${{ always() && (github.event.schedule == '*/10 * * * *' || github.event_name == 'workflow_dispatch') }}
+        if: ${{ always() && (github.event.schedule == '7-59/10 * * * *' || github.event_name == 'workflow_dispatch') }}
         env:
           SATURN_SYNC_PASS: ${{ secrets.SATURN_SYNC_PASS }}
           SATURN_GIST_ID: ${{ secrets.SATURN_GIST_ID }}
@@ -47,7 +49,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node bg/gorev.mjs
       - name: Küresel görüş (7/24 bölgesel deprem bekçisi · kure modunda bütün kaynakların gerçek sınaması)
-        if: ${{ always() && (github.event.schedule == '*/10 * * * *' || github.event_name == 'workflow_dispatch') }}
+        if: ${{ always() && (github.event.schedule == '7-59/10 * * * *' || github.event_name == 'workflow_dispatch') }}
         timeout-minutes: 4
         continue-on-error: true
         env:
@@ -56,7 +58,7 @@ jobs:
           SATURN_NTFY: ${{ secrets.SATURN_NTFY }}
         run: node bg/kure.mjs
       - name: Gökyüzü bekçisi (ISS görünür geçiş, Kp fırtına, X patlaması → kişisel bildirim)
-        if: ${{ always() && (github.event.schedule == '*/10 * * * *' || github.event_name == 'workflow_dispatch') }}
+        if: ${{ always() && (github.event.schedule == '7-59/10 * * * *' || github.event_name == 'workflow_dispatch') }}
         timeout-minutes: 3
         continue-on-error: true
         env:
