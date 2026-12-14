@@ -33,7 +33,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   const setupMsg = (model, shape) => {
     /* 52.11: biçim 0 = biçim 1 + gerçek Google araması + ortam sesine düşük duyarlı konuşma algılama. Sunucu kabul etmezse otomatik biçim 1'e iner. */
     if (shape === 0) { const m = setupMsg(model, 1); m.setup.tools = [...(m.setup.tools || []), { googleSearch: {} }];
-      m.setup.realtimeInputConfig = { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', prefixPaddingMs: 300, silenceDurationMs: 900 } }; return m; }
+      m.setup.realtimeInputConfig = { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', prefixPaddingMs: 300, silenceDurationMs: 700 } }; return m; }
     shape -= 1;
     const voice = opt('liveVoice') || 'Puck';
     const speech = { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } };
@@ -114,16 +114,20 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   async function startMic() {
     const stream = await AudioHub.mic();
     if (!S) return;
-    S.cap = AudioHub.capture(stream, (f, rate) => {
+    try { window.jarvisDenoise?.streamReset?.(); window.jarvisVAD?.reset?.(); } catch {}
+    S.cap = AudioHub.capture(stream, (f0, rate) => {
       if (!S?.ready || S.muted) return;
       S.lastFrame = Date.now();
+      /* 52.44: önce sinirsel gürültü temizleme (RNNoise), sonra sinirsel konuşma algılama (Silero) — klima/uğultu Gemini'ye gitmez, insan sesi seçilir */
+      const f = window.jarvisDenoise?.ready ? window.jarvisDenoise.stream(f0, rate) : f0; const VD = window.jarvisVAD; try { VD?.push?.(f, rate); } catch {}
       const out = AudioHub.to16k(f, rate); let peak = 0, e = 0; for (let i = 0; i < f.length; i += 32) peak = Math.max(peak, Math.abs(f[i]));
       for (let i = 0; i < f.length; i += 4) e += f[i] * f[i]; const rms = Math.sqrt(e / Math.ceil(f.length / 4));
       if (!S.sources.size) window.jarvisAvatarLevel?.(Math.min(1, peak * 3));
       const G = S.gate || (S.gate = { floor: rms || 0.003, open: 0, pre: [], opened: 0, shut: 0 }), now = Date.now();
       G.floor = rms < G.floor ? G.floor * 0.8 + rms * 0.2 : G.floor * 0.997 + rms * 0.003; G.floor = Math.max(G.floor, 0.0008);
       const thr = Math.max(G.floor * (S.sources.size ? 5 : 3.2), S.sources.size ? 0.02 : 0.004);
-      if (rms > thr) G.open = now + 700; // konuşma + 0,7 sn kuyruk
+      const vadOk = VD?.ready && VD.state.frames > 4, insan = vadOk && now - VD.state.lastSpeechAt < 350;
+      if (vadOk ? (insan && (!S.sources.size || rms > thr)) : rms > thr) G.open = now + 700; // konuşma + 0,7 sn kuyruk (Satürn konuşurken kendi yankısıyla açılmasın diye ses düzeyi de şart)
       const send = buf => { try { S.ws?.send(JSON.stringify({ realtimeInput: { audio: { data: b64(buf), mimeType: 'audio/pcm;rate=16000' } } })); } catch {} };
       if (!gateOn() || now < G.open) { for (const p of G.pre.splice(0)) send(p); send(out.buffer); G.opened++; if (rms > thr) { const U = S.utt || (S.utt = { a: [], n: 0 }); S.uttRate = rate; if (U.n < rate * 8) { U.a.push(Float32Array.from(f)); U.n += f.length; } } }
       else { G.pre.push(out.buffer.slice(0)); if (G.pre.length > 3) G.pre.shift(); send(new Int16Array(out.length).buffer); G.shut++; } /* kapalı: sessizlik (uzak ses modele gitmez), son ~0,2 sn hece kırpılmasın diye saklanır */

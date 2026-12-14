@@ -29,7 +29,25 @@
       const out = resample(y, 48000, rate); return [out];
     } catch (e) { err = e.message; return chunks; }
   }
-  window.jarvisDenoise = { get ready() { return !!E && S.get('acik', true); }, get err() { return err; }, load, clean };
+  const rsN = (x, n) => { if (x.length === n) return x; const r = x.length / n, y = new Float32Array(n); for (let i = 0; i < n; i++) { const p = i * r, j = Math.floor(p), f = p - j; y[i] = x[j] * (1 - f) + (x[j + 1] ?? x[j]) * f; } return y; };
+  /* 52.44 CANLI sohbet için akış hâli: mikrofon parçası parça parça temizlenir (10 ms gecikme), uzunluk aynı kalır */
+  let Z = null;
+  function stream(f, rate) {
+    if (!E || !S.get('acik', true) || !S.get('canli', true)) return f;
+    try {
+      if (!Z) Z = { st: E.f(0), inQ: [], inN: 0, out: new Float32Array(0) };
+      const x = rsN(f, Math.round(f.length * 48000 / rate)); Z.inQ.push(x); Z.inN += x.length;
+      const all = new Float32Array(Z.inN); let o = 0; for (const c of Z.inQ) { all.set(c, o); o += c.length; }
+      const k = Math.floor(all.length / 480) * 480, y = new Float32Array(k);
+      for (let i = 0; i < k; i += 480) { const H = new Float32Array(mem.buffer, ptr, 480); for (let q = 0; q < 480; q++) H[q] = all[i + q] * 32768; E.j(Z.st, ptr, ptr); const H2 = new Float32Array(mem.buffer, ptr, 480); for (let q = 0; q < 480; q++) y[i + q] = H2[q] / 32768; }
+      const rest = all.slice(k); Z.inQ = [rest]; Z.inN = rest.length;
+      const ob = new Float32Array(Z.out.length + y.length); ob.set(Z.out); ob.set(y, Z.out.length);
+      const need = x.length, take = new Float32Array(need); const have = Math.min(need, ob.length); take.set(ob.subarray(0, have), need - have); Z.out = ob.slice(have);
+      return rsN(take, f.length);
+    } catch (e) { err = e.message; return f; }
+  }
+  const streamReset = () => { try { if (Z) E.h(Z.st); } catch {} Z = null; };
+  window.jarvisDenoise = { get ready() { return !!E && S.get('acik', true); }, get err() { return err; }, load, clean, stream, streamReset };
   setTimeout(load, 3000);
   const _lc = localCommand;
   localCommand = t0 => {
