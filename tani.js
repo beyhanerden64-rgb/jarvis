@@ -56,9 +56,9 @@
   const loadScript = (src, glob) => window[glob] ? Promise.resolve(window[glob]) : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.onload = () => window[glob] ? res(window[glob]) : rej(Error(glob + ' yüklenemedi')); sc.onerror = () => rej(Error(src.split('/npm/')[1].split('/')[0] + ' indirilemedi')); document.head.append(sc); });
   let zxFail = 0;
   async function barcodes(src) {
-    try { if ('BarcodeDetector' in window) { const r = await new window.BarcodeDetector().detect(src); return r.map(b => ({ tur: b.format, deger: String(b.rawValue || '').slice(0, 300) })); } } catch {}
+    try { if ('BarcodeDetector' in window) { const r = await new window.BarcodeDetector().detect(src); if (r.length) return r.map(b => ({ tur: b.format, deger: String(b.rawValue || '').slice(0, 300) })); } } catch {}
     if (Date.now() - zxFail < 60000) return null;
-    try { const Z = await loadScript(ZX, 'ZXingWASM'); const c = document.createElement('canvas'), W = src.videoWidth || src.naturalWidth || src.width, H = src.videoHeight || src.naturalHeight || src.height, k = Math.min(1, 1280 / Math.max(W, H)); c.width = W * k; c.height = H * k; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0, c.width, c.height);
+    try { const Z = await loadScript(ZX, 'ZXingWASM'); const c = document.createElement('canvas'), W = src.videoWidth || src.naturalWidth || src.width, H = src.videoHeight || src.naturalHeight || src.height, k = Math.min(1, 1280 / Math.max(W, H)); c.width = W * k; c.height = H * k; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height);
       const r = await Z.readBarcodes(g.getImageData(0, 0, c.width, c.height), { tryHarder: true, maxNumberOfSymbols: 4 }); return r.filter(x => x.isValid !== false && x.text).map(x => ({ tur: String(x.format || '').toLowerCase().replace('qrcode', 'qr_code'), deger: String(x.text).slice(0, 300) })); }
     catch { zxFail = Date.now(); return null; } }
 
@@ -152,12 +152,22 @@
   }
   const PLATE = /\b(0[1-9]|[1-7]\d|8[01])\s?([A-ZÇĞİÖŞÜ]{1,3})\s?(\d{2,4})\b/g;
   const plates = text => [...new Set([...String(text).toLocaleUpperCase('tr-TR').replace(/[^A-Z0-9ÇĞİÖŞÜ\s]/g, ' ').matchAll(PLATE)].map(m => `${m[1]} ${m[2]} ${m[3]}`))];
+  function prep(src, invert) { /* büyüt + gri + Otsu eşik; açık zemin/koyu yazı ve tersi ayrı denenir */
+    const W = src.videoWidth || src.naturalWidth || src.width, H = src.videoHeight || src.naturalHeight || src.height, k = Math.max(1, Math.min(3, 1400 / Math.max(W, H))) * Math.min(1, 2400 / Math.max(W, H));
+    const c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k); const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height);
+    const im = g.getImageData(0, 0, c.width, c.height), d = im.data, hist = new Array(256).fill(0), n = d.length / 4;
+    for (let i = 0; i < d.length; i += 4) { const y = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000 | 0; d[i] = y; hist[y]++; }
+    let sum = 0, sB = 0, wB = 0, best = 0, th = 128; for (let i = 0; i < 256; i++) sum += i * hist[i];
+    for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = n - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best) { best = v; th = t; } }
+    for (let i = 0; i < d.length; i += 4) { let y = d[i] > th ? 255 : 0; if (invert) y = 255 - y; d[i] = d[i + 1] = d[i + 2] = y; }
+    g.putImageData(im, 0, 0); return c;
+  }
   async function ocr(src) {
-    const w = await ocrWorker(); const c = document.createElement('canvas'), W = src.videoWidth || src.naturalWidth || src.width, H = src.videoHeight || src.naturalHeight || src.height, k = Math.min(1, 1600 / Math.max(W, H));
-    c.width = W * k; c.height = H * k; c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-    const { data } = await w.recognize(c); const text = String(data.text || '').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
-    const plaka = plates(text);
-    return { text, plaka, guven: Math.round(data.confidence || 0) };
+    const w = await ocrWorker(); let best = null;
+    for (const inv of [false, true]) { const { data } = await w.recognize(prep(src, inv)); const text = String(data.text || '').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim(); const conf = Math.round(data.confidence || 0);
+      if (!best || conf > best.guven) best = { text, guven: conf }; if (conf >= 80) break; }
+    if (best.guven < 40) best.text = ''; /* düşük güvenli çöp metni gösterme */
+    return { ...best, plaka: plates(best.text) };
   }
   const ocrText = r => r.text ? `📝 OKUNAN YAZI (cihaz içinde, okuma güveni %${r.guven}):\n${r.text.slice(0, 1500)}${r.plaka.length ? `\n🚗 Plaka biçiminde: ${r.plaka.join(', ')}` : ''}\n(Plaka deftere yazılmaz.)` : '📝 Okunabilir yazı bulamadım; yazıya daha yakın ve düz tut, ışığı artır.';
   async function grab() {
