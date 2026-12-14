@@ -75,6 +75,8 @@
           const r = await pcCall('fare', [sag ? 'sagtik' : 'ciftik'], true); bubble('ai', `🖱 ${r?.text || r?.sonuc || (sag ? 'Sağ tıklandı' : 'Çift tıklandı')} (bilgisayarda, farenin bulunduğu yerde).`); }
         catch (e) { bubble('ai', `🖱 ${sag ? 'Sağ' : 'Çift'} tıklamayı yapamadım: ${/bağlı değil|yardımcı yok|ulaşıl/i.test(e.message) ? 'bilgisayardaki SATÜRN yardımcısına şu an bağlı değilim' : e.message}. Bu işlem yalnız Windows bilgisayarda, SATÜRN yardımcısı açıkken çalışır. Telefonda sağ tık yoktur; parmağınla uzun basman aynı menüyü açar.`); } }, 10);
       return sag ? '🖱 Sağ tık deneniyor…' : '🖱 Çift tık deneniyor…'; } }
+    /* 52.24.6: “komut uyum raporu” gibi sorular arama benzerliğiyle (komut_bul) yanıtlanıp “sistem stabilitesi düşük” diye UYDURULUYORDU → gerçek sağlık taraması */
+    if (/^(komut uyum raporu|komut uyumu|komutlar calisiyor mu|komut taramasi|komut sagligi|komut stabilitesi|komutlari tara|komutlari test et)$/.test(f)) return localCommand('güvenli tarama');
     if (/^(ses tanisi|canli tanisi|ses teshisi|neden cevap vermiyorsun|neden duymuyorsun)$/.test(f)) {
       const L = W('Live'), st = L?.state?.(), ua = navigator.userAgent, dev = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'diğer';
       const v = document.querySelector('script[src*="app.js"]')?.src.match(/v=([\d.]+)/)?.[1] || '?';
