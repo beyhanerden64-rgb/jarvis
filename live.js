@@ -107,7 +107,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     if (named || !noisy || n <= 3 || Date.now() - (S.lastOk || 0) < 25000 || !(window.jarvisOdak?.on?.() ?? true)) return true;
     const d = window.jarvisOdak?.directed?.(t); if (d && !d.ok) { drop('gürültülü ortamda SATÜRN’e yönelik görünmedi'); return false; } return true;
   }
-  function startTurnOut() { if (S.turnJudged) return !S.dropTurn; S.turnJudged = true; S.dropTurn = !judgeTurn(); if (S.dropTurn) { S.ignored = (S.ignored || 0) + 1; S.userText = ''; S.turnUser = ''; } else S.lastOk = Date.now(); return !S.dropTurn; }
+  function startTurnOut() { if (S.turnJudged) return !S.dropTurn; S.turnJudged = true; S.dropTurn = !judgeTurn(); if (S.dropTurn) { S.ignored = (S.ignored || 0) + 1; try { window.jarvisKulak?.(S.turnUser || S.userText, 'canlı'); } catch {} S.userText = ''; S.turnUser = ''; } else S.lastOk = Date.now(); return !S.dropTurn; }
   function endTurn() { if (S.turnJudged && !S.dropTurn) S.convUntil = Date.now() + 12000; S.utt = null; S.turnJudged = false; S.dropTurn = !!S.hush; S.turnUser = ''; }
 
   /* ---------- mikrofon (16 kHz PCM) ---------- */

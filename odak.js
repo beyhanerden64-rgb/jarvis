@@ -50,16 +50,17 @@
     return d;
   }
   const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', String(t)); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
-  const ignore = why => { stat.yok++; stat.son = Date.now(); stat.sebep = why; S.set('yok', (S.get('yok', 0) || 0) + 1); };
+  const ignore = (why, text) => { try { if (text) window.jarvisKulak?.(text, 'klasik'); } catch {} stat.yok++; stat.son = Date.now(); stat.sebep = why; S.set('yok', (S.get('yok', 0) || 0) + 1); };
 
   /* 1 takip penceresi */
   try {
     const G = wake.gate, _acc = G.accept.bind(G);
     G.accept = input => {
       const text = String(input || '').trim();
+      if (text && !NAME.test(text) && G.clock() >= G.awakeUntil) { try { window.jarvisKulak?.(text, 'klasik'); } catch {} }
       if (!on() || guest() || !text || NAME.test(text) || G.clock() >= G.awakeUntil) return _acc(input);
       const j = judge(text);
-      if (!j.ok) { ignore(j.why); return null; } // pencereyi UZATMA
+      if (!j.ok) { ignore(j.why, text); return null; } // pencereyi UZATMA
       stat.kabul++; return _acc(input);
     };
   } catch (e) { console.warn('odak: takip penceresi bağlanamadı', e); }
@@ -71,7 +72,7 @@
     const _on = voiceSession.onText;
     voiceSession.onText = async (text, onDelta) => {
       turnN++;
-      if (on() && !guest() && turnN > 1 && !NAME.test(text)) { const j = judge(text); if (!j.ok) { ignore(j.why); voiceSession.stop('Dinliyorum. “Jarvis” diye seslen.'); return null; } stat.kabul++; }
+      if (on() && !guest() && turnN > 1 && !NAME.test(text)) { const j = judge(text); if (!j.ok) { ignore(j.why, text); voiceSession.stop('Dinliyorum. “Jarvis” diye seslen.'); return null; } stat.kabul++; }
       return _on(text, onDelta);
     };
   } catch (e) { console.warn('odak: sürekli konuşma bağlanamadı', e); }
