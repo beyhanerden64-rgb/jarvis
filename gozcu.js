@@ -19,7 +19,7 @@
   const safeUrl = u => /^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : null;
 
   /* ---------- 📷 kameralar (OSM Overpass) ---------- */
-  const OVER = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+  const OVER = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
   function parseCams(j) {
     return (j.elements || []).map(e => { const t = e.tags || {}, lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon; if (lat == null) return null;
       const url = safeUrl(t['contact:webcam'] || t.webcam || t['camera:url'] || (t['webcam'] && t.website));
@@ -31,8 +31,10 @@
   async function loadCams(lat, lon, km) {
     const r = Math.round(Math.min(60, Math.max(2, km)) * 1000);
     const q = `[out:json][timeout:25];(node(around:${r},${lat},${lon})["contact:webcam"];node(around:${r},${lat},${lon})["webcam"];way(around:${r},${lat},${lon})["contact:webcam"];node(around:${r},${lat},${lon})["man_made"="surveillance"];);out center 400;`;
-    let last; for (const u of OVER) { try { const res = await Promise.race([fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }), new Promise((_, x) => setTimeout(() => x(Error('zaman aşımı')), 30000))]);
-      if (!res.ok) throw Error('HTTP ' + res.status); const L = parseCams(await res.json()); G.camAt = NOW(); G.err.cam = ''; return L; } catch (e) { last = e; } }
+    const errs = []; for (const u of OVER) { const host = u.split('/')[2]; try { const res = await Promise.race([fetch(u + '?data=' + encodeURIComponent(q)), new Promise((_, x) => setTimeout(() => x(Error('zaman aşımı')), 30000))]);
+      const txt = await res.text(); if (!res.ok) throw Error('HTTP ' + res.status); if (!/^\s*\{/.test(txt)) throw Error('meşgul (' + (txt.match(/<p><strong[^>]*>[^<]*<\/strong>:?\s*([^<]{0,80})/)?.[1] || txt.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 60)).trim() + ')');
+      const L = parseCams(JSON.parse(txt)); G.camAt = NOW(); G.err.cam = ''; G.camSrc = host; return L; } catch (e) { errs.push(host + ': ' + e.message); } }
+    const last = { message: errs.join(' · ') };
     G.err.cam = last?.message || 'erişilemedi'; throw Error('Kamera haritası (OpenStreetMap Overpass) şu an yanıt vermiyor: ' + G.err.cam);
   }
   const ytLive = place => `https://www.youtube.com/results?search_query=${encodeURIComponent(place + ' canlı kamera')}&sp=EgJAAQ%253D%253D`;
@@ -52,8 +54,11 @@
     const c = S.get('tle', null); let T;
     if (c && NOW() - c.t < 12 * 3600e3) T = c.L;
     else { const get = async u => { const r = await fetch(u); if (!r.ok) throw Error('CelesTrak HTTP ' + r.status); return parseTLE(await r.text()); };
-      const [v, ...x] = await Promise.allSettled([get('https://celestrak.org/NORAD/elements/gp.php?GROUP=visual&FORMAT=TLE'), get('https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE'), get('https://celestrak.org/NORAD/elements/gp.php?CATNR=48274&FORMAT=TLE'), get('https://celestrak.org/NORAD/elements/gp.php?CATNR=20580&FORMAT=TLE')]);
-      T = [...(v.value || []), ...x.flatMap(r => r.value || [])]; if (!T.length) throw Error('Uydu yörünge verisi (CelesTrak) alınamadı.');
+      /* CelesTrak aynı yerden sık istekleri geri çevirebiliyor → sırayla, sonra yedek kaynak (TLE API, tle.ivanstanojevic.me) */
+      T = []; const why = [];
+      for (const u of ['https://celestrak.org/NORAD/elements/gp.php?GROUP=visual&FORMAT=TLE', 'https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=TLE']) { try { T.push(...await get(u)); } catch (e) { why.push('CelesTrak ' + e.message); } }
+      if (!T.some(t => t.l1.startsWith('1 25544'))) for (const n of [25544, 48274, 20580]) { try { const r = await fetch('https://tle.ivanstanojevic.me/api/tle/' + n); if (!r.ok) throw Error('HTTP ' + r.status); const j = await r.json(); if (j.line1) T.push({ ad: j.name, l1: j.line1, l2: j.line2 }); } catch (e) { why.push('TLE API ' + e.message); } }
+      if (!T.length) { if (c?.L?.length) T = c.L; else throw Error('Uydu yörünge verisi alınamadı (' + why.join(' · ') + ').'); }
       const seen = new Set(); T = T.filter(t => { const id = t.l1.slice(2, 7); if (seen.has(id)) return false; seen.add(id); return true; }); S.set('tle', { t: NOW(), L: T }); }
     const sat = await satlib(); G.recs = T.map(t => ({ ...t, rec: sat.twoline2satrec(t.l1, t.l2), no: +t.l1.slice(2, 7) })); G.tleAt = (S.get('tle', null) || {}).t || NOW(); return G.recs.length;
   }
