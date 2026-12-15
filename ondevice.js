@@ -8,10 +8,18 @@
   const S = { get: (k, d) => store.get('ondevice.' + k, null) ?? d, set: (k, v) => store.set('ondevice.' + k, v) };
   let status = SR?.available ? 'bakılıyor' : 'desteklenmiyor', installing = false;
   const lang = () => (window.jarvisListenLang?.() || 'tr-TR');
-  async function check() { try { status = await SR.available({ langs: [lang()], processLocally: true }); } catch (e) { status = 'hata: ' + e.message; } return status; }
+  /* 52.46 ÇÖKME KORUMASI: bazı Chrome sürümlerinde (konuşma bileşeni olmayan) cihaz içi tanıma sorgusu sekmeyi ÖLDÜRÜYOR
+   * (“No binder found for OnDeviceSpeechRecognition” → sayfa çöker, Satürn susar). Sorgudan/başlatmadan önce iz bırakılır; sayfa çökerse
+   * bir sonraki açılışta iz bulunur → cihaz içi tanıma bu cihazda kalıcı kapatılır, bulut tanıma kullanılır. */
+  const PEND = 'jarvisapp.ondevice.pending';
+  try { const t = +localStorage.getItem(PEND) || 0; if (t) { localStorage.removeItem(PEND); if (Date.now() - t < 6 * 3600e3) { S.set('bozuk', true); status = 'bu cihazda sekmeyi çökertti → kapatıldı, bulut tanıma'; } } } catch {}
+  const mark = () => { try { localStorage.setItem(PEND, String(Date.now())); } catch {} }, unmark = () => { try { localStorage.removeItem(PEND); } catch {} };
+  async function check() { if (S.get('bozuk', false)) return status; mark(); try { status = await SR.available({ langs: [lang()], processLocally: true }); } catch (e) { status = 'hata: ' + e.message; } S.set('durum', status); setTimeout(unmark, 60000); return status; }
   async function install() { if (installing || !SR?.install) return; installing = true; try { if (await SR.install({ langs: [lang()], processLocally: true })) status = 'available'; } catch {} finally { installing = false; await check(); } }
   if (SR?.available) {
-    setTimeout(check, 3000);
+    /* 52.46: KENDİLİĞİNDEN SORGULAMA YOK — test tarayıcısında SR.available() sonrası ilk tanıma başlatılırken sekme öldürüldü (canlı sohbet açılırken sayfa çöktü).
+     * Yalnız “cihaz içi tanıma aç” denince sorgulanır; çökerse bir sonraki açılışta kalıcı kapanır. Daha önce “available” bulunduysa hatırlanır. */
+    if (S.get('durum', '') === 'available' && S.get('acik', true) && !S.get('bozuk', false)) status = 'available';
     /* indirilebiliyorsa ilk dokunuşta kur (tarayıcı kurulum için dokunuş isteyebilir; ~60 MB, bir kez) */
     addEventListener('pointerdown', () => { if (S.get('acik', true) && status === 'downloadable') install(); }, { capture: true, passive: true });
     const P = SR.prototype, os = P.start;
@@ -19,7 +27,7 @@
       P.start = function (...a) {
         try {
           if (S.get('acik', true) && status === 'available' && /^tr/i.test(this.lang || lang()) && !S.get('bozuk', false)) {
-            this.processLocally = true;
+            this.processLocally = true; mark(); const um = () => setTimeout(unmark, 20000); this.addEventListener('start', um, { once: true }); this.addEventListener('error', um, { once: true }); this.addEventListener('end', um, { once: true });
             this.addEventListener('error', e => { if (/language-not-supported|service-not-allowed|not-allowed-local/.test(e.error || '')) { S.set('bozuk', true); status = 'cihazda çalışmadı → bulut'; } }, { once: true });
           }
         } catch {}

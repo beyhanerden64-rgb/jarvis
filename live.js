@@ -98,7 +98,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     if (S.carry && S.turnUser) S.userText = t; S.carry = ''; S.carryN = 0;
     if (speakerOk() === false) { drop('ses imzası uymadı'); S.notMe = (S.notMe || 0) + 1; if (named) note('🔐 Bu ses kayıtlı ses imzana uymadı; konuşmacı kilidi açık olduğu için cevap vermedim.'); return false; }
     if (S.hush) { if (named) { hushOff(); return true; } drop('sus kipi (isim duyulmadı)'); return false; }
-    if (store.get('odak.isim', false) && !named) { drop('isim şartı (Satürn denmedi)'); return false; } /* 52.28: isim şartı CANLI'da da */
+    if (store.get('odak.isim', false) && !named && Date.now() > (S.convUntil || 0)) { drop('isim şartı (Satürn denmedi)'); return false; } /* 52.28: isim şartı CANLI'da da; 52.46: SATÜRN'ün cevabından sonraki 12 sn takip penceresinde isim gerekmez */
     if (!f) return true; // döküm yok → ölçülemedi, engelleme
     if (f.replace(/[^\p{L}]/gu, '').length < 2) { drop('anlamsız ses'); return false; }
     /* 52.16: ortam süzgeci YALNIZ gerçekten gürültülü ortamda (sürekli arka plan sesi: TV, kalabalık) çalışır; sessiz odada SATÜRN her söylediğine cevap verir.
@@ -108,7 +108,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     const d = window.jarvisOdak?.directed?.(t); if (d && !d.ok) { drop('gürültülü ortamda SATÜRN’e yönelik görünmedi'); return false; } return true;
   }
   function startTurnOut() { if (S.turnJudged) return !S.dropTurn; S.turnJudged = true; S.dropTurn = !judgeTurn(); if (S.dropTurn) { S.ignored = (S.ignored || 0) + 1; S.userText = ''; S.turnUser = ''; } else S.lastOk = Date.now(); return !S.dropTurn; }
-  function endTurn() { S.utt = null; S.turnJudged = false; S.dropTurn = !!S.hush; S.turnUser = ''; }
+  function endTurn() { if (S.turnJudged && !S.dropTurn) S.convUntil = Date.now() + 12000; S.utt = null; S.turnJudged = false; S.dropTurn = !!S.hush; S.turnUser = ''; }
 
   /* ---------- mikrofon (16 kHz PCM) ---------- */
   async function startMic() {

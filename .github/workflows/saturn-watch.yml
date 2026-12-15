@@ -14,7 +14,7 @@ on:
         description: 'watch (hareket taraması), brief (özet gönder), istihbarat (30 sistemli fırsat taraması) ya da kure (küresel veri kaynaklarını gerçek istekle sına)'
         default: watch
         type: choice
-        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e, ekip-e2e, bagimlilik, omegax-e2e, gemini-e2e, finans-e2e, tam-e2e, yerelses-e2e, ort-indir, tani-e2e]
+        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e, ekip-e2e, bagimlilik, omegax-e2e, gemini-e2e, finans-e2e, tam-e2e, yerelses-e2e, ort-indir, tani-e2e, gozcu-e2e]
 permissions:
   contents: read
 concurrency:
@@ -153,6 +153,28 @@ jobs:
         run: |
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps ${{ matrix.br }} >/dev/null 2>&1
           node tani-e2e.cjs
+  gozcu-e2e:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'gozcu-e2e' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, br: chromium }
+          - { os: windows-latest, br: chromium }
+          - { os: ubuntu-latest, br: webkit }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bg
+      - name: Tanrının Gözü (gerçek Overpass, CelesTrak, GIBS)
+        shell: bash
+        env:
+          BR: ${{ matrix.br }}
+        run: |
+          cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps ${{ matrix.br }} >/dev/null 2>&1
+          node gozcu-e2e.cjs
   finans-e2e:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'finans-e2e' }}
     runs-on: ubuntu-latest

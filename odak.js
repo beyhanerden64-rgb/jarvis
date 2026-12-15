@@ -26,12 +26,14 @@
   const lastAI = () => { try { const b = [...document.querySelectorAll('#feed .msg.ai')].at(-1); return b ? (b.querySelector('span:not(.who)') || b).textContent.trim() : ''; } catch { return ''; } };
 
   /** SATÜRN'e yöneltilmiş mi? (yalnız “Jarvis” DENMEDEN gelen cümleler için) → { ok, why } */
-  function directed(text, prevAI = lastAI()) {
+  function directed(text, prevAI = lastAI(), inConv = false) {
     const f = F(text), n = f ? f.split(' ').length : 0;
     if (!f) return { ok: false, why: 'boş' };
     if (STOP.test(f)) return { ok: true, why: 'durdurma' };
     /* 52.28 İSİM ŞARTI: açıkken “Satürn/Jarvis” denmeyen hiçbir cümle alınmaz (TV/ortam sorusu tahminle geçemez) */
-    if (S.get('isim', false) && !NAME.test(String(text || ''))) return { ok: false, why: 'isim şartı (Satürn denmedi)' };
+    /* 52.46: isim şartı YALNIZ sohbet dışındadır — SATÜRN cevap verdikten sonraki takip penceresinde ve onun sorusuna/onayına verilen cevapta isim gerekmez
+     * (52.28'de takip soruları ve “evet” de reddediliyordu → “duyuyor ama cevap vermiyor”un nedeni buydu). Pencerede de yalnız soru/emir/cevap geçer, düz sohbet geçmez. */
+    if (S.get('isim', false) && !inConv && !NAME.test(String(text || ''))) return { ok: false, why: 'isim şartı (Satürn denmedi)' };
     if (n > 16) return { ok: false, why: 'uzun anlatım (TV/sohbet gibi)' };
     if (/\?\s*$/.test(String(prevAI)) && n <= 10) return { ok: true, why: 'SATÜRN’ün sorusuna cevap' };
     if (YESNO.test(f) && n <= 4 && /\?\s*$|onay|emin misin|ister misin/i.test(String(prevAI))) return { ok: true, why: 'onay cevabı' };
@@ -98,8 +100,8 @@ Sınır: tarayıcıda sesleri birbirinden AYIRAN gerçek zamanlı model yok; oda
   }
 
   async function selfTest() { const isim0 = S.get('isim', false); S.set('isim', false); /* öz-test cümle sınıflandırmasını ölçer; isim şartı ayrıca (aşağıda) sınanır */
-    try { const r = await selfTest0(); S.set('isim', true); const t1 = directed('bugün hava çok güzel değil mi').ok === false, t2 = directed('dur').ok === true; S.set('isim', isim0);
-      const okN = r.ok + (t1 ? 1 : 0) + (t2 ? 1 : 0), n = r.n + 2; return { ...r, ok: okN, n, text: r.text.replace(/TESTİ \d+\/\d+/, `TESTİ ${okN}/${n}`) + `\n${t1 ? '✓' : '✗'} isim şartı: isimsiz soru reddedildi\n${t2 ? '✓' : '✗'} isim şartında “dur” yine çalışır (şu an isim şartı ${isim0 ? 'AÇIK' : 'kapalı'})` }; }
+    try { const r = await selfTest0(); S.set('isim', true); const t1 = directed('bugün hava çok güzel değil mi').ok === false, t2 = directed('dur').ok === true, t3 = directed('peki yarın hava nasıl', 'Saat on iki.', true).ok === true && directed('evet', 'Dosyayı sileyim mi?', true).ok === true; S.set('isim', isim0);
+      const okN = r.ok + (t1 ? 1 : 0) + (t2 ? 1 : 0) + (t3 ? 1 : 0), n = r.n + 3; return { ...r, ok: okN, n, text: r.text.replace(/TESTİ \d+\/\d+/, `TESTİ ${okN}/${n}`) + `\n${t1 ? '✓' : '✗'} isim şartı: isimsiz soru reddedildi\n${t2 ? '✓' : '✗'} isim şartında “dur” yine çalışır\n${t3 ? '✓' : '✗'} isim şartında sohbet devamı ve “evet” isimsiz alınır (şu an isim şartı ${isim0 ? 'AÇIK' : 'kapalı'})` }; }
     finally { S.set('isim', isim0); } }
   async function selfTest0() {
     const R = []; const T = (ad, ok, k = '') => R.push({ ad, ok: !!ok, k });
@@ -113,7 +115,7 @@ Sınır: tarayıcıda sesleri birbirinden AYIRAN gerçek zamanlı model yok; oda
     T(`yönelik konuşma ayırt etme ${good}/${cases.length}`, good === cases.length);
     // geçit bütünlüğü: pencere açıkken TV cümlesi pencereyi uzatmamalı
     const G = new JarvisWakeGate({ windowMs: 10000 }); let now = 1e6; G.clock = () => now; const acc = G.accept.bind(G);
-    G.accept = input => { const text = String(input || '').trim(); if (!text || NAME.test(text) || G.clock() >= G.awakeUntil) return acc(input); return directed(text, '').ok ? acc(input) : null; };
+    G.accept = input => { const text = String(input || '').trim(); if (!text || NAME.test(text) || G.clock() >= G.awakeUntil) return acc(input); return directed(text, lastAI(), true).ok ? acc(input) : null; };
     G.accept('Jarvis saat kaç'); now += 6000; const tv = G.accept('ve şimdi reklamlar sonrasında maçın ikinci yarısıyla devam ediyoruz sevgili seyirciler'); now += 5000; const late = G.accept('ışığı kapat');
     T('TV cümlesi yok sayıldı ve pencereyi uzatmadı', tv === null && late === null, `tv=${tv} · 11 sn sonra komut=${late}`);
     now = 2e6; G.accept('Jarvis'); now += 3000; T('pencere içinde gerçek takip sorusu alındı', G.accept('peki yarın hava nasıl') === 'peki yarın hava nasıl');
