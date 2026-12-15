@@ -361,7 +361,7 @@
       catch (e) { clearTimeout(timer); signal?.removeEventListener('abort', stop); if (signal?.aborted) throw e; pstat(p, false, 0, model); last = json(504, { error: { message: 'timeout' } }); continue; }
       clearTimeout(timer); signal?.removeEventListener('abort', stop);
       if (r.status === 404 || (r.status === 400 && /model/i.test(await r.clone().text()))) { if (!P.noAuth) markGone(p + ':' + model); else pstat(p, false, 0, model); last = r; continue; } /* yedek beynin geçici sunucu hatası modeli kalıcı silmez */
-      if (r.status === 401 || r.status === 403) { pstat(p, false, 0, model); return r; } // anahtar sorunu: bu sağlayıcıyı bırak
+      if (r.status === 401 || r.status === 403) { pstat(p, false, 0, model); if (P.noAuth) { last = json(503, { error: { message: 'Yedek beyin erişimi reddetti (' + r.status + ')' } }); continue; } return r; } /* yedek beynin reddi şifre ekranı açtırmasın */ // anahtar sorunu: bu sağlayıcıyı bırak
       if (!r.ok) { pstat(p, false, 0, model); last = r; continue; } // 413 (bağlam büyük), 429 (kota), 5xx → sıradaki model
       pstat(p, true, performance.now() - t0, model); window.jarvisLastModel = p + ':' + model;
       return r;

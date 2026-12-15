@@ -22,8 +22,8 @@
     } catch {} } return ret; }; bubble.__sa = true;
   }
   /* cevap: turun yapay zekâ balonlarının GÜNCEL metni (akışla sonradan dolar) */
-  const BADT = /^\s*(SATÜRN)?\s*(⚠|Bağlantı kesildi|.*kota (doldu|dolu)|.*ulaşılamadı|.*yanıt vermedi)/i;
-  function answer(c) { const t = (c.els || []).map(e => (e?.textContent || '').replace(/Kopyala.*$/s, '').trim()).filter(Boolean).pop() || ''; return { t, ok: t.length > 2 && !BADT.test(t) && !/^(SATÜRN)?\s*(…|Bakıyorum)/.test(t) }; }
+  const BADT = /^\s*(SATÜRN)?\s*(⚠|🔎|Bağlantı kesildi|Cevap veremedim|.*kota\S*\s.{0,20}(doldu|dolu)|.*ulaşılamadı|.*yanıt vermedi)/i;
+  function answer(c) { const t = (c.els || []).map(e => (e?.textContent || '').replace(/Kopyala.*$/s, '').trim()).filter(x => x && !/^(SATÜRN)?\s*(…|Bakıyorum)/.test(x))[0] || ''; /* turun İLK gerçek cevabı (sonradan gelen kartlar sayılmaz) */ return { t, ok: t.length > 2 && !BADT.test(t) && !/^(SATÜRN)?\s*(…|Bakıyorum)/.test(t) }; }
   const PROV = u => /generativelanguage/.test(u) ? (/tts|audio|speech/i.test(u) ? 'Gemini ses' : /bidi|Live/i.test(u) ? 'Gemini CANLI' : 'Gemini') : /groq/.test(u) ? 'Groq' : /openrouter/.test(u) ? 'OpenRouter' : /pollinations/.test(u) ? 'Yedek beyin' : null;
   if (!window.fetch.__sa) { const f0 = window.fetch; window.fetch = async function (u, o) { const url = String(u?.url || u || ''), p = PROV(url); if (!p) return f0.apply(this, arguments); const t0 = now();
       try { const r = await f0.apply(this, arguments); ev('yz', { p, st: r.status, ms: now() - t0 }); return r; } catch (e) { ev('yz', { p, st: 0, ms: now() - t0, hata: e.name === 'AbortError' ? 'iptal/zaman aşımı' : e.message }); throw e; } };
