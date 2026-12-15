@@ -151,7 +151,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
 
   async function onMessage(ev) {
     let m; try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : await ev.data.text()); } catch { return; }
-    if (m.setupComplete) { S.ready = true; S.okModel = S.model; store.set('liveModel', S.model); const wasUp = S.everReady; S.everReady = true; S.outageT = 0; S.backoff = 0;
+    if (m.setupComplete) { S.ready = S.everReady = true; S.okModel = S.model; store.set('liveModel', S.model); const wasUp = S.everReady; S.everReady = true; S.outageT = 0; S.backoff = 0;
       if (wasUp) { setPhase('listening', 'Canlı · bağlantı geri geldi — dinliyorum'); note('🔌 Canlı bağlantı geri geldi; kaldığımız yerden devam.'); return; }
       setPhase('listening', 'Canlı · dinliyorum — konuşabilirsin'); note('Canlı mod açık (' + S.model.replace(/^gemini-/, '') + ' · ' + (opt('liveVoice') || 'Puck') + '). Doğal konuş; istediğinde sözümü kesebilirsin. Kapatmak için CANLI düğmesi ya da “canlı modu kapat”.'); return; }
     const sc = m.serverContent;
@@ -190,7 +190,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     if (!S || S.stopping) return;
     S.ready = false; S.ws = null; clearTimeout(S.retryT);
     S.outageT ||= Date.now();
-    if (Date.now() - S.outageT > 120000) return stop('Canlı bağlantı 2 dakikadır kurulamadı (' + (S.lastClose || 'ağ yok') + '). İnternet gelince CANLI düğmesiyle yeniden aç.');
+    if (Date.now() - S.outageT > 120000) return stop('Canlı bağlantı 2 dakikadır kurulamadı (' + (S.lastClose || 'ağ yok') + '). İnternet gelince CANLI düğmesiyle yeniden aç.', 'ariza');
     const n = (S.backoff = (S.backoff || 0) + 1), d = n === 1 ? 0 : Math.min(8000, 500 * 2 ** (n - 1));
     setPhase('thinking', `Canlı · bağlantı koptu, yeniden bağlanıyorum (${n}. deneme)…`);
     const go = () => { if (S && !S.stopping && !S.ready) connect(mi, shape); };
@@ -202,7 +202,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     const order = liveOrder();
     if (mi >= order.length) {
       const a = S.attempts, why = [...new Set(a.map(explain))];
-      return stop('CANLI mod açılamadı: ' + why.join('; ') + '. ' + (why.some(w => /kota/.test(w)) ? 'Google’ın ücretsiz kotası yenilenince (TSİ 11:00) tekrar dene.' : why.some(w => /anahtar/.test(w)) ? 'Gemini anahtarının Live API iznini aistudio.google.com’da kontrol et.' : 'Ayarlar → “Ses ve CANLI testi” ile ayrıntı alabilirsin.'));
+      return stop('CANLI mod açılamadı: ' + why.join('; ') + '. ' + (why.some(w => /kota/.test(w)) ? 'Google’ın ücretsiz kotası yenilenince (TSİ 11:00) tekrar dene.' : why.some(w => /anahtar/.test(w)) ? 'Gemini anahtarının Live API iznini aistudio.google.com’da kontrol et.' : 'Ayarlar → “Ses ve CANLI testi” ile ayrıntı alabilirsin.'), why.some(w => /kota/.test(w)) ? 'kota' : 'ariza');
     }
     if (shape >= SHAPES) return connect(mi + 1, 0);
     S.model = order[mi]; S.shape = shape; S.ready = false;
@@ -224,6 +224,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       if (!S.ready) return next({ code: e.code, reason: e.reason });
       if (S.stopping) return;
       S.lastClose = explain({ code: e.code, reason: e.reason }); stopPlayback();
+      if (/kota/.test(S.lastClose)) return stop('Canlı ses kotası konuşma sırasında doldu.', 'kota'); /* 52.51: 2 dk sessiz yeniden deneme YOK → hemen klasik + yedek beyin */
       /* 52.17.1: yeni biçim (Google arama + düşük hassasiyet) kurulumda kabul edilip KONUŞMA SIRASINDA reddedilirse (1007/1008/1011 ya da
          alan/araç hatası) aynı biçimle sonsuz yeniden bağlanma olmasın → kanıtlanmış eski biçime (1) inilir ve bu cihazda hatırlanır. */
       if (shape === 0 && (/^(1007|1008|1011)$/.test(String(e.code)) || /search|tool|realtime|activity|unknown name|invalid|not supported|unsupported/i.test(e.reason || ''))) { S.attempts.push({ model: S.model, shape, code: e.code, reason: e.reason }); store.set('live.noShape0', Date.now()); return recover(mi, 1); }
@@ -288,8 +289,8 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     // bağlandıktan sonra 4 sn içinde mikrofondan ses gelmezse sessizce beklemek yerine söyle
     setTimeout(() => { if (S?.ready && !S.lastFrame) { AudioHub.ctx?.resume?.().catch(() => {}); note('Mikrofondan ses gelmiyor; CANLI düğmesine bir kez dokun.'); } }, 6000);
   }
-  function stop(msg) {
-    if (!S) return;
+  function stop(msg, neden) {
+    if (!S) return; const ariza = neden === 'kota' || neden === 'ariza';
     const s = S; s.stopping = true; S = null; clearTimeout(s.retryT); clearTimeout(s.dog);
     try { s.ws?.close(); } catch {}
     for (const x of s.sources) { try { x.stop(); } catch {} }
@@ -301,6 +302,8 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     if (s.userText || s.aiText) { S = s; flushUser(); flushAi(); S = null; }
     setPhase('idle', 'Hazır.');
     if (msg) note(msg);
+    /* 52.51 KESİNTİSİZ SOHBET: CANLI arıza/kota ile durursa konuşma kesilmesin → voice2 klasik dinlemeye (Groq/OpenRouter/Gemini) geçirir */
+    if (ariza) try { dispatchEvent(new CustomEvent('jarvis-live-ariza', { detail: { msg, kota: neden === 'kota' || /kota/.test(msg), oturumdaydi: !!s.everReady } })); } catch {}
   }
 
   /* ---------- arayüz ---------- */

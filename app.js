@@ -806,7 +806,7 @@ window.__base = { typedTurn, think, localCommand };
 const wake = {
   rec: null, blocked: false, gate: new JarvisWakeGate({ windowMs: 10000 }),
   enabled() { return !!Recognition && setting('autoListen') === '1' && setting('micMode') !== 'record' && $('gate').hidden; },
-  idle() { return !voiceSession.active && !recorder.active && !answering && !document.hidden; },
+  idle() { return !voiceSession.active && !recorder.active && !answering && !document.hidden && !player.speaking && !window.speechSynthesis?.speaking && !window.jarvisLive?.active?.(); }, /* 52.51: SATÜRN konuşurken ya da CANLI mikrofonu tutarken uyandırma dinleyicisi açılmaz (kendi sesini duyma + iki dinleyicinin mikrofon çakışması) */
   start() {
     if (this.rec || this.blocked || !this.enabled() || !this.idle()) return;
     const r = new Recognition();
@@ -814,7 +814,7 @@ const wake = {
     r.onresult = e => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const text = e.results[i][0]?.transcript || '';
-        if (!e.results[i].isFinal) { if (this.gate.awakeUntil > Date.now() || /^\s*(?:hey\s+)?[jcç][ae]rv/i.test(text)) $('partial').textContent = text; continue; }
+        if (!e.results[i].isFinal) { if (this.gate.awakeUntil > Date.now() || /^\s*(?:hey\s+)?(?:[jcç][ae]rv|s[aâ]t[uüıi]r)/i.test(text)) $('partial').textContent = text; continue; }
         this.heard(text.trim());
       }
     };
@@ -825,7 +825,7 @@ const wake = {
       }
     };
     r.onend = () => { if (this.rec === r) this.rec = null; };
-    try { r.start(); this.rec = r; if (phase === 'idle') setPhase('idle', 'Dinliyorum. “Jarvis” diye seslen.'); }
+    try { r.start(); this.rec = r; if (phase === 'idle') setPhase('idle', 'Dinliyorum. “Satürn” diye seslen.'); }
     catch { this.rec = null; }
   },
   stop() {

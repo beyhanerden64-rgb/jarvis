@@ -60,7 +60,18 @@
   const isApple = /iphone|ipad|ipod|macintosh/i.test(navigator.userAgent);
   let liveBroken = '', watching = 0, userClosing = false;
   const hasKey = () => { try { return typeof getKey === 'function' ? !!getKey() : !!store.get('key', ''); } catch { return false; } };
-  const useLive = () => opt('talkMode') !== 'klasik' && !liveBroken && hasKey() && !!window.jarvisLive && !!$('liveBtn') && !(typeof recorder !== 'undefined' && recorder.active) && !(typeof voiceSession !== 'undefined' && voiceSession.active);
+  /* 52.51: CANLI kotası dolduysa TSİ 11:00’e (kota yenilenene) kadar klasik yol (Groq/OpenRouter/Gemini metin + telefon sesi) — her dokunuşta CANLI’yı deneyip susmak yok */
+  const kotaBitis = () => { const d = new Date(), t = new Date(d); t.setUTCHours(8, 0, 0, 0); if (t <= d) t.setUTCDate(t.getUTCDate() + 1); return t.getTime(); };
+  const liveKota = () => (store.get('live.kotaUntil', 0) || 0) > Date.now();
+  addEventListener('jarvis-live-ariza', e => {
+    const k = !!e.detail?.kota; if (k) store.set('live.kotaUntil', kotaBitis()); if (!e.detail?.oturumdaydi) return; /* açılış arızasını watch() bildirir ve klasiğe geçirir */
+    liveBroken = k ? 'kota' : 'koptu';
+    note(k ? 'CANLI ses kotası doldu → konuşmaya KLASİK yolla devam ediyorum (yedek beyinler + telefon sesi). Kota TSİ 11:00’de yenilenince CANLI kendiliğinden döner.' : 'CANLI bağlantı koptu → konuşmaya KLASİK yolla devam ediyorum.');
+    logOp('akıcı ses', ['CANLI → klasik (kesintisiz)'], 'başarısız', e.detail?.msg || '');
+    if (!k) setTimeout(() => { liveBroken = ''; }, 10 * 60e3); /* geçici kopma: 10 dk sonra CANLI yeniden denenir */
+    if (e.detail?.oturumdaydi) setTimeout(() => { try { if (!window.jarvisLive.active() && !(typeof recorder !== 'undefined' && recorder.active) && !(typeof voiceSession !== 'undefined' && voiceSession.active)) $('mic')?.click(); } catch {} }, 500); /* açılışta düşerse watch() zaten klasiğe geçirir */
+  });
+  const useLive = () => opt('talkMode') !== 'klasik' && !liveBroken && !liveKota() && hasKey() && !!window.jarvisLive && !!$('liveBtn') && !(typeof recorder !== 'undefined' && recorder.active) && !(typeof voiceSession !== 'undefined' && voiceSession.active);
   document.addEventListener('click', e => {
     if (!e.target?.closest?.('#mic') || !useLive()) return;
     e.stopImmediatePropagation(); e.preventDefault();
@@ -113,5 +124,5 @@
     if (/^(klasik (moda gec|dinleme)|mikrofon(u)? klasik yap)$/.test(t)) { tm.value = 'klasik'; tm.onchange(); return 'Klasik dinleme moduna geçtim.'; }
     return _lc(text);
   };
-  window.jarvisVoice2 = { speakable, goodDeviceVoice, useLive, broken: () => liveBroken, reset: () => { liveBroken = ''; } };
+  window.jarvisVoice2 = { speakable, goodDeviceVoice, useLive, broken: () => liveBroken || (liveKota() ? 'kota' : ''), reset: () => { liveBroken = ''; store.set('live.kotaUntil', 0); } };
 })();

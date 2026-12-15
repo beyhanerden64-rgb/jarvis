@@ -340,11 +340,12 @@
     if (opt('picksAuto') === '0') return;
     const d = new Date(Date.now() + 3 * 3600000);
     if (hist().some(w => w.wk === isoWeek()) || (d.getUTCDay() === 1 && d.getUTCHours() < 9) || store.get('pkTried') === isoWeek() + d.getUTCHours()) return;
+    if (window.jarvisMesgul?.()) return; /* 52.51: konuşma sürerken haftalık kart araya girip cevabın yerine geçmesin — sonraki saatte yeniden dener */
     store.set('pkTried', isoWeek() + d.getUTCHours());
     try {
       const R = await run();
       if (!R.kripto && !R.bist && !R.abd) return;
-      bubble('me', '📊 Haftalık nicel seçim (otomatik)'); show(R);
+      if (window.jarvisMesgul?.()) { store.set('pkTried', ''); return; } note('📊 Haftalık nicel seçim (otomatik)'); show(R);
       if (opt('ntfyOn') === '1') window.jarvisPushPhone?.(sayOf(R), { title: 'SATÜRN haftanın adayları', tags: 'bar_chart', priority: 3 }).catch(() => {});
     } catch {}
   }
