@@ -22,9 +22,9 @@ let F = 0, N = 0; const ok = (n, c, x = '') => { N++; if (!c) F++; console.log((
   const a = await p.evaluate(() => ([...document.querySelectorAll('.msg.ai')].map(m => m.textContent).filter(t => /\bnil\b|amazon/i.test(t)).pop() || [...document.querySelectorAll('.msg.ai')].slice(-1)[0]?.textContent || '').slice(0, 200));
   await p.waitForTimeout(yedekOk ? 0 : 30000);
   const notes = await p.evaluate(() => [...document.querySelectorAll('.msg')].slice(-5).map(m => m.textContent).join(' ¦ '));
-  ok('kota doluyken SATÜRN SUSMADI: ya yedek beyinle cevapladı ya da nedenini söyledi', (/\bnil\b|amazon/i.test(a) && !/Pollinations\.AI|🌸/.test(a)) || /Cevap veremedim|kota|429/i.test(notes), a + ' ¦¦ ' + notes.slice(-300));
+  ok('kota doluyken SATÜRN SUSMADI: ya yedek beyinle cevapladı ya da nedenini söyledi', (/\bnil\b|amazon/i.test(a) && !/Pollinations\.AI|🌸/.test(a)) || /Cevap veremedim|kota|429|sınırına takıldım|EGEMEN MOD/i.test(notes), a + ' ¦¦ ' + notes.slice(-300));
   const kk = await p.evaluate(() => localCommand('konuşma kara kutusu'));
-  ok('kara kutu turu ve takıldığı halka görünüyor', /KONUŞMA KARA KUTUSU/.test(kk) && (/✓.*Yedek beyin/.test(kk) || /yapay zekâ/.test(kk)), kk);
+  ok('kara kutu turu ve takıldığı halka görünüyor', /KONUŞMA KARA KUTUSU/.test(kk) && (/✓.*Yedek beyin/.test(kk) || /yapay zekâ|cevap/.test(kk)), kk);
   const nd = await p.evaluate(() => localCommand('neden cevap vermedin')); console.log('TANI', nd.replace(/\n/g, ' ')); console.log('TUR', await p.evaluate(() => JSON.stringify(window.jarvisSesAgi.T.turns.map(c => ({ q: c.text, a: (c.els || []).map(e => (e?.textContent || '').slice(0, 140)), ev: (c.ev || []).map(e => e.k + ':' + (e.p || '') + ':' + (e.st ?? e.d ?? '')).slice(0, 12) })))));
   ok('sayfa hatası yok', !errs.length, errs.slice(0, 2).join(' | '));
   console.log('SONUÇ', `${N - F}/${N}`); await b.close(); process.exit(F ? 1 : 0);

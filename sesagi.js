@@ -16,13 +16,13 @@
   /* ---- halkalar ---- */
   if (typeof bubble === 'function' && !bubble.__sa) {
     const b0 = bubble; bubble = function (kind, text, ...r) { let ret; try { ret = b0.call(this, kind, text, ...r); } finally { try {
-      if (kind === 'me') { T.turns.push({ t: now(), text: String(text || '').slice(0, 120), ev: [], voice: T.ev.some(e => (e.k === 'tanıma' || e.k === 'mik') && now() - e.t < 10000) || !!window.jarvisLive?.active?.() }); if (T.turns.length > MAXT) T.turns.shift(); ev('soru'); }
+      if (kind === 'me' && !/\(otomatik\)\s*$/.test(String(text || ''))) { T.turns.push({ t: now(), text: String(text || '').slice(0, 120), ev: [], voice: T.ev.some(e => (e.k === 'tanıma' || e.k === 'mik') && now() - e.t < 10000) || !!window.jarvisLive?.active?.() }); if (T.turns.length > MAXT) T.turns.shift(); ev('soru'); }
       else if (kind === 'ai') { const c = cur(); if (c && now() - c.t < 120000) (c.els ||= []).push(ret?.el || null); }
       else if (/^(note|error|sys)$/.test(kind) && /⚠|hata|kota|başarısız|ulaşılamadı/i.test(String(text || ''))) ev('uyarı', { x: String(text).slice(0, 120) });
     } catch {} } return ret; }; bubble.__sa = true;
   }
   /* cevap: turun yapay zekâ balonlarının GÜNCEL metni (akışla sonradan dolar) */
-  const BADT = /^\s*(SATÜRN)?\s*(⚠|🔎|Bağlantı kesildi|Cevap veremedim|.*kota\S*\s.{0,20}(doldu|dolu)|.*ulaşılamadı|.*yanıt vermedi)/i;
+  const BADT = /^\s*(SATÜRN)?\s*(⚠|🔎|Bağlantı kesildi|Cevap veremedim|.*sınırına takıldım|.*EGEMEN MOD|.*kota\S*\s.{0,20}(doldu|dolu)|.*ulaşılamadı|.*yanıt vermedi)/i;
   function answer(c) { const t = (c.els || []).map(e => (e?.textContent || '').replace(/Kopyala.*$/s, '').trim()).filter(x => x && !/^(SATÜRN)?\s*(…|Bakıyorum)/.test(x))[0] || ''; /* turun İLK gerçek cevabı (sonradan gelen kartlar sayılmaz) */ return { t, ok: t.length > 2 && !BADT.test(t) && !/^(SATÜRN)?\s*(…|Bakıyorum)/.test(t) }; }
   const PROV = u => /generativelanguage/.test(u) ? (/tts|audio|speech/i.test(u) ? 'Gemini ses' : /bidi|Live/i.test(u) ? 'Gemini CANLI' : 'Gemini') : /groq/.test(u) ? 'Groq' : /openrouter/.test(u) ? 'OpenRouter' : /pollinations/.test(u) ? 'Yedek beyin' : null;
   if (!window.fetch.__sa) { const f0 = window.fetch; window.fetch = async function (u, o) { const url = String(u?.url || u || ''), p = PROV(url); if (!p) return f0.apply(this, arguments); const t0 = now();
