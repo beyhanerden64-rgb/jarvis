@@ -319,7 +319,11 @@
     groq: { url: 'https://api.groq.com/openai/v1', key: () => xKey('groqKey'), sysMax: 14000, ad: 'Groq',
       list: tier => tier === 'complex' ? ['openai/gpt-oss-120b', 'qwen/qwen3-32b', 'llama-3.3-70b-versatile'] : tier === 'quick' ? ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-20b'] : ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'qwen/qwen3-32b'] },
     openrouter: { url: 'https://openrouter.ai/api/v1', key: () => xKey('orKey'), sysMax: 30000, ad: 'OpenRouter',
-      list: tier => { const F = orFree(); const pref = tier === 'complex' ? [/deepseek.*r1/, /qwen3.*(235|coder)/, /gpt-oss/, /llama-3\.3-70b/] : tier === 'quick' ? [/llama-3\.3-70b/, /mistral/, /qwen3-(8|14|30)b/, /gemma/] : [/llama-3\.3-70b/, /deepseek.*(chat|v3)/, /qwen3/, /gpt-oss/]; const out = []; pref.forEach(re => F.filter(m => re.test(m) && !out.includes(m)).slice(0, 2).forEach(m => out.push(m))); return out.length ? out.slice(0, 4) : F.slice(0, 3); } }
+      list: tier => { const F = orFree(); const pref = tier === 'complex' ? [/deepseek.*r1/, /qwen3.*(235|coder)/, /gpt-oss/, /llama-3\.3-70b/] : tier === 'quick' ? [/llama-3\.3-70b/, /mistral/, /qwen3-(8|14|30)b/, /gemma/] : [/llama-3\.3-70b/, /deepseek.*(chat|v3)/, /qwen3/, /gpt-oss/]; const out = []; pref.forEach(re => F.filter(m => re.test(m) && !out.includes(m)).slice(0, 2).forEach(m => out.push(m))); return out.length ? out.slice(0, 4) : F.slice(0, 3); } },
+    /* 52.48 YEDEK BEYİN (anahtarsız, ücretsiz): Gemini kotası dolunca SATÜRN susmasın diye EN SON denenir. Pollinations (text.pollinations.ai,
+       anonim ~15 sn’de 1 istek). Giden metinde TC/IBAN/kart/şifre gizlenir; görsel/arama/belge istekleri buraya hiç gitmez. Kapatmak: “yedek beyni kapat”. */
+    pollinations: { url: 'https://text.pollinations.ai', chat: 'https://text.pollinations.ai/openai', key: () => (setv('yedekBeyin') === '0' ? '' : 'anon'), noAuth: true, redact: true, sysMax: 6000, ad: 'Yedek beyin (Pollinations)',
+      list: () => ['openai', 'mistral'] },
   };
   function orFree() { try { const c = JSON.parse(localStorage.getItem('jarvisapp.orFree') || 'null'); if (c?.t && Date.now() - c.t < 86400000) return c.ids; } catch {} return ['meta-llama/llama-3.3-70b-instruct:free', 'deepseek/deepseek-r1:free', 'qwen/qwen3-235b-a22b:free']; }
   async function orDiscover() { try { const r = await fetch('https://openrouter.ai/api/v1/models'); if (!r.ok) return; const d = await r.json(); const ids = (d.data || []).map(m => m.id).filter(id => /:free$/.test(id)); if (ids.length) localStorage.setItem('jarvisapp.orFree', JSON.stringify({ t: Date.now(), ids })); } catch {} }
@@ -332,7 +336,7 @@
     if (setv('modelRouter') === 'gemini' || hasMedia(body) || body.search || avail.length === 1) return ['gemini'];
     const tier = ['quick', 'default', 'complex'].includes(body.tier) ? body.tier : 'default';
     let order = tier === 'quick' ? ['groq', 'gemini', 'openrouter'] : tier === 'complex' ? ['gemini', 'openrouter', 'groq'] : ['gemini', 'groq', 'openrouter'];
-    order = order.filter(p => avail.includes(p));
+    order = [...order, 'pollinations'].filter(p => avail.includes(p)); /* yedek beyin hep EN SONDA */
     order = [...order.filter(p => !unhealthy(p)), ...order.filter(p => unhealthy(p))]; // son 10 dk sürekli hata verenler sona
     if (body.prov && order.includes(body.prov)) order = [body.prov, ...order.filter(p => p !== body.prov)];
     else if (body.alt && window.jarvisLastProvider) order = [...order.filter(p => p !== window.jarvisLastProvider), ...order.filter(p => p === window.jarvisLastProvider)];
@@ -341,18 +345,19 @@
   async function openai(p, body, signal) {
     const P = PROV[p], tier = ['quick', 'default', 'complex'].includes(body.tier) ? body.tier : 'default';
     const msgs = normalizeMessages(body.messages, null).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: typeof m.content === 'string' ? m.content : m.content.map(c => c.text || '').join('\n') }));
-    const messages = [{ role: 'system', content: String(body.system || '').slice(0, P.sysMax) }, ...msgs];
+    const R = t => (P.redact && typeof window.jarvisRedact === 'function' ? window.jarvisRedact(t) : t);
+    const messages = [{ role: 'system', content: R(String(body.system || '').slice(0, P.sysMax)) }, ...msgs.map(m => ({ ...m, content: R(m.content) }))];
     let last = null;
     for (const model of P.list(tier).filter(m => !GONE().has(p + ':' + m))) {
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
       const ac = new AbortController(), stop = () => ac.abort(); signal?.addEventListener('abort', stop, { once: true });
       const timer = setTimeout(stop, tier === 'complex' ? 30000 : 12000), t0 = performance.now();
-      const req = { model, messages, stream: true, max_tokens: Math.min(8000, Number(body.maxTokens) || MAX_TOKENS[tier] * 2), temperature: 0.6 };
+      const req = { model, messages, stream: !P.noAuth, max_tokens: Math.min(8000, Number(body.maxTokens) || MAX_TOKENS[tier] * 2), temperature: 0.6 };
       if (p === 'groq' && /gpt-oss/.test(model)) req.reasoning_effort = tier === 'complex' && setv('deepThink') !== '0' ? 'high' : 'medium';
       if (p === 'groq' && /qwen3|deepseek/.test(model)) req.reasoning_format = 'hidden';
       if (p === 'openrouter') req.reasoning = { exclude: true };
       let r;
-      try { r = await fetch(P.url + '/chat/completions', { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + P.key(), ...(p === 'openrouter' ? { 'HTTP-Referer': location.origin, 'X-Title': 'SATURN' } : {}) }, body: JSON.stringify(req) }); }
+      try { r = await fetch(P.chat || P.url + '/chat/completions', { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json', ...(P.noAuth ? {} : { Authorization: 'Bearer ' + P.key() }), ...(p === 'openrouter' ? { 'HTTP-Referer': location.origin, 'X-Title': 'SATURN' } : {}) }, body: JSON.stringify(req) }); }
       catch (e) { clearTimeout(timer); signal?.removeEventListener('abort', stop); if (signal?.aborted) throw e; pstat(p, false, 0, model); last = json(504, { error: { message: 'timeout' } }); continue; }
       clearTimeout(timer); signal?.removeEventListener('abort', stop);
       if (r.status === 404 || (r.status === 400 && /model/i.test(await r.clone().text()))) { markGone(p + ':' + model); last = r; continue; }
@@ -364,6 +369,10 @@
     return last;
   }
   function openaiStream(upstream) {
+    const ct = upstream.headers?.get?.('content-type') || '';
+    if (ct && !/event-stream/.test(ct)) { /* akış desteklemeyen sağlayıcı (yedek beyin) düz JSON/metin döndürebilir */
+      const enc = new TextEncoder(); return new ReadableStream({ async start(ctrl) { try { const t = await upstream.text(); let out = t; try { const j = JSON.parse(t); out = j.choices?.[0]?.message?.content ?? j.choices?.[0]?.delta?.content ?? (typeof j === 'string' ? j : ''); } catch {} out = String(out || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/\n+\s*-{3,}\s*\n+[\s\S]*?(Pollinations|Sponsor|🌸)[\s\S]*$/i, '').replace(/\n+[^\n]*🌸[\s\S]*$/, '').trim(); ctrl.enqueue(enc.encode(out || '\u0000ERR:Yedek beyin boş cevap verdi.')); } catch { ctrl.enqueue(enc.encode('\u0000ERR:Bağlantı kesildi.')); } ctrl.close(); } });
+    }
     const reader = upstream.body.getReader(), dec = new TextDecoder(), enc = new TextEncoder(); let buffer = '', think = false;
     // <think>…</think> (DeepSeek/Qwen akıl yürütmesi) kullanıcıya sızmasın — etiket parçalara bölünse bile (“<thi” + “nk>”)
     let pend = '';
