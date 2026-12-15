@@ -25,7 +25,7 @@ const ok = (n, c, x = '') => { N++; if (!c) F++; const l = (c ? 'PASS ' : 'FAIL 
   for (const [tag, ua] of Object.entries(UA)) {
     console.log(`\n=========== ${tag} ===========`);
     const ctx = await b.newContext({ userAgent: ua, permissions: ['microphone', 'camera', 'geolocation'], geolocation: { latitude: 37.33, longitude: 42.19 }, viewport: tag === 'TEL' ? { width: 390, height: 844 } : { width: 1280, height: 860 }, isMobile: tag === 'TEL', hasTouch: tag === 'TEL' });
-    await ctx.addInitScript(k => { try { if (k) localStorage.setItem('jarvisapp.key', JSON.stringify(k)); localStorage.setItem('jarvisapp.sade.on', 'false'); } catch {} window.alert = () => {}; window.confirm = () => true; }, KEY);
+    await ctx.addInitScript(k => { try { if (localStorage.getItem('jarvisapp.set.karsilamaAcilis') === null) localStorage.setItem('jarvisapp.set.karsilamaAcilis', '"0"'); } catch {} try { if (k) localStorage.setItem('jarvisapp.key', JSON.stringify(k)); localStorage.setItem('jarvisapp.sade.on', 'false'); } catch {} window.alert = () => {}; window.confirm = () => true; }, KEY);
     const p = await ctx.newPage(); const errs = [], cons = [];
     p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') cons.push(((m.location() || {}).url || '').split('?')[0].slice(0, 90) + ' :: ' + m.text().slice(0, 140)); });
     await p.goto(URL0 + '?t=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 90000 }); await p.waitForTimeout(9000);

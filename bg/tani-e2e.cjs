@@ -6,7 +6,7 @@ let F = 0, N = 0; const ok = (n, c, x = '') => { N++; if (!c) F++; console.log((
 (async () => {
   const B = (process.env.BR || 'chromium') === 'webkit' ? webkit : chromium;
   const b = await B.launch(), cx = await b.newContext(), p = await cx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.addInitScript(() => { try { localStorage.setItem('jarvisapp.sade.on', 'false'); localStorage.setItem('jarvisapp.set.omegaAuto', JSON.stringify('0')); localStorage.setItem('jarvisapp.tani.sesli', 'false'); } catch {} });
+  await p.addInitScript(() => { try { if (localStorage.getItem('jarvisapp.set.karsilamaAcilis') === null) localStorage.setItem('jarvisapp.set.karsilamaAcilis', '"0"'); } catch {} try { localStorage.setItem('jarvisapp.sade.on', 'false'); localStorage.setItem('jarvisapp.set.omegaAuto', JSON.stringify('0')); localStorage.setItem('jarvisapp.tani.sesli', 'false'); } catch {} });
   await p.goto(URL0 + '?t=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 90000 }); await p.waitForTimeout(5000);
   console.log('SÜRÜM', await p.evaluate(() => document.querySelector('script[src*="app.js"]')?.src.match(/v=([\d.]+)/)?.[1]));
   const img = async title => { const s = await (await cx.request.get(`https://en.wikipedia.org/api/rest_v1/page/summary/${title}`, { headers: UA })).json(); const u = s.thumbnail?.source || s.originalimage?.source; const r = await cx.request.get(u, { headers: UA }); return { u, d: 'data:' + (r.headers()['content-type'] || 'image/jpeg') + ';base64,' + (await r.body()).toString('base64') }; };

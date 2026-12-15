@@ -129,8 +129,9 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       const vadOk = VD?.ready && VD.state.frames > 4, insan = vadOk && now - VD.state.lastSpeechAt < 350;
       if (vadOk ? (insan && (!S.sources.size || rms > thr)) : rms > thr) G.open = now + 700; // konuşma + 0,7 sn kuyruk (Satürn konuşurken kendi yankısıyla açılmasın diye ses düzeyi de şart)
       const send = buf => { try { S.ws?.send(JSON.stringify({ realtimeInput: { audio: { data: b64(buf), mimeType: 'audio/pcm;rate=16000' } } })); } catch {} };
-      if (!gateOn() || now < G.open) { for (const p of G.pre.splice(0)) send(p); send(out.buffer); G.opened++; if (rms > thr) { const U = S.utt || (S.utt = { a: [], n: 0 }); S.uttRate = rate; if (U.n < rate * 8) { U.a.push(Float32Array.from(f)); U.n += f.length; } } }
-      else { G.pre.push(out.buffer.slice(0)); if (G.pre.length > 3) G.pre.shift(); send(new Int16Array(out.length).buffer); G.shut++; } /* kapalı: sessizlik (uzak ses modele gitmez), son ~0,2 sn hece kırpılmasın diye saklanır */
+      const kullan = () => { const g = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10), u = store.get('live.kullanim', null); const ms = out.length / 16; store.set('live.kullanim', u && u.gun === g ? { gun: g, ms: u.ms + ms, tts: u.tts || 0 } : { gun: g, ms, tts: 0 }); }; /* 52.52: modele giden ses ÖLÇÜLÜR (kota = gönderilen ses süresi) */
+      if (now < G.open || (!gateOn() && now - (G.lastOpen || 0) < 2500)) { if (now < G.open) G.lastOpen = now; for (const p of G.pre.splice(0)) send(p); send(out.buffer); kullan(); G.opened++; if (rms > thr) { const U = S.utt || (S.utt = { a: [], n: 0 }); S.uttRate = rate; if (U.n < rate * 8) { U.a.push(Float32Array.from(f)); U.n += f.length; } } }
+      else { G.pre.push(out.buffer.slice(0)); if (G.pre.length > 6) G.pre.shift(); if (now - (G.lastOpen || 0) < 2500) { send(new Int16Array(out.length).buffer); kullan(); } G.shut++; } /* 52.52 KOTA: kapı kapalıyken sessizlik yalnız 2,5 sn gönderilir (konuşma sonu algılansın); eskiden oturum boyunca saniyede ~32 jeton sessizlik akıyor, günlük CANLI kotasını boşa yiyordu */ /* kapalı: sessizlik (uzak ses modele gitmez), son ~0,2 sn hece kırpılmasın diye saklanır */
     });
   }
 
@@ -151,7 +152,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
 
   async function onMessage(ev) {
     let m; try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : await ev.data.text()); } catch { return; }
-    if (m.setupComplete) { S.ready = S.everReady = true; S.okModel = S.model; store.set('liveModel', S.model); const wasUp = S.everReady; S.everReady = true; S.outageT = 0; S.backoff = 0;
+    if (m.setupComplete) { S.ready = S.everReady = true; S.readyAt = Date.now(); S.okModel = S.model; store.set('liveModel', S.model); const wasUp = S.everReady; S.everReady = true; S.outageT = 0; S.backoff = 0;
       if (wasUp) { setPhase('listening', 'Canlı · bağlantı geri geldi — dinliyorum'); note('🔌 Canlı bağlantı geri geldi; kaldığımız yerden devam.'); return; }
       setPhase('listening', 'Canlı · dinliyorum — konuşabilirsin'); note('Canlı mod açık (' + S.model.replace(/^gemini-/, '') + ' · ' + (opt('liveVoice') || 'Puck') + '). Doğal konuş; istediğinde sözümü kesebilirsin. Kapatmak için CANLI düğmesi ya da “canlı modu kapat”.'); return; }
     const sc = m.serverContent;
@@ -362,6 +363,15 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     return _lc(text);
   };
   addEventListener('pagehide', () => stop());
+  /* 52.52 KOTA: CANLI boşta kalınca ya da uygulama arka plandayken kendiliğinden kapanır (eskiden saatlerce açık kalıp kota harcıyordu) */
+  let hidAt = 0; document.addEventListener('visibilitychange', () => { hidAt = document.hidden ? Date.now() : 0; }); /* süreler: live.bosKapanma (120 sn), live.gizliKapanma (45 sn) */
+  setInterval(() => {
+    if (!S?.ready) return; const now = Date.now();
+    if (S.sources.size) S.lastAct = now;
+    const son = Math.max(S.lastHeard || 0, S.lastAct || 0, S.readyAt || 0);
+    if (hidAt && now - hidAt > (store.get('live.gizliKapanma', 45000) || 45000)) return stop('Uygulama arka plana geçti; CANLI kota harcamasın diye kapandı. Dönünce mikrofona dokun ya da “Satürn” de.');
+    if (now - son > (store.get('live.bosKapanma', 120000) || 120000)) stop('CANLI 2 dakikadır boştaydı; kota harcamasın diye kapattım. Konuşmak için mikrofona dokun ya da “Satürn” de.');
+  }, 5000);
   $('voiceDiag') && ($('voiceDiag').onclick = () => { window.jarvisUnlock?.(); $('drawer').classList.remove('open'); note('Ses ve CANLI testi yapılıyor (10-30 sn)…'); diag().catch(e => note(e.message)); });
   /* ---------- CANLI HAT ÜZERİNDEN SESLENDİRME (Gemini TTS kotası dolunca) ----------
    * Doğal ses (TTS) kotası ayrı, canlı ses modelinin kotası ayrıdır. TTS 429 verince metin, canlı ses modeline
@@ -409,7 +419,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       o.idle = setTimeout(() => { if (T === o) tClose(); }, 60000);
       const n = out.chunks.reduce((a, b) => a + b.length, 0); if (n < 2000) throw Error('ses çok kısa');
       const bytes = new Uint8Array(n); let k = 0; for (const b of out.chunks) { bytes.set(b, k); k += b.length; }
-      tFail = 0;
+      tFail = 0; try { const u = store.get('live.kullanim', null); if (u) store.set('live.kullanim', { ...u, tts: (u.tts || 0) + 1 }); } catch {}
       return { bytes, rate: out.rate, model: o.model };
     };
     const once = () => run().catch(e => { if (/durduruldu|anahtar yok|CANLI sohbet/.test(e.message)) throw e; tClose(); return run(); }); // bir kez yeni hatla yeniden dene
@@ -417,7 +427,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     return p;
   }
   let tFailT = 0; setInterval(() => { if (tFail >= 3 && tFailT && Date.now() - tFailT > 600000) { tFail = 0; tFailT = 0; } }, 60000); /* 3 hatada 10 dk dinlen, sonra yeniden dene (eskiden oturum boyu kapalı kalıyordu) */
-  window.jarvisLiveTts = (text, signal) => (opt('liveTts') === '0' || tFail >= 3 && (tFailT ||= Date.now()) ? Promise.reject(Error('kapalı')) : liveTts(text, signal));
+  window.jarvisLiveTts = (text, signal) => (opt('liveTts') === '0' || Date.now() - (window.__lastUserMsg || 0) > 120000 || /* 52.52 KOTA: kendiliğinden (proaktif/arka plan) konuşmalar CANLI kotasını yemez → telefon sesi */ tFail >= 3 && (tFailT ||= Date.now()) ? Promise.reject(Error('kapalı')) : liveTts(text, signal));
   /** 52.12: modele bağlam ver (respond=false → yalnız bilgi, cevap üretmez; true → kısa sesli bildirim). Sus kipinde konuşturmaz. */
   function context(text, respond = false) { if (!S?.ready || !S.ws || (respond && S.hush)) return false; try { S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: String(text).slice(0, 6000) }] }], turnComplete: !!respond } })); if (respond) { S.turnJudged = true; S.dropTurn = false; S.lastOk = Date.now(); } return true; } catch { return false; } }
   const busy = () => !!S && (S.sources.size > 0 || Date.now() - (S.lastHeard || 0) < 20000);

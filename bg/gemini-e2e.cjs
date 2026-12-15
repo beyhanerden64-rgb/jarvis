@@ -11,7 +11,7 @@ let F = 0, N = 0; const ok = (n, c, x = '') => { N++; if (!c) F++; console.log((
   const B = (process.env.BR || 'chromium') === 'webkit' ? webkit : chromium;
   const b = await B.launch({ args: B === chromium ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] : [] });
   const ctx = await b.newContext({ permissions: B === chromium ? ['microphone'] : [], viewport: { width: 1280, height: 860 } });
-  await ctx.addInitScript(k => { try { localStorage.setItem('jarvisapp.key', JSON.stringify(k)); localStorage.setItem('jarvisapp.sade.on', 'false'); } catch {} setInterval(() => window.jarvisButce?.mark?.(), 1000); }, KEY);
+  await ctx.addInitScript(k => { try { if (localStorage.getItem('jarvisapp.set.karsilamaAcilis') === null) localStorage.setItem('jarvisapp.set.karsilamaAcilis', '"0"'); } catch {} try { localStorage.setItem('jarvisapp.key', JSON.stringify(k)); localStorage.setItem('jarvisapp.sade.on', 'false'); } catch {} setInterval(() => window.jarvisButce?.mark?.(), 1000); }, KEY);
   const errs = []; const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
   await p.goto(URL0 + '?t=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 90000 }); await p.waitForTimeout(6000);
   console.log('SÜRÜM', await p.evaluate(() => document.querySelector('script[src*="app.js"]')?.src.match(/v=([\d.]+)/)?.[1]));
