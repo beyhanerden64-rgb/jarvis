@@ -31,9 +31,11 @@
   async function loadCams(lat, lon, km) {
     const r = Math.round(Math.min(60, Math.max(2, km)) * 1000);
     const q = `[out:json][timeout:25];(node(around:${r},${lat},${lon})["contact:webcam"];node(around:${r},${lat},${lon})["webcam"];way(around:${r},${lat},${lon})["contact:webcam"];node(around:${r},${lat},${lon})["man_made"="surveillance"];);out center 400;`;
-    const errs = []; for (const u of OVER) { const host = u.split('/')[2]; try { const res = await Promise.race([fetch(u + '?data=' + encodeURIComponent(q)), new Promise((_, x) => setTimeout(() => x(Error('zaman aşımı')), 30000))]);
+    /* 52.47: aynalar AYNI ANDA denenir, ilk geçerli cevap alınır (ücretsiz sunucular sık meşgul) */
+    const errs = [], one = async u => { const host = u.split('/')[2]; try { const res = await Promise.race([fetch(u + '?data=' + encodeURIComponent(q)), new Promise((_, x) => setTimeout(() => x(Error('zaman aşımı')), 40000))]);
       const txt = await res.text(); if (!res.ok) throw Error('HTTP ' + res.status); if (!/^\s*\{/.test(txt)) throw Error('meşgul (' + (txt.match(/<p><strong[^>]*>[^<]*<\/strong>:?\s*([^<]{0,80})/)?.[1] || txt.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 60)).trim() + ')');
-      const L = parseCams(JSON.parse(txt)); G.camAt = NOW(); G.err.cam = ''; G.camSrc = host; return L; } catch (e) { errs.push(host + ': ' + e.message); } }
+      const L = parseCams(JSON.parse(txt)); G.camSrc = host; return L; } catch (e) { errs.push(host + ': ' + e.message); throw e; } };
+    try { const L = await Promise.any(OVER.map(one)); G.camAt = NOW(); G.err.cam = ''; return L; } catch {}
     const last = { message: errs.join(' · ') };
     G.err.cam = last?.message || 'erişilemedi'; throw Error('Kamera haritası (OpenStreetMap Overpass) şu an yanıt vermiyor: ' + G.err.cam);
   }
