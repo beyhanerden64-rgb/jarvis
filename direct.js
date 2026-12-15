@@ -323,7 +323,7 @@
     /* 52.48 YEDEK BEYİN (anahtarsız, ücretsiz): Gemini kotası dolunca SATÜRN susmasın diye EN SON denenir. Pollinations (text.pollinations.ai,
        anonim ~15 sn’de 1 istek). Giden metinde TC/IBAN/kart/şifre gizlenir; görsel/arama/belge istekleri buraya hiç gitmez. Kapatmak: “yedek beyni kapat”. */
     pollinations: { url: 'https://text.pollinations.ai', chat: 'https://text.pollinations.ai/openai', key: () => (setv('yedekBeyin') === '0' ? '' : 'anon'), noAuth: true, redact: true, sysMax: 6000, ad: 'Yedek beyin (Pollinations)',
-      list: () => ['openai', 'mistral'] },
+      list: () => ['openai-fast', 'openai'] },
   };
   function orFree() { try { const c = JSON.parse(localStorage.getItem('jarvisapp.orFree') || 'null'); if (c?.t && Date.now() - c.t < 86400000) return c.ids; } catch {} return ['meta-llama/llama-3.3-70b-instruct:free', 'deepseek/deepseek-r1:free', 'qwen/qwen3-235b-a22b:free']; }
   async function orDiscover() { try { const r = await fetch('https://openrouter.ai/api/v1/models'); if (!r.ok) return; const d = await r.json(); const ids = (d.data || []).map(m => m.id).filter(id => /:free$/.test(id)); if (ids.length) localStorage.setItem('jarvisapp.orFree', JSON.stringify({ t: Date.now(), ids })); } catch {} }
@@ -360,7 +360,7 @@
       try { r = await fetch(P.chat || P.url + '/chat/completions', { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json', ...(P.noAuth ? {} : { Authorization: 'Bearer ' + P.key() }), ...(p === 'openrouter' ? { 'HTTP-Referer': location.origin, 'X-Title': 'SATURN' } : {}) }, body: JSON.stringify(req) }); }
       catch (e) { clearTimeout(timer); signal?.removeEventListener('abort', stop); if (signal?.aborted) throw e; pstat(p, false, 0, model); last = json(504, { error: { message: 'timeout' } }); continue; }
       clearTimeout(timer); signal?.removeEventListener('abort', stop);
-      if (r.status === 404 || (r.status === 400 && /model/i.test(await r.clone().text()))) { markGone(p + ':' + model); last = r; continue; }
+      if (r.status === 404 || (r.status === 400 && /model/i.test(await r.clone().text()))) { if (!P.noAuth) markGone(p + ':' + model); else pstat(p, false, 0, model); last = r; continue; } /* yedek beynin geçici sunucu hatası modeli kalıcı silmez */
       if (r.status === 401 || r.status === 403) { pstat(p, false, 0, model); return r; } // anahtar sorunu: bu sağlayıcıyı bırak
       if (!r.ok) { pstat(p, false, 0, model); last = r; continue; } // 413 (bağlam büyük), 429 (kota), 5xx → sıradaki model
       pstat(p, true, performance.now() - t0, model); window.jarvisLastModel = p + ':' + model;
