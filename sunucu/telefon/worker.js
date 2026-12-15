@@ -1,5 +1,6 @@
 /* SATÜRN — “BENİM ADIMA TELEFONLA KONUŞ” sunucusu (Cloudflare Worker + Durable Object)
- * Telefon: Twilio Programmable Voice, <Connect><Stream> ÇİFT YÖNLÜ canlı ses (mulaw/8000, base64).
+ * Telefon: değiştirilebilir sağlayıcı modülü (SAGLAYICILAR); varsayılan Twilio Programmable Voice, <Connect><Stream> ÇİFT YÖNLÜ canlı ses (mulaw/8000, base64).
+ * Telesekreter: Twilio AMD (MachineDetection=Enable, AsyncAmd) → “telesekreter” ayrı durum; mesaj bırakılmaz, kapatılır.
  * Konuşan: Gemini Live (sunucu tarafında anahtar) — SATÜRN’ün hazır sesi; Beyhan’ın sesi TAKLİT EDİLMEZ.
  * Gizli anahtarlar YALNIZ Worker secret’larında: TWILIO_SID, TWILIO_TOKEN, GEMINI_KEY, SATURN_TOKEN. Hiçbir yanıtta/logda gösterilmez.
  * Değişkenler: TWILIO_FROM (Türk OLMAYAN uluslararası numara — Türkiye’ye Türk arayan numarasıyla arama yapılamaz), TEST_NUMBER (+90…),
@@ -101,85 +102,121 @@ export class Kopru {
   kapat(neden) { if (this.bitti) return; this.bitti = true; this.log('köprü kapandı: ' + neden); try { this.ai?.close(); } catch {} try { this.twilio.close(); } catch {} this.onBitir?.(neden); }
 }
 
-/* ---------------- Twilio REST ---------------- */
-async function twilio(env, path, form, f = fetch) {
+/* ---------------- TELEFON SAĞLAYICISI (değiştirilebilir modül) ----------------
+ * Her sağlayıcı aynı arayüzü verir: ara(), kapat(), durumCoz(), dogrula(), medyaProtokolu.
+ * Şu an desteklenen: twilio (Programmable Voice + <Connect><Stream> çift yönlü). Başka sağlayıcı eklemek = bu nesneye yeni anahtar eklemek. */
+async function twilioREST(env, path, form, f = fetch) {
   const body = new URLSearchParams(); for (const [k, v] of form) body.append(k, v);
   const r = await f(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_SID}/${path}`, { method: 'POST', headers: { Authorization: 'Basic ' + btoa(env.TWILIO_SID + ':' + env.TWILIO_TOKEN), 'Content-Type': 'application/x-www-form-urlencoded' }, body });
   const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error('Twilio ' + r.status + (j.code ? ' (kod ' + j.code + ')' : '') + (j.message ? ': ' + String(j.message).slice(0, 160) : '')), { st: r.status, code: j.code }); return j;
 }
+export const AMD = { human: 'insan', unknown: 'insan', machine_start: 'telesekreter', machine_end_beep: 'telesekreter', machine_end_silence: 'telesekreter', machine_end_other: 'telesekreter', fax: 'telesekreter' };
+export const SAGLAYICILAR = {
+  twilio: {
+    ad: 'Twilio Programmable Voice',
+    hazir: env => !!(env.TWILIO_SID && env.TWILIO_TOKEN && env.TWILIO_FROM),
+    async ara(env, { to, host, id, medya }, f) {
+      const twiml = `<Response><Connect><Stream url="wss://${host}/medya/${id}/${medya}"/></Connect></Response>`;
+      const c = await twilioREST(env, 'Calls.json', [['To', to], ['From', env.TWILIO_FROM], ['Twiml', twiml], ['Timeout', '25'], ['TimeLimit', '300'],
+        ['MachineDetection', 'Enable'], ['AsyncAmd', 'true'], ['AsyncAmdStatusCallback', `https://${host}/amd/${id}`], ['AsyncAmdStatusCallbackMethod', 'POST'],
+        ['StatusCallback', `https://${host}/durum/${id}`], ['StatusCallbackMethod', 'POST'], ...['initiated', 'ringing', 'answered', 'completed'].map(e => ['StatusCallbackEvent', e])], f);
+      return c.sid;
+    },
+    async kapat(env, sid, gorusmede, f) { await twilioREST(env, `Calls/${sid}.json`, [['Status', gorusmede ? 'completed' : 'canceled']], f); },
+    durumCoz: f => ({ durum: DURUM[f.CallStatus] || null, amd: f.AnsweredBy ? (AMD[f.AnsweredBy] || 'insan') : null, sip: f.SipResponseCode || null }),
+    async dogrula(env, url, params, sig) { return eqSafe(sig || '', await twilioSig(env.TWILIO_TOKEN, url, params)); }
+  }
+};
+const saglayici = env => SAGLAYICILAR[env.SAGLAYICI || 'twilio'];
 async function geminiWS(env) {
   const url = 'https://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=' + env.GEMINI_KEY;
   const r = await fetch(url, { headers: { Upgrade: 'websocket' } }); const ws = r.webSocket; if (!ws) throw new Error('Gemini canlı bağlantısı açılamadı (' + r.status + ')'); ws.accept(); return ws;
 }
+const BITTI2 = new Set([...BITTI, 'telesekreter']);
 
-/* ---------------- Durable Object: bir arama = bir nesne ---------------- */
+/* ---------------- Durable Object: bir İSTEK NO = bir nesne = en fazla BİR arama (çift tıklama / ağ tekrarı ikinci arama açamaz) ---------------- */
 export class Arama {
-  constructor(ctx, env, deps = {}) { this.ctx = ctx; this.env = env; this.f = deps.fetch || fetch; this.aiConnect = deps.aiConnect || (() => geminiWS(env)); }
+  constructor(ctx, env, deps = {}) { this.ctx = ctx; this.env = env; this.f = deps.fetch || fetch; this.aiConnect = deps.aiConnect || (() => geminiWS(env)); this.P = saglayici(env); }
   async get() { return (await this.ctx.storage.get('a')) || null; }
   async put(a) { a.g = Date.now(); await this.ctx.storage.put('a', a); try { await this.ctx.storage.setAlarm?.(Date.now() + 24 * 3600e3); } catch {} return a; }
   async alarm() { await this.ctx.storage.deleteAll(); } /* 24 saat sonra her şey silinir */
-  ozet(a) { return a && { id: a.id, durum: a.durum, kisi: a.kisi, son4: son4(a.to), sonuc: a.sonuc || null, hata: a.hata || null, sure: a.basla && a.bitis ? Math.round((a.bitis - a.basla) / 1000) : null, kapatan: a.kapatan || null }; }
+  ozet(a) { return a && { id: a.id, durum: a.durum, kisi: a.kisi, son4: son4(a.to), sonuc: a.sonuc || null, hata: a.hata || null, sure: a.basla && a.bitis ? Math.round((a.bitis - a.basla) / 1000) : null, kapatan: a.kapatan || null, tekrar: !!a.tekrar }; }
+  async bitirSaglayici(a) { if (a.sid) { try { await this.P.kapat(this.env, a.sid, a.durum === 'gorusmede', this.f); } catch (e) { a.hata = a.hata || e.message; } } }
   async fetch(req) {
     const u = new URL(req.url), p = u.pathname;
-    if (p === '/baslat') {
-      const b = await req.json(), a = { id: b.id, to: b.to, kisi: b.kisi, amac: b.amac, durum: 'araniyor', t: Date.now(), medya: b.medya };
+    if (p === '/baslat') { const b = await req.json(); const run = () => this.baslat(b); const r = (this.sira = (this.sira || Promise.resolve()).then(run, run)); return r; } /* aynı nesneye eşzamanlı istekler SIRAYLA */
+    return this.diger(req, u, p);
+  }
+  async baslat(b) {
+    {
+      const var0 = await this.get();
+      if (var0) { var0.tekrar = true; return J(this.ozet(var0)); } /* aynı istek no tekrar geldi → yeni arama YOK */
+      const a = { id: b.id, to: b.to, kisi: b.kisi, amac: b.amac, durum: 'araniyor', t: Date.now(), medya: b.medya };
       await this.put(a);
-      const host = b.host, twiml = `<Response><Connect><Stream url="wss://${host}/medya/${a.id}/${b.medya}"/></Connect></Response>`;
-      try {
-        const c = await twilio(this.env, 'Calls.json', [['To', a.to], ['From', this.env.TWILIO_FROM], ['Twiml', twiml], ['Timeout', '25'], ['TimeLimit', '300'], ['StatusCallback', `https://${host}/durum/${a.id}`], ['StatusCallbackMethod', 'POST'], ...['initiated', 'ringing', 'answered', 'completed'].map(e => ['StatusCallbackEvent', e])], this.f);
-        a.sid = c.sid; await this.put(a);
-      } catch (e) { a.durum = 'baglanti_hatasi'; a.hata = e.message; await this.put(a); }
-      return J(this.ozet(a));
+      try { a.sid = await this.P.ara(this.env, { to: a.to, host: b.host, id: a.id, medya: a.medya }, this.f); }
+      catch (e) { a.durum = 'baglanti_hatasi'; a.hata = e.message; }
+      await this.put(a); return J(this.ozet(a));
     }
+  }
+  async diger(req, u, p) {
     const a = await this.get(); if (!a) return J({ hata: 'arama bulunamadı' }, 404);
-    if (p === '/durum') { const f = Object.fromEntries(await req.formData()), d = DURUM[f.CallStatus];
-      if (d && !BITTI.has(a.durum)) { if (d === 'gorusmede' && !a.basla) a.basla = Date.now(); if (BITTI.has(d)) a.bitis = Date.now(); a.durum = (d === 'bitti' && a.sonuc?.durum === 'istemedi') ? 'reddedildi' : d; if (d === 'baglanti_hatasi' && f.SipResponseCode) a.hata = 'SIP ' + f.SipResponseCode; await this.put(a); }
+    if (p === '/durum') { const s = this.P.durumCoz(Object.fromEntries(await req.formData()));
+      if (s.durum && !BITTI2.has(a.durum)) { if (s.durum === 'gorusmede' && !a.basla) a.basla = Date.now(); if (BITTI.has(s.durum)) a.bitis = Date.now();
+        a.durum = (s.durum === 'bitti' && a.sonuc?.durum === 'istemedi') ? 'reddedildi' : (s.durum === 'bitti' && a.sonuc?.durum === 'ulasilamadi') ? 'telesekreter' : s.durum; if (s.durum === 'baglanti_hatasi' && s.sip) a.hata = 'SIP ' + s.sip; await this.put(a); }
+      return new Response(null, { status: 204 }); }
+    if (p === '/amd') { const s = this.P.durumCoz(Object.fromEntries(await req.formData()));
+      if (s.amd === 'telesekreter' && !BITTI2.has(a.durum)) { a.durum = 'telesekreter'; a.bitis = Date.now(); await this.put(a); try { this.kopru?.kapat('telesekreter'); } catch {} await this.bitirSaglayici({ ...a, durum: 'gorusmede' }); }
       return new Response(null, { status: 204 }); }
     if (p === '/kapat') {
-      if (BITTI.has(a.durum)) return J(this.ozet(a));
-      a.kapatan = 'Beyhan'; await this.put(a);
-      if (a.sid) { try { await twilio(this.env, `Calls/${a.sid}.json`, [['Status', a.durum === 'gorusmede' ? 'completed' : 'canceled']], this.f); } catch (e) { a.hata = e.message; } }
+      if (BITTI2.has(a.durum)) return J(this.ozet(a));
+      a.kapatan = 'Beyhan'; const gor = a.durum === 'gorusmede'; await this.bitirSaglayici(a);
       try { this.kopru?.kapat('Beyhan kapat dedi'); } catch {}
-      a.durum = a.durum === 'gorusmede' ? 'bitti' : 'iptal'; a.bitis = Date.now(); await this.put(a); return J(this.ozet(a));
+      a.durum = gor ? 'bitti' : 'iptal'; a.bitis = Date.now(); await this.put(a); return J(this.ozet(a));
     }
     if (p === '/ozet') return J(this.ozet(a));
     if (p === '/medya') {
       if (req.headers.get('Upgrade') !== 'websocket' || !(await eqSafe(u.searchParams.get('k') || '', a.medya || 'x'))) return new Response('yetkisiz', { status: 401 });
-      const [cl, sv] = Object.values(new WebSocketPair()); sv.accept();
-      this.kopru = new Kopru({ twilio: sv, aiConnect: this.aiConnect, bilgi: { kisi: a.kisi, amac: a.amac }, model: this.env.LIVE_MODEL || 'gemini-3.8-live', ses: this.env.SES || 'Charon',
-        onSonuc: async s => { const x = await this.get(); x.sonuc = s; await this.put(x); },
-        onBitir: async () => { const x = await this.get(); if (x?.sid && !BITTI.has(x.durum)) { try { await twilio(this.env, `Calls/${x.sid}.json`, [['Status', 'completed']], this.f); } catch {} } } });
+      const [cl, sv] = Object.values(new WebSocketPair()); sv.accept(); this.kopruBagla(sv, a);
       return new Response(null, { status: 101, webSocket: cl });
     }
     return J({ hata: 'yok' }, 404);
   }
+  kopruBagla(sock, a) {
+    this.kopru = new Kopru({ twilio: sock, aiConnect: this.aiConnect, bilgi: { kisi: a.kisi, amac: a.amac }, model: this.env.LIVE_MODEL || 'gemini-3.8-live', ses: this.env.SES || 'Charon',
+      onSonuc: async s => { const x = await this.get(); x.sonuc = s; await this.put(x); },
+      onBitir: async () => { const x = await this.get(); if (x && !BITTI2.has(x.durum)) await this.bitirSaglayici(x); } });
+    return this.kopru;
+  }
 }
 
 /* ---------------- giriş noktası ---------------- */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export default {
   async fetch(req, env) {
-    const u = new URL(req.url), p = u.pathname.replace(/\/+$/, '') || '/';
+    const u = new URL(req.url), p = u.pathname.replace(/\/+$/, '') || '/', P = saglayici(env);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
-    const stub = id => env.ARAMA.get(env.ARAMA.idFromName(id)), sub = (id, path, init) => stub(id).fetch(new Request('https://do' + path + (init?.q || ''), init));
+    if (!P) return J({ hata: 'bilinmeyen telefon sağlayıcısı' }, 500);
+    const stub = id => env.ARAMA.get(env.ARAMA.idFromName(id)), sub = (id, path, init) => stub(id).fetch(new Request('https://do' + path, init));
     let m;
     if ((m = p.match(/^\/medya\/([\w-]{36})\/([\w]{32})$/))) return stub(m[1]).fetch(new Request('https://do/medya?k=' + m[2], req));
-    if ((m = p.match(/^\/durum\/([\w-]{36})$/)) && req.method === 'POST') {
-      const f = await req.clone().formData(), params = Object.fromEntries(f), sig = req.headers.get('X-Twilio-Signature') || '';
-      if (!(await eqSafe(sig, await twilioSig(env.TWILIO_TOKEN, u.href, params)))) return new Response('imza geçersiz', { status: 403 });
-      return sub(m[1], '/durum', { method: 'POST', body: new URLSearchParams(params) });
+    if ((m = p.match(/^\/(durum|amd)\/([\w-]{36})$/)) && req.method === 'POST') {
+      const params = Object.fromEntries(await req.clone().formData());
+      if (!(await P.dogrula(env, u.href, params, req.headers.get('X-Twilio-Signature')))) return new Response('imza geçersiz', { status: 403 });
+      return sub(m[2], '/' + m[1], { method: 'POST', body: new URLSearchParams(params) });
     }
     /* buradan sonrası SATÜRN uygulamasından: cihaz anahtarı (SATURN_TOKEN) gerekir */
     const tok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
     if (!env.SATURN_TOKEN || !(await eqSafe(tok, env.SATURN_TOKEN))) return J({ hata: 'yetkisiz' }, 401);
-    if (p === '/saglik') return J({ ok: true, kip: env.CANLI_IZIN === 'acik' ? 'acik' : 'test', test_son4: son4(env.TEST_NUMBER), arayan: env.TWILIO_FROM ? '…' + son4(env.TWILIO_FROM) + (String(env.TWILIO_FROM).startsWith('+90') ? ' (UYARI: Türk numarası — Türkiye aramalarında kullanılamaz)' : '') : null, hazir: !!(env.TWILIO_SID && env.TWILIO_TOKEN && env.TWILIO_FROM && env.GEMINI_KEY) });
+    if (p === '/saglik') return J({ ok: true, saglayici: P.ad, kip: env.CANLI_IZIN === 'acik' ? 'acik' : 'test', test_son4: son4(env.TEST_NUMBER), arayan: env.TWILIO_FROM ? '…' + son4(env.TWILIO_FROM) + (String(env.TWILIO_FROM).startsWith('+90') ? ' (UYARI: Türk numarası — Türkiye aramalarında kullanılamaz)' : '') : null, hazir: !!(P.hazir(env) && env.GEMINI_KEY) });
     if (p === '/arama' && req.method === 'POST') {
-      const b = await req.json().catch(() => ({})), to = e164TR(b.numara);
+      const b = await req.json().catch(() => ({})), to = e164TR(b.numara), id = String(b.istekNo || '').toLowerCase();
+      if (!UUID.test(id)) return J({ hata: 'İstek numarası yok (çift aramayı önlemek için gerekli).' }, 400);
       if (!to) return J({ hata: 'Numara geçerli bir Türkiye (+90) numarası değil.' }, 400);
       if (!b.amac || String(b.amac).trim().length < 4) return J({ hata: 'Konuşma amacı yok.' }, 400);
       if (!b.onay) return J({ hata: 'Beyhan onayı yok.' }, 400);
       if (env.CANLI_IZIN !== 'acik' && to !== e164TR(env.TEST_NUMBER)) return J({ hata: 'Sunucu TEST kipinde: yalnız onaylı test numarası (…' + son4(env.TEST_NUMBER) + ') aranabilir.' }, 403);
       if (String(env.TWILIO_FROM || '').startsWith('+90')) return J({ hata: 'Arayan numara Türk numarası: Türkiye’ye Türk arayan numarasıyla arama yapılamaz (Twilio TR kuralı).' }, 400);
-      const id = crypto.randomUUID(), medya = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
+      const medya = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
       const r = await sub(id, '/baslat', { method: 'POST', body: JSON.stringify({ id, to, kisi: String(b.kisi || '').slice(0, 60), amac: String(b.amac).slice(0, 400), medya, host: u.host }) });
       return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json', ...CORS } });
     }

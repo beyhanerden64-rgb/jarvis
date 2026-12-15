@@ -1,5 +1,5 @@
 'use strict';
-/* SATÜRN 52.49 — BENİM ADIMA TELEFONLA KONUŞ
+/* SATÜRN 52.50 — BENİM ADIMA TELEFONLA KONUŞ (VARSAYILAN KAPALI: “benim adıma aramayı aç”)
  *  “Satürn, Ahmet’i ara. Yarın saat üçte görüşebilir miyiz diye sor, cevabını bana ilet.”
  *  1 KİŞİ: yalnız izin verdiğin liste — SATÜRN rehberi (“rehbere ekle: Ad 05xx…”) + içe aktardığın kişiler (Google Kişiler/iPhone .vcf dışa aktarımı).
  *    Hasta kayıtları ARANMAZ. Eşleşme yoksa ya da birden fazlaysa TAHMİN ETMEZ, sorar.
@@ -9,6 +9,8 @@
  *  4 KONUŞMA: “Merhaba, ben Beyhan’ın yapay zekâ asistanıyım…” — Beyhan’ın sesi taklit edilmez, konu dışına çıkmaz, taahhütte bulunmaz.
  *  5 SONUÇ: kısa sonuç (ses kaydı / tam döküm YOK). Meşgul · yanıtsız · bağlantı hatası · reddetti · iptal ayrı gösterilir. Otomatik yeniden arama YOK.
  *  6 “kapat” / “aramayı kapat” → görüşme hemen biter.
+ *  7 ÇİFT ARAMA YOK: her onay kartı tek bir İSTEK NO taşır; düğme ilk dokunuşta kilitlenir; ağ tekrarında aynı istek no gider → sunucu ikinci arama açmaz.
+ *  8 TELESEKRETER ayrı gösterilir (sağlayıcının telesekreter algılaması); mesaj bırakılmaz.
  *  DENEME KİPİ (varsayılan): gerçek arama yapılmaz; akış, durumlar ve sonuç benzetilir ve öyle etiketlenir. */
 (() => {
   const S = { get: (k, d) => store.get('telefon.' + k, null) ?? d, set: (k, v) => store.set('telefon.' + k, v) };
@@ -18,8 +20,10 @@
   const anahtar = () => { try { return localStorage.getItem('jarvisapp.telefon.anahtar') || ''; } catch { return ''; } };
   const sunucu = () => String(S.get('sunucu', '') || '').replace(/\/+$/, '');
   const kip = () => (S.get('kip', 'deneme') === 'canli' && sunucu() && anahtar()) ? 'canli' : 'deneme';
-  const ETIKET = { araniyor: '📞 aranıyor…', caliyor: '🔔 çalıyor…', gorusmede: '🗣 görüşme sürüyor', bitti: '✅ görüşme bitti', mesgul: '⛔ MEŞGUL', yanitsiz: '🔕 YANITSIZ (açılmadı)', baglanti_hatasi: '⚠ BAĞLANTI HATASI', iptal: '✋ iptal edildi (sen kapattın)', reddedildi: '🙅 karşı taraf görüşmek istemedi' };
-  const BITTI = new Set(['bitti', 'mesgul', 'yanitsiz', 'baglanti_hatasi', 'iptal', 'reddedildi']);
+  const ETIKET = { telesekreter: '📼 TELESEKRETER (mesaj bırakılmadı)', araniyor: '📞 aranıyor…', caliyor: '🔔 çalıyor…', gorusmede: '🗣 görüşme sürüyor', bitti: '✅ görüşme bitti', mesgul: '⛔ MEŞGUL', yanitsiz: '🔕 YANITSIZ (açılmadı)', baglanti_hatasi: '⚠ BAĞLANTI HATASI', iptal: '✋ iptal edildi (sen kapattın)', reddedildi: '🙅 karşı taraf görüşmek istemedi' };
+  const BITTI = new Set(['bitti', 'mesgul', 'yanitsiz', 'baglanti_hatasi', 'iptal', 'reddedildi', 'telesekreter']);
+  const acik = () => S.get('acik', false) === true;
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)));
   const UCRET = 'Twilio liste fiyatı: Türkiye mobil ≈ 0,29 $/dk, sabit hat ≈ 0,07 $/dk (+ Gemini kullanımı)';
 
   /* ---------- 1 izinli kişi listesi ---------- */
@@ -50,14 +54,17 @@
 
   /* ---------- 3 durum ve arama ---------- */
   let AK = null; /* aktif arama */
-  async function sv(path, init = {}) {
-    const r = await fetch(sunucu() + path, { ...init, headers: { Authorization: 'Bearer ' + anahtar(), 'Content-Type': 'application/json' } });
+  async function sv(path, init = {}, tekrar = 0) {
+    let r; try { r = await fetch(sunucu() + path, { ...init, headers: { Authorization: 'Bearer ' + anahtar(), 'Content-Type': 'application/json' } }); }
+    catch (e) { if (tekrar > 0) { await new Promise(x => setTimeout(x, 800)); return sv(path, init, tekrar - 1); } throw new Error('ağ hatası: ' + e.message); } /* tekrar AYNI istek no ile → sunucu yeni arama açmaz */
+    if (r.status >= 500 && tekrar > 0) { await new Promise(x => setTimeout(x, 800)); return sv(path, init, tekrar - 1); }
     const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.hata || ('sunucu ' + r.status)), { st: r.status }); return j;
   }
   function kart(k, amac) {
     const md = kip(), b = bubble('ai', `📞 BENİM ADIMA ARAMA — ONAY GEREKİYOR\n👤 ${k.ad} (${k.kaynak})\n🔢 numara: •••• ${son4(k.tel)}\n🎯 amaç: ${amac}\n🗣 açılış: “Merhaba, ben Beyhan’ın yapay zekâ asistanıyım. Beyhan adına arıyorum. Konuşmamız uygun mu?”\n` +
       (md === 'canli' ? `🔴 CANLI: gerçek arama yapılacak. ${UCRET}. Sunucu test kipindeyse yalnız onaylı test numarası aranabilir.` : '🧪 DENEME KİPİ: gerçek arama YAPILMAZ; akış benzetilir.'));
-    const row = el('div', { class: 'tool' }, el('button', { type: 'button', class: 'yes', onclick: () => { row.remove(); basla(k, amac); } }, md === 'canli' ? '✅ Onayla ve ara' : '✅ Onayla (deneme)'), el('button', { type: 'button', class: 'no', onclick: () => { row.remove(); bubble('ai', '📞 Arama iptal edildi; kimse aranmadı.'); } }, 'Vazgeç'));
+    const istekNo = uuid(); let kullanildi = false;
+    const row = el('div', { class: 'tool' }, el('button', { type: 'button', class: 'yes', onclick: e => { if (kullanildi) return; kullanildi = true; try { e.currentTarget.disabled = true; row.remove(); } catch {} basla(k, amac, istekNo); } }, md === 'canli' ? '✅ Onayla ve ara' : '✅ Onayla (deneme)'), el('button', { type: 'button', class: 'no', onclick: () => { if (kullanildi) return; kullanildi = true; row.remove(); bubble('ai', '📞 Arama iptal edildi; kimse aranmadı.'); } }, 'Vazgeç'));
     try { b.el.append(row); } catch {} return b;
   }
   function durumGoster(a) {
@@ -73,13 +80,15 @@
     bubble('ai', (md === 'deneme' ? '🧪 DENEME SONUCU (gerçek arama yapılmadı)\n' : '') + t + (a.sure != null ? `\n⏱ ${a.sure} sn` : '') + '\n(Ses kaydı ve tam döküm tutulmadı.)');
     try { if (typeof voiceSession !== 'undefined' && voiceSession.read) voiceSession.read(t.replace(/^📋\s*/, '')); } catch {}
   }
-  async function basla(k, amac) {
+  const kullanilanIstek = new Set();
+  async function basla(k, amac, istekNo = uuid()) {
+    if (kullanilanIstek.has(istekNo)) return; kullanilanIstek.add(istekNo); /* aynı onay iki kez çalışmaz */
     if (AK) { bubble('ai', '📞 Zaten süren bir arama var. Önce “aramayı kapat” de.'); return; }
     const md = kip(); AK = { ad: k.ad, s4: son4(k.tel), md, b: bubble('ai', '📞 Başlatılıyor…') };
     try { AK.b.el.innerHTML = ''; AK.b.el.append(el('div', { class: 'tlfDurum' }, '📞 Başlatılıyor…'), el('div', { class: 'tool' }, el('button', { type: 'button', class: 'no', onclick: () => kapat() }, '⏹ Kapat'))); } catch {}
     if (md === 'deneme') return deneme(k, amac);
     try {
-      const a = await sv('/arama', { method: 'POST', body: JSON.stringify({ numara: k.tel, kisi: k.ad, amac, onay: true }) }); AK.id = a.id; durumGoster(a);
+      const a = await sv('/arama', { method: 'POST', body: JSON.stringify({ istekNo, numara: k.tel, kisi: k.ad, amac, onay: true }) }, 2); AK.id = a.id; durumGoster(a);
       if (BITTI.has(a.durum)) return sonucYaz(a);
       const t0 = Date.now(); while (AK && AK.id === a.id && Date.now() - t0 < 7 * 60e3) {
         await new Promise(r => setTimeout(r, 1500)); let x; try { x = await sv('/arama/' + a.id); } catch (e) { continue; } durumGoster(x); if (BITTI.has(x.durum)) return sonucYaz(x);
@@ -99,7 +108,7 @@
     if (!(await adim('araniyor', 700))) return sonucYaz({ durum: AK?.kapat && AK ? 'iptal' : 'iptal', kapatan: 'Beyhan' });
     if (sen === 'hata') return sonucYaz({ durum: 'baglanti_hatasi', hata: 'deneme: sağlayıcı bağlantı hatası' });
     if (!(await adim('caliyor', 900))) return sonucYaz({ durum: 'iptal', kapatan: 'Beyhan' });
-    if (sen === 'mesgul') return sonucYaz({ durum: 'mesgul' }); if (sen === 'yanitsiz') return sonucYaz({ durum: 'yanitsiz' });
+    if (sen === 'mesgul') return sonucYaz({ durum: 'mesgul' }); if (sen === 'yanitsiz') return sonucYaz({ durum: 'yanitsiz' }); if (sen === 'telesekreter') return sonucYaz({ durum: 'telesekreter' });
     if (!(await adim('gorusmede', 400))) return sonucYaz({ durum: 'bitti', kapatan: 'Beyhan', sure: Math.round((Date.now() - t0) / 1000) });
     bubble('note', '🧪 (deneme) SATÜRN → karşı taraf: “Merhaba, ben Beyhan’ın yapay zekâ asistanıyım. Beyhan adına arıyorum. Konuşmamız uygun mu?”');
     if (!(await adim('gorusmede', 900))) return sonucYaz({ durum: 'bitti', kapatan: 'Beyhan', sure: Math.round((Date.now() - t0) / 1000) });
@@ -128,13 +137,16 @@
   localCommand = t0 => {
     const f = F(t0).replace(/[?!.]+$/, '').replace(/^(saturn|jarvis)[, ]+/, ''); let m;
     if (/^(aramayi kapat|kapat|telefonu kapat|gorusmeyi bitir|aramayi bitir|aramayi iptal et)$/.test(f) && AK) { const r = kapat(); return r instanceof Promise ? (r.then(x => x && bubble('ai', x)), '⏹ Kapatılıyor…') : (r || '⏹ Kapatılıyor…'); }
+    if (/^(benim adima aramayi ac|benim adima arama ozelligini ac|telefonla konusma ozelligini ac)$/.test(f)) { S.set('acik', true); return `📞 “Benim adıma ara” AÇIK (${kip() === 'canli' ? '🔴 CANLI' : '🧪 DENEME kipi — gerçek arama yapılmaz'}). Her aramadan önce onayını alırım.`; }
+    if (/^(benim adima aramayi kapat|benim adima arama ozelligini kapat|telefonla konusma ozelligini kapat)$/.test(f)) { S.set('acik', false); return '📞 “Benim adıma ara” KAPALI.'; }
     if (/^(telefon ayarlari|telefon sunucusunu bagla|telefon sunucusu)$/.test(f)) { setTimeout(ayarlar, 30); return '📞 Telefon sunucusu ayarı:'; }
     if (/^(kisileri ice aktar|google kisilerini aktar|rehberi ice aktar|kisi listesini yukle)$/.test(f)) return aktar();
     if (/^telefon canli kipi(ni)? ac$/.test(f)) { if (!sunucu() || !anahtar()) return '⚠ Önce “telefon ayarları” ile sunucuyu bağla.'; S.set('kip', 'canli'); return `🔴 Telefon CANLI kipi açık: onayladığın aramalar gerçekten yapılır. ${UCRET}. Sunucu TEST kipindeyken yalnız onaylı test numarası aranabilir.`; }
     if (/^telefon (deneme kipi(ni)? ac|canli kipi(ni)? kapat)$/.test(f)) { S.set('kip', 'deneme'); return '🧪 Telefon DENEME kipi: gerçek arama yapılmaz.'; }
-    if ((m = f.match(/^telefon deneme senaryosu (cevap|mesgul|yanitsiz|hata|istemedi)$/))) { S.set('senaryo', m[1]); return `🧪 Deneme senaryosu: ${m[1]}.`; }
-    if (/^(telefon durumu|arama durumu)$/.test(f)) return `📞 Kip: ${kip() === 'canli' ? '🔴 CANLI' : '🧪 DENEME'} · sunucu: ${sunucu() ? 'bağlı adres var' : 'yok'} · izinli kişi: ${kisiler().length}${AK ? ` · SÜREN ARAMA: ${AK.ad}` : ''}`;
+    if ((m = f.match(/^telefon deneme senaryosu (cevap|mesgul|yanitsiz|hata|istemedi|telesekreter)$/))) { S.set('senaryo', m[1]); return `🧪 Deneme senaryosu: ${m[1]}.`; }
+    if (/^(telefon durumu|arama durumu)$/.test(f)) return `📞 Özellik: ${acik() ? 'AÇIK' : 'KAPALI'} · Kip: ${kip() === 'canli' ? '🔴 CANLI' : '🧪 DENEME'} · sunucu: ${sunucu() ? 'bağlı adres var' : 'yok'} · izinli kişi: ${kisiler().length}${AK ? ` · SÜREN ARAMA: ${AK.ad}` : ''}`;
     const p = ayristir(t0);
+    if (p && !acik()) return '📞 “Benim adıma telefonla konuş” özelliği KAPALI (varsayılan). Açmak için: “benim adıma aramayı aç”.';
     if (p) {
       if (/^\+?\d[\d\s()-]{8,}$/.test(p.ad)) return '📞 Numarayla değil, izinli listendeki bir kişiyle arama yapabilirim (“rehbere ekle: Ad 05xx…”).';
       const L = eslestir(p.ad);
@@ -144,5 +156,5 @@
     }
     return _lc(t0);
   };
-  window.jarvisTelefon = { ayristir, eslestir, vcfAktar, kisiler, kip, durum: () => AK && { ...AK, b: undefined }, kapat, e164, son4 };
+  window.jarvisTelefon = { acik, ayristir, eslestir, vcfAktar, kisiler, kip, durum: () => AK && { ...AK, b: undefined }, kapat, e164, son4 };
 })();

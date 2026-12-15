@@ -13,6 +13,17 @@ SATÜRN (telefon/PC) → bu Worker (Cloudflare) → Twilio araması → karşı 
 - Otomatik yeniden arama yok. Meşgul / yanıtsız / bağlantı hatası / reddetti / iptal ayrı döner.
 - `CANLI_IZIN = "test"` iken **yalnız `TEST_NUMBER`** aranabilir (sunucu başka numarayı 403 ile reddeder).
 
+## Ek korumalar (52.50)
+- Özellik SATÜRN'de **varsayılan KAPALI** (“benim adıma aramayı aç”).
+- **Çift arama yok:** her onay kartı tek bir `istekNo` taşır; sunucu aynı numarayla gelen ikinci isteğe yeni arama açmaz (aynı aramayı döndürür).
+- **Telesekreter:** Twilio AMD (`MachineDetection=Enable`, `AsyncAmd=true`) → ayrı “telesekreter” durumu; mesaj bırakılmaz, kapatılır.
+- **Sağlayıcı değiştirilebilir:** `SAGLAYICILAR` nesnesi (ara / kapat / durumCoz / dogrula / hazir); `SAGLAYICI` değişkeniyle seçilir.
+
+## Seçilen yol: neden LiveKit değil
+LiveKit Agents (Apache-2.0, sürüm 1.9.3) + SIP de giden aramayı destekliyor (örnek: livekit-examples/outbound-caller-python/agent.py, MIT).
+Ama ek olarak LiveKit Cloud/sunucusu, ayrı bir SIP trunk sağlayıcısı (yine Twilio/Telnyx) ve Python ajan süreci gerekir.
+Twilio + çift yönlü Media Streams yolu SATÜRN'e **sıfır yeni istemci bağımlılığı** ve tek bir ücretsiz Worker ile çalışır.
+
 ## Resmi kaynaklardan doğrulananlar (15.12.2026)
 - **Arayan numara:** Twilio Türkiye kuralı — Türkiye'ye yapılan aramalarda Türk arayan numarası veya gizli numara kullanılamaz.
   Beyhan'ın Türk numarası arayan olarak **görünmez**; karşı taraf Twilio'dan alınan **yabancı** numarayı görür. Kod Türk numarasıyla aramayı reddeder.
@@ -30,4 +41,4 @@ SATÜRN (telefon/PC) → bu Worker (Cloudflare) → Twilio araması → karşı 
 5. İlk gerçek deneme **yalnız TEST_NUMBER** ile. Gerçek kişiler için `CANLI_IZIN = "acik"` ancak Beyhan ayrıca onaylarsa yapılır.
 
 ## Test
-`node test.mjs` — 35 kontrol (Twilio REST ve Gemini Live taklit edilir; kod gerçek).
+`node test.mjs` — 41 kontrol (Twilio REST ve Gemini Live taklit edilir; kod gerçek).
