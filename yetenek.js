@@ -69,7 +69,9 @@
     if (!L.length) return '👂 Dinliyorum ama son 10 dakikada bana söylenmeyen bir konuşma duymadım (mikrofon sürekli dinleme modunda olmalı).';
     const metin = L.map(z => `[${new Date(z.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}] ${z.x}`).join('\n');
     const q = `Odada benim (Beyhan) ve başkalarının yaptığı konuşmayı dinledin. Konuşma (son ${Math.round((Date.now() - L[0].t) / 60000) || 1} dk, otomatik yazıya dökülmüş, hatalı olabilir):\n"""\n${metin}\n"""\nŞimdi sohbete doğal bir şekilde katıl: ${soru || 'sen ne dersin?'} Kısa, net, Türkçe konuş; konuşmada geçmeyen şeyi uydurma; emin olmadığını söyle.`;
-    if (typeof think === 'function') { think(q); return null; } return '⚠ Yapay zekâ yolu yok.';
+    if (window.__yetenekThink) { window.__yetenekThink(q); return '👂 Sohbete katılıyorum…'; }
+    setTimeout(async () => { const b = bubble('ai', '…'); try { const r = await api('/api/chat', { method: 'POST', body: JSON.stringify({ tier: 'default', system: 'Sen SATÜRN’sün; Beyhan’ın asistanı. Türkçe, kısa ve doğal konuş.', messages: [{ role: 'user', content: q }] }) }); const t = String(await r.text()).replace(/^\u0000ERR:/, '⚠ '); b.el.textContent = t; try { if (typeof voiceSession !== 'undefined' && voiceSession.read && !/^⚠/.test(t)) voiceSession.read(t); } catch {} } catch (e) { b.el.textContent = '⚠ ' + e.message; } }, 30);
+    return '👂 Sohbete katılıyorum…';
   }
 
   /* ---------- 4 HOME ASSISTANT ---------- */
@@ -125,7 +127,7 @@
     if (/^(sohbeti dinle|ortami dinle|ucuncu kisi modu|odadaki konusmayi dinle)$/.test(f)) { dinle = true; duy = []; return '👂 Sohbeti dinliyorum: bana söylenmeyen konuşmaları cevap vermeden 10 dk bellekte tutarım (kaydetmem). Katılmamı istediğinde “Satürn, sen ne dersin?” de. Bitirmek: “dinlemeyi bırak”.'; }
     if (/^(dinlemeyi birak|sohbeti dinlemeyi birak|dinlemeyi kapat)$/.test(f)) { dinle = false; duy = []; return '👂 Dinleme bitti, duyduklarım silindi.'; }
     if ((m = f.match(/^(sen ne dersin|sohbete katil|ne dusunuyorsun bu konuda|sen de bir sey soyle|fikrin ne)(?:\s+(.+))?$/)) && dinle) return katil(m[2] || '');
-    if (/^(ev baglantisini kur|home assistant baglan|home assistanti bagla|akilli ev kur)$/.test(f)) return haKur();
+    if (/^(ev baglantisini kur|home assistant baglan|home assistanti bagla|akilli ev kur)$/.test(f)) { setTimeout(haKur, 30); return '🏠 Home Assistant bağlantısı:'; }
     if (/^(ev durumu|evdeki cihazlar|klinikteki cihazlar|akilli cihazlar)$/.test(f)) return later(haDurum, '🏠 Soruluyor…');
     if (HA() && (m = f.match(/^(.+?)\s+(ac|yak|calistir|kapat|sondur|durdur)$/)) && /isi[gk]|lamba|klima|priz|fan\b|vantilator|perde|panjur|\btv\b|televizyon|isitici|kombi|kilit|garaj|sahne/.test(m[1])) return later(() => haDo(m[1], /ac|yak|calistir/.test(m[2])), '🏠 …');
     if (/^(sabah bultenini telegrama gonder|bulteni telegrama gonder|sabah bulteni telegram ac)$/.test(f)) { if (!window.jarvisEkler?.tg) return 'Telegram yok.'; S.set('bultenTg', true); return '☀ Sabah bülteni her gün 08:30’dan sonra Telegram’a da gelecek (Telegram bağlı olmalı). Kapatmak: “sabah bültenini telegrama gönderme”.'; }

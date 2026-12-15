@@ -1,0 +1,25 @@
+# SATÜRN — Benim Adıma Telefonla Konuş sunucusu (Cloudflare Workers ücretsiz plan + SQLite Durable Object)
+name = "saturn-telefon"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+CANLI_IZIN = "test"          # 'test' = yalnız TEST_NUMBER aranabilir. Gerçek kişileri aramak için Beyhan onayıyla 'acik' yapılır.
+LIVE_MODEL = "gemini-3.8-live"
+SES = "Charon"               # SATÜRN'ün hazır sesi — Beyhan'ın sesi taklit edilmez
+
+[[durable_objects.bindings]]
+name = "ARAMA"
+class_name = "Arama"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Arama"]
+
+# GİZLİLER (koda/loga yazılmaz; yalnız şu komutlarla girilir):
+#   npx wrangler secret put TWILIO_SID
+#   npx wrangler secret put TWILIO_TOKEN
+#   npx wrangler secret put GEMINI_KEY
+#   npx wrangler secret put SATURN_TOKEN     # SATÜRN uygulamasına girilecek cihaz anahtarı (uzun rastgele metin)
+#   npx wrangler secret put TWILIO_FROM      # Twilio'dan alınan TÜRK OLMAYAN numara, ör. +1…
+#   npx wrangler secret put TEST_NUMBER      # Beyhan'ın onayladığı test numarası (+90…)
