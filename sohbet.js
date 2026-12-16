@@ -149,9 +149,10 @@
       if (navigator.onLine === false || (live && st && !st.ready)) return ['baglanti', live && navigator.onLine !== false ? 'Bağlantı kesildi · yeniden bağlanıyor' : 'Bağlantı yok'];
       if (live && st?.koptuAt && NOW() - st.koptuAt < 3000) return ['baglanti', 'Bağlantı koptu · yeniden bağlandı']; /* hızlı toparlanma da görünür olsun */
       const dd = store.get('oc.duraklat', null); if (dd && dd.tur !== 'bekle' && NOW() - dd.at < 6 * 3600e3 || L?.duraklatildi?.()) return ['durakladi', 'Durakladı · “devam et”'];
-      if ((typeof player !== 'undefined' && player.speaking) || window.speechSynthesis?.speaking || phase === 'speaking') return ['konusuyor', 'Konuşuyor'];
+      { const pl = typeof player !== 'undefined' ? player : null, gercekCalar = pl?.speaking && (!pl.audio || !pl.audio.paused); if (gercekCalar || window.speechSynthesis?.speaking || (live && phase === 'speaking')) return ['konusuyor', 'Konuşuyor']; } /* bakım: duraklatılmış/çalamayan ses “konuşuyor” görünmez */
       if (phase === 'thinking' || (typeof answering !== 'undefined' && answering)) return ['dusunuyor', 'Düşünüyor'];
-      if ((recorder.active || (voiceSession.active && voiceSession.phase === 'listening') || (live && st?.ready)) && izin.mikrofon !== 'denied') return ['dinliyor', live ? 'Dinliyor · CANLI' : 'Dinliyor'];
+      const micCanli = !recorder.active || !!AudioHub.stream?.getAudioTracks?.().some(t => t.readyState === 'live' && t.enabled); /* bakım: iz ölmüşse “dinliyor” deme */
+      if ((recorder.active && micCanli || (voiceSession.active && voiceSession.phase === 'listening') || (live && st?.ready)) && izin.mikrofon !== 'denied') return ['dinliyor', live ? 'Dinliyor · CANLI' : 'Dinliyor'];
       if (wake.rec) return ['bekliyor', '“Satürn” bekliyor'];
       return null;
     } catch { return null; }
