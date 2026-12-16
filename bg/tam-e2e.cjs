@@ -65,5 +65,5 @@ const ok = (n, c, x = '') => { N++; if (!c) F++; const l = (c ? 'PASS ' : 'FAIL 
     await ctx.close();
   }
   console.log('\nÖZET — BAŞARISIZLAR:'); out.filter(l => l.startsWith('FAIL')).forEach(l => console.log(l));
-  console.log('SONUÇ', `${N - F}/${N}`); await b.close(); process.exit(0);
+  console.log('SONUÇ', `${N - F}/${N}`); await b.close(); process.exit(F ? 1 : 0); /* bakım: başarısız test CI'ı yeşil geçirmez */
 })().catch(e => { console.log('ÇÖKTÜ', e.message); process.exit(1); });

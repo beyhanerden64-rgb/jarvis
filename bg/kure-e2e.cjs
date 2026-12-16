@@ -39,5 +39,5 @@ const URL0 = process.env.SATURN_URL || 'https://beyhanerden64-rgb.github.io/jarv
   R.push(await run('en yakın eczane (Overpass/Photon gerçek)', 'en yakın eczane', 'YAKINDAKİ ECZANE|bulunamadı|yanıt vermiyor', 80000)); await p.evaluate(() => window.jarvisHarita.closePanel());
   console.log('\nSAYFA HATALARI:', errs.length ? errs.join(' | ') : 'yok');
   console.log(`\n=== SONUÇ: ${R.filter(Boolean).length}/${R.length} gerçek veri sınaması başarılı ===`);
-  await b.close();
-})().catch(e => { console.error('E2E hata:', e.message); process.exit(0); });
+  await b.close(); process.exit(R.every(Boolean) ? 0 : 1); /* bakım: başarısız sınama CI'ı yeşil geçirmez */
+})().catch(e => { console.error('E2E hata:', e.message); process.exit(1); });

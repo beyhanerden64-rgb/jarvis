@@ -13,5 +13,5 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
     if (beklenen === null) console.log(`BİLGİ GERÇEK AĞ (${Date.now() - t0} ms, ${r.ok ? 'doğrulandı' : 'doğrulanamadı'}): “${iddia}” · ${String(r.metin).replace(/\s+/g, ' ').slice(0, 700)}`); else ok(`GERÇEK AĞ iddia kontrolü (${Date.now() - t0} ms): “${iddia}”`, r.ok === beklenen, r.metin);
   }
   const env = await p.evaluate(() => localCommand('envanter')); ok('envanter (gerçek ortam)', /YETENEK ENVANTERİ/.test(env), env.split('\n').slice(0, 6).join(' | '));
-  console.log('SONUÇ', F ? `${F} HATA` : 'HEPSİ GEÇTİ'); await b.close(); process.exit(0);
+  console.log('SONUÇ', F ? `${F} HATA` : 'HEPSİ GEÇTİ'); await b.close(); process.exit(F ? 1 : 0);
 })();

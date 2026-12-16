@@ -22,4 +22,4 @@ const URL0 = process.env.SATURN_URL || 'https://beyhanerden64-rgb.github.io/jarv
   await p.waitForTimeout(50000);
   await sor(null, 'Türkiye Cumhuriyet Merkez Bankası politika faizi şu an yüzde kaç? Kaynağıyla söyle.');
   await b.close();
-})();
+})().catch(e => { console.error('ÇÖKTÜ', e.message); process.exit(1); });

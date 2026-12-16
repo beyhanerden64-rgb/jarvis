@@ -125,5 +125,5 @@ async function candidates() {
   ok('canlı site: beden zekâsı 2 öz-testi 8/8', /8\/8/.test(a2), a2.split('\n')[0]);
   console.log('\nSAYFA HATALARI:', errs.filter(e => !/modül arızası/.test(e)).slice(0, 5).join(' | ') || 'yok');
   console.log(`\nSONUÇ: ${R.filter(r => r[1]).length}/${R.length} geçti`);
-  await b.close(); process.exit(0);
+  await b.close(); process.exit(R.every(r => r[1]) ? 0 : 1); /* bakım: başarısız test CI'ı yeşil geçirmez */
 })();
