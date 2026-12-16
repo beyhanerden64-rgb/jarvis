@@ -637,7 +637,7 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
     remember(text || '(görsel gönderdi)', c);
     return c;
   } catch (e) {
-    if (e.name === 'AbortError') { store.set('pendingTask', null); out.body.textContent = shown ? shown + '\n⏹ (yarıda durduruldu — cevap tamamlanmadı)' : '(durduruldu)'; out.el.classList.add('yarim'); return null; }
+    if (e.name === 'AbortError') { store.set('pendingTask', null); const yeni = turnIptal; turnIptal = false; out.body.textContent = yeni ? (shown ? shown + '\n⏹ (yeni soru geldi — bu cevap iptal edildi)' : '⏹ (yeni soru geldi — bu cevap iptal edildi)') : shown ? shown + '\n⏹ (yarıda durduruldu — cevap tamamlanmadı)' : '(durduruldu)'; out.el.classList.add('yarim'); return null; }
     // yapay zekâ kotası dolsa da düğme boşa çıkmasın: önceden alınan gerçek veri doğrudan gösterilir
     if (preData) preData = preData.split(/\n(?=\S)/).filter(b => !/Bulunan SATÜRN komutları|⟦ARAC|aramaya benzerlik|NOT: Bu yüzdeler/.test(b)).join('\n').trim(); /* 52.55: modele giden iç yönlendirme metni kullanıcıya “veri” diye gösterilmez */
     if (!shown && preData) { const t = (e.status === 429 ? '⚠ Yapay zekâ kotası şu an dolu; veriyi yorumsuz gösteriyorum:\n\n' : '⚠ Yapay zekâ yanıt vermedi; alınan veri:\n\n') + preData.replace(/^[a-z_]+(?:\|[^\n:]*)?: BAŞARILI — /gm, ''); out.body.textContent = t; answerTools(out.el, t); return t; }
@@ -721,6 +721,8 @@ const recorder = {
     let stream;
     try { stream = await AudioHub.mic(); } catch (e) { this.active = false; micOn = false; setPhase('idle', 'Hazır.'); note(e.message); return; }
     if (!this.active) return;
+    /* bakım: mikrofon cihazı giderse (çıkarıldı/izin geri alındı) kayıt “dinliyor” gibi asılı kalmaz */
+    stream.getAudioTracks().forEach(t => t.addEventListener('ended', () => { if (!this.active) return; if (this.heardAt) this.finish(); else { this.stop(); setPhase('idle', 'Mikrofon bağlantısı kesildi. Tekrar konuşmak için mikrofona dokun.'); } }, { once: true }));
     const floor = { min: Infinity, blocks: [], noise: 0.004, ticks: 0 };
     let heard = false, voiced = 0, last = Date.now(), lastFrameAt = Date.now();
     const begun = Date.now(); this.heardAt = 0; window.jarvisVAD?.reset?.();
@@ -800,8 +802,11 @@ const recorder = {
 const blobToBase64 = blob => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(blob); });
 
 /* Typed turn (and recording fallback): speak the streamed answer with the same engine. */
+let turnIptal = false;
 async function typedTurn(text, voiceTurn = false) {
   if (window.jarvisConfirmAnswer?.(text)) return;
+  /* bakım: önceki cevap hâlâ üretilirken YENİ soru gelirse eski cevap iptal edilir (sonradan ekrana/sese düşmez); durdur/devam komutları hariç */
+  if (answering && controller && !window.jarvisOtoCekirdek?.kontrolMu?.(text) && !/^(sus|yeter|kes)$/i.test(String(text).trim())) { try { turnIptal = true; controller.abort(); } catch {} try { player.cancel?.(); window.speechSynthesis?.cancel(); } catch {} }
   const noImg = turnNoImage; turnNoImage = false;
   const image = noImg ? null : pendingImage; if (!noImg) { pendingImage = null; $('pendingImg').hidden = true; }
   const speak = setting('speakOn') === '1' && (voiceTurn || store.get('set.readTyped', true));
