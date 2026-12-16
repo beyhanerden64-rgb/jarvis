@@ -221,7 +221,7 @@
     S.set('aktifSurum', VKEY); S.set('aktifT', Date.now());
     return `⚡ TÜM SATÜRN AKTİF (sürüm ${VKEY})\n${did.length ? 'Ayrıca açılanlar: ' + did.join(', ') + '\n' : ''}${r}\nBilinçli olarak KAPALI bırakılanlar: klinik dürtmeleri (her şeyin klinik odaklı olmasını istemediğin için; istersen “klinik hatırlatmalarını aç”), bilgisayar nöbetinde yapay zekâ (kota harcar — istersen “nöbet yapay zekâsını aç”), eski otomatik açılış brifingi (yerini yeni sabah brifingi aldı).`;
   }
-  setTimeout(() => { if (!guest() && !store.get('refleks.otoKapali', false)) activateAll(false).then(t => { if (t) { try { note('⚡ Satürn’ün bütün özellikleri aktif edildi (“aktivasyon raporu”).'); } catch {} S.set('aktifRapor', t); } }).catch(() => {}); }, 12000);
+  setTimeout(() => { if (!guest() && !store.get('refleks.otoKapali', false)) activateAll(false).then(t => { if (t) { /* 52.53: ekrana yazı basmaz (Beyhan: “gereksiz yazılar”); rapor: “aktivasyon raporu” */ S.set('aktifRapor', t); } }).catch(() => {}); }, 12000);
 
   /* ================= TEST ================= */
   async function testAll() {

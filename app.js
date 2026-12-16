@@ -721,7 +721,7 @@ const recorder = {
     if (!this.active) return;
     const floor = { min: Infinity, blocks: [], noise: 0.004, ticks: 0 };
     let heard = false, voiced = 0, last = Date.now(), lastFrameAt = Date.now();
-    const begun = Date.now(); window.jarvisVAD?.reset?.();
+    const begun = Date.now(); this.heardAt = 0; window.jarvisVAD?.reset?.();
     this.cap = AudioHub.capture(stream, (f, rate) => {
       if (!this.active) return;
       this.rate = rate; lastFrameAt = Date.now();
@@ -745,7 +745,12 @@ const recorder = {
         } else if (heard && sus > Math.min(750, JarvisLiveDictation.endPause(Number(setting('pause')) || 1000, ''))) this.finish();
       } else if (rms > Math.max(0.008, floor.noise * 2.8)) { voiced += ms; if (voiced >= 180) heard = true; last = Date.now(); }
       else if (heard && Date.now() - last > JarvisLiveDictation.endPause(Number(setting('pause')) || 1000, '')) this.finish();
-      if (Date.now() - begun > 30000 || (!heard && Date.now() - begun > 10000)) this.finish();
+      if (heard && Date.now() - (this.heardAt || (this.heardAt = Date.now())) > 30000) this.finish();
+      else if (!heard) { /* 52.53 KALICI: konuşma yokken mikrofon KAPANIP AÇILMAZ (iPhone'da “gidip gelme” + her 10 sn “sesini duyamadım” yazısı + boşa yazıya çevirme buydu).
+         * Aynı akışla dinlemeye devam edilir, yalnız son ~1,5 sn tutulur; sürekli sohbette 2 dk, tek seferde 12 sn hiç konuşma olmazsa sessizce bırakılır. */
+        const keep = Math.ceil(1.5 * rate / f.length); if (this.chunks.length > keep * 2) this.chunks.splice(0, this.chunks.length - keep);
+        if (Date.now() - begun > (continuous ? 120000 : 12000)) { this.stop(); setPhase('idle', continuous ? 'Bir süredir konuşma yok; dinlemeyi bıraktım. Konuşmak için ekrana dokun.' : 'Ses algılanmadı. Konuşmak için tekrar dokun.'); }
+      }
     });
     setPhase('listening', 'Dinliyorum… Sözün bitince gönderirim.');
     // ses gelmiyorsa (iPhone'da ses sistemi askıda) sessizce beklemek yerine söyle ve düzelt
@@ -772,8 +777,8 @@ const recorder = {
       const b64 = await blobToBase64(blob);
       const r = await api('/api/stt', { method: 'POST', body: JSON.stringify({ mimeType: 'audio/wav', data: b64 }) });
       let d = {}; try { d = await r.json(); } catch {}
-      if (!r.ok || !d.text) { setPhase('idle', 'Hazır.'); note((d.error || 'Konuşma anlaşılamadı.') + (r.status === 429 ? ' (Gemini ücretsiz kotası doldu.)' : '')); if (continuous && !document.hidden && r.ok) this.start(); return; }
-      await typedTurn(d.text, true);
+      if (!r.ok || !d.text) { this.sttFail = (this.sttFail || 0) + 1; setPhase('idle', 'Hazır.'); if (!r.ok || this.sttFail >= 3) note((d.error || 'Konuşma anlaşılamadı.') + (r.status === 429 ? ' (yazıya çevirme kotası doldu — Groq anahtarı varsa o kullanılır.)' : '')); else setPhase('idle', d.error || 'Anlaşılamadı, tekrar söyle.'); if (continuous && !document.hidden && r.ok && this.sttFail < 3) this.start(); return; }
+      this.sttFail = 0; await typedTurn(d.text, true);
       if (continuous && !document.hidden) { /* sürekli sohbet: SATÜRN konuşmayı bitirmeden mikrofonu açma (kendi sesini kaydediyor, iPhone sesi ahizeye düşürüyordu) */
         const t0 = Date.now(); while (Date.now() - t0 < 90000 && ['speaking', 'thinking'].includes(voiceSession.phase) && voiceSession.active) await new Promise(r => setTimeout(r, 250));
         if (continuous && !document.hidden && !this.active) setTimeout(() => this.start(), 250);
@@ -808,7 +813,7 @@ const wake = {
   enabled() { return !!Recognition && setting('autoListen') === '1' && setting('micMode') !== 'record' && $('gate').hidden; },
   idle() { return !voiceSession.active && !recorder.active && !answering && !document.hidden && !player.speaking && !window.speechSynthesis?.speaking && !window.jarvisLive?.active?.(); }, /* 52.51: SATÜRN konuşurken ya da CANLI mikrofonu tutarken uyandırma dinleyicisi açılmaz (kendi sesini duyma + iki dinleyicinin mikrofon çakışması) */
   start() {
-    if (this.rec || this.blocked || !this.enabled() || !this.idle()) return;
+    if (this.rec || this.blocked || !this.enabled() || !this.idle() || Date.now() < (this.nextAt || 0)) return; /* 52.53: hızlı biten tanıma art arda yeniden başlatılmaz (Android'de her başlatma bip + mikrofon simgesi “gidip gelir”) */
     const r = new Recognition();
     r.lang = 'tr-TR'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
     r.onresult = e => {
@@ -824,7 +829,8 @@ const wake = {
         setPhase('idle', 'Dinlemeye başlamam için sayfaya bir kez dokun (tarayıcı ilk seferde izin istiyor).');
       }
     };
-    r.onend = () => { if (this.rec === r) this.rec = null; };
+    const t0 = Date.now(); let got = false; const _res = r.onresult; r.onresult = e => { got = true; this.fails = 0; _res(e); };
+    r.onend = () => { if (this.rec === r) this.rec = null; if (!got && Date.now() - t0 < 5000) { this.fails = Math.min((this.fails || 0) + 1, 5); this.nextAt = Date.now() + Math.min(20000, 1000 * 2 ** this.fails); } else this.fails = 0; };
     try { r.start(); this.rec = r; if (phase === 'idle') setPhase('idle', 'Dinliyorum. “Satürn” diye seslen.'); }
     catch { this.rec = null; }
   },

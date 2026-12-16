@@ -166,6 +166,7 @@
       return wav(new Uint8Array(out.buffer), rate);
     } finally { ctx.close?.().catch?.(() => {}); }
   }
+  let sttGroqDinlen = 0;
   async function geminiStt(options) {
     const body = JSON.parse(options.body || '{}'), raw = b64bytes(body.data || '');
     if (raw.length < 1500) return json(400, { error: 'Ses algılanmadı.' });
@@ -174,6 +175,25 @@
       try { const w = await toWav16k(raw); data = await blobToB64(w); mime = 'audio/wav'; } catch {}
     }
     const lang = ({ 'ar-SA': 'Arapça', 'en-US': 'İngilizce', 'ku': 'Kürtçe' })[setv('listenLang')] || 'Türkçe';
+    /* 52.53 KALICI ÇÖZÜM: yazıya çevirme artık YALNIZ Gemini'ye bağlı değil. Groq Whisper (whisper-large-v3-turbo, ayrı ve bol ücretsiz kota, ~0,3 sn) önce;
+     * Gemini kotası dolunca iPhone'da “dinliyor ama anlamıyor / mikrofon gidip geliyor” döngüsü buydu. Groq yoksa ya da hata verirse Gemini aynen denenir. */
+    const gk = xKey('groqKey');
+    if (gk && !(Date.now() < (sttGroqDinlen || 0))) {
+      const t0 = performance.now();
+      try {
+        const bin = b64bytes(data), fd = new FormData();
+        fd.append('file', new Blob([bin], { type: mime }), 'ses.' + (mime.split('/')[1] || 'wav').replace('mpeg', 'mp3'));
+        fd.append('model', 'whisper-large-v3-turbo'); fd.append('language', ({ 'ar-SA': 'ar', 'en-US': 'en' })[setv('listenLang')] || 'tr'); fd.append('temperature', '0'); fd.append('response_format', 'json');
+        const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', signal: options.signal, headers: { Authorization: 'Bearer ' + gk }, body: fd });
+        report('groq-whisper', r.status, performance.now() - t0);
+        if (r.ok) {
+          const d = await r.json(); const text = String(d.text || '').trim();
+          if (!text || (typeof JarvisHandsFree !== 'undefined' && JarvisHandsFree.hallucination(text))) return json(200, { text: '', error: 'Konuşma anlaşılamadı, tekrar söyler misin?', model: 'groq-whisper' });
+          return json(200, { text, model: 'groq-whisper' });
+        }
+        if (r.status === 429) sttGroqDinlen = Date.now() + 60000; else if (r.status === 401 || r.status === 403) sttGroqDinlen = Date.now() + 3600e3;
+      } catch (e) { if (options.signal?.aborted) throw e; }
+    }
     const req = { contents: [{ role: 'user', parts: [{ inlineData: { mimeType: mime, data } }, { text: `Bu ses kaydındaki konuşmayı ${lang} olarak kelimesi kelimesine yazıya dök. Yalnızca söylenen metni yaz; yorum, açıklama, tırnak ekleme. Konuşma yoksa veya anlaşılmıyorsa tek kelime yaz: BOŞ` }] }], generationConfig: { temperature: 0, maxOutputTokens: 400 } };
     let last = null;
     for (const model of routed(alive(['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-latest', 'gemini-3.8-flash', 'gemini-3.5-flash']), 'quick')) {

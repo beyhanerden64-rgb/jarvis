@@ -69,7 +69,7 @@
     return `⚡ OTOMATİK AÇILIŞ — her açılışta kendiliğinden:\n• Konuşma: ${ses}\n• “Satürn” uyandırma kelimesi: ${uy ? 'AÇIK — uygulama açılınca dinler (iPhone’da ilk dokunuştan sonra)' : 'kapalı'}\n• Otonomi: ${on('set.autonomy') === '2' ? 'TAM' : 'dengeli'} · pilot, proaktif kartlar, bekçi, öğrenme, gelişim radarı, canlı veri akışları\n• Konuşma sürerken otomatik kartlar araya girmez\n\nBİLEREK SENİN İZNİNE BAĞLI (gizlilik, para veya dışarıya mesaj):\n` +
       IZINLI.map(([a, n, k]) => `• ${a} — ${n} → ${k}`).join('\n') + (rapor ? '\n\nSon açılış: ' + rapor.split('\n').slice(1).join(' ') : '');
   }
-  setTimeout(() => { ac(false).then(t => { if (t) { try { note(t + '\n(Ayrıntı: “otomatik açılış”)'); } catch {} } }).catch(() => {}); }, 5000);
+  setTimeout(() => { ac(false).catch(() => {}); }, 5000); /* 52.53: ekrana yazı basmaz (Beyhan: “gereksiz yazılar”); rapor “otomatik açılış” komutunda */
 
   const _lc = localCommand;
   localCommand = t0 => {

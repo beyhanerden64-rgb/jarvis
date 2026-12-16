@@ -5,7 +5,7 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   const mk = async (init = {}) => {
     const ctx = await b.newContext({ permissions: ['microphone'], viewport: { width: 390, height: 844 } });
-    await ctx.addInitScript(init => { try { for (const [k, v] of [['sade.on', 'false'], ['gunaydin.oto', 'false'], ['canli.v1', 'true'], ['gelisim.v1', 'true'], ['isimSarti.v1', 'true'], ['pilot.max.v1', 'true'], ['oto.v1', 'true'], ...Object.entries(init)]) if (localStorage.getItem('jarvisapp.' + k) === null) localStorage.setItem('jarvisapp.' + k, v);
+    await ctx.addInitScript(init => { try { for (const [k, v] of [...Object.entries(init), ['sade.on', 'false'], ['gunaydin.oto', 'false'], ['canli.v1', 'true'], ['gelisim.v1', 'true'], ['isimSarti.v1', 'true'], ['pilot.max.v1', 'true'], ['oto.v1', 'true']]) if (localStorage.getItem('jarvisapp.' + k) === null) localStorage.setItem('jarvisapp.' + k, v);
       localStorage.setItem('jarvisapp.key', JSON.stringify('AIza' + 'x'.repeat(35))); sessionStorage.setItem('jarvis.booted', '1'); } catch {} }, init);
     await ctx.route('https://generativelanguage.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"models":[]}' }));
     await ctx.route(/open-meteo|binance|frankfurter|usgs|gdelt|coingecko|fonts\.g|huggingface|yahoo|jina|ntfy|er-api|truncgil|overpass|celestrak/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
@@ -15,32 +15,39 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
     await p.goto('http://localhost:8080/'); await p.waitForTimeout(3000);
     return { ctx, p, L, errs };
   };
-  const A = await mk();
-  const s = await A.p.evaluate(() => { const w = document.getElementById('karsilama'); return w && { h: w.querySelector('h1').textContent, kart: w.querySelectorAll('.kc').length, ozet: w.querySelector('.ks').textContent, yok: [...w.querySelectorAll('.kb.yok')].map(x => x.closest('.kc').textContent), sw: document.documentElement.scrollWidth, ww: innerWidth }; });
-  ok('açılışta karşılama ekranı: “… hoş geldiniz Beyhan Bey”', !!s && /hoş geldiniz Beyhan Bey/.test(s.h), JSON.stringify(s));
-  ok('tüm modül kartları ön ekranda (≥30)', s && s.kart >= 30, s && s.kart);
-  ok('özet şeridi gerçek durum: beyin / konuşma / kota / modül sayısı', s && /Gemini/.test(s.ozet) && /CANLI kota/.test(s.ozet) && /kart hazır/.test(s.ozet), s && s.ozet);
-  ok('yüklü modüller “yüklenmedi” görünmüyor', s && !s.yok.length, s && s.yok.join(' | '));
+  const A = await mk({ 'sade.on': 'true' });
+  const s = await A.p.evaluate(() => { const w = document.getElementById('krsHos'); return w && { h: w.querySelector('h1').textContent, k: w.querySelectorAll('.krsK').length, d: w.querySelector('.durum').textContent, pe: getComputedStyle(w).pointerEvents, sade: document.body.classList.contains('sade'), sw: document.documentElement.scrollWidth, ww: innerWidth }; });
+  ok('açılışta sade ekranda karşılama: “… hoş geldiniz Beyhan Bey”', !!s && /hoş geldiniz Beyhan Bey/.test(s.h) && s.sade, JSON.stringify(s));
+  ok('yalnız 6 şeffaf karo + tek satır durum (ekranı kaplamaz, dokunuşu kilitlemez)', s && s.k === 6 && s.pe === 'none' && /Beyin/.test(s.d) && /Kota/.test(s.d), JSON.stringify(s));
   ok('telefonda yatay taşma yok', s && s.sw <= s.ww + 1, s && s.sw + '/' + s.ww);
-  await A.p.screenshot({ path: '/tmp/karsilama.png' });
-  // dürüst rozet: modül yoksa
-  const yk = await A.p.evaluate(() => { const g = window.jarvisGozcu; delete window.jarvisGozcu; window.jarvisKarsilama.goster(); const r = [...document.querySelectorAll('#karsilama .kc')].filter(c => /Tanrının Gözü/.test(c.textContent)).map(c => c.querySelector('.kb').textContent); window.jarvisGozcu = g; return r; });
-  ok('modül yüklenmemişse kart “YÜKLENMEDİ” der (aktifmiş gibi göstermez)', yk[0] === 'YÜKLENMEDİ', yk);
+  await A.p.screenshot({ path: '/tmp/krs_hos.png' });
+  await A.p.mouse.click(195, 300); await A.p.waitForTimeout(900);
+  ok('boş yere dokununca karşılama söner', await A.p.evaluate(() => !document.getElementById('krsHos')));
+  await A.p.evaluate(() => { try { voiceSession.active && voiceSession.stop(''); } catch {} try { recorder.active && recorder.stop?.(); } catch {} try { window.jarvisLive.active() && window.jarvisLive.stop(); } catch {} });
+  await A.p.waitForTimeout(500);
+  const r1 = await A.p.evaluate(() => localCommand('kartlar')); await A.p.waitForTimeout(300);
+  const t = await A.p.evaluate(() => { const w = document.getElementById('krsAll'); return w && { k: w.querySelectorAll('.krsK').length, yok: [...w.querySelectorAll('.krsK.kr')].map(x => x.textContent), bg: getComputedStyle(w).backgroundImage }; });
+  ok('“kartlar”: şeffaf modül ızgarası (≥30 karo)', /ön ekranda/.test(r1) && t && t.k >= 30, JSON.stringify(t).slice(0, 200));
+  ok('yüklü modüller “yüklenmedi” görünmüyor', t && !t.yok.length, t && t.yok.join('|'));
+  await A.p.waitForTimeout(900); await A.p.screenshot({ path: '/tmp/krs_tum.png' });
+  const yk = await A.p.evaluate(() => { const g = window.jarvisGozcu; delete window.jarvisGozcu; window.jarvisKarsilama.goster(); const r = [...document.querySelectorAll('#krsAll .krsK')].filter(c => /Tanrının Gözü/.test(c.textContent)).map(c => c.getAttribute('aria-label')); window.jarvisGozcu = g; return r; });
+  ok('modül yüklenmemişse karo “yüklenmedi” der (aktifmiş gibi göstermez)', /yüklenmedi/.test(yk[0] || ''), yk);
   await A.p.evaluate(() => window.jarvisKarsilama.goster());
-  // karta dokun → komut çalışır, ekran kapanır
-  await A.p.locator('#karsilama .kc', { hasText: 'Tanıma defteri' }).click(); await A.p.waitForTimeout(800);
-  ok('karta dokununca o özellik çalıştı ve kartlar çekildi', await A.p.evaluate(() => !document.getElementById('karsilama') && /Tanıma defteri/.test([...document.querySelectorAll('.msg.ai')].at(-1)?.textContent || '')));
-  await A.p.click('#krsBtn'); await A.p.waitForTimeout(300);
-  ok('▦ düğmesi kartları her an yeniden açar', await A.p.evaluate(() => !!document.getElementById('karsilama')));
-  await A.p.click('#karsilama .kx'); const r1 = await A.p.evaluate(() => localCommand('kartlar')); await A.p.waitForTimeout(200);
-  ok('“kartlar” komutu ön ekrana getirir', /ön ekranda/.test(r1) && await A.p.evaluate(() => !!document.getElementById('karsilama')));
+  await A.p.locator('#krsAll .krsK', { hasText: 'Tanıma defteri' }).click(); await A.p.waitForTimeout(800);
+  ok('karoya dokununca o özellik çalıştı ve ızgara kapandı', await A.p.evaluate(() => !document.getElementById('krsAll') && /Tanıma defteri/.test([...document.querySelectorAll('.msg.ai')].at(-1)?.textContent || '')));
   const r2 = await A.p.evaluate(() => localCommand('modülleri göster'));
-  ok('“modülleri göster” artık resim aramasına gitmiyor', /Modül kartları/.test(r2), r2);
+  ok('“modülleri göster” resim aramasına gitmiyor', /Modüller/.test(r2), r2);
+  await A.p.evaluate(() => window.jarvisKarsilama.kapat());
+  const r3 = await A.p.evaluate(() => localCommand('karşılama')); await A.p.waitForTimeout(400);
+  ok('“karşılama” komutu hoş geldin ekranını yeniden getirir', /Karşılama/.test(r3) && await A.p.evaluate(() => !!document.getElementById('krsHos')));
+  await A.p.locator('#krsHos .krsK', { hasText: 'Tümü' }).click(); await A.p.waitForTimeout(1000);
+  ok('“Tümü” karosu ızgarayı açar', await A.p.evaluate(() => !!document.getElementById('krsAll') && !document.getElementById('krsHos')));
+  await A.p.evaluate(() => window.jarvisKarsilama.kapat()); await A.p.evaluate(() => window.jarvisKarsilama.hos());
   // konuşmaya başla → CANLI açılır, kartlar çekilir
   await A.p.evaluate(() => { try { voiceSession.active && voiceSession.stop(''); } catch {} try { recorder.active && recorder.stop?.(); } catch {} }); await A.p.waitForTimeout(600);
   await A.p.evaluate(() => { window.jarvisVAD = undefined; }); /* sahte mikrofon bip sesi insan sesi değil: test için ses düzeyi kapısı */
-  await A.p.locator('#karsilama .kf .bas').click(); await A.p.waitForTimeout(3000);
-  ok('“Konuşmaya başla” CANLI’yı açtı, kartlar çekildi', await A.p.evaluate(() => window.jarvisLive.active() && !document.getElementById('karsilama')));
+  await A.p.locator('#krsHos .krsK', { hasText: 'Konuş' }).first().click(); await A.p.waitForTimeout(3000);
+  ok('“Konuş” karosu CANLI’yı açtı, karşılama çekildi', await A.p.evaluate(() => window.jarvisLive.active() && !document.getElementById('krsHos')));
   // kota ölçümü
   const k = await A.p.evaluate(() => store.get('live.kullanim', null));
   ok('modele giden ses cihazda ölçülüyor', k && k.ms > 0 && A.L.audio > 0, JSON.stringify(k) + ' paket ' + A.L.audio);
@@ -65,9 +72,9 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   await A.ctx.close();
   // açılışta gösterme ayarı
   const B = await mk({ 'set.karsilamaAcilis': '"0"' });
-  ok('“açılışta kartları gösterme” ayarına uyar', await B.p.evaluate(() => !document.getElementById('karsilama') && !!document.getElementById('krsBtn')));
-  const r3 = await B.p.evaluate(() => localCommand('açılışta kartları göster'));
-  ok('ayar komutla geri açılır', /Her açılışta/.test(r3) && await B.p.evaluate(() => store.get('set.karsilamaAcilis') === '1'));
+  ok('“açılışta kartları gösterme” ayarına uyar', await B.p.evaluate(() => !document.getElementById('krsHos')));
+  const r4 = await B.p.evaluate(() => localCommand('açılışta kartları göster'));
+  ok('ayar komutla geri açılır', /Her açılışta/.test(r4) && await B.p.evaluate(() => store.get('set.karsilamaAcilis') === '1'));
   await B.ctx.close();
   console.log(F ? `${F} HATA` : ' HEPSİ GEÇTİ'); await b.close(); process.exit(F ? 1 : 0);
 })();

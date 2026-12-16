@@ -153,7 +153,7 @@
   }
 
   /* açılışta (bilgisayar/Android, izin önceden verilmişse): mikrofon sistemden sessize alınmışsa görünür uyar */
-  if (!/iphone|ipad|ipod/i.test(navigator.userAgent)) setTimeout(async () => { try { if (document.hidden || (await micPerm()) !== 'granted') return; const r = await micSignal(1500); stat.mikSessiz = r.muted ? 1 : 0; if (r.muted) { rec('mikrofon sistemden sessize alınmış: ' + (r.etiket || '')); note(micAdvice(r.etiket)); } } catch {} }, 7000);
+  if (!/iphone|ipad|ipod/i.test(navigator.userAgent)) setTimeout(async () => { try { if (document.hidden || (await micPerm()) !== 'granted') return; const mesgul = () => (typeof recorder !== 'undefined' && recorder.active) || (typeof voiceSession !== 'undefined' && voiceSession.active) || window.jarvisLive?.active?.() || (typeof wake !== 'undefined' && wake.rec) || (typeof answering !== 'undefined' && answering); if (mesgul()) return; /* 52.53: dinleme sürerken İKİNCİ mikrofon açılmaz (Android'de tanımayı kesip mikrofonu “gidip geldiriyordu”) */ const r = await micSignal(1500); stat.mikSessiz = r.muted ? 1 : 0; if (r.muted) { rec('mikrofon sistemden sessize alınmış: ' + (r.etiket || '')); note(micAdvice(r.etiket)); } } catch {} }, 7000);
 
   /* TEK DİNLEYİCİ: Chrome aynı anda yalnız BİR konuşma tanıyıcı çalıştırır. İki SATÜRN sekmesi/penceresi açıksa (ör. bilgisayar yardımcısı
    * “Hey Jarvis”te yeni sekme açtığında) ikisi 1,5 sn’de bir birbirinin dinlemesini KESİYOR (“aborted”) → ikisi de hiçbir şey duymuyordu.
