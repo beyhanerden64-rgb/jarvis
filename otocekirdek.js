@@ -198,7 +198,8 @@
   /* ================= BİR DAKİKA DUR → DEVAM ET ================= */
   /* cihaz sesi kuyruğu: duraklatınca okunmamış cümleler saklanır */
   const kuyruk = [];
-  try { const ss = window.speechSynthesis, orj = ss?.speak?.bind(ss); if (orj) ss.speak = u => { const dd = S.get('duraklat', null); if (dd && dd.tur === 'konusma' && NOW() - dd.at < 6 * 3600e3) { dd.kalan = [...(dd.kalan || []), u?.text || '']; S.set('duraklat', dd); return; } /* duraklatılmışken gelen yeni cümleler okunmaz, sıraya eklenir */ const k = { text: u?.text || '', bitti: false, t: NOW() }; kuyruk.push(k); if (kuyruk.length > 40) kuyruk.shift(); try { u.addEventListener?.('end', () => { k.bitti = true; }); u.addEventListener?.('error', () => { k.bitti = true; }); const pe = u.onend; u.onend = function (e) { k.bitti = true; return pe?.call(this, e); }; } catch {} return orj(u); }; } catch {}
+  try { const ss = window.speechSynthesis, orj = ss?.speak?.bind(ss); if (orj) ss.speak = u => { const dd = S.get('duraklat', null); if (dd && NOW() - dd.at < 6 * 3600e3) { if (dd.tur === 'konusma') { dd.kalan = [...(dd.kalan || []), u?.text || '']; S.set('duraklat', dd); } return; } /* bakım: beklemedeyken hiçbir şey kendiliğinden seslendirilmez */ /* duraklatılmışken gelen yeni cümleler okunmaz, sıraya eklenir */ const k = { text: u?.text || '', bitti: false, t: NOW() }; kuyruk.push(k); if (kuyruk.length > 40) kuyruk.shift(); try { u.addEventListener?.('end', () => { k.bitti = true; }); u.addEventListener?.('error', () => { k.bitti = true; }); const pe = u.onend; u.onend = function (e) { k.bitti = true; return pe?.call(this, e); }; } catch {} return orj(u); }; } catch {}
+  try { if (typeof player !== 'undefined' && player.speak) { const _ps = player.speak.bind(player); player.speak = (...a) => { const dd = S.get('duraklat', null); if (dd && NOW() - dd.at < 6 * 3600e3) return Promise.resolve(false); return _ps(...a); }; } } catch {} /* bakım: doğal ses (Gemini TTS) de beklemede susar */
   function dur() {
     const w = oynayan();
     if (w?.yt) { let st = -1; try { st = w.yt.getPlayerState?.(); } catch {} if (st === 1 || st === 3) { const t = sure(w); try { w.yt.pauseVideo(); } catch {} S.set('duraklat', { tur: 'video', vid: w.vid, title: w.title, t, at: NOW() }); const j = isler().filter(x => x.veri?.vid === w.vid).at(-1); if (j) { j.durum = 'duraklatildi'; j.veri.t = t; j.guncel = NOW(); isYaz(j); } return `⏸ Durdurdum (${fmt(t)}). “Devam et” deyince tam buradan sürdürürüm.`; } }
@@ -287,7 +288,7 @@
   try { TOOLS.gorev_yap = { d: 'gorev_yap|amaç — Otonomi çekirdeği: video/kripto/döviz/hava gibi işlerde doğru yeteneği seçer, uygular, sonucu GERÇEKTEN doğrular, gerekirse yedeğe geçer', run: async ([a]) => (await isle(a)).metin }; } catch {}
 
   /* ================= KOMUTLAR ================= */
-  const DUR = /^(bi|bir) (dakika|saniye|sn|dk)( (dur|bekle|durur musun|bekler misin))?$|^(dur bi|dur bir dakika|dur bi dakika|bekle|bekle bi|bekle bir dakika|bekle bi dakika|bir dakika bekle|bi dakika bekle|biraz bekle|duraklat|beklet|ara ver)$/; /* yalnız TAM komut olarak: cümle içinde örnek verirken tetiklenmez */
+  const DUR = /^(bi|bir) (dakika|saniye|sn|dk)( (dur|bekle|durur musun|bekler misin))?$|^(dur|dur bakalim|dur bi|dur bir dakika|dur bi dakika|bekle|bekle bi|bekle bir dakika|bekle bi dakika|bir dakika bekle|bi dakika bekle|biraz bekle|duraklat|beklet|ara ver)$/; /* yalnız TAM komut olarak: cümle içinde örnek verirken tetiklenmez */
   const DEVAM = /^(devam|devam et|kaldigin yerden devam( et)?|devam edelim|surdur|tamam devam( et)?|hadi devam)$/;
   const VIDEO = /^(video ac|videoyu ac|bir video ac)$|^(youtube(da|de) )?.{2,60} (videosunu|videosu|videolarini|klibini) (ac|oynat|izle)$|^youtube(da|de) .{2,60} (ac|oynat|izle)$/;
   const yakala = t => { const f = F(t).replace(/^(saturn|jarvis)\s+/, ''); return DUR.test(f) || (DEVAM.test(f) && !!(S.get('duraklat', null) || isler().some(x => ['duraklatildi', 'kesildi'].includes(x.durum) && x.veri?.vid))) || VIDEO.test(f); };
@@ -312,5 +313,6 @@
     if (/^(ariza kaydi|arizalar|tekrarlayan hatalar)$/.test(f)) { const A = Object.values(S.get('ariza', {})); return A.length ? '🧯 ARIZA KAYDI\n' + A.slice(-8).map(a => `• ${a.id} (${a.sinif}) ×${a.n} — ${a.ornek} → ${a.durum}`).join('\n') : 'Kayıtlı arıza yok.'; }
     return _lc(t0);
   };
-  window.jarvisOtoCekirdek = { sicil, sicilMetni, sec, baglam, isle, isler, dur, devam, yakala, temizle, ogren, karsilastir, kodAday, sinif, BAGLI, CIHAZ, izinTazele };
+  const kontrolMu = t => { const f = F(t).replace(/^(saturn|jarvis)\s+/, ''); return DUR.test(f) || DEVAM.test(f); };
+  window.jarvisOtoCekirdek = { kontrolMu, sicil, sicilMetni, sec, baglam, isle, isler, dur, devam, yakala, temizle, ogren, karsilastir, kodAday, sinif, BAGLI, CIHAZ, izinTazele };
 })();

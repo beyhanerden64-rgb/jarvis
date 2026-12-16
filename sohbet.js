@@ -39,6 +39,7 @@
   /* “derin incele …” → bu tur için derin mod + arama açık */
   const _think = think;
   think = async function (text, o = {}) {
+    try { if (!window.jarvisOtoCekirdek?.kontrolMu?.(text) && store.get('oc.duraklat', null)) store.set('oc.duraklat', null); } catch {} /* bakım: beklerken yeni soru → eski yanıt iptal, yenisi okunur */
     const f = F(text); derinTur = /^(derin incele|derinlemesine incele|derin arastir)\b/.test(f.replace(/^(saturn|jarvis) /, ''));
     try { return await _think.call(this, text, o); } finally { derinTur = false; }
   };

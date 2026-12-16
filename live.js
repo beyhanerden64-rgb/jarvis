@@ -57,7 +57,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
 
   /* ---------- ses çalma (24 kHz PCM) ---------- */
   function playPcm(bytes, rate = 24000) {
-    const ctx = S.out; if (!ctx) return;
+    const ctx = S.out; if (!ctx || S.duraklat) return; /* bakım: beklemedeyken model sesi çalınmaz */
     const n = bytes.length >> 1, dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), buf = ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
     let peak = 0; for (let i = 0; i < n; i++) { const v = dv.getInt16(i * 2, true) / 32768; ch[i] = v; peak = Math.max(peak, Math.abs(v)); }
     const src = ctx.createBufferSource(); src.buffer = buf; src.connect(window.jarvisSesFx?.input(ctx) || ctx.destination); /* 52.8: isteğe bağlı ULTRON ses efekti */
@@ -78,7 +78,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
    * Ölçülemeyen durumda (döküm gelmediyse) engellemez — uydurma red yok. */
   const FN = x => String(x || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').replace(/[^\p{L}\p{N}\s?]/gu, ' ').replace(/\s+/g, ' ').trim();
   const LNAME = /(^| )(hey |hay |ey )?(j[ae]rv[i]?[sz]|carvis|cervis|ceyvis|jervis|saturn|saturun|satur|saturne|saturnu|saturum|satirn|satirin|saturen|seturn|sat urn|saten|satun)( |$)/; /* 52.16: Gemini dökümü adı farklı yazabiliyor → geniş eşleşme */
-  const LSTOP = /^(?:(?:hey )?(?:saturn|jarvis) )?(?:sus|sus artik|dur|yeter|sessiz ol|kes|kes sesini|tamam sus|bi sus|bir sus|sus lutfen|lutfen sus|konusma|sesini kes)(?: (?:saturn|jarvis|artik|lutfen))?$/;
+  const LSTOP = /^(?:(?:hey )?(?:saturn|jarvis) )?(?:sus|sus artik|yeter|sessiz ol|kes|kes sesini|tamam sus|bi sus|bir sus|sus lutfen|lutfen sus|konusma|sesini kes)(?: (?:saturn|jarvis|artik|lutfen))?$/;
   const gateOn = () => store.get('live.gate', true);
   function hushOn(why) { if (!S || S.hush) return; S.hush = true; stopPlayback(); S.aiText = ''; S.dropTurn = true; setPhase('listening', 'Canlı · sustum — “Satürn” deyince dinlerim');
     note('🤫 Sustum. Ortamdaki seslere cevap vermeyeceğim; yeniden konuşmak için “Satürn” diye başla ya da ekrana dokun.'); logOp('canlı sus', [why || 'sus'], 'başarılı', ''); }
@@ -149,6 +149,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
         else if (cam && /(kamera(yi)?|goruntuyu|ekran paylasimini) (kapat|durdur)/.test(V)) camStop();
         else if (!cam && /ekran(imi|i)? (gor|paylas|bak)|ekranima bak|ekrandaki(ne)? bak/.test(V)) { const n = bubble('ai', '🖥 Ekranını görmem için tarayıcı bir dokunuş istiyor:'); n.el.append(el('div', { class: 'tool' }, el('button', { type: 'button', class: 'yes', onclick: () => camStart('screen') }, '🖥 Ekranımı paylaş'))); } }
       // FİLM/DİZİ: modelin kendi (ret) cevabını bekleme — SATÜRN komutunu doğrudan çalıştır, modelin bu turdaki sesini bastır
+      if (S.duraklat && !window.jarvisOtoCekirdek?.kontrolMu?.(t)) { S.duraklat = null; try { store.set('oc.duraklat', null); } catch {} } /* bakım: beklerken yeni soru → eski yanıt iptal */
       if (filmReq(t) || directReq(t) || window.jarvisOtoCekirdek?.yakala?.(t)) { S.filmGuard = Date.now(); stopPlayback(); S.aiText = ''; try { const r = localCommand(t); if (r) bubble('ai', typeof r === 'string' ? r : r.text || ''); logOp('canlı film', [t], 'başarılı', 'yerel komut'); } catch (e) { bubble('ai', '⚠ ' + e.message); } } if (/canlı mod(?:u|dan)? (?:kapat|çık|bitir)|canlıyı kapat/i.test(t)) setTimeout(() => stop('Canlı mod kapandı.'), 300); } if (S) S.userText = ''; };
   const flushAi = () => { if (S?.aiText.trim()) { const t = S.aiText.trim(); bubble('ai', t); try { archiveTurn(S.lastUser || '(sesli)', t); } catch {} } if (S) S.aiText = ''; };
 
@@ -440,6 +441,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   function devamEt() {
     const k = S?.duraklat; if (!S || !k) return false; S.duraklat = null; /* filmGuard sürer: modelin “devam et” sözüne kendi cevabı çalınmaz */
     const ctx = S.out; let at = Math.max(ctx.currentTime + 0.05, S.playAt || 0);
+    if (k.parts[0]) k.parts[0] = { ...k.parts[0], off: Math.max(0, k.parts[0].off - 0.6) }; /* bakım: kesilen yerden ~0,6 sn geri — kelime ortasından değil, son ifade başından duyulsun */
     for (const p of k.parts) { const src = ctx.createBufferSource(); src.buffer = p.buf; src.connect(window.jarvisSesFx?.input(ctx) || ctx.destination); src.start(at, p.off); src.__at = at - p.off; at += p.buf.duration - p.off; S.sources.add(src); src.onended = () => { S?.sources.delete(src); if (S && !S.sources.size) { if (S.ready) setPhase('listening', 'Canlı · dinliyorum'); window.jarvisAvatarLevel?.(0); } }; }
     S.playAt = at; if (k.parts.length) setPhase('speaking', 'Canlı · konuşuyor');
     if (!k.tam && k.metin) { const bekle = Math.max(0, (at - ctx.currentTime) * 1000); setTimeout(() => { if (S && !S.duraklat) { S.filmGuard = 0; } if (S && !S.duraklat) context(`Sözün yarıda kesilmişti. En son şunu söylemiştin: «${k.metin.slice(-300)}». BAŞTAN BAŞLAMA, tekrar etme; tam bu noktadan cümleni tamamlayıp kalanını söyle.`, true); }, bekle + 150); }

@@ -68,6 +68,7 @@
   const konusuyor = () => { try { return (typeof answering !== 'undefined' && answering) || (typeof phase !== 'undefined' && !['idle', 'error'].includes(phase)) || (typeof recorder !== 'undefined' && recorder.active) || (typeof player !== 'undefined' && player.speaking) || !!window.speechSynthesis?.speaking || !!document.querySelector('.confirmbar'); } catch { return true; } };
   const uygunAn = (konu = false) => {
     if (!acik() || document.hidden || aktif || konusuyor()) return false;
+    try { const dd = store.get('oc.duraklat', null); if (dd && Date.now() - dd.at < 6 * 3600e3) return false; } catch {} /* bakım: beklemedeyken soru sormaz */
     const h = saat(); if (h >= 22 || h < 8) return false;
     const b = bugun(); if (b.n >= gunluk()) return false;
     if (!konu && (NOW() - son < 15 * MIN || NOW() - Math.max(lastAct, window.__lastUserMsg || 0) > 10 * MIN)) return false;
@@ -107,6 +108,7 @@
   /** soru sor: { id, soru, run | cmd, konu, done } */
   function sor(o) {
     if (aktif || susuk(o.id)) return false;
+    try { const dd = store.get('oc.duraklat', null); if (dd && Date.now() - dd.at < 6 * 3600e3) return false; } catch {}
     const b = bugun(); if (b.ids.includes(o.id)) return false;
     if (!o.zorla && skor(o.id) < 0.25 && Math.random() > 0.3) { b.ids.push(o.id); S.set('gun', b); return false; } // sık reddedilen tür seyrekleşir
     b.n++; b.ids.push(o.id); S.set('gun', b); son = NOW();
