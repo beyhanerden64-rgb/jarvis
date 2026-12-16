@@ -129,7 +129,7 @@
     const L0 = isler(), es = L0.filter(x => x.anahtar === anah).at(-1);
     if (es && es.durum === 'calisiyor' && NOW() - es.guncel < 60000 && !o.devam) return { ok: false, durum: 'zaten_calisiyor', metin: 'Bu iş zaten yürüyor; ikinci kez başlatmıyorum.', is: es };
     if (es && es.durum === 'bitti' && NOW() - es.guncel < (o.tekrarMs ?? 20000) && !o.zorla) return { ok: true, durum: 'zaten_yapildi', metin: 'Bunu az önce yaptım (doğrulandı): ' + (es.sonDogrulanan?.kanit || es.metin || ''), is: es };
-    const { adaylar, alan } = sec(amac);
+    const { adaylar: a0, alan } = sec(amac); const adaylar = o.yetenek && bid(o.yetenek) ? [bid(o.yetenek)] : a0; /* 52.56: çağıran yeteneği açıkça seçebilir */
     const j = o.devam && es ? { ...es, durum: 'calisiyor', guncel: NOW() } : { id: kimlik(), amac: String(amac).slice(0, 200), anahtar: anah, durum: 'calisiyor', bas: NOW(), guncel: NOW(), alan, adimlar: [], harcama: 0, sinir: { sureMs: o.sureMs || 45000, deneme: o.deneme || 4, butce: o.butce ?? 2 } };
     isYaz(j);
     if (!adaylar.length) { j.durum = 'arac_yok'; j.metin = 'Bu amaç için bağlı bir yetenek bulamadım.'; isYaz(j); return { ok: false, durum: j.durum, metin: j.metin, is: j }; }
@@ -149,7 +149,7 @@
         j.harcama += c.maliyet || 0;
         const ad = { yetenek: c.id, deneme: d, t: NOW() }; j.adimlar.push(ad);
         try {
-          const ctx = { amac, is: j };
+          const ctx = { amac, is: j, secim: o.secim };
           const r = await zamanAsimi(Promise.resolve(c.run(arg, ctx)), c.sure || 15000);
           if (ctx.veri) j.veri = { ...(j.veri || {}), ...ctx.veri };
           const v = await c.dogrula(r, ctx);
