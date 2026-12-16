@@ -40,7 +40,8 @@
       el('button', { type: 'button', title: 'Bu tür öneriyi kapat', onclick: () => { done(false); const s2 = S(); s2.mute[o.rule] = true; saveS(s2); note('Tamam, bu tür öneriyi bir daha yapmayacağım (MERKEZ → Öneriler’den açabilirsin).'); } }, '🔕 Bir daha önerme'));
     b.el.append(box);
     pending.set(o.key, o); renderList();
-    if (o.speak && opt('speakOn') === '1') { try { (typeof voiceSession !== 'undefined' && voiceSession.read?.(o.speak)); } catch {} }
+    try { window.jarvisTeklif?.kart?.(o, ok => { if (pending.has(o.key)) done(ok); }); } catch {} /* 52.54: ana işi sesli SOR, “uygun” denince yap */
+    if (o.speak && opt('speakOn') === '1' && !window.jarvisTeklif) { try { (typeof voiceSession !== 'undefined' && voiceSession.read?.(o.speak)); } catch {} }
     if (o.push && opt('ntfyOn') === '1') window.jarvisPushPhone?.(o.text.slice(0, 200), { title: 'SATÜRN önerisi' })?.catch?.(() => {});
     return true;
   }
