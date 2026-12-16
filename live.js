@@ -57,7 +57,8 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
 
   /* ---------- ses çalma (24 kHz PCM) ---------- */
   function playPcm(bytes, rate = 24000) {
-    const ctx = S.out; if (!ctx || S.duraklat) return; /* bakım: beklemedeyken model sesi çalınmaz */
+    const ctx = S.out; if (!ctx) return;
+    if (S.duraklat) { const u = (S.userText || '').trim(); if (u && !window.jarvisOtoCekirdek?.kontrolMu?.(u)) { S.duraklat = null; try { store.set('oc.duraklat', null); } catch {} } else return; } /* bakım: beklemedeyken model sesi çalınmaz — yeni soru sorulduysa eski iptal, yeni cevap çalar */
     const n = bytes.length >> 1, dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), buf = ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
     let peak = 0; for (let i = 0; i < n; i++) { const v = dv.getInt16(i * 2, true) / 32768; ch[i] = v; peak = Math.max(peak, Math.abs(v)); }
     const src = ctx.createBufferSource(); src.buffer = buf; src.connect(window.jarvisSesFx?.input(ctx) || ctx.destination); /* 52.8: isteğe bağlı ULTRON ses efekti */
@@ -149,7 +150,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
         else if (cam && /(kamera(yi)?|goruntuyu|ekran paylasimini) (kapat|durdur)/.test(V)) camStop();
         else if (!cam && /ekran(imi|i)? (gor|paylas|bak)|ekranima bak|ekrandaki(ne)? bak/.test(V)) { const n = bubble('ai', '🖥 Ekranını görmem için tarayıcı bir dokunuş istiyor:'); n.el.append(el('div', { class: 'tool' }, el('button', { type: 'button', class: 'yes', onclick: () => camStart('screen') }, '🖥 Ekranımı paylaş'))); } }
       // FİLM/DİZİ: modelin kendi (ret) cevabını bekleme — SATÜRN komutunu doğrudan çalıştır, modelin bu turdaki sesini bastır
-      if (S.duraklat && !window.jarvisOtoCekirdek?.kontrolMu?.(t)) { S.duraklat = null; try { store.set('oc.duraklat', null); } catch {} } /* bakım: beklerken yeni soru → eski yanıt iptal */
+      if (!(filmReq(t) || directReq(t) || window.jarvisOtoCekirdek?.yakala?.(t))) { S.filmGuard = 0; if (S.duraklat && !window.jarvisOtoCekirdek?.kontrolMu?.(t)) { S.duraklat = null; try { store.set('oc.duraklat', null); } catch {} } } /* bakım: yeni GERÇEK soru → önceki yerel komutun 8 sn ses bastırması ve bekleyen eski yanıt kalkar; cevabı yutulmaz */
       if (filmReq(t) || directReq(t) || window.jarvisOtoCekirdek?.yakala?.(t)) { S.filmGuard = Date.now(); stopPlayback(); S.aiText = ''; try { const r = localCommand(t); if (r) bubble('ai', typeof r === 'string' ? r : r.text || ''); logOp('canlı film', [t], 'başarılı', 'yerel komut'); } catch (e) { bubble('ai', '⚠ ' + e.message); } } if (/canlı mod(?:u|dan)? (?:kapat|çık|bitir)|canlıyı kapat/i.test(t)) setTimeout(() => stop('Canlı mod kapandı.'), 300); } if (S) S.userText = ''; };
   const flushAi = () => { if (S?.aiText.trim()) { const t = S.aiText.trim(); bubble('ai', t); try { archiveTurn(S.lastUser || '(sesli)', t); } catch {} } if (S) S.aiText = ''; };
 
