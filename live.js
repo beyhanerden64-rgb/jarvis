@@ -33,7 +33,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   const setupMsg = (model, shape) => {
     /* 52.11: biçim 0 = biçim 1 + gerçek Google araması + ortam sesine düşük duyarlı konuşma algılama. Sunucu kabul etmezse otomatik biçim 1'e iner. */
     if (shape === 0) { const m = setupMsg(model, 1); m.setup.tools = [...(m.setup.tools || []), { googleSearch: {} }];
-      m.setup.realtimeInputConfig = { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', prefixPaddingMs: 300, silenceDurationMs: 700 } }; return m; }
+      m.setup.realtimeInputConfig = { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', prefixPaddingMs: 300, silenceDurationMs: 950 } }; return m; }
     shape -= 1;
     const voice = opt('liveVoice') || 'Puck';
     const speech = { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } };
@@ -61,12 +61,14 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     const n = bytes.length >> 1, dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), buf = ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
     let peak = 0; for (let i = 0; i < n; i++) { const v = dv.getInt16(i * 2, true) / 32768; ch[i] = v; peak = Math.max(peak, Math.abs(v)); }
     const src = ctx.createBufferSource(); src.buffer = buf; src.connect(window.jarvisSesFx?.input(ctx) || ctx.destination); /* 52.8: isteğe bağlı ULTRON ses efekti */
-    const at = Math.max(ctx.currentTime + 0.03, S.playAt); src.start(at); S.playAt = at + buf.duration;
+    const at = Math.max(ctx.currentTime + 0.03, S.playAt); src.start(at); S.playAt = at + buf.duration; src.__at = at; S.turnTamam = false; /* 52.55: duraklat/devam için başlangıç zamanı */
     S.sources.add(src); src.onended = () => { S?.sources.delete(src); if (S && !S.sources.size) { if (S.ready) setPhase('listening', 'Canlı · dinliyorum'); window.jarvisAvatarLevel?.(0); } };
     window.jarvisAvatarLevel?.(Math.min(1, peak * 1.6));
     if (phase !== 'speaking') setPhase('speaking', 'Canlı · konuşuyor');
   }
-  const stopPlayback = () => { for (const s of S?.sources || []) { try { s.stop(); } catch {} } S?.sources.clear(); if (S) S.playAt = 0; window.jarvisAvatarLevel?.(0); };
+  /* 52.55 “BİR DAKİKA DUR → DEVAM ET”: kesilen sesin ÇALINMAMIŞ kısmı (ve o ana kadar söylenen metin) saklanır; devam edince aynı yerden çalınır. */
+  const kalanAl = () => { if (!S?.out || !S.sources?.size) return null; const now = S.out.currentTime; const parts = [...S.sources].filter(s => s.buffer).sort((a, b) => (a.__at || 0) - (b.__at || 0)).map(s => ({ buf: s.buffer, off: Math.max(0, now - (s.__at || now)) })).filter(p => p.off < p.buf.duration - 0.02); return parts.length ? { parts, metin: S.aiText || '', tam: !!S.turnTamam, t: Date.now() } : null; };
+  const stopPlayback = () => { try { const k = kalanAl(); if (k && S) S.sonKesilen = k; } catch {} for (const s of S?.sources || []) { try { s.stop(); } catch {} } S?.sources.clear(); if (S) S.playAt = 0; window.jarvisAvatarLevel?.(0); };
 
   /* ---------- 52.11 SES DENETİMİ: gürültü kapısı + “sus” kipi + yönelik-olmayan konuşmayı yok sayma ----------
    * Canlı modda mikrofon sesi doğrudan modele gidiyordu; modelin kendi algılayıcısı her sese (TV, ortam sohbeti) cevap veriyordu ve “sus”tan sonra da konuşmaya devam ediyordu.
@@ -165,7 +167,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
         if (p.inlineData?.data) { if (!startTurnOut()) continue; if (S.userText) flushUser(); if (S.filmGuard && Date.now() - S.filmGuard < 8000) continue; playPcm(unb64(p.inlineData.data), Number((p.inlineData.mimeType || '').match(/rate=(\d+)/)?.[1]) || 24000); }
         else if (p.text && !sc.outputTranscription && !S.dropTurn) S.aiText += p.text;
       }
-      if (sc.turnComplete) { if (S.dropTurn) { S.userText = ''; S.aiText = ''; } flushUser(); flushAi(); endTurn(); }
+      if (sc.turnComplete) { S.turnTamam = true; if (S.dropTurn) { S.userText = ''; S.aiText = ''; } flushUser(); flushAi(); endTurn(); }
     }
     if (m.toolCall?.functionCalls?.length) {
       if (!startTurnOut()) { try { S.ws.send(JSON.stringify({ toolResponse: { functionResponses: m.toolCall.functionCalls.map(fc => ({ id: fc.id, name: fc.name, response: { result: 'YOK SAYILDI: bu ses Beyhan’ın SATÜRN’e söylediği bir şey değildi (sus kipi ya da ortam sesi). Hiçbir şey yapma, cevap verme.' } })) } })); } catch {} return; }
@@ -432,5 +434,16 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   function context(text, respond = false) { if (!S?.ready || !S.ws || (respond && S.hush)) return false; try { S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: String(text).slice(0, 6000) }] }], turnComplete: !!respond } })); if (respond) { S.turnJudged = true; S.dropTurn = false; S.lastOk = Date.now(); } return true; } catch { return false; } }
   const busy = () => !!S && (S.sources.size > 0 || Date.now() - (S.lastHeard || 0) < 20000);
   const hushApi = (on, why) => { if (!S) return false; on ? hushOn(why || 'uyku') : hushOff(); return true; };
-  window.jarvisLive = { hush: hushApi, context, busy, diag, start, stop, camStart, camStop, screenStart: () => camStart('screen'), cam: () => cam && { frames: cam.n, kind: cam.kind }, active: () => !!S, state: () => S && { model: S.model, ready: S.ready, shape: S.shape, attempts: (S.attempts || []).slice(-6), drops: (S.drops || []).map(d => d.why), okAgo: Date.now() - (S.lastOk || 0), floor: S.gate?.floor, hush: !!S.hush, half: S.halfN || 0, ignored: S.ignored || 0, notMe: S.notMe || 0, sim: S.lastSim, gate: S.gate && { floor: +S.gate.floor.toFixed(5), opened: S.gate.opened, shut: S.gate.shut } }, _re: { FN, LNAME, LSTOP }, _noisy: v => { if (S) S.forceNoisy = v; } };
+  /** duraklat: çalan ya da az önce kesilen cevabın kalanını sakla (model “bi dakika dur” sözünü kesme sayıp zaten durdurmuş olabilir) */
+  function duraklat() { if (!S) return null; let k = kalanAl(); if (k) stopPlayback(); else if (S.sonKesilen && Date.now() - S.sonKesilen.t < 8000) k = S.sonKesilen; if (!k) { const last = [...document.querySelectorAll('#feed .msg.ai')].at(-1); k = { parts: [], metin: '', tam: true, t: Date.now() }; } S.duraklat = k; S.sonKesilen = null; setPhase('idle', 'Canlı · durakladı'); return { saniye: k.parts.reduce((a, p) => a + p.buf.duration - p.off, 0), tam: k.tam }; }
+  /** devam: saklanan sesi kaldığı yerden çal; cevap yarıda kesildiyse modele “baştan başlamadan devam et” de */
+  function devamEt() {
+    const k = S?.duraklat; if (!S || !k) return false; S.duraklat = null; /* filmGuard sürer: modelin “devam et” sözüne kendi cevabı çalınmaz */
+    const ctx = S.out; let at = Math.max(ctx.currentTime + 0.05, S.playAt || 0);
+    for (const p of k.parts) { const src = ctx.createBufferSource(); src.buffer = p.buf; src.connect(window.jarvisSesFx?.input(ctx) || ctx.destination); src.start(at, p.off); src.__at = at - p.off; at += p.buf.duration - p.off; S.sources.add(src); src.onended = () => { S?.sources.delete(src); if (S && !S.sources.size) { if (S.ready) setPhase('listening', 'Canlı · dinliyorum'); window.jarvisAvatarLevel?.(0); } }; }
+    S.playAt = at; if (k.parts.length) setPhase('speaking', 'Canlı · konuşuyor');
+    if (!k.tam && k.metin) { const bekle = Math.max(0, (at - ctx.currentTime) * 1000); setTimeout(() => { if (S && !S.duraklat) { S.filmGuard = 0; } if (S && !S.duraklat) context(`Sözün yarıda kesilmişti. En son şunu söylemiştin: «${k.metin.slice(-300)}». BAŞTAN BAŞLAMA, tekrar etme; tam bu noktadan cümleni tamamlayıp kalanını söyle.`, true); }, bekle + 150); }
+    return { saniye: k.parts.reduce((a, p) => a + p.buf.duration - p.off, 0), tam: k.tam };
+  }
+  window.jarvisLive = { duraklat, devamEt, duraklatildi: () => !!S?.duraklat, hush: hushApi, context, busy, diag, start, stop, camStart, camStop, screenStart: () => camStart('screen'), cam: () => cam && { frames: cam.n, kind: cam.kind }, active: () => !!S, state: () => S && { model: S.model, ready: S.ready, shape: S.shape, attempts: (S.attempts || []).slice(-6), drops: (S.drops || []).map(d => d.why), okAgo: Date.now() - (S.lastOk || 0), floor: S.gate?.floor, hush: !!S.hush, half: S.halfN || 0, ignored: S.ignored || 0, notMe: S.notMe || 0, sim: S.lastSim, gate: S.gate && { floor: +S.gate.floor.toFixed(5), opened: S.gate.opened, shut: S.gate.shut } }, _re: { FN, LNAME, LSTOP }, _noisy: v => { if (S) S.forceNoisy = v; } };
 })();

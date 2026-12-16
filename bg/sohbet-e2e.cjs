@@ -1,0 +1,72 @@
+// CI: yayındaki SATÜRN — CANLI duraklat/devam, söz kesme, bağlantı göstergesi (Linux Chromium, WebKit iPhone 13 öykünmesi, Windows Chromium). GERÇEK CİHAZ TESTİ DEĞİLDİR.
+// SATÜRN 52.55 — CANLI: “bi dakika dur” (model sözü kesme sayıp durdursa bile) → çalınmamış ses saklanır, modelin “tamam” cevabı çalınmaz;
+// “devam et” → AYNI saniyeden çalar (girişten değil), cevap yarım kaldıysa modele “baştan başlamadan devam et” gider. Bağlantı kesintisi göstergesi.
+// KLASİK söz kesme: SATÜRN konuşurken insan sesi → ses kesilir, dinleme başlar; algılayıcı “insan değil” derse (hoparlör yankısı) kesmez.
+const pw = require('playwright');
+const URL0 = process.env.SATURN_URL || 'https://beyhanerden64-rgb.github.io/jarvis/';
+const BR = process.env.BR || 'chromium', DEV = process.env.DEV || '';
+let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' → ' + String(x).slice(0, 500))); };
+(async () => {
+  const b = await pw[BR].launch(BR === 'chromium' ? { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] } : {});
+  const ctx = await b.newContext({ ...(DEV ? pw.devices[DEV] : { viewport: { width: 1280, height: 860 } }), ...(BR === 'chromium' ? { permissions: ['microphone'] } : {}), locale: 'tr-TR', timezoneId: 'Europe/Istanbul', serviceWorkers: 'block' });
+  await ctx.addInitScript(() => { try { for (const [k, v] of [['set.karsilamaAcilis', '"0"'], ['sade.on', 'false'], ['isimSarti.v1', 'true'], ['gelisim.v1', 'true'], ['gunaydin.oto', 'false'], ['canli.v1', 'true'], ['pilot.max.v1', 'true'], ['oto.v1', 'true'], ['teklif.acik', 'false'], ['odak.isim', 'false']]) localStorage.setItem('jarvisapp.' + k, v); localStorage.setItem('jarvisapp.key', JSON.stringify('AIza' + 'x'.repeat(35))); sessionStorage.setItem('jarvis.booted', '1'); } catch {}
+    try { const md = navigator.mediaDevices; if (md) { md.getUserMedia = async c => { const ac = new (window.AudioContext || window.webkitAudioContext)(); try { await ac.resume(); } catch {} const o = ac.createOscillator(), g = ac.createGain(); g.gain.value = 0.02; const d = ac.createMediaStreamDestination(); o.connect(g).connect(d); o.start(); return d.stream; }; } const pq = navigator.permissions?.query?.bind(navigator.permissions); if (pq) navigator.permissions.query = async q => q?.name === 'microphone' ? { state: 'granted', onchange: null } : pq(q); } catch {} /* CI: gerçek mikrofon yok → yapay akış */
+    window.__starts = []; const st = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (when, off) { if (this.buffer && this.buffer.sampleRate === 24000) window.__starts.push({ m: Math.round(this.buffer.getChannelData(0)[0] * 32768 / 100), off: off || 0, t: performance.now() }); return st.apply(this, arguments); }; });
+  await ctx.route('https://generativelanguage.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"models":[]}' }));
+  await ctx.route(/open-meteo|binance|frankfurter|usgs|gdelt|coingecko|fonts\.g|huggingface|yahoo|jina|ntfy|er-api|truncgil/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  const chunk = m => { const n = 12000, buf = Buffer.alloc(n * 2); for (let i = 0; i < n; i++) buf.writeInt16LE(i === 0 ? m * 100 : Math.round(Math.sin(i / 6) * 6000), i * 2); return JSON.stringify({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: buf.toString('base64') } }] } } }); };
+  const L = { socks: [], ctxMsgs: [] };
+  await ctx.routeWebSocket(/BidiGenerateContent/, ws => { L.socks.push(ws); ws.onMessage(raw => { const m = JSON.parse(raw); if (m.setup) ws.send(JSON.stringify({ setupComplete: {} })); if (m.clientContent) L.ctxMsgs.push(JSON.stringify(m.clientContent)); }); });
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => { if (!/Service worker is disabled|sandboxed|Failed to fetch|Load failed|NetworkError|access control/.test(e.message)) errs.push(e.message); });
+  await p.goto(URL0 + '?e2e=' + Date.now()); await p.waitForTimeout(5000);
+  console.log('PLATFORM', BR, DEV || 'masaüstü', process.platform, '· SÜRÜM', await p.evaluate(() => document.querySelector('script[src*="app.js?v="]')?.src.match(/v=([\d.]+)/)?.[1]));
+  await p.evaluate(() => window.jarvisLive.start()); await p.waitForFunction(() => window.jarvisLive.state()?.ready, null, { timeout: 8000 }).catch(() => {});
+  const ws = () => L.socks.at(-1), S = o => ws().send(JSON.stringify({ serverContent: o }));
+  // uzun cevap: 8 parça × 0,5 sn (işaret 1..8), henüz bitmedi (turnComplete yok)
+  S({ inputTranscription: { text: 'Satürn kahvenin tarihini anlat' } }); await p.waitForTimeout(150);
+  for (let i = 1; i <= 8; i++) ws().send(chunk(i)); S({ outputTranscription: { text: 'Kahve Etiyopya’da keşfedildi, sonra Yemen’e geçti ve' } });
+  await p.waitForTimeout(1250);
+  // kullanıcı söze girer: sunucu “interrupted” + sözü yazıya döker, model “Tamam” diye cevap başlatır
+  S({ interrupted: true }); S({ inputTranscription: { text: 'bi dakika dur' } }); await p.waitForTimeout(100);
+  ws().send(chunk(99)); S({ outputTranscription: { text: 'Tamam, bekliyorum.' } }); await p.waitForTimeout(200); S({ turnComplete: true });
+  await p.waitForTimeout(800);
+  const a = await p.evaluate(() => ({ dd: store.get('oc.duraklat', null), d: window.jarvisSohbet.durum(), p: window.jarvisLive.duraklatildi(), st: window.__starts.slice() }));
+  ok('CANLI “bi dakika dur” → durakladı (kalan ses saklandı), göstergede “Durakladı”', a.p && a.dd?.tur === 'canli' && a.dd.saniye > 1.5 && a.d?.[0] === 'durakladi', JSON.stringify({ dd: a.dd, d: a.d, p: a.p }));
+  ok('modelin “Tamam bekliyorum” sesi çalınmadı', !a.st.some(x => x.m === 99), JSON.stringify(a.st.map(x => x.m)));
+  const n0 = a.st.length; await p.waitForTimeout(1500); const n1 = await p.evaluate(() => window.__starts.length);
+  ok('duraklarken ses çalınmıyor', n1 === n0, n0 + ' → ' + n1);
+  // devam et
+  S({ inputTranscription: { text: 'devam et' } }); await p.waitForTimeout(100); ws().send(chunk(98)); S({ outputTranscription: { text: 'Peki.' } }); await p.waitForTimeout(150); S({ turnComplete: true });
+  await p.waitForTimeout(5500);
+  const c = await p.evaluate(() => window.__starts.slice()); const yeni = c.slice(n1);
+  const ilk = yeni[0];
+  ok('“devam et” → kesildiği parçanın İÇİNDEN (aynı saniyeden) sürdü, baştan değil', ilk && ilk.m >= 2 && ilk.m <= 4 && ilk.off > 0.05 && !yeni.some(x => x.m === 1), JSON.stringify(yeni.slice(0, 4)));
+  ok('kalan parçalar sırayla sona kadar çalındı; modelin “peki” sesi çalınmadı', yeni.map(x => x.m).join() === Array.from({ length: 9 - ilk?.m }, (_, i) => ilk.m + i).join() && !yeni.some(x => x.m === 98), JSON.stringify(yeni.map(x => x.m)));
+  await p.waitForTimeout(600);
+  ok('cevap yarım kalmıştı → modele “baştan başlamadan devam et” gönderildi', L.ctxMsgs.some(x => /BAŞTAN BAŞLAMA/.test(x) && /Yemen/.test(x)), L.ctxMsgs.slice(-2).join(' | ').slice(0, 300));
+  // bağlantı kesintisi göstergesi
+  await p.evaluate(() => { window.__dlog = []; window.__dT = setInterval(() => window.__dlog.push(window.jarvisSohbet.durum()?.[0]), 40); });
+  ws().close({ code: 1006, reason: 'ağ' }); await p.waitForTimeout(1500);
+  const bk = await p.evaluate(() => { clearInterval(window.__dT); const L = window.__dlog; return L.includes('baglanti') ? ['baglanti', L.join(',')] : [L.join(',')]; });
+  ok('bağlantı koptuğunda gösterge “Bağlantı kesildi · yeniden bağlanıyor”', bk?.[0] === 'baglanti', JSON.stringify(bk));
+  await p.waitForFunction(() => window.jarvisLive.state()?.ready, null, { timeout: 15000 }).catch(() => {});
+  ok('kesintiden sonra yeniden bağlandı, gösterge “Dinliyor · CANLI”', await p.evaluate(() => window.jarvisLive.state()?.ready && window.jarvisSohbet.durum()?.[0] === 'dinliyor'), JSON.stringify(await p.evaluate(() => window.jarvisSohbet.durum())));
+  await p.evaluate(() => window.jarvisLive.stop()); await p.waitForTimeout(500);
+  // KLASİK söz kesme
+  const kl = async insanMi => p.evaluate(async insanMi => {
+    window.jarvisVAD = { ready: true, state: { frames: 10, lastSpeechAt: 0, speechMs: 0 }, push() { if (insanMi) this.state.lastSpeechAt = Date.now(); }, reset() {} };
+    store.set('sohbet.sozKesme', '1'); window.__micKapali = false;
+    if (!window.__tonMic) { window.__tonMic = true; AudioHub.mic = async () => { const ac = new AudioContext(); await ac.resume(); const o = ac.createOscillator(), g = ac.createGain(); g.gain.value = 0.4; const d = ac.createMediaStreamDestination(); o.connect(g).connect(d); o.start(); return d.stream; }; } /* sürekli konuşma benzeri yüksek sinyal */
+    const u = new SpeechSynthesisUtterance('Uzun bir cevap okuyorum. '.repeat(30)); u.lang = 'tr-TR'; let bitti = false; u.onend = () => { bitti = true; };
+    const ss = window.speechSynthesis; let fakeSpeak = false; if (!ss.getVoices().length) { /* başsız tarayıcıda ses motoru yoksa konuşma durumunu taklit et */ fakeSpeak = true; Object.defineProperty(ss, 'speaking', { configurable: true, get: () => !window.__kes }); window.__kes = false; const oc = ss.cancel.bind(ss); ss.cancel = () => { window.__kes = true; oc(); }; } else ss.speak(u);
+    const t0 = Date.now(); while (Date.now() - t0 < 4000 && !(recorder.active || voiceSession.active)) await new Promise(r => setTimeout(r, 100));
+    const r = { kesti: recorder.active || voiceSession.active, ses: ss.speaking, say: store.get('sohbet.sozKesme.say', 0) };
+    window.__kes = true; try { recorder.stop(); voiceSession.stop(''); } catch {} if (fakeSpeak) delete ss.speaking; return r; }, insanMi);
+  const k1 = await kl(false); await p.waitForTimeout(600);
+  ok('klasik: SATÜRN konuşurken yankı/insan olmayan ses → söz KESİLMEDİ', !k1.kesti, JSON.stringify(k1));
+  const k2 = await kl(true);
+  ok('klasik: SATÜRN konuşurken insan sesi → sesini kesti ve dinlemeye geçti', k2.kesti && !k2.ses, JSON.stringify(k2));
+  ok('sayfa hatası yok', !errs.length, errs.join(' | '));
+  console.log('SONUÇ', F ? `${F} HATA` : 'HEPSİ GEÇTİ'); await b.close(); process.exit(F ? 1 : 0);
+})();

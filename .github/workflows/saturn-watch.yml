@@ -14,7 +14,7 @@ on:
         description: 'watch (hareket taraması), brief (özet gönder), istihbarat (30 sistemli fırsat taraması) ya da kure (küresel veri kaynaklarını gerçek istekle sına)'
         default: watch
         type: choice
-        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e, ekip-e2e, bagimlilik, omegax-e2e, gemini-e2e, finans-e2e, tam-e2e, yerelses-e2e, ort-indir, tani-e2e, gozcu-e2e, sesagi-e2e, cekirdek-e2e]
+        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e, ekip-e2e, bagimlilik, omegax-e2e, gemini-e2e, finans-e2e, tam-e2e, yerelses-e2e, ort-indir, tani-e2e, gozcu-e2e, sesagi-e2e, cekirdek-e2e, sohbet-e2e]
 permissions:
   contents: read
 concurrency:
@@ -342,3 +342,26 @@ jobs:
         run: |
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps ${{ matrix.br }} >/dev/null 2>&1
           node cekirdek-e2e.cjs
+  sohbet-e2e:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'sohbet-e2e' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, br: chromium, dev: '' }
+          - { os: ubuntu-latest, br: webkit, dev: 'iPhone 13' }
+          - { os: windows-latest, br: chromium, dev: '' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bg
+      - name: Sesli sohbet — CANLI bi dakika dur → devam, söz kesme, bağlantı kesintisi (yayındaki SATÜRN)
+        shell: bash
+        env:
+          BR: ${{ matrix.br }}
+          DEV: ${{ matrix.dev }}
+        run: |
+          cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps ${{ matrix.br }} >/dev/null 2>&1
+          node sohbet-e2e.cjs

@@ -637,9 +637,10 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
     remember(text || '(görsel gönderdi)', c);
     return c;
   } catch (e) {
-    if (e.name === 'AbortError') { store.set('pendingTask', null); out.body.textContent = shown || '(durduruldu)'; return null; }
+    if (e.name === 'AbortError') { store.set('pendingTask', null); out.body.textContent = shown ? shown + '\n⏹ (yarıda durduruldu — cevap tamamlanmadı)' : '(durduruldu)'; out.el.classList.add('yarim'); return null; }
     // yapay zekâ kotası dolsa da düğme boşa çıkmasın: önceden alınan gerçek veri doğrudan gösterilir
     if (!shown && preData) { const t = (e.status === 429 ? '⚠ Yapay zekâ kotası şu an dolu; veriyi yorumsuz gösteriyorum:\n\n' : '⚠ Yapay zekâ yanıt vermedi; alınan veri:\n\n') + preData.replace(/^[a-z_]+(?:\|[^\n:]*)?: BAŞARILI — /gm, ''); out.body.textContent = t; answerTools(out.el, t); return t; }
+    if (shown) { out.body.textContent = shown + '\n⚠ Cevap yarıda kesildi — tamamlanmadı (' + (e.status === 429 ? 'kota' : !navigator.onLine ? 'internet yok' : String(e.message || 'bağlantı').slice(0, 60)) + '). Tekrar sorarsan yedek sağlayıcıyla yeniden denerim.'; out.el.classList.add('yarim'); throw e; } /* 52.55: yarım cevap tamamlanmış gibi görünmez */
     out.body.textContent = shown || (e.status === 429 ? 'Kullanım sınırına takıldım; biraz sonra tekrar dene.' : !navigator.onLine ? 'İnternet yok. Sayaç, not, hatırlatma gibi yerel komutlar çalışmaya devam ediyor.' : 'Yanıt alınamadı: ' + e.message);
     throw e;
   } finally { answering = false; controller = null; }
@@ -778,7 +779,15 @@ const recorder = {
       const r = await api('/api/stt', { method: 'POST', body: JSON.stringify({ mimeType: 'audio/wav', data: b64 }) });
       let d = {}; try { d = await r.json(); } catch {}
       if (!r.ok || !d.text) { this.sttFail = (this.sttFail || 0) + 1; setPhase('idle', 'Hazır.'); if (!r.ok || this.sttFail >= 3) note((d.error || 'Konuşma anlaşılamadı.') + (r.status === 429 ? ' (yazıya çevirme kotası doldu — Groq anahtarı varsa o kullanılır.)' : '')); else setPhase('idle', d.error || 'Anlaşılamadı, tekrar söyle.'); if (continuous && !document.hidden && r.ok && this.sttFail < 3) this.start(); return; }
-      this.sttFail = 0; await typedTurn(d.text, true);
+      this.sttFail = 0;
+      /* 52.55 CÜMLE ORTASI DURAKLAMA: söz “ve / ama / çünkü / yani / şey…” ile bitiyorsa konuşma bitmemiştir → 4 sn daha dinle, birleştir */
+      const metin = ((this.bekleyen || '') + ' ' + d.text).trim(); this.bekleyen = '';
+      if (continuous !== undefined && JarvisLiveDictation.endPause(1000, metin) > 1000 && !document.hidden && (this.devamSay = (this.devamSay || 0) + 1) <= 2) {
+        this.bekleyen = metin; setPhase('listening', 'Dinliyorum… (devam et)'); this.devamUntil = Date.now() + 4000;
+        clearTimeout(this.devamT); this.devamT = setTimeout(() => { if (this.bekleyen && (!this.active || !this.heardAt)) { if (this.active) this.stop(); const m2 = this.bekleyen; this.bekleyen = ''; this.devamSay = 0; typedTurn(m2, true); } }, 4600); /* 4 sn içinde devam gelmezse söylenen kadarı gönderilir */
+        this.start(); return;
+      }
+      clearTimeout(this.devamT); this.devamSay = 0; await typedTurn(metin, true);
       if (continuous && !document.hidden) { /* sürekli sohbet: SATÜRN konuşmayı bitirmeden mikrofonu açma (kendi sesini kaydediyor, iPhone sesi ahizeye düşürüyordu) */
         const t0 = Date.now(); while (Date.now() - t0 < 90000 && ['speaking', 'thinking'].includes(voiceSession.phase) && voiceSession.active) await new Promise(r => setTimeout(r, 250));
         if (continuous && !document.hidden && !this.active) setTimeout(() => this.start(), 250);

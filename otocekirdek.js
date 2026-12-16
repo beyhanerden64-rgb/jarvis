@@ -197,13 +197,13 @@
   /* ================= BİR DAKİKA DUR → DEVAM ET ================= */
   /* cihaz sesi kuyruğu: duraklatınca okunmamış cümleler saklanır */
   const kuyruk = [];
-  try { const ss = window.speechSynthesis, orj = ss?.speak?.bind(ss); if (orj) ss.speak = u => { const k = { text: u?.text || '', bitti: false, t: NOW() }; kuyruk.push(k); if (kuyruk.length > 40) kuyruk.shift(); try { u.addEventListener?.('end', () => { k.bitti = true; }); u.addEventListener?.('error', () => { k.bitti = true; }); } catch {} return orj(u); }; } catch {}
+  try { const ss = window.speechSynthesis, orj = ss?.speak?.bind(ss); if (orj) ss.speak = u => { const dd = S.get('duraklat', null); if (dd && dd.tur === 'konusma' && NOW() - dd.at < 6 * 3600e3) { dd.kalan = [...(dd.kalan || []), u?.text || '']; S.set('duraklat', dd); return; } /* duraklatılmışken gelen yeni cümleler okunmaz, sıraya eklenir */ const k = { text: u?.text || '', bitti: false, t: NOW() }; kuyruk.push(k); if (kuyruk.length > 40) kuyruk.shift(); try { u.addEventListener?.('end', () => { k.bitti = true; }); u.addEventListener?.('error', () => { k.bitti = true; }); const pe = u.onend; u.onend = function (e) { k.bitti = true; return pe?.call(this, e); }; } catch {} return orj(u); }; } catch {}
   function dur() {
     const w = oynayan();
     if (w?.yt) { let st = -1; try { st = w.yt.getPlayerState?.(); } catch {} if (st === 1 || st === 3) { const t = sure(w); try { w.yt.pauseVideo(); } catch {} S.set('duraklat', { tur: 'video', vid: w.vid, title: w.title, t, at: NOW() }); const j = isler().filter(x => x.veri?.vid === w.vid).at(-1); if (j) { j.durum = 'duraklatildi'; j.veri.t = t; j.guncel = NOW(); isYaz(j); } return `⏸ Durdurdum (${fmt(t)}). “Devam et” deyince tam buradan sürdürürüm.`; } }
     try { if (typeof player !== 'undefined' && player.audio && !player.audio.paused) { player.audio.pause(); S.set('duraklat', { tur: 'ses', at: NOW() }); return '⏸ Bekliyorum. “Devam et” deyince kaldığım yerden okurum.'; } } catch {}
-    if (window.speechSynthesis?.speaking) { const kalan = kuyruk.filter(k => !k.bitti && k.text && NOW() - k.t < 10 * MIN).map(k => k.text); try { window.speechSynthesis.cancel(); } catch {} S.set('duraklat', { tur: 'konusma', kalan, at: NOW() }); return '⏸ Bekliyorum. “Devam et” deyince kaldığım cümleden sürdürürüm.'; }
-    if (window.jarvisLive?.active?.()) { try { window.jarvisLive.hush?.(true); } catch {} S.set('duraklat', { tur: 'canli', at: NOW() }); return '⏸ Bekliyorum.'; }
+    if (window.speechSynthesis?.speaking) { const kalan = kuyruk.filter(k => !k.bitti && k.text && NOW() - k.t < 10 * MIN).map(k => k.text); const ai = [...document.querySelectorAll('#feed .msg.ai')]; try { window.speechSynthesis.cancel(); } catch {} S.set('duraklat', { tur: 'konusma', kalan, cumle: kalan[0] || '', balon: ai.length - 1, at: NOW() }); return '⏸ Bekliyorum. “Devam et” deyince kaldığım cümleden sürdürürüm.'; }
+    if (window.jarvisLive?.active?.()) { let r = null; try { r = window.jarvisLive.duraklat?.(); } catch {} S.set('duraklat', { tur: 'canli', at: NOW(), saniye: r?.saniye || 0 }); return r?.saniye > 0.3 ? `⏸ Durdum (cevabın ${Math.round(r.saniye)} sn’lik kısmı bekliyor). “Devam et” deyince kaldığım yerden sürdürürüm.` : '⏸ Bekliyorum. “Devam et” deyince sürdürürüm.'; }
     S.set('duraklat', { tur: 'bekle', at: NOW() }); return '⏸ Tamam, bekliyorum.';
   }
   const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -220,8 +220,17 @@
       return v.ok ? `▶ Kaldığı yerden sürüyor (${fmt(d.t)}). ✓ ${v.kanit}` : `⚠ Devam ettirdim ama süre ilerlemiyor (${v.kanit}).`;
     }
     if (d.tur === 'ses') { try { await player.audio.play(); return '▶ Devam ediyorum.'; } catch (e) { return '⚠ Ses sürdürülemedi: ' + e.message; } }
-    if (d.tur === 'konusma') { if (!d.kalan?.length) return 'Okunacak bir şey kalmamıştı.'; for (const t of d.kalan) { const u = new SpeechSynthesisUtterance(t); u.lang = 'tr-TR'; window.speechSynthesis.speak(u); } return '▶ Kaldığım yerden okuyorum.'; }
-    if (d.tur === 'canli') { try { window.jarvisLive.hush?.(false); } catch {} return '▶ Dinliyorum.'; }
+    if (d.tur === 'konusma') {
+      /* kaynak: cevap balonunun TAMAMI (duraklarken akış sürmüş olabilir) — kesilen cümleden sona kadar; bulunamazsa bekletilen cümle kuyruğu */
+      let kalanMetin = '';
+      try { const b = [...document.querySelectorAll('#feed .msg.ai')][d.balon]; const tam = (b?.querySelector('span:not(.who)')?.textContent || '').replace(/\s+/g, ' ').trim(); const w = F(d.cumle).split(' ').slice(0, 4).join(' ');
+        if (tam && w) { const cumleler = tam.match(/[^.!?…]+[.!?…]*/g) || [tam]; const i = cumleler.findIndex(c => F(c).includes(w)); if (i >= 0) kalanMetin = cumleler.slice(i).join(' ').trim(); } } catch {}
+      if (!kalanMetin) kalanMetin = (d.kalan || []).join(' ');
+      if (!kalanMetin) return 'Okunacak bir şey kalmamıştı.';
+      try { if (typeof voiceSession !== 'undefined' && voiceSession.read) voiceSession.read(kalanMetin); else { const u = new SpeechSynthesisUtterance(kalanMetin); u.lang = 'tr-TR'; window.speechSynthesis.speak(u); } } catch (e) { return '⚠ Sürdürülemedi: ' + e.message; }
+      return '▶ Kaldığım cümleden sürdürüyorum.';
+    }
+    if (d.tur === 'canli') { let r = false; try { r = window.jarvisLive.devamEt?.(); } catch {} return r ? '▶ Kaldığım yerden devam ediyorum.' : '▶ Dinliyorum.'; }
     return yarimDevam() || '▶ Buradayım.';
   }
   function yarimDevam() {
@@ -277,7 +286,7 @@
   try { TOOLS.gorev_yap = { d: 'gorev_yap|amaç — Otonomi çekirdeği: video/kripto/döviz/hava gibi işlerde doğru yeteneği seçer, uygular, sonucu GERÇEKTEN doğrular, gerekirse yedeğe geçer', run: async ([a]) => (await isle(a)).metin }; } catch {}
 
   /* ================= KOMUTLAR ================= */
-  const DUR = /^(bi|bir) (dakika|saniye|sn|dk) (dur|bekle)$|^(dur bi|dur bir dakika|dur bi dakika|bekle bi|bekle bir dakika|bir dakika bekle|bi dakika bekle|biraz bekle|bi saniye|bir saniye|duraklat|beklet|ara ver)$/;
+  const DUR = /^(bi|bir) (dakika|saniye|sn|dk)( (dur|bekle|durur musun|bekler misin))?$|^(dur bi|dur bir dakika|dur bi dakika|bekle|bekle bi|bekle bir dakika|bekle bi dakika|bir dakika bekle|bi dakika bekle|biraz bekle|duraklat|beklet|ara ver)$/; /* yalnız TAM komut olarak: cümle içinde örnek verirken tetiklenmez */
   const DEVAM = /^(devam|devam et|kaldigin yerden devam( et)?|devam edelim|surdur|tamam devam( et)?|hadi devam)$/;
   const VIDEO = /^(video ac|videoyu ac|bir video ac)$|^(youtube(da|de) )?.{2,60} (videosunu|videosu|videolarini|klibini) (ac|oynat|izle)$|^youtube(da|de) .{2,60} (ac|oynat|izle)$/;
   const yakala = t => { const f = F(t).replace(/^(saturn|jarvis)\s+/, ''); return DUR.test(f) || (DEVAM.test(f) && !!(S.get('duraklat', null) || isler().some(x => ['duraklatildi', 'kesildi'].includes(x.durum) && x.veri?.vid))) || VIDEO.test(f); };
