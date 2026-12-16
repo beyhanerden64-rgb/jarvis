@@ -57,8 +57,8 @@
 
   /* ================= 2) İDDİA KONTROL ================= */
   const KAYNAK = [
-    { id: 'wiki_tr', ad: 'Vikipedi (TR)', alan: 'tr.wikipedia.org', ara: async q => { const j = await getJ(`https://tr.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=2&prop=extracts|info&inprop=url&exintro=1&explaintext=1&exlimit=2&format=json&origin=*`); return Object.values(j.query?.pages || {}).map(p => ({ baslik: p.title, url: p.fullurl, metin: p.extract || '' })); } },
-    { id: 'wiki_en', ad: 'Wikipedia (EN)', alan: 'en.wikipedia.org', ara: async q => { const j = await getJ(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=2&prop=extracts|info&inprop=url&exintro=1&explaintext=1&exlimit=2&format=json&origin=*`); return Object.values(j.query?.pages || {}).map(p => ({ baslik: p.title, url: p.fullurl, metin: p.extract || '' })); } },
+    { id: 'wiki_tr', ad: 'Vikipedi (TR)', alan: 'tr.wikipedia.org', ara: async q => { const j = await getJ(`https://tr.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=4&prop=extracts|info&inprop=url&exintro=1&explaintext=1&exlimit=4&format=json&origin=*`); return Object.values(j.query?.pages || {}).map(p => ({ baslik: p.title, url: p.fullurl, metin: p.extract || '' })); } },
+    { id: 'wiki_en', ad: 'Wikipedia (EN)', alan: 'en.wikipedia.org', ara: async q => { const j = await getJ(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=4&prop=extracts|info&inprop=url&exintro=1&explaintext=1&exlimit=4&format=json&origin=*`); return Object.values(j.query?.pages || {}).map(p => ({ baslik: p.title, url: p.fullurl, metin: p.extract || '' })); } },
     { id: 'epmc', ad: 'Europe PMC (bilimsel)', alan: 'europepmc.org', ara: async q => { const j = await getJ(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(q)}&format=json&pageSize=2&resultType=core`, 9000); return (j.resultList?.result || []).map(r => ({ baslik: r.title, url: `https://europepmc.org/article/${r.source}/${r.id}`, metin: (r.title || '') + '. ' + (r.abstractText || '').replace(/<[^>]+>/g, '') })); } }
   ];
   /* TR → EN küçük sözlük (anahtarsız): İngilizce kaynaklarda (Wikipedia EN, Europe PMC) arama ve eşleşme için. Bilinmeyen kelime aynen kalır (özel adlar, sayılar). */
@@ -73,7 +73,7 @@
     for (const c of cumleler) { const fc = F(c); const v = kw.filter(k => fc.includes(k)).length / kw.length; if (v > en.oran) en = { oran: v, cumle: c.trim() }; }
     const fm = F(metin), genel = kw.filter(k => fm.includes(k)).length / kw.length;
     const sayiOk = sayilar.length ? sayilar.every(n => String(metin).includes(n) || String(metin).includes(n.replace('.', ','))) : null;
-    return { oran: Math.max(en.oran, genel * 0.9), cumle: en.cumle.slice(0, 260), sayiOk, olumsuz: OLUMSUZ.test(F(en.cumle)) };
+    return { oran: en.oran, genel, cumle: en.cumle.slice(0, 260), sayiOk, olumsuz: OLUMSUZ.test(F(en.cumle)) }; /* 52.56.1: yalnız TEK CÜMLEDE eşleşme sayılır (sayfanın geneline dağılmış kelimeler sahte destek sayılmaz) */
   }
   async function iddiaKontrol(iddia) {
     const trq = String(iddia).toLocaleLowerCase('tr-TR').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(F(w))).slice(0, 7).join(' '); /* Türkçe kaynakta ORİJİNAL harflerle ara */
@@ -81,7 +81,7 @@
     if (!trq) throw Error('Kontrol edilecek iddia boş.');
     const kapali = S.get('kaynakKapali', []) || [];
     const sonuc = await Promise.all(KAYNAK.filter(k => !kapali.includes(k.id)).map(async k => { const t0 = NOW(); const en = k.id !== 'wiki_tr'; if (en && enL.length < 2) return { k, ok: false, ms: 0, hata: 'iddia İngilizceye çevrilemedi (sözlükte karşılığı yok)', atla: true }; try { const L = await k.ara(en ? enq : q); const best = L.map(x => ({ ...x, e: en ? eslesme(enL.join(' '), x.metin, true) : eslesme(iddia, x.metin) })).sort((a, b) => b.e.oran - a.e.oran)[0]; return { k, ok: true, ms: NOW() - t0, best }; } catch (e) { return { k, ok: false, ms: NOW() - t0, hata: String(e.message || e).slice(0, 80), sinif: C.sinif(e) }; } }));
-    const ilgili = sonuc.filter(s => s.ok && s.best && s.best.e.oran >= 0.5);
+    const ilgili = sonuc.filter(s => s.ok && s.best && s.best.e.oran >= 0.6);
     const alanlar = new Set(ilgili.map(s => s.k.alan.replace(/^(tr|en)\./, '')));
     return { iddia, q: trq + (enq ? ' / EN: ' + enq : ''), sonuc, ilgili, bagimsiz: alanlar.size + (alanlar.has('wikipedia.org') && ilgili.filter(s => /wikipedia/.test(s.k.alan)).length > 1 ? 0 : 0), kaynakSay: ilgili.length };
   }
@@ -92,7 +92,7 @@
       if (t.length < 8) { const me = [...document.querySelectorAll('#feed .msg.me')].map(n => (n.querySelector('span:not(.who)')?.textContent || n.textContent).replace(/^BEYHAN/, '')).filter(x => x.trim() && !/iddia|kontrol et|doğrula/i.test(x)); t = me.at(-1) || t; } return t; },
     run: async iddia => { if (!acik('iddia_kontrol')) throw Error('İddia kontrolü entegrasyonu kapalı (“iddia kontrolünü aç”).'); return iddiaKontrol(iddia); },
     dogrula: r => { const bag = new Set(r.ilgili.map(s => s.k.id)); return bag.size >= 2 ? { ok: true, kanit: `${bag.size} bağımsız kaynakta eşleşme: ${r.ilgili.map(s => s.k.ad).join(', ')}` } : { ok: false, kanit: `yalnız ${bag.size} kaynakta eşleşme (en az 2 gerekli)` }; },
-    metin: r => `🔎 İDDİA KONTROLÜ: “${r.iddia.slice(0, 160)}”\nAranan: ${r.q}\n` + r.sonuc.map(s => s.ok ? (s.best && s.best.e.oran >= 0.5 ? `✓ ${s.k.ad} — ${hukum(s)}\n   “${s.best.e.cumle}”\n   ${s.best.url}` : `○ ${s.k.ad} — ilgili içerik bulunamadı${s.best ? ` (en yakın: ${s.best.baslik})` : ''}`) : (s.atla ? `○ ${s.k.ad} — atlandı: ${s.hata}` : `✗ ${s.k.ad} — yanıt vermedi (${s.hata}) → diğer kaynaklarla devam edildi`)).join('\n') + `\n\nNot: hüküm OTOMATİK İFADE EŞLEŞMESİDİR, anlamsal hakem değildir; kaynakları açıp okumak sana kalır.` });
+    metin: r => `🔎 İDDİA KONTROLÜ: “${r.iddia.slice(0, 160)}”\nAranan: ${r.q}\n` + r.sonuc.map(s => s.ok ? (s.best && s.best.e.oran >= 0.6 ? `✓ ${s.k.ad} — ${hukum(s)}\n   “${s.best.e.cumle}”\n   ${s.best.url}` : `○ ${s.k.ad} — ilgili içerik bulunamadı${s.best ? ` (en yakın: ${s.best.baslik})` : ''}`) : (s.atla ? `○ ${s.k.ad} — atlandı: ${s.hata}` : `✗ ${s.k.ad} — yanıt vermedi (${s.hata}) → diğer kaynaklarla devam edildi`)).join('\n') + `\n\nNot: hüküm OTOMATİK İFADE EŞLEŞMESİDİR, anlamsal hakem değildir; kaynakları açıp okumak sana kalır.` });
 
   /* ================= 3) VİDEO TASLAĞI ================= */
   const VIDEO_KW = /(video|reels|shorts|kisa video|cekim|kurgu|youtube|instagram|icerik)/;
