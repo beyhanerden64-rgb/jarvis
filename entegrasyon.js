@@ -21,7 +21,7 @@
   const getJ = async (u, ms = 9000) => { const r = await zamanAsimi(fetch(u), ms); if (!r.ok) throw Object.assign(Error('HTTP ' + r.status), { status: r.status }); return r.json(); };
   const tarihTR = t => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + ' ' + new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
   const STOP = new Set('bir bu su o ve ile da de mi mu mı mü ki icin gibi cok daha en ne neden nasil hangi bana beni benim sen senin bunu sunu onu olan olarak var yok mi diye kadar sonra once ama fakat veya ya hem iki dogru dogrumu kontrol et iddia iddiayi iddiasi kaynak kaynakla kaynakli guvenilir teyit bak bul soyle goster lutfen saturn jarvis'.split(' '));
-  const kelimeler = s => F(s).split(' ').filter(w => w.length > 2 && !STOP.has(w));
+  const kelimeler = s => F(s).split(' ').filter(w => w.length > 3 && !STOP.has(w)); /* ek parçaları (nin, dir…) eşleşme sayılmaz */
   const kok = w => w.slice(0, Math.max(4, Math.min(6, w.length - 2)));
 
   /* ================= ZAMAN ARALIĞI ================= */
@@ -68,9 +68,9 @@
   function eslesme(iddia, metin, ing) {
     const kw = ing ? [...new Set(F(iddia).split(' ').filter(w => w.length > 2))].map(w => w.slice(0, Math.max(4, w.length - 2))) : [...new Set(kelimeler(iddia))].map(kok); if (!kw.length || !metin) return { oran: 0 };
     const sayilar = (String(iddia).match(/\d+(?:[.,]\d+)?/g) || []);
-    const cumleler = String(metin).split(/(?<=[.!?])\s+/).slice(0, 40);
+    const cumleler = String(metin).split(/(?<=[.!?])\s+|\n+/).slice(0, 60);
     let en = { oran: 0, cumle: '' };
-    for (const c of cumleler) { const fc = F(c); const v = kw.filter(k => fc.includes(k)).length / kw.length; if (v > en.oran) en = { oran: v, cumle: c.trim() }; }
+    for (const c of cumleler) { const fc = F(c); const v = kw.filter(k => fc.includes(k)).length / kw.length; if (v > en.oran) { /* gösterilen alıntı: ilk eşleşen kelimenin çevresi (cümle başı değil) */ const i0 = Math.min(...kw.map(k => fc.indexOf(k)).filter(i => i >= 0)); const bas = Math.max(0, i0 - 90); en = { oran: v, cumle: (bas ? '…' : '') + c.trim().slice(bas, bas + 240) }; } }
     const fm = F(metin), genel = kw.filter(k => fm.includes(k)).length / kw.length;
     const sayiOk = sayilar.length ? sayilar.every(n => String(metin).includes(n) || String(metin).includes(n.replace('.', ','))) : null;
     return { oran: en.oran, genel, cumle: en.cumle.slice(0, 260), sayiOk, olumsuz: OLUMSUZ.test(F(en.cumle)) }; /* 52.56.1: yalnız TEK CÜMLEDE eşleşme sayılır (sayfanın geneline dağılmış kelimeler sahte destek sayılmaz) */
