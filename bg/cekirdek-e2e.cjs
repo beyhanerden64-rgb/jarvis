@@ -15,7 +15,7 @@ window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady();`;
   const b = await pw[BR].launch();
   const net = { binance: 0, cg: 0, fx: 0, evil: 0, binanceMod: 'ok' };
   const mk = async (ctx0) => {
-    const ctx = ctx0 || await b.newContext({ ...(DEV ? pw.devices[DEV] : { viewport: { width: 1280, height: 860 } }), locale: 'tr-TR', timezoneId: 'Europe/Istanbul' });
+    const ctx = ctx0 || await b.newContext({ ...(DEV ? pw.devices[DEV] : { viewport: { width: 1280, height: 860 } }), locale: 'tr-TR', timezoneId: 'Europe/Istanbul', serviceWorkers: 'block' });
     if (!ctx0) {
       await ctx.addInitScript(() => { try { for (const [k, v] of [['set.karsilamaAcilis', '"0"'], ['sade.on', 'false'], ['gunaydin.oto', 'false'], ['canli.v1', 'true'], ['gelisim.v1', 'true'], ['isimSarti.v1', 'true'], ['pilot.max.v1', 'true'], ['oto.v1', 'true'], ['teklif.acik', 'false'], ['set.speakOn', '"0"']]) if (localStorage.getItem('jarvisapp.' + k) === null) localStorage.setItem('jarvisapp.' + k, v);
         localStorage.setItem('jarvisapp.key', JSON.stringify('AIza' + 'x'.repeat(35))); sessionStorage.setItem('jarvis.booted', '1'); } catch {} });
