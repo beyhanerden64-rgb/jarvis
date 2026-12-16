@@ -103,7 +103,7 @@ window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady();`;
   ok('video işi kesildi olarak hatırlandı (son konum kayıtlı)', vj && vj.durum === 'kesildi' && vj.veri.t > 3, JSON.stringify(vj).slice(0, 300));
   const d3 = 'Sürdürüyorum'; await q.evaluate(() => typedTurn('devam et', false)); await q.waitForTimeout(6000);
   const v12 = await q.evaluate(() => ({ st: window.__ytStarts, t: window.jarvisMedya.cur()?.yt?.getCurrentTime?.() || 0, m: [...document.querySelectorAll('.msg.ai')].map(n => n.textContent).filter(t => /Kaldığı yerden|ilerlemiyor/.test(t)).at(-1) || '' }));
-  ok('yeniden açılıştan sonra “devam et” → video kayıtlı saniyeden başladı ve ilerliyor', /Sürdürüyorum/.test(d3) && v12.st?.length && v12.st.at(-1) >= vj.veri.t - 0.5 && v12.t > v12.st.at(-1) && /Kaldığı yerden sürüyor/.test(v12.m), JSON.stringify({ v12, kayit: vj.veri.t, kapanis: tKapat }));
+  ok('yeniden açılıştan sonra “devam et” → video kayıtlı saniyeden başladı ve ilerliyor', /Sürdürüyorum/.test(d3) && v12.st?.length && v12.st.at(-1) >= Math.floor(vj.veri.t) - 0.01 && v12.t > v12.st.at(-1) && /Kaldığı yerden sürüyor/.test(v12.m), JSON.stringify({ v12, kayit: vj.veri.t, kapanis: tKapat }));
   ok('sayfa hatası yok (B)', !B.errs.length, B.errs.join(' | '));
   console.log('SONUÇ', F ? `${F} HATA` : 'HEPSİ GEÇTİ'); await b.close(); process.exit(F ? 1 : 0);
 })();

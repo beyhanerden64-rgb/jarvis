@@ -160,7 +160,7 @@
             if (c.id === 'video_oynat' && !v.soru) { j.durum = 'oynuyor'; isYaz(j); izle(j.id); }
             return { ok: true, durum: 'bitti', metin: j.metin, yetenek: c.id, kanit: v.kanit, is: j };
           }
-          ad.sonuc = v.dogrulanamaz ? 'dogrulanamadi' : 'yanlis_sonuc'; ad.kanit = v.kanit; isYaz(j);
+          ad.sonuc = v.dogrulanamaz ? 'dogrulanamadi' : 'yanlis_sonuc'; ad.kanit = v.kanit; try { ad.metin = String(c.metin ? c.metin(r) : r.metin || '').slice(0, 1800); } catch {} isYaz(j); /* 52.56: doğrulanamayan sonuç da gösterilir (ne denendi, ne bulundu) */
           if (v.dogrulanamaz) { j.durum = 'dogrulanamadi'; j.metin = (r.metin || '') + `\n⚠ Açıldı ama doğrulanamadı: ${v.kanit}`; j.guncel = NOW(); isYaz(j); return { ok: false, durum: j.durum, metin: j.metin, is: j }; }
           break; /* yanlış araç ya da geçersiz sonuç → sıradaki aday */
         } catch (e) {
@@ -177,6 +177,7 @@
     const ilk = adaylar[0];
     if (sonHata) ariza(ilk.id, sonHata);
     j.metin = `✗ Yapamadım (${({ basarisiz: 'tüm adaylar ve yedekler denendi', deneme_siniri: 'deneme sınırı', sure_doldu: 'süre sınırı', butce: 'harcama sınırı' })[j.durum] || j.durum})${sonHata ? ': ' + String(sonHata.message || sonHata).slice(0, 120) : ''}.`;
+    { const son = [...j.adimlar].reverse().find(x => x.metin); if (son) j.metin += `\nDoğrulama tutmadı: ${son.kanit}\n\n${son.metin}`; }
     j.guncel = NOW(); isYaz(j);
     return { ok: false, durum: j.durum, metin: j.metin, is: j };
   }
