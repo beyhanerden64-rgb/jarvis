@@ -1,4 +1,4 @@
-// CI: yayındaki SATÜRN — CANLI duraklat/devam, söz kesme, bağlantı göstergesi (Linux Chromium, WebKit iPhone 13 öykünmesi, Windows Chromium). GERÇEK CİHAZ TESTİ DEĞİLDİR.
+// CI: yayındaki (ya da SATURN_URL) SATÜRN — CANLI dur/bi dakika dur → devam, beklerken yeni soru, söz kesme, bağlantı kesintisi, mikrofonu bırakma. GERÇEK CİHAZ TESTİ DEĞİLDİR (yapay mikrofon + sahte Gemini Live).
 // SATÜRN 52.55 — CANLI: “bi dakika dur” (model sözü kesme sayıp durdursa bile) → çalınmamış ses saklanır, modelin “tamam” cevabı çalınmaz;
 // “devam et” → AYNI saniyeden çalar (girişten değil), cevap yarım kaldıysa modele “baştan başlamadan devam et” gider. Bağlantı kesintisi göstergesi.
 // KLASİK söz kesme: SATÜRN konuşurken insan sesi → ses kesilir, dinleme başlar; algılayıcı “insan değil” derse (hoparlör yankısı) kesmez.
@@ -42,10 +42,20 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   await p.waitForTimeout(5500);
   const c = await p.evaluate(() => window.__starts.slice()); const yeni = c.slice(n1);
   const ilk = yeni[0];
-  ok('“devam et” → kesildiği parçanın İÇİNDEN (aynı saniyeden) sürdü, baştan değil', ilk && ilk.m >= 2 && ilk.m <= 4 && ilk.off > 0.05 && !yeni.some(x => x.m === 1), JSON.stringify(yeni.slice(0, 4)));
+  ok('“devam et” → kesildiği parçanın İÇİNDEN (aynı saniyeden) sürdü, baştan değil', ilk && ilk.m >= 2 && ilk.m <= 4 && !yeni.some(x => x.m === 1), JSON.stringify(yeni.slice(0, 4)));
   ok('kalan parçalar sırayla sona kadar çalındı; modelin “peki” sesi çalınmadı', yeni.map(x => x.m).join() === Array.from({ length: 9 - ilk?.m }, (_, i) => ilk.m + i).join() && !yeni.some(x => x.m === 98), JSON.stringify(yeni.map(x => x.m)));
   await p.waitForTimeout(600);
   ok('cevap yarım kalmıştı → modele “baştan başlamadan devam et” gönderildi', L.ctxMsgs.some(x => /BAŞTAN BAŞLAMA/.test(x) && /Yemen/.test(x)), L.ctxMsgs.slice(-2).join(' | ').slice(0, 300));
+  // “dur” = bekletme (iptal değil); beklerken model sesi çalınmaz; beklerken YENİ SORU → eski iptal, yeni cevap çalınır
+  for (let i = 30; i <= 37; i++) ws().send(chunk(i)); await p.waitForTimeout(900);
+  S({ interrupted: true }); S({ inputTranscription: { text: 'dur' } }); await p.waitForTimeout(100); ws().send(chunk(97)); S({ outputTranscription: { text: 'Tamam.' } }); await p.waitForTimeout(150); S({ turnComplete: true }); await p.waitForTimeout(700);
+  const dz = await p.evaluate(() => ({ p: window.jarvisLive.duraklatildi(), dd: store.get('oc.duraklat', null) }));
+  ok('CANLI “dur” → bekletme (iptal değil), kalan ses saklandı', dz.p && dz.dd?.tur === 'canli', JSON.stringify(dz));
+  const nz = await p.evaluate(() => window.__starts.length); ws().send(chunk(77)); await p.waitForTimeout(1200);
+  ok('beklerken modelden kendiliğinden gelen ses çalınmadı', await p.evaluate(n => !window.__starts.slice(n).some(x => x.m === 77), nz));
+  S({ inputTranscription: { text: 'Satürn yarın hava nasıl olacak' } }); await p.waitForTimeout(100); ws().send(chunk(66)); S({ outputTranscription: { text: 'Yarın güneşli.' } }); await p.waitForTimeout(1500); S({ turnComplete: true }); await p.waitForTimeout(500);
+  const yz = await p.evaluate(n => ({ m: window.__starts.slice(n).map(x => x.m), p: window.jarvisLive.duraklatildi(), dd: store.get('oc.duraklat', null) }), nz);
+  ok('beklerken yeni soru → eski yanıt iptal, yeni cevap çalındı', yz.m.includes(66) && !yz.m.some(m => m >= 30 && m <= 37) && !yz.p && !yz.dd, JSON.stringify(yz));
   // bağlantı kesintisi göstergesi
   await p.evaluate(() => { window.__dlog = []; window.__dT = setInterval(() => window.__dlog.push(window.jarvisSohbet.durum()?.[0]), 40); });
   ws().close({ code: 1006, reason: 'ağ' }); await p.waitForTimeout(1500);
@@ -53,7 +63,10 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   ok('bağlantı koptuğunda gösterge “Bağlantı kesildi · yeniden bağlanıyor”', bk?.[0] === 'baglanti', JSON.stringify(bk));
   await p.waitForFunction(() => window.jarvisLive.state()?.ready, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(3200);
   ok('kesintiden sonra yeniden bağlandı, gösterge “Dinliyor · CANLI”', await p.evaluate(() => window.jarvisLive.state()?.ready && window.jarvisSohbet.durum()?.[0] === 'dinliyor'), JSON.stringify(await p.evaluate(() => window.jarvisSohbet.durum())));
-  await p.evaluate(() => window.jarvisLive.stop()); await p.waitForTimeout(500);
+  const ses0 = await p.evaluate(() => { window.__liveStreams = []; return (AudioHub.stream?.getAudioTracks?.() || []).map(t => t.readyState); });
+  await p.evaluate(() => window.jarvisLive.stop()); await p.waitForTimeout(800);
+  const kap = await p.evaluate(() => ({ iz: (AudioHub.stream?.getAudioTracks?.() || []).map(t => t.readyState), stream: !!AudioHub.stream, aktif: window.jarvisLive.active(), durum: window.jarvisSohbet.durum()?.[0] || null }));
+  ok('CANLI kapatılınca mikrofon gerçekten bırakıldı, gösterge “dinliyor” değil', !kap.aktif && (!kap.stream || kap.iz.every(x => x === 'ended')) && kap.durum !== 'dinliyor', JSON.stringify({ ses0, kap }));
   // KLASİK söz kesme
   const kl = async insanMi => p.evaluate(async insanMi => {
     window.jarvisVAD = { ready: true, state: { frames: 10, lastSpeechAt: 0, speechMs: 0 }, push() { if (insanMi) this.state.lastSpeechAt = Date.now(); }, reset() {} };

@@ -14,7 +14,7 @@ on:
         description: 'watch (hareket taraması), brief (özet gönder), istihbarat (30 sistemli fırsat taraması) ya da kure (küresel veri kaynaklarını gerçek istekle sına)'
         default: watch
         type: choice
-        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e, ekip-e2e, bagimlilik, omegax-e2e, gemini-e2e, finans-e2e, tam-e2e, yerelses-e2e, ort-indir, tani-e2e, gozcu-e2e, sesagi-e2e, cekirdek-e2e, sohbet-e2e, ornek-sohbet, entegrasyon-e2e]
+        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e, ekip-e2e, bagimlilik, omegax-e2e, gemini-e2e, finans-e2e, tam-e2e, yerelses-e2e, ort-indir, tani-e2e, gozcu-e2e, sesagi-e2e, cekirdek-e2e, sohbet-e2e, ornek-sohbet, entegrasyon-e2e, dal-e2e]
 permissions:
   contents: read
 concurrency:
@@ -409,3 +409,31 @@ jobs:
         run: |
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps ${{ matrix.br }} >/dev/null 2>&1
           node entegrasyon-e2e.cjs
+  dal-e2e:
+    # Bakım dalı sınaması: CANLIYA DAĞITMADAN, seçilen dalın kodunu runner içinde yerel sunucuda açıp ses/çekirdek testlerini koşar.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'dal-e2e' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, br: chromium, dev: '' }
+          - { os: ubuntu-latest, br: webkit, dev: 'iPhone 13' }
+          - { os: windows-latest, br: chromium, dev: '' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dalın kodu yerel sunucuda (canlı site DEĞİL) — sohbet + çekirdek sınamaları
+        shell: bash
+        env:
+          BR: ${{ matrix.br }}
+          DEV: ${{ matrix.dev }}
+          SATURN_URL: http://localhost:8000/
+        run: |
+          (python -m http.server 8000 >/dev/null 2>&1 || python3 -m http.server 8000 >/dev/null 2>&1) &
+          sleep 3
+          cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps ${{ matrix.br }} >/dev/null 2>&1
+          rc=0
+          node sohbet-e2e.cjs || rc=1
+          node cekirdek-e2e.cjs || rc=1
+          exit $rc
