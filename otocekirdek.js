@@ -288,7 +288,7 @@
   try { TOOLS.gorev_yap = { d: 'gorev_yap|amaç — Otonomi çekirdeği: video/kripto/döviz/hava gibi işlerde doğru yeteneği seçer, uygular, sonucu GERÇEKTEN doğrular, gerekirse yedeğe geçer', run: async ([a]) => (await isle(a)).metin }; } catch {}
 
   /* ================= KOMUTLAR ================= */
-  const DUR = /^(bi|bir) (dakika|saniye|sn|dk)( (dur|bekle|durur musun|bekler misin))?$|^(dur|dur bakalim|dur bi|dur bir dakika|dur bi dakika|bekle|bekle bi|bekle bir dakika|bekle bi dakika|bir dakika bekle|bi dakika bekle|biraz bekle|duraklat|beklet|ara ver)$/; /* yalnız TAM komut olarak: cümle içinde örnek verirken tetiklenmez */
+  const DUR = /^(bi|bir) (dakika|saniye|sn|dk)( (dur|bekle|durur musun|bekler misin))?$|^(KASITLI_BOZUK_dur|KASITLI_BOZUK_dur bakalim|dur bi|dur bir dakika|dur bi dakika|bekle|bekle bi|bekle bir dakika|bekle bi dakika|bir dakika bekle|bi dakika bekle|biraz bekle|duraklat|beklet|ara ver)$/; /* yalnız TAM komut olarak: cümle içinde örnek verirken tetiklenmez */
   const DEVAM = /^(devam|devam et|kaldigin yerden devam( et)?|devam edelim|surdur|tamam devam( et)?|hadi devam)$/;
   const VIDEO = /^(video ac|videoyu ac|bir video ac)$|^(youtube(da|de) )?.{2,60} (videosunu|videosu|videolarini|klibini) (ac|oynat|izle)$|^youtube(da|de) .{2,60} (ac|oynat|izle)$/;
   const yakala = t => { const f = F(t).replace(/^(saturn|jarvis)\s+/, ''); return DUR.test(f) || (DEVAM.test(f) && !!(S.get('duraklat', null) || isler().some(x => ['duraklatildi', 'kesildi'].includes(x.durum) && x.veri?.vid))) || VIDEO.test(f); };
