@@ -58,9 +58,10 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   /* ---------- ses çalma (24 kHz PCM) ---------- */
   function playPcm(bytes, rate = 24000) {
     const ctx = S.out; if (!ctx) return;
-    if (S.duraklat) { const u = (S.userText || '').trim(); if (u && !window.jarvisOtoCekirdek?.kontrolMu?.(u)) { S.duraklat = null; try { store.set('oc.duraklat', null); } catch {} } else return; } /* bakım: beklemedeyken model sesi çalınmaz — yeni soru sorulduysa eski iptal, yeni cevap çalar */
+    if (S.duraklat) { const u = (S.userText || '').trim(); if (u && !window.jarvisOtoCekirdek?.kontrolMu?.(u)) { S.duraklat = null; try { store.set('oc.duraklat', null); } catch {} } else { try { window.jarvisSesAgi?.sesCal?.('CANLI model sesi', (bytes.length >> 1) / rate, false); } catch {} return; } } /* bakım: beklemedeyken model sesi çalınmaz — yeni soru sorulduysa eski iptal, yeni cevap çalar */
     const n = bytes.length >> 1, dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), buf = ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
     let peak = 0; for (let i = 0; i < n; i++) { const v = dv.getInt16(i * 2, true) / 32768; ch[i] = v; peak = Math.max(peak, Math.abs(v)); }
+    try { window.jarvisSesAgi?.sesCal?.('CANLI model sesi', n / rate); } catch {}
     const src = ctx.createBufferSource(); src.buffer = buf; src.connect(window.jarvisSesFx?.input(ctx) || ctx.destination); /* 52.8: isteğe bağlı ULTRON ses efekti */
     const at = Math.max(ctx.currentTime + 0.03, S.playAt); src.start(at); S.playAt = at + buf.duration; src.__at = at; S.turnTamam = false; /* 52.55: duraklat/devam için başlangıç zamanı */
     S.sources.add(src); src.onended = () => { S?.sources.delete(src); if (S && !S.sources.size) { if (S.ready) setPhase('listening', 'Canlı · dinliyorum'); window.jarvisAvatarLevel?.(0); } };
@@ -141,7 +142,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   /* ---------- sohbet balonları ---------- */
   const filmReq = t => { try { const pf = window.jarvisMedya?.parseFilm?.(t) || window.jarvisMedya?.filmLoose?.(t); return pf && !/film önerisi|film öner|ne izlesem/iu.test(t) ? pf : null; } catch { return null; } };
   const directReq = t => { try { return !!window.jarvisMedya?.directCmd?.(t); } catch { return false; } };
-  const flushUser = () => { if (S?.userText.trim()) { const t = S.userText.trim(); bubble('me', t); S.lastUser = t;
+  const flushUser = () => { if (S?.userText.trim()) { const t = S.userText.trim(); bubble('me', t); S.lastUser = t; try { window.jarvisSesAgi?.ev?.('tanıma', { m: 'CANLI', x: t.slice(0, 80) }); } catch {}
       try { const RU = window.jarvisRuh; if (RU) { if (/^(?:gunaydin|uyan)(?: saturn)?$|^(?:saturn )?(?:gunaydin|uyan)$/.test(FN(t))) RU.wake(); else if (!RU.liveHook?.(t)) RU.learnFrom(t, true); } } catch {}
       /* 52.12 GÖREREK YARDIM: sesle kamera aç/kapat, ön/arka kamera; ekran paylaşımı tarayıcı gereği dokunuş ister → düğme */
       { const V = FN(t).replace(/^(hey )?(saturn|jarvis) /, '');
@@ -166,7 +167,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
         const fu = FN(S.turnUser); if (LSTOP.test(fu) && !(/^(?:(?:saturn|jarvis) )?(dur|durdur)$/.test(fu) && window.jarvisMedya?.players?.())) { /* oynatıcı açıkken yalın “dur” = videoyu duraklat (medya komutu) */ hushOn(fu); S.userText = ''; } else if (S.hush && LNAME.test(fu)) { hushOff(); S.dropTurn = false; } }
       if (sc.outputTranscription?.text && !startTurnOut()) { /* yok sayılan tur: metin de gösterilmez */ } else if (sc.outputTranscription?.text) { if (S.userText) flushUser(); if (!(S.filmGuard && Date.now() - S.filmGuard < 8000)) S.aiText += sc.outputTranscription.text; }
       for (const p of sc.modelTurn?.parts || []) {
-        if (p.inlineData?.data) { if (!startTurnOut()) continue; if (S.userText) flushUser(); if (S.filmGuard && Date.now() - S.filmGuard < 8000) continue; playPcm(unb64(p.inlineData.data), Number((p.inlineData.mimeType || '').match(/rate=(\d+)/)?.[1]) || 24000); }
+        if (p.inlineData?.data) { const izs = () => { try { const b = (p.inlineData.data.length * 3 / 4) / 2; return b / (Number((p.inlineData.mimeType || '').match(/rate=(\d+)/)?.[1]) || 24000); } catch { return 0; } }; if (!startTurnOut()) { try { window.jarvisSesAgi?.sesCal?.('CANLI model sesi (yok sayılan tur)', izs(), false); } catch {} continue; } if (S.userText) flushUser(); if (S.filmGuard && Date.now() - S.filmGuard < 8000) { try { window.jarvisSesAgi?.sesCal?.('CANLI model sesi (yerel komut yapıldı, bastırıldı)', izs(), false); } catch {} continue; } playPcm(unb64(p.inlineData.data), Number((p.inlineData.mimeType || '').match(/rate=(\d+)/)?.[1]) || 24000); }
         else if (p.text && !sc.outputTranscription && !S.dropTurn) S.aiText += p.text;
       }
       if (sc.turnComplete) { S.turnTamam = true; if (S.dropTurn) { S.userText = ''; S.aiText = ''; } flushUser(); flushAi(); endTurn(); }
