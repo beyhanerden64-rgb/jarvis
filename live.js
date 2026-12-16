@@ -226,7 +226,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       if (!S || S.ws !== ws) return;
       if (!S.ready) return next({ code: e.code, reason: e.reason });
       if (S.stopping) return;
-      S.lastClose = explain({ code: e.code, reason: e.reason }); stopPlayback();
+      S.koptuAt = Date.now(); S.lastClose = explain({ code: e.code, reason: e.reason }); stopPlayback();
       if (/kota/.test(S.lastClose)) return stop('Canlı ses kotası konuşma sırasında doldu.', 'kota'); /* 52.51: 2 dk sessiz yeniden deneme YOK → hemen klasik + yedek beyin */
       /* 52.17.1: yeni biçim (Google arama + düşük hassasiyet) kurulumda kabul edilip KONUŞMA SIRASINDA reddedilirse (1007/1008/1011 ya da
          alan/araç hatası) aynı biçimle sonsuz yeniden bağlanma olmasın → kanıtlanmış eski biçime (1) inilir ve bu cihazda hatırlanır. */
@@ -445,5 +445,5 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     if (!k.tam && k.metin) { const bekle = Math.max(0, (at - ctx.currentTime) * 1000); setTimeout(() => { if (S && !S.duraklat) { S.filmGuard = 0; } if (S && !S.duraklat) context(`Sözün yarıda kesilmişti. En son şunu söylemiştin: «${k.metin.slice(-300)}». BAŞTAN BAŞLAMA, tekrar etme; tam bu noktadan cümleni tamamlayıp kalanını söyle.`, true); }, bekle + 150); }
     return { saniye: k.parts.reduce((a, p) => a + p.buf.duration - p.off, 0), tam: k.tam };
   }
-  window.jarvisLive = { duraklat, devamEt, duraklatildi: () => !!S?.duraklat, hush: hushApi, context, busy, diag, start, stop, camStart, camStop, screenStart: () => camStart('screen'), cam: () => cam && { frames: cam.n, kind: cam.kind }, active: () => !!S, state: () => S && { model: S.model, ready: S.ready, shape: S.shape, attempts: (S.attempts || []).slice(-6), drops: (S.drops || []).map(d => d.why), okAgo: Date.now() - (S.lastOk || 0), floor: S.gate?.floor, hush: !!S.hush, half: S.halfN || 0, ignored: S.ignored || 0, notMe: S.notMe || 0, sim: S.lastSim, gate: S.gate && { floor: +S.gate.floor.toFixed(5), opened: S.gate.opened, shut: S.gate.shut } }, _re: { FN, LNAME, LSTOP }, _noisy: v => { if (S) S.forceNoisy = v; } };
+  window.jarvisLive = { duraklat, devamEt, duraklatildi: () => !!S?.duraklat, hush: hushApi, context, busy, diag, start, stop, camStart, camStop, screenStart: () => camStart('screen'), cam: () => cam && { frames: cam.n, kind: cam.kind }, active: () => !!S, state: () => S && { model: S.model, ready: S.ready, koptuAt: S.koptuAt || 0, shape: S.shape, attempts: (S.attempts || []).slice(-6), drops: (S.drops || []).map(d => d.why), okAgo: Date.now() - (S.lastOk || 0), floor: S.gate?.floor, hush: !!S.hush, half: S.halfN || 0, ignored: S.ignored || 0, notMe: S.notMe || 0, sim: S.lastSim, gate: S.gate && { floor: +S.gate.floor.toFixed(5), opened: S.gate.opened, shut: S.gate.shut } }, _re: { FN, LNAME, LSTOP }, _noisy: v => { if (S) S.forceNoisy = v; } };
 })();

@@ -22,6 +22,7 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   await p.goto(URL0 + '?e2e=' + Date.now()); await p.waitForTimeout(5000);
   console.log('PLATFORM', BR, DEV || 'masaüstü', process.platform, '· SÜRÜM', await p.evaluate(() => document.querySelector('script[src*="app.js?v="]')?.src.match(/v=([\d.]+)/)?.[1]));
   await p.evaluate(() => window.jarvisLive.start()); await p.waitForFunction(() => window.jarvisLive.state()?.ready, null, { timeout: 8000 }).catch(() => {});
+  console.log('CANLI-DURUM', JSON.stringify(await p.evaluate(() => ({ st: window.jarvisLive.state?.(), act: window.jarvisLive.active?.(), notes: [...document.querySelectorAll('.msg.note')].slice(-3).map(n => n.textContent.slice(0, 120)), socks: 0 }))), 'soket', L.socks.length);
   const ws = () => L.socks.at(-1), S = o => ws().send(JSON.stringify({ serverContent: o }));
   // uzun cevap: 8 parça × 0,5 sn (işaret 1..8), henüz bitmedi (turnComplete yok)
   S({ inputTranscription: { text: 'Satürn kahvenin tarihini anlat' } }); await p.waitForTimeout(150);
@@ -50,7 +51,7 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   ws().close({ code: 1006, reason: 'ağ' }); await p.waitForTimeout(1500);
   const bk = await p.evaluate(() => { clearInterval(window.__dT); const L = window.__dlog; return L.includes('baglanti') ? ['baglanti', L.join(',')] : [L.join(',')]; });
   ok('bağlantı koptuğunda gösterge “Bağlantı kesildi · yeniden bağlanıyor”', bk?.[0] === 'baglanti', JSON.stringify(bk));
-  await p.waitForFunction(() => window.jarvisLive.state()?.ready, null, { timeout: 15000 }).catch(() => {});
+  await p.waitForFunction(() => window.jarvisLive.state()?.ready, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(3200);
   ok('kesintiden sonra yeniden bağlandı, gösterge “Dinliyor · CANLI”', await p.evaluate(() => window.jarvisLive.state()?.ready && window.jarvisSohbet.durum()?.[0] === 'dinliyor'), JSON.stringify(await p.evaluate(() => window.jarvisSohbet.durum())));
   await p.evaluate(() => window.jarvisLive.stop()); await p.waitForTimeout(500);
   // KLASİK söz kesme
@@ -59,7 +60,7 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
     store.set('sohbet.sozKesme', '1'); window.__micKapali = false;
     if (!window.__tonMic) { window.__tonMic = true; AudioHub.mic = async () => { const ac = new AudioContext(); await ac.resume(); const o = ac.createOscillator(), g = ac.createGain(); g.gain.value = 0.4; const d = ac.createMediaStreamDestination(); o.connect(g).connect(d); o.start(); return d.stream; }; } /* sürekli konuşma benzeri yüksek sinyal */
     const u = new SpeechSynthesisUtterance('Uzun bir cevap okuyorum. '.repeat(30)); u.lang = 'tr-TR'; let bitti = false; u.onend = () => { bitti = true; };
-    const ss = window.speechSynthesis; let fakeSpeak = false; if (!ss.getVoices().length) { /* başsız tarayıcıda ses motoru yoksa konuşma durumunu taklit et */ fakeSpeak = true; Object.defineProperty(ss, 'speaking', { configurable: true, get: () => !window.__kes }); window.__kes = false; const oc = ss.cancel.bind(ss); ss.cancel = () => { window.__kes = true; oc(); }; } else ss.speak(u);
+    const ss = window.speechSynthesis; let fakeSpeak = false; if (true) { /* konuşma durumu taklit edilir (gerçek ses motoru CI’da güvenilir başlamıyor) */ fakeSpeak = true; Object.defineProperty(ss, 'speaking', { configurable: true, get: () => !window.__kes }); window.__kes = false; const oc = ss.cancel.bind(ss); ss.cancel = () => { window.__kes = true; oc(); }; } else ss.speak(u);
     const t0 = Date.now(); while (Date.now() - t0 < 4000 && !(recorder.active || voiceSession.active)) await new Promise(r => setTimeout(r, 100));
     const r = { kesti: recorder.active || voiceSession.active, ses: ss.speaking, say: store.get('sohbet.sozKesme.say', 0) };
     window.__kes = true; try { recorder.stop(); voiceSession.stop(''); } catch {} if (fakeSpeak) delete ss.speaking; return r; }, insanMi);

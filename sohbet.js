@@ -146,6 +146,7 @@
       if (izin.mikrofon === 'denied') return ['izinyok', 'Mikrofon izni yok'];
       if (window.__micKapali) return ['kapali', 'Mikrofon kapalı'];
       if (navigator.onLine === false || (live && st && !st.ready)) return ['baglanti', live && navigator.onLine !== false ? 'Bağlantı kesildi · yeniden bağlanıyor' : 'Bağlantı yok'];
+      if (live && st?.koptuAt && NOW() - st.koptuAt < 3000) return ['baglanti', 'Bağlantı koptu · yeniden bağlandı']; /* hızlı toparlanma da görünür olsun */
       const dd = store.get('oc.duraklat', null); if (dd && dd.tur !== 'bekle' && NOW() - dd.at < 6 * 3600e3 || L?.duraklatildi?.()) return ['durakladi', 'Durakladı · “devam et”'];
       if ((typeof player !== 'undefined' && player.speaking) || window.speechSynthesis?.speaking || phase === 'speaking') return ['konusuyor', 'Konuşuyor'];
       if (phase === 'thinking' || (typeof answering !== 'undefined' && answering)) return ['dusunuyor', 'Düşünüyor'];

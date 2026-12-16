@@ -4,7 +4,7 @@ const pw = require('playwright');
 const URL0 = process.env.SATURN_URL || 'https://beyhanerden64-rgb.github.io/jarvis/';
 (async () => {
   const b = await pw.chromium.launch(); const ctx = await b.newContext({ locale: 'tr-TR', timezoneId: 'Europe/Istanbul', serviceWorkers: 'block' });
-  await ctx.addInitScript(() => { for (const [k, v] of [['set.karsilamaAcilis', '"0"'], ['sade.on', 'false'], ['teklif.acik', 'false'], ['set.yedekBeyin', '"1"'], ['gunaydin.oto', 'false'], ['set.openGreet', '"0"']]) if (localStorage.getItem('jarvisapp.' + k) === null) localStorage.setItem('jarvisapp.' + k, v); sessionStorage.setItem('jarvis.booted', '1'); });
+  await ctx.addInitScript(() => { for (const [k, v] of [['set.karsilamaAcilis', '"0"'], ['sade.on', 'false'], ['teklif.acik', 'false'], ['set.yedekBeyin', '"1"'], ['gunaydin.oto', 'false'], ['set.openGreet', '"0"'], ['key', JSON.stringify('AIza' + 'Q'.repeat(35))]]) if (localStorage.getItem('jarvisapp.' + k) === null) localStorage.setItem('jarvisapp.' + k, v); sessionStorage.setItem('jarvis.booted', '1'); });
   const p = await ctx.newPage(); await p.goto(URL0 + '?e2e=' + Date.now()); await p.waitForTimeout(6000);
   console.log('SÜRÜM', await p.evaluate(() => document.querySelector('script[src*="app.js?v="]')?.src.match(/v=([\d.]+)/)?.[1]));
   const sor = async (mod, q) => {
