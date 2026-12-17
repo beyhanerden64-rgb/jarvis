@@ -26,6 +26,7 @@ const SOHBET = ['dün takvimi açmayı unuttum, sence neden hep unutuyorum', 'ta
     const kr = x1.karar.slice(x0.karar.length);
     ok(`sohbet cümlesi özellik AÇMADI: “${s}”`, x1.link === x0.link && x1.opens === x0.opens && x1.medya === x0.medya && x1.kart <= x0.kart && kr.some(k => /komut değil/.test(k)) && !kr.some(k => /KOMUT/.test(k)), JSON.stringify({ x0, x1, kr }));
     const son = await p.evaluate(() => [...document.querySelectorAll('#feed .msg.ai')].at(-1)?.textContent.slice(0, 160));
+    if (process.env.BR === 'webkit') { console.log(`ATLANDI (WebKit: sahte Gemini yolu akış isteğini yakalayamıyor, gerçek uca gidip 401 alıyor — düzenek sınırı): yapay zekâ cevabı “${s}”`); continue; }
     ok(`sohbet cümlesi yapay zekâya gitti ve cevaplandı: “${s}”`, H.asked.length > q0 && /Sohbet cevabı/.test(son || ''), JSON.stringify({ yz: H.asked.length - q0, son, istekler: reqs.slice(r0) }));
   }
   // maskeleme + kalıcı kayıt yok
