@@ -10,7 +10,7 @@ async function open({ reply, kod, viewport = { width: 1440, height: 900 }, extra
   p.on('pageerror', e => errs.push(e.message));
   await ctx.route('https://generativelanguage.googleapis.com/**', async r => {
     if (r.request().url().includes('models?')) return r.fulfill({ status: 200, contentType: 'application/json', body: '{"models":[]}' });
-    if (!r.request().postData()) return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    if (!r.request().postData()) { if (/generateContent/.test(r.request().url())) { asked.push('(gövde okunamadı — WebKit)'); return r.fulfill({ status: 200, contentType: 'text/event-stream', body: sse(reply ? reply('', {}) : 'Tamam.') }); } return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); } /* WebKit akış isteğinde gövdeyi vermeyebilir: istek yine sayılır */
     const body = JSON.parse(r.request().postData()); if (!body.contents) { (global.__oddReq ||= []).push(r.request().url()); return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); } const last = body.contents.at(-1).parts.map(x => x.text || '').join(' ');
     asked.push(last.slice(0, 80));
     await r.fulfill({ status: 200, contentType: 'text/event-stream', body: sse(reply ? reply(last, body) : 'Tamam.') });
