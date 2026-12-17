@@ -7,6 +7,7 @@ const SOHBET = ['dün takvimi açmayı unuttum, sence neden hep unutuyorum', 'ta
   // 1) varsayılan: panel yok
   let H = await open({ reply: () => 'Sohbet cevabı.' }); let p = H.p;
   ok('deneme izi paneli varsayılan olarak KAPALI (arayüz değişmedi)', await p.evaluate(() => !document.getElementById('denemeIzi')));
+  const reqs = []; p.on('request', r => { try { const u = new URL(r.url()); if (!/localhost|127\.0\.0\.1/.test(u.host)) reqs.push(r.method() + ' ' + u.host + u.pathname.slice(0, 50)); } catch {} });
   await p.evaluate(() => { window.__opens = []; const o = window.open; window.open = function (u, ...a) { window.__opens.push(String(u)); return null; }; window.open.__iz = o.__iz; });
   const durum = () => p.evaluate(() => ({ link: [...document.querySelectorAll('#feed .msg.ai')].reduce((n, m) => n + [...m.querySelectorAll('a,button')].filter(b => /^Takvim$/.test(b.textContent.trim())).length, 0), opens: window.__opens.length, medya: (window.jarvisMedya?.W || []).length, kart: document.querySelectorAll('.wcard,.mwin,.media-win,#teklif').length, karar: (window.jarvisSesAgi?.T.ev || []).filter(e => e.k === 'karar').map(e => `${e.x}|${e.d}`) }));
   const d0 = await durum(), a0 = H.asked.length;
@@ -21,9 +22,11 @@ const SOHBET = ['dün takvimi açmayı unuttum, sence neden hep unutuyorum', 'ta
   ok('sesle “takvimi aç” → yine TAM BİR KEZ', d3.link - d2.link === 1, JSON.stringify({ d2: d2.link, d3: d3.link, karar: d3.karar.slice(d2.karar.length) }));
   await p.evaluate(() => { try { voiceSession.stop(''); } catch {} }); await p.waitForTimeout(400);
   for (const s of SOHBET) {
-    const x0 = await durum(), q0 = H.asked.length; await p.evaluate(t => typedTurn(t, false), s); await p.waitForTimeout(2500); const x1 = await durum();
+    const x0 = await durum(), q0 = H.asked.length, r0 = reqs.length; await p.evaluate(t => typedTurn(t, false), s); await p.waitForTimeout(2500); const x1 = await durum();
     const kr = x1.karar.slice(x0.karar.length);
-    ok(`sohbet cümlesi özellik AÇMADI, sohbete gitti: “${s}”`, x1.link === x0.link && x1.opens === x0.opens && x1.medya === x0.medya && x1.kart <= x0.kart && H.asked.length > q0 && kr.some(k => /komut değil/.test(k)) && !kr.some(k => /KOMUT/.test(k)), JSON.stringify({ x0, x1, kr, yz: H.asked.length - q0 }));
+    ok(`sohbet cümlesi özellik AÇMADI: “${s}”`, x1.link === x0.link && x1.opens === x0.opens && x1.medya === x0.medya && x1.kart <= x0.kart && kr.some(k => /komut değil/.test(k)) && !kr.some(k => /KOMUT/.test(k)), JSON.stringify({ x0, x1, kr }));
+    const son = await p.evaluate(() => [...document.querySelectorAll('#feed .msg.ai')].at(-1)?.textContent.slice(0, 160));
+    ok(`sohbet cümlesi yapay zekâya gitti ve cevaplandı: “${s}”`, H.asked.length > q0 && /Sohbet cevabı/.test(son || ''), JSON.stringify({ yz: H.asked.length - q0, son, istekler: reqs.slice(r0) }));
   }
   // maskeleme + kalıcı kayıt yok
   const m = await p.evaluate(() => { const A = window.jarvisSesAgi; A.ev('karar', { x: A.MASK('anahtarım AIzaSyABCDEFGHIJKLMNOP123 numaram 0530 154 69 00'), d: 'komut değil → yapay zekâya/sohbete' }); const t = A.izMetni(200);
