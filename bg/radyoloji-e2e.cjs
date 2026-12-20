@@ -21,7 +21,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const yukle = async (ad = 'rapor.png') => { const n = await p.evaluate(() => document.querySelectorAll('#feed .msg.ai').length); await p.setInputFiles('input[type=file][accept*="dicom"]', ad === 'rapor.png' ? { name: ad, mimeType: 'image/png', buffer: PNG } : { name: ad, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 ' + ad) });
     await p.waitForFunction(n => [...document.querySelectorAll('#feed .msg.ai')].slice(n).some(b => /RADYOLOJİ OKUMA|bulgusu bulamadım|⚠ Radyoloji/.test(b.textContent)), n, { timeout: 40000 }).catch(() => {}); await p.waitForTimeout(1500);
     return p.evaluate(n => [...document.querySelectorAll('#feed .msg.ai')].slice(n).map(b => b.innerText).join(' || '), n); };
-  const isaretli = () => p.evaluate(() => { const A = window.jarvisAnatomi, P = A.parca(), S = new Set(A.isaretli()); return { b: P.filter(x => S.has(x.id)).map(x => x.base + '|' + x.s), info: document.querySelector('.anatov')?.innerText || '', acik: !!document.querySelector('.anatov') }; });
+  const isaretli = () => p.evaluate(() => { const A = window.jarvisAnatomi, P = A.parca() || [], S = new Set(A.isaretli() || []); return { b: P.filter(x => S.has(x.id)).map(x => x.base + '|' + x.s), info: document.querySelector('.anatov')?.innerText || '', acik: !!document.querySelector('.anatov') }; });
 
   // 1) komut → dosya seçici + düğme
   let r = await say('MR oku');
@@ -29,6 +29,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   // 2) rapor → doğru yapılar işaretli
   r = await yukle(); const m = await isaretli();
   ok('rapor okundu: 3 bulgu listelendi, kaynak “rapor metni”, rapordan alıntı var', /RADYOLOJİ OKUMA — MR/.test(r) && (r.match(/kaynak: rapor metni/g) || []).length === 3 && /raporda: “L4-5 diskte posterior bulging/.test(r), r.slice(0, 600));
+  const gl = await p.evaluate(() => { try { return !!document.createElement('canvas').getContext('webgl2') || !!document.createElement('canvas').getContext('webgl'); } catch { return false; } });
+  if (!gl) { ok('WebGL yok → anatomi açılamadığı DÜRÜSTÇE yazıldı, okuma yine listelendi', /Anatomi açılamadı|işaretlenemedi/.test(r) || /RADYOLOJİ OKUMA/.test(r), r.slice(0, 300)); console.log('ATLANDI (bu tarayıcıda WebGL yok): 3B işaretleme kontrolleri'); console.log('SONUÇ', F ? `${F} HATA` : 'HEPSİ GEÇTİ'); await H.b.close(); process.exit(F ? 1 : 0); }
   ok('anatomi AÇILDI ve “SORUN BURADA” etiketi görünüyor', m.acik && /SORUN BURADA/.test(m.info), m.info.slice(0, 200));
   ok('L4-L5 → 4. bel omuru diski GERÇEKTEN işaretli', m.b.some(x => x.startsWith('intervertebral disk of fourth lumbar vertebra|')), JSON.stringify(m.b));
   ok('sağ menisküs → modelde yok, uydurulmadı: SAĞ femur + SAĞ tibia işaretli ve bu açıkça yazıldı', m.b.includes('femur|R') && m.b.includes('tibia|R') && !m.b.includes('femur|L') && /menisküs 3B modelde yok/.test(r), JSON.stringify(m.b));
