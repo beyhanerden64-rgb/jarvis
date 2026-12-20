@@ -1,0 +1,43 @@
+// KOMUT HARİTASI (bakım 2026-12-17): komut kataloğundaki (jarvisKomutlar.KAT) HER cümleyi ana sohbet yolundan (typedTurn) çalıştırır ve ölçer:
+//   karar (yerel KOMUT / yapay zekâya düştü) · çağrılan modül · dönen metin · ANA EKRANDA gerçekten görünen panel/balon · hata/izin/anahtar engeli.
+// TAKLİT ortam: dış ağ KAPALI (yalnız sahte Gemini), onay pencereleri otomatik REDDEDİLİR, window.open/paylaş yalnız kaydedilir. Gerçek cihaz testi DEĞİLDİR.
+// Kullanım: node bg/komut-haritasi.cjs [başla] [bitir] [çıktı.json]   (SATURN_URL, varsayılan http://localhost:8000/)
+const { open } = require('./ortak.cjs'); const fs = require('fs');
+const BAS = +process.argv[2] || 0, BIT = +process.argv[3] || 1e9, OUT = process.argv[4] || 'komut-haritasi.json', PARTI = 40;
+const GUVENLI_DEGIL = /\b(sil|sifirla|temizle|kaldir|gonder|ara\b|odeme|harca|satin|yayinla|paylas|acil|panik|kapat bilgisayar|yeniden baslat|guncelle|kur\b)/; // yine de çalışır: onaylar reddedilir, dış ağ kapalı
+async function sayfa() {
+  return open({ reply: () => 'Sohbet cevabı.', setup: async ctx => {
+    await ctx.route('**/*', r => { const u = r.request().url(); if (/^https?:\/\/(localhost|127\.0\.0\.1)/.test(u) || /generativelanguage\.googleapis\.com/.test(u)) return r.fallback(); return r.fulfill({ status: 503, contentType: 'text/plain', body: 'taklit: dış ağ kapalı' }); });
+    await ctx.addInitScript(() => { window.__dis = []; const rec = (k, x) => window.__dis.push(k + ':' + String(x).slice(0, 80));
+      const W0 = window.WebSocket; window.WebSocket = function (u, ...x) { if (/^wss?:\/\/(localhost|127\.0\.0\.1)/.test(String(u))) return new W0(u, ...x); rec('ws', String(u).replace(/\?.*/, '')); const f = new EventTarget(); f.readyState = 3; f.send = () => {}; f.close = () => {}; setTimeout(() => { try { f.onerror?.(new Event('error')); f.onclose?.({ code: 1006, reason: 'taklit: dış ağ kapalı' }); } catch {} }, 20); return f; }; Object.assign(window.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
+      window.open = (u) => { rec('open', u); return null; }; try { navigator.share = async d => rec('share', d?.url || d?.title || ''); } catch {}
+      window.confirm = m => { rec('confirm', m); return false; }; window.alert = m => rec('alert', m); window.prompt = m => { rec('prompt', m); return null; };
+      setTimeout(() => { try { window.confirmAction = async m => { rec('onay', m); return false; }; } catch {} }, 2000); });
+  } });
+}
+const gorunur = () => { const out = []; for (const e of document.querySelectorAll('body *[id]')) { if (e.closest('#feed') || e.id === 'denemeIzi') continue; const r = e.getBoundingClientRect(); if (r.width < 60 || r.height < 40) continue; const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity < 0.05) continue; if (e.parentElement?.closest('[id]') && out.includes(e.parentElement.closest('[id]').id)) continue; out.push(e.id); } return out; };
+(async () => {
+  const K0 = await (async () => { const H = await sayfa(); const k = await H.p.evaluate(() => window.jarvisKomutlar.KAT); await H.b.close(); return k; })();
+  const K = K0.slice(BAS, BIT); const R = []; let H = null, n = 0;
+  for (const [ph, mod] of K) {
+    if (!H || n % PARTI === 0) { try { await H?.b.close(); } catch {} H = await sayfa(); await H.p.evaluate(() => { window.__gor = null; }); }
+    n++; const p = H.p; const t0 = Date.now();
+    try {
+      const once = await p.evaluate(g => ({ gor: (new Function('return ' + g))()(), ai: document.querySelectorAll('#feed .msg.ai').length, ev: window.jarvisSesAgi.T.ev.length, dis: window.__dis.length, err: 0 }), gorunur.toString());
+      const yz0 = H.asked.length, e0 = H.errs.length;
+      await p.evaluate(t => { window.__tt = typedTurn(t, false).catch(e => { window.__ttErr = e.message; }); }, ph);
+      await p.waitForTimeout(1600);
+      const s = await p.evaluate(([o, g]) => { const gor = (new Function('return ' + g))()(); const ai = [...document.querySelectorAll('#feed .msg.ai')].slice(o.ai).map(b => (b.querySelector('span:not(.who)') || b).textContent.replace(/Kopyala.*$/s, '').trim().slice(0, 160));
+        const ev = window.jarvisSesAgi.T.ev.slice(o.ev); const k = ev.filter(e => e.k === 'karar')[0];
+        return { yeniPanel: gor.filter(x => !o.gor.includes(x)), kapanan: o.gor.filter(x => !gor.includes(x)), ai, karar: k ? k.d : 'kayıt yok', ozet: k?.s || '', islem: ev.filter(e => e.k === 'işlem').map(e => e.d).slice(0, 3), dis: window.__dis.slice(o.dis), url: location.pathname + location.search }; }, [once, gorunur.toString()]);
+      const yz = H.asked.length - yz0, hata = H.errs.slice(e0);
+      const metin = s.ai.join(' | ');
+      const sinif = hata.length ? 'sayfa_hatasi' : s.karar === 'KOMUT' ? (/(^|\| )\s*(SATÜRN)?\s*⚠|başarısız|bulunamadı|anahtar(ı|ını)? (yok|gerek|gir|ekle)|izin(i)? (ver|gerek|yok|reddedildi)|bağlantı(sı)? (yok|kur|kesildi)|kurulu değil|bağlı değil|desteklemiyor|açılamadı|erişilemedi|ulaşılamadı|yanıt alınamadı|çalışmıyor/i.test(metin + s.ozet) ? 'engel_veya_hata' : (s.yeniPanel.length || s.ai.length || s.islem.length || s.dis.length) ? 'yerel_gorundu' : 'yerel_gorunur_sonuc_yok') : yz ? 'yapay_zekaya_dustu' : 'belirsiz';
+      R.push({ ph, mod, sinif, karar: s.karar, ozet: s.ozet, ekran: s.yeniPanel, ai: metin.slice(0, 200), islem: s.islem, dis: s.dis, yz, hata: hata.slice(0, 2), ms: Date.now() - t0 });
+      if (s.url !== '/' && !/^\/\?/.test(s.url)) { try { await H.b.close(); } catch {} H = null; n = 0; }
+    } catch (e) { R.push({ ph, mod, sinif: 'cokme', hata: [e.message.slice(0, 160)] }); try { await H.b.close(); } catch {} H = null; n = 0; }
+    if (R.length % 100 === 0) { fs.writeFileSync(OUT, JSON.stringify(R)); console.log('ilerleme', BAS + R.length); }
+  }
+  try { await H?.b.close(); } catch {} fs.writeFileSync(OUT, JSON.stringify(R));
+  const say = {}; for (const r of R) say[r.sinif] = (say[r.sinif] || 0) + 1; console.log('BİTTİ', JSON.stringify(say)); process.exit(0);
+})().catch(e => { console.error('ÇÖKTÜ', e.message); process.exit(1); });

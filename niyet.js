@@ -222,7 +222,7 @@
     if (/^(devam ettir|kaldigi yerden devam|muzige devam|videoya devam|devam)$/.test(f)) return _lcRef('devam et');
     if ((m = f.match(/^(?:sesi|ses seviyesini|sesi yuzde|ses)\s*(?:yuzde\s*)?(\d{1,3})\s*(?:yap|e getir|a getir|ayarla|ye ayarla|ya ayarla)?$/))) { const v = Math.min(100, +m[1]); return later(async () => (await pcOn()) ? '🔊 ' + await tool(`pc|ses_ayarla|${v}`) : ios() ? '🔈 iPhone’da ses seviyesini yan tuşlarla ayarla (Apple izin vermiyor).' : '🔈 Bilgisayar yardımcısı bağlı değil.', '🔊'); }
     /* sosyal */
-    if (/^(kanalimin istatistikleri|kanalim nasil|youtube kanalim|youtube istatistiklerim|kac abonem var|abone sayim|youtube kanalim nasil)$/.test(f)) return T('youtube|durum', '📺 Kanal verisi alınıyor…');
+    if (/^(kanalimin istatistikleri|kanalim nasil|youtube kanalim|youtube istatistiklerim|kac abonem var|abone sayim|youtube kanalim nasil|(?:son |en son )?(?:youtube )?videolarim(?:i)?(?: goster| getir| ac| neler)?|son (?:youtube )?videolarimi (?:goster|getir|ac)|kanalimdaki (?:son )?videolar(?:i)?(?: goster| getir)?)$/.test(f)) return T('youtube|durum', '📺 Kanal verisi alınıyor…');
     if (/^(instagram hesabim nasil|instagramim nasil|takipci sayim|kac takipcim var|instagram istatistiklerim|instagram takipcim kac)$/.test(f)) return T('instagram|durum', '📸 Hesap verisi alınıyor…');
     /* konum / kamera / ekran */
     if (/^(konum gonder|konumumu gonder|konumumu paylas|konum paylas)$/.test(f)) return T('konum', '📍 Konum alınıyor (paylaşım bağlantısı ile)…');

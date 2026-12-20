@@ -106,9 +106,10 @@
    * Varsayılan KAPALI (arayüz değişmez). Görünür yapmak: adrese ?iz=1 ekle ya da “deneme izini aç”. Metinler kısaltılır; anahtar/uzun rakam dizileri maskelenir. */
   const MASK = s => String(s || '').replace(/(AIza|gsk_|sk-or-v1-|sk-or-|sk-ant-|sk-)[\w-]{4,}/g, '$1***').replace(/\d[\d .-]{4,}\d/g, '•••').replace(/\s+/g, ' ').trim().slice(0, 90);
   const ozet = r => MASK(typeof r === 'string' ? r : r?.text || (r ? JSON.stringify(r) : '')).slice(0, 70);
-  let derin = 0;
+  let derin = 0, aktif = null; /* aktif: kullanıcının (yazı/ses/CANLI) şu anki cümlesi — yalnız ONUN kararı “karar” sayılır; modüllerin arka plan çağrıları “iç” */
+  const tur = t => { aktif = { f: F(t), t: now() }; };
   const lcSar = () => { try { if (typeof localCommand !== 'function' || localCommand.__iz) return; const lc = localCommand;
-      const w = function (t, ...a) { derin++; let r, hata; try { r = lc.call(this, t, ...a); return r; } catch (e) { hata = e; throw e; } finally { derin--; if (!derin) try { const x = MASK(t); if (x) ev('karar', hata ? { x, d: 'HATA: ' + MASK(hata.message) } : r ? { x, d: 'KOMUT', s: ozet(r) } : { x, d: 'komut değil → yapay zekâya/sohbete' }); } catch {} } };
+      const w = function (t, ...a) { derin++; let r, hata; try { r = lc.call(this, t, ...a); return r; } catch (e) { hata = e; throw e; } finally { derin--; if (!derin) try { const x = MASK(t); const kul = aktif && now() - aktif.t < 20000 && F(t) === aktif.f; if (x) ev(kul ? 'karar' : 'iç', hata ? { x, d: 'HATA: ' + MASK(hata.message) } : r ? { x, d: 'KOMUT', s: ozet(r) } : { x, d: 'komut değil → yapay zekâya/sohbete' }); } catch {} } };
       w.__iz = true; localCommand = w; } catch {} };
   const rtSar = () => { try { const f = window.jarvisRunTools; if (typeof f !== 'function' || f.__iz) return; const w = async function (calls, ...a) { try { for (const c of [].concat(calls || [])) ev('işlem', { d: 'araç: ' + MASK(typeof c === 'string' ? c : c?.komut || JSON.stringify(c)) }); } catch {} return f.call(this, calls, ...a); }; w.__iz = true; window.jarvisRunTools = w; } catch {} };
   try { if (!window.open.__iz) { const o0 = window.open; window.open = function (u, ...a) { try { let h = ''; try { h = new URL(String(u), location.href).host; } catch {} ev('işlem', { d: 'yeni pencere/uygulama: ' + (h || '(boş)') }); } catch {} return o0.call(this, u, ...a); }; window.open.__iz = true; } } catch {}
@@ -120,7 +121,7 @@
     if (e.k === 'yz') return `${z} ${k}: ${e.p} ${e.st || ''}${e.hata ? ' ' + MASK(e.hata) : ''} ${e.ms} ms`;
     if (e.k === 'ses') return `${z} 🔊 ses: ${e.m} — ${e.d}`;
     return `${z} ${k}${e.m && e.k !== 'ses' ? ' [' + e.m + ']' : ''}: ${MASK(e.x || e.d || '')}`; };
-  const izMetni = (n = 40) => '🧪 SATÜRN DENEME İZİ (' + (navigator.userAgent.match(/iPhone|iPad|Android|Windows|Macintosh|Linux/)?.[0] || 'cihaz') + ' · ' + (window.jarvisLive?.active?.() ? 'CANLI' : 'klasik') + ')\n' + T.ev.slice(-n).map(satir).join('\n');
+  const izMetni = (n = 40) => '🧪 SATÜRN DENEME İZİ (' + (navigator.userAgent.match(/iPhone|iPad|Android|Windows|Macintosh|Linux/)?.[0] || 'cihaz') + ' · ' + (window.jarvisLive?.active?.() ? 'CANLI' : 'klasik') + ')\n' + T.ev.filter(e => e.k !== 'iç').slice(-n).map(satir).join('\n');
   let pan = null, panT = 0;
   function izPanel(ac) {
     if (!ac) { clearInterval(panT); pan?.remove(); pan = null; return '🧪 Deneme izi paneli kapandı (bellekteki iz sekme kapanınca silinir).'; }
@@ -133,13 +134,14 @@
     const pre = document.createElement('pre'); pre.style.cssText = 'margin:0;white-space:pre-wrap;word-break:break-word';
     bar.append(ttl, bt('Kopyala', async () => { try { await navigator.clipboard.writeText(izMetni(120)); ttl.textContent = '🧪 Kopyalandı'; } catch { ttl.textContent = '🧪 Kopyalanamadı — ekran görüntüsü al'; } }), bt('Temizle', () => { T.ev.length = 0; }), bt('✕', () => izPanel(false)));
     pan.append(bar, pre); document.body.append(pan);
-    const ciz = () => { if (!pan) return; pre.textContent = T.ev.slice(-40).map(satir).join('\n') || '(henüz olay yok — konuş ya da yaz)'; pan.scrollTop = pan.scrollHeight; };
+    const ciz = () => { if (!pan) return; pre.textContent = T.ev.filter(e => e.k !== 'iç').slice(-40).map(satir).join('\n') || '(henüz olay yok — konuş ya da yaz)'; pan.scrollTop = pan.scrollHeight; };
     ciz(); panT = setInterval(ciz, 700);
     return '🧪 Deneme izi açık: algılanan söz, komut kararı, başlatılan işlem ve çalınan ses alttaki panelde görünür. Hiçbiri kaydedilmez.';
   }
-  const kur = () => { lcSar(); rtSar(); try { if (new URLSearchParams(location.search).has('iz')) izPanel(true); } catch {} };
+  const ttSar = () => { try { if (typeof typedTurn !== 'function' || typedTurn.__iz) return; const t0 = typedTurn; const w = function (text, ...a) { try { tur(text); } catch {} return t0.call(this, text, ...a); }; w.__iz = true; typedTurn = w; } catch {} };
+  const kur = () => { ttSar(); lcSar(); rtSar(); try { if (new URLSearchParams(location.search).has('iz')) izPanel(true); } catch {} };
   if (document.readyState === 'complete') setTimeout(kur, 0); else window.addEventListener('load', () => setTimeout(kur, 0), { once: true });
-  setTimeout(() => { lcSar(); rtSar(); }, 4000); /* geç yüklenen sarmalayıcılardan sonra da en dışta kal */
+  setTimeout(() => { ttSar(); lcSar(); rtSar(); }, 4000); /* geç yüklenen sarmalayıcılardan sonra da en dışta kal */
 
-  window.jarvisSesAgi = { T, diagnose, blackbox, tara, ev, sesCal, izPanel, izMetni, MASK };
+  window.jarvisSesAgi = { T, diagnose, blackbox, tara, ev, sesCal, izPanel, izMetni, MASK, tur };
 })();

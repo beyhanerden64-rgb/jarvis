@@ -28,6 +28,8 @@
     for (let i = 0; i < 3; i++) { t = t.replace(LEAD, '').replace(LEAD2, '').trim(); }
     for (let i = 0; i < 3; i++) { t = t.replace(TAIL, '').replace(Q, '').replace(/[,;:]+$/, '').trim(); }
     push(t);
+    /* bakım 2026-12-17: “kamerayı ekrana ver / öne getir / açsana / açıver / göstersene” → “kamerayı aç” (aynı niyet) */
+    { const es = t.replace(/\s+(?:(?:ana |ön |on )?ekrana|öne|one)\s+(?:ver|getir|al|aç|ac|koy|çıkar|cikar)(?:\s*m[ıiuü]s[ıiuü]n)?$/i, ' aç').replace(/\s+(?:açsana|acsana|açıver|aciver|açıversene|getirsene|göstersene|gostersene|açar\s+m[ıiuü]s[ıiuü]n)$/i, ' aç'); if (es !== t) { push(es); const w0 = es.replace(/ aç$/, '').split(' '); const a0 = ACC(w0.at(-1)); push([...w0.slice(0, -1), a0].join(' ') + ' aç'); } }
     const nv = t.replace(VERB, ''); if (nv !== t) { push(nv); const w = nv.split(' '); const a = ACC(w.at(-1)); if (a !== w.at(-1)) push([...w.slice(0, -1), a].join(' ')); push(nv + ' aç'); }
     const w = t.split(' '); const a = ACC(w.at(-1)); if (a !== w.at(-1)) push([...w.slice(0, -1), a].join(' '));
     return out;
@@ -57,6 +59,7 @@
   localCommand = text => {
     const r = _lc(text); if (r != null || depth) return r;
     const raw = String(text || '').trim(); if (!raw || raw.length > 140 || /^_/.test(raw)) return r; /* “_” ile başlayan: iç sınama komutu */
+    { const w1 = raw.toLocaleLowerCase('tr-TR').replace(/[?!.…,]+$/g, '').trim(); if (!/\s/.test(w1) && w1.length >= 5 && ACC(w1) !== w1 && !KAT.some(([k]) => fold(k) === fold(w1))) { const kok = ACC(w1); if (KT.some(c => c.t.includes(stem(fold(kok))))) { inc('yarimCumle'); return `“${raw}”… cümle yarım kaldı galiba — ${kok} ile ne yapayım? (ör. “${kok}${/[aıou][^aeıioöuü]*$/i.test(kok) ? 'yı' : 'yi'} aç”)`; } } } /* bakım: yarım cümleyi emir sayma */
     if (/\b(sorum var|soru soracağım|bir şey soracağım|bir şey sorabilir miyim|sorabilir miyim|konuşabilir miyiz|konuşalım|sohbet edelim|anlatmak istiyorum)\b/i.test(raw)) return r; /* sohbet açılışı: komut sanılıp “sorun taraması”na gidiyordu */
     depth++;
     try {
@@ -109,5 +112,45 @@
     if (/^(komut bilgisi testi|komut katalogu testi)$/.test(f)) { setTimeout(async () => bubble('ai', (await selfTest()).text), 10); return '🗂 Sınanıyor…'; }
     return _lc3(text);
   };
-  window.jarvisKomutlar = { variants, find, stats, selfTest, stat, KAT };
+  /* ---------- 4 BAĞLAM (bakım 2026-12-17): “az önceki raporu getir”, “onu aç”, “bunu büyüt”, “ikincisini aç” ----------
+   * Var olan komutlar ÖNCE denenir. Bulunmazsa ana ekrandaki son cevaplara bakılır: az önceki sonuç yeniden ÖNE (en alta, görünür) getirilir;
+   * son cevaptaki tek açılabilir öğe doğrudan açılır; birden çoksa TEK kısa soru sorulur. Hiçbir şey uydurulmaz: bulunamazsa açıkça söylenir. */
+  const ARAC_YAZI = /^(Kopyala|Not olarak kaydet|Sesli oku|WhatsApp|Yazdır|Paylaş|👍|👎|✕|Evet|Hayır|İptal|Vazgeç|Onayla)$/;
+  const aiB = () => [...document.querySelectorAll('#feed .msg.ai')];
+  const bMetin = b => (b.querySelector('span:not(.who)')?.textContent || b.textContent || '').replace(/(Kopyala|Not olarak kaydet).*$/s, '').trim();
+  const bEylem = b => [...b.querySelectorAll('a[href], button')].filter(x => { const t = x.textContent.trim(); return t && t.length <= 60 && !ARAC_YAZI.test(t); });
+  let secim = null;
+  const SIRA = { '1': 0, bir: 0, birinci: 0, ilk: 0, ilki: 0, '2': 1, iki: 1, ikinci: 1, '3': 2, uc: 2, ucuncu: 2, '4': 3, dort: 3, dorduncu: 3, son: -1, sonuncu: -1 };
+  const ac = (x, ad) => { try { x.click(); } catch (e) { return '⚠ Açılamadı: ' + e.message; } return `↪ “${ad}” açıldı (az önceki cevaptaki).`; };
+  function baglam(text) {
+    const f = fold(variants(text)[0] || text);
+    let m;
+    if (secim && Date.now() - secim.t < 90000 && (m = f.match(/^(1|2|3|4|bir|birinci|ilk|ilki|iki|ikinci|uc|ucuncu|dort|dorduncu|son|sonuncu)(?:yi|si|ni|ini|sini|yu|su|nu|unu|sunu)?(?: (?:ac|oynat|goster|olan|o))?$/))) {
+      const i = SIRA[m[1]], L = secim.L, x = i < 0 ? L.at(-1) : L[i]; secim = null; if (!x) return `O sırada bir seçenek yok (${L.length} seçenek vardı).`; return ac(x.el, x.ad);
+    }
+    if ((m = f.match(/^(?:az onceki|azonceki|demin(?:ki)?|biraz onceki|onceki|en son(?:ki)?|son) (.{2,40}?) ?(?:getir|goster|ac|ver|tekrar goster|ekrana getir|ekrana ver|one getir|neydi)$/))) {
+      const x = (w => [...w.slice(0, -1), ACC(w.at(-1))].join(' '))(m[1].trim().split(' ')), k = stem(fold(x).split(' ').at(-1) || '');
+      const GENEL = /^(rapor|sonuc|cevap|yanit|liste|tablo|ozet|sey|mesaj|bilgi)/;
+      const L = aiB().slice(0, -0 || undefined).reverse().map(b => ({ b, t: bMetin(b) })).filter(o => o.t.length >= 25 && !/^(↩|↪|🤔)/.test(o.t) && !/(sınanıyor|bakılıyor|açılıyor|hazırlanıyor|okunuyor)…\s*$/.test(o.t));
+      const hit = L.find(o => fold(o.t).includes(k)) || (GENEL.test(k) ? L.find(o => /RAPOR|TESTİ|ÖZET|DURUM|TARAMA|LİSTE|ANALİZ|[A-ZÇĞİÖŞÜ]{5,}/.test(o.t.split('\n')[0])) : null);
+      if (!hit) return `Az önce ana ekranda gösterdiğim bir “${x}” bulamadım. Hangisini istediğini söyler misin?`;
+      return '↩ Az önceki ' + x + ':\n' + hit.t.slice(0, 3500);
+    }
+    if ((m = f.match(/^(onu|bunu|sunu|o|bu|su)(?:nu)? (ac|oynat|goster|calistir|baslat|izle|dinle)$/))) {
+      for (const b of aiB().slice(-3).reverse()) { const E = bEylem(b); if (!E.length) continue;
+        const L = E.map(el => ({ el, ad: el.textContent.trim() })).filter((o, i, a) => a.findIndex(z => z.ad === o.ad) === i);
+        if (L.length === 1) return ac(L[0].el, L[0].ad);
+        secim = { t: Date.now(), L: L.slice(0, 6) }; return 'Hangisini açayım? ' + secim.L.map((o, i) => `${i + 1}) ${o.ad}`).join(' · ');
+      }
+      return 'Neyi açayım? Son cevaplarda açılacak bir bağlantı ya da düğme yok.';
+    }
+    if ((m = f.match(/^(onu|bunu|sunu|o|bu|su) (buyut|kucult|tam ekran yap|tam ekran|kapat|durdur|oynat|sessize al|kaldir)$/))) {
+      const r2 = _lc4(m[2] === 'tam ekran yap' ? 'tam ekran' : m[2]); if (r2 != null) return r2;
+      return `Neyi ${m[2]}? Ekranda bu işi yapabileceğim açık bir pencere yok.`;
+    }
+    return null;
+  }
+  const _lc4 = localCommand;
+  localCommand = text => { const r = _lc4(text); if (r != null) return r; try { const x = baglam(text); if (x != null) { inc('baglam'); return x; } } catch {} return r; };
+  window.jarvisKomutlar = { variants, find, stats, selfTest, stat, KAT, baglam };
 })();
