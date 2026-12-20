@@ -254,3 +254,18 @@ Not: 42 bin satırlık birinci taraf kod SATIR SATIR elle okunmadı; elle incele
 | zerre/phonemize-tr.js | birinci taraf | 76 | doğrulanamadı (doğrudan testi yok; yalnız sözdizimi) |  |
 | zerre/worker.js | birinci taraf | 149 | doğrulanamadı (doğrudan testi yok; yalnız sözdizimi) |  |
 | zihin.js | birinci taraf | 221 | incelendi (otomatik: sözdizimi + ilgili testler) | bagisiklik.cjs, bakim.cjs, beceri.cjs, ek33.cjs … |
+
+## Komut kaydı bakımı (2026-12-20, dal bakim/komut-kaydi)
+
+| Dosya | Tür | Durum |
+|---|---|---|
+| komut-kaydi.json | üretilmiş/veri (bg/kayit-uret.cjs) | kapsam dışı — her komutun durumu, ekran hedefi, engeli |
+| komut-kaydi-ozet.json | üretilmiş/veri | kapsam dışı — sistem özetinin okuduğu sayılar |
+| KOMUT-KAYDI.md | üretilmiş/belge | kapsam dışı |
+| bg/komut-haritasi.cjs | birinci taraf (CI aracı) | düzeltildi ve doğrulandı (CI komut-haritasi modu) |
+| bg/kayit-uret.cjs | birinci taraf (CI aracı) | düzeltildi ve doğrulandı |
+| bg/kayit-denetimi.cjs | birinci taraf (CI testi) | düzeltildi ve doğrulandı |
+| bg/niyet-baglam-e2e.cjs | birinci taraf (CI testi) | düzeltildi ve doğrulandı |
+| bg/komut-iz-e2e.cjs, bg/ses-bakim-e2e.cjs, bg/ortak.cjs, bg/kos.cjs | birinci taraf (CI) | düzeltildi ve doğrulandı |
+| komutlar.js, anlam.js, niyet.js, sesagi.js, cekirdek.js, app.js, live.js | birinci taraf | düzeltildi ve doğrulandı (taklit) |
+| 68 modülün later() akışı (geç sonuç sırası) | birinci taraf | düzeltildi; mekanizma taklitte doğrulandı, modüllerin tek tek geç sonucu ölçülmedi |
