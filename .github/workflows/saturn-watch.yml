@@ -14,7 +14,7 @@ on:
         description: 'watch (hareket taraması), brief (özet gönder), istihbarat (30 sistemli fırsat taraması) ya da kure (küresel veri kaynaklarını gerçek istekle sına)'
         default: watch
         type: choice
-        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e, ekip-e2e, bagimlilik, omegax-e2e, gemini-e2e, finans-e2e, tam-e2e, yerelses-e2e, ort-indir, tani-e2e, gozcu-e2e, sesagi-e2e, cekirdek-e2e, sohbet-e2e, ornek-sohbet, entegrasyon-e2e, dal-e2e, komut-haritasi]
+        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e, ekip-e2e, bagimlilik, omegax-e2e, gemini-e2e, finans-e2e, tam-e2e, yerelses-e2e, ort-indir, tani-e2e, gozcu-e2e, sesagi-e2e, cekirdek-e2e, sohbet-e2e, ornek-sohbet, entegrasyon-e2e, dal-e2e, komut-haritasi, medya-olcum]
 permissions:
   contents: read
 concurrency:
@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   watch:
-    if: ${{ inputs.mode != 'komut-haritasi' && inputs.mode != 'kure-e2e' && inputs.mode != 'beden-e2e' && inputs.mode != 'anatomi-e2e' && inputs.mode != 'ekip-e2e' && inputs.mode != 'bagimlilik' && inputs.mode != 'omegax-e2e' && inputs.mode != 'tam-e2e' }}
+    if: ${{ inputs.mode != 'medya-olcum' && inputs.mode != 'komut-haritasi' && inputs.mode != 'kure-e2e' && inputs.mode != 'beden-e2e' && inputs.mode != 'anatomi-e2e' && inputs.mode != 'ekip-e2e' && inputs.mode != 'bagimlilik' && inputs.mode != 'omegax-e2e' && inputs.mode != 'tam-e2e' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -462,3 +462,26 @@ jobs:
           node komut-haritasi.cjs $B $E /tmp/h.json || echo "tarayıcı hata koduyla bitti"
           node -e "for (const r of require('/tmp/h.json')) console.log('HARITA ' + JSON.stringify(r))" > /tmp/h.txt
           cat /tmp/h.txt
+
+  medya-olcum:
+    # GERÇEK İNTERNETLE medya ölçümü (dalın yerel kopyası; canlı site değişmez). Anahtar yok.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'medya-olcum' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest }
+          - { os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Medya komutlarını ölç
+        shell: bash
+        env:
+          SATURN_URL: http://localhost:8000/
+        run: |
+          python3 -m http.server 8000 >/dev/null 2>&1 &
+          sleep 2
+          cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install chromium >/dev/null 2>&1
+          node medya-olcum.cjs

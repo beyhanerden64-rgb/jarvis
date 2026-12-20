@@ -162,7 +162,27 @@ html[data-theme=light] .krsK,:root.light .krsK{color:#0b2233;background:rgb(255 
   let liveOnce = false; setInterval(() => { const a = !!window.jarvisLive?.active?.(); if (a && !liveOnce) { hosKapat(); tumKapat(); } liveOnce = a; }, 500);
   try { new MutationObserver(ms => { if (hos || tum) for (const m of ms) for (const nd of m.addedNodes) if (nd.classList?.contains('msg') && nd.classList.contains('me')) { hosKapat(); tumKapat(); return; } }).observe(document.getElementById('feed') || document.body, { childList: true, subtree: true }); } catch {}
   /* her açılışta bir kez (şifre ekranı açıkken beklenir) */
-  const ilk = (n = 0) => { if (guest() || store.get('set.karsilamaAcilis', '1') === '0') return; const g = document.getElementById('gate'); if (g && !g.hidden) return n < 600 && setTimeout(() => ilk(n + 1), 1000); hosGoster(); };
+  /* ---------- bakım 2026-12-20 · AÇILIŞ TANITIMI + EĞLENCE SORUSU (Beyhan: “ilk açıldığında kesinlikle klinik dışı özelliklerini kısaca söylesin, sonra bugün oyun/film/eğlence olarak ne yapmak istediğimi sorsun”)
+   * Her uygulama açılışında BİR kez (aynı sekmede yenilemede tekrar etmez). Yalnız GERÇEKTEN yüklü modüller sayılır. Önce ekrana yazılır;
+   * ses tarayıcı izin verirse hemen, vermezse (iPhone: dokunmadan ses çalınamaz) İLK DOKUNUŞTA okunur. Düğmeler var olan komutları çalıştırır. */
+  const TANIT = [['jarvisMedya', '🎬 YouTube’da video, müzik ve film fragmanı bulup ön ekranda oynatırım; “dur, devam, ileri sar” derim'], ['jarvisGok', '🌌 Canlı gökyüzü haritası'], ['jarvisKure', '🌍 3B dünya haritası, deprem ve uçuş takibi'],
+    ['jarvisFinans', '📈 Piyasa ve kripto takibi (salt okunur)'], ['jarvisE28', '📷 Belge tarama, barkod okuma, sesli tercüman'], ['jarvisResearch', '🔎 İnternette araştırma, haber ve hava durumu'], ['localCommand', '🎮 İstediğin küçük oyunu ya da uygulamayı hemen yaparım (“yılan oyunu yap”)'], ['jarvisPencere', '✕ Her paneli “kapat” ile kapatırım']];
+  const ACIK = [['🎬 Film', 'bu akşam izleyebileceğim 5 film öner, fragmanını açabileyim'], ['▶ YouTube', 'youtube aç'], ['🎵 Müzik', 'youtubeda istedigim sarkiyi ac'], ['🎮 Oyun', 'yılan oyunu yap'], ['🌌 Gökyüzü', 'gökyüzü haritası aç'], ['🌍 Dünya', 'dünya haritasını aç']];
+  let tanitildi = false;
+  function tanit() {
+    if (tanitildi || guest() || store.get('set.acilisTanitim', '1') === '0') return; tanitildi = true;
+    try { if (sessionStorage.getItem('krsTanit')) return; sessionStorage.setItem('krsTanit', '1'); } catch {}
+    const L = TANIT.filter(([g]) => typeof window[g] !== 'undefined' || (g === 'localCommand' && typeof localCommand === 'function')).map(x => x[1]);
+    const metin = `Merhaba Beyhan Bey. Kısaca neler yapabilirim (klinik dışı):\n${L.map(x => '• ' + x).join('\n')}\n\n🎉 Bugün oyun, film ya da eğlence olarak ne yapmak istersin?`;
+    let b = null; try { b = bubble('ai', metin); } catch { return; }
+    const sat = mk('div', { class: 'krsSecim', role: 'group', 'aria-label': 'Eğlence seçenekleri' }); for (const [ad, k] of ACIK) { const x = mk('button', { type: 'button', class: 'tool' }, esc(ad)); x.onclick = () => { try { typedTurn(k, false); } catch {} }; sat.append(x); }
+    try { (b?.el || b)?.append?.(sat); } catch {}
+    const soz = `Merhaba Beyhan Bey. Kısaca: YouTube’da video, müzik ve fragman açarım; gökyüzü ve dünya haritası, haber, hava, piyasa, belge tarama ve tercüme yaparım; istersen küçük bir oyun da yaparım. Bugün oyun, film ya da eğlence olarak ne yapmak istersin?`;
+    let okundu = false; const oku = () => { if (okundu) return; try { const u = new SpeechSynthesisUtterance(soz); u.lang = 'tr-TR'; u.onstart = () => { okundu = true; }; window.speechSynthesis?.speak(u); } catch {} };
+    oku(); const dok = () => { setTimeout(() => { if (!okundu && !window.speechSynthesis?.speaking) oku(); }, 50); }; document.addEventListener('pointerdown', dok, { once: true, capture: true });
+    window.jarvisKarsilama.tanitim = { metin, soz, okundu: () => okundu };
+  }
+  const ilk = (n = 0) => { if (guest() || store.get('set.karsilamaAcilis', '1') === '0') { setTimeout(tanit, 600); return; } const g = document.getElementById('gate'); if (g && !g.hidden) return n < 600 && setTimeout(() => ilk(n + 1), 1000); hosGoster(); setTimeout(tanit, 900); };
   setTimeout(ilk, 1400);
 
   const _lc = localCommand;
@@ -173,6 +193,8 @@ html[data-theme=light] .krsK,:root.light .krsK{color:#0b2233;background:rgb(255 
     if (/^(acilista kartlari gosterme|acilista karsilama ekranini gosterme|karsilama ekranini kapat)$/.test(f)) { store.set('set.karsilamaAcilis', '0'); return 'Açılışta karşılama gösterilmeyecek. İstediğinde “kartlar” ya da “karşılama” de.'; }
     if (/^(acilista kartlari goster|acilista karsilama ekranini goster|karsilama ekranini ac)$/.test(f)) { store.set('set.karsilamaAcilis', '1'); return 'Her açılışta “Hoş geldiniz Beyhan Bey” karşılaması gösterilecek.'; }
     if (/^(canli kota|ses kotasi|canli ses kotasi|canli kota durumu|kota neden doldu|neden kota doldu)$/.test(f)) return kotaRapor();
+    if (/^(acilista tanitim yapma|acilis tanitimini kapat)$/.test(f)) { store.set('set.acilisTanitim', '0'); return 'Açılışta özellik tanıtımı ve eğlence sorusu yapılmayacak. Geri açmak için “açılış tanıtımını aç”.'; }
+    if (/^(acilis tanitimini ac|acilista tanitim yap|neler yapabilirsin|ozelliklerini anlat)$/.test(f)) { store.set('set.acilisTanitim', '1'); tanitildi = false; try { sessionStorage.removeItem('krsTanit'); } catch {} setTimeout(tanit, 50); return 'Özelliklerim aşağıda.'; }
     return _lc(t0);
   };
   window.jarvisKarsilama = { goster: tumu, hos: hosGoster, kapat: () => { hosKapat(); tumKapat(); }, acik: () => !!(hos || tum), kota, GRUP };
