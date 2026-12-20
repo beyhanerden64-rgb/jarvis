@@ -5,7 +5,7 @@ const BR = process.env.BR || 'chromium', DEV = process.env.DEV || '';
 const sse = t => 'data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: t }] } }] }) + '\n\n';
 async function open({ reply, kod, viewport = { width: 1440, height: 900 }, extra, path = '/', setup, args = [], perms, ctxOpts } = {}) {
   const b = await pw[BR].launch(BR === 'chromium' ? { args: ['--use-gl=swiftshader', '--enable-webgl', ...args] } : {});
-  const ctx = await b.newContext({ ...(DEV ? pw.devices[DEV] : { viewport }), ...(perms && BR === 'chromium' ? { permissions: perms } : {}), ...(ctxOpts || {}) }); const p = await ctx.newPage();
+  const ctx = await b.newContext({ ...(DEV ? pw.devices[DEV] : { viewport }), ...(perms && BR === 'chromium' ? { permissions: perms } : {}), timezoneId: 'Europe/Istanbul', locale: 'tr-TR', ...(ctxOpts || {}) }); /* kullanıcının saat dilimi: CI çalıştırıcısı UTC'de */ const p = await ctx.newPage();
   const errs = [], asked = [];
   p.on('pageerror', e => errs.push(e.message));
   await ctx.route('https://generativelanguage.googleapis.com/**', async r => {
