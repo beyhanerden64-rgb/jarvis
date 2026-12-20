@@ -6,7 +6,7 @@
 
 **Ortam: TAKLİT** (CI Chromium, sahte yapay zekâ sağlayıcısı, dış ağ kapalı, onaylar reddedildi). Hiçbir komut gerçek iPhone/Windows, gerçek mikrofon ya da gerçek sağlayıcıyla doğrulanmadı → her satırda “gerçek cihaz: doğrulanmadı”.
 
-Toplam 2641 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **2257** · yalnız “yükleniyor” onayı görüldü (gerçek sonuç ölçülmedi): **78** · engelli (izin/anahtar/ağ/cihaz): **222** · ilgili ekran açık olmalı: **77** · tek kısa kelime (bilerek sohbete bırakıldı): **5** · sayfayı yeniledi: **2** · çalıştırıcısı yok (yapay zekâya düştü): **0** · sonuç görünmedi: **0** · hata: **0**
+Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **2259** · yalnız “yükleniyor” onayı görüldü (gerçek sonuç ölçülmedi): **78** · engelli (izin/anahtar/ağ/cihaz): **222** · ilgili ekran açık olmalı: **77** · tek kısa kelime (bilerek sohbete bırakıldı): **5** · sayfayı yeniledi: **2** · çalıştırıcısı yok (yapay zekâya düştü): **0** · sonuç görünmedi: **0** · hata: **0**
 
 | Modül | Söyleyiş | Taklitte geçti | Yalnız yükleniyor | Engelli | Ekran açık olmalı | Kısa kelime | Sayfa yenilendi | Çalıştırıcı yok | Sonuç görünmedi | Hata |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -97,6 +97,7 @@ Toplam 2641 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 | proaktif | 9 | 4 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | radyoloji | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | refleks | 30 | 27 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ruh | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | ruya | 9 | 9 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | sade | 23 | 23 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | sarki | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -122,6 +123,7 @@ Toplam 2641 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 
 ## Taklitte geçmeyen söyleyişler
 
+- `bunu kapat` (pencere) — **baglam_gerekli** · ilgili ekran açık olmalı — “bunu kapat” kayıtlı bir pencere komutu, ama şu an çalıştıracak açık bir pencere ekranı yok — bu yüzden hiçbir şey yapmadım.
 - `fotografimi cek` (eylem) — **engelli** · kamera — 📸 Selfie çekiliyor… / ⚠ Bu cihazda istenen kamera bulunamadı. / ⚡ Özelliklerim hazır (ilk açılışta bir kez):
 - `on kamerayi ac ve fotograf cek` (eylem) — **engelli** · kamera — 📸 Selfie çekiliyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
 - `on kamera ac ve fotograf cek` (eylem) — **engelli** · kamera — 📸 Selfie çekiliyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
@@ -385,7 +387,6 @@ Toplam 2641 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - `cevabini duzelt` (metabilis) — **engelli** — ✏️ Son cevabımı yeniden denetleyip düzeltiyorum… / ⚠ Düzeltilecek bir önceki cevap yok.
 - `hatani duzelt` (metabilis) — **engelli** — ✏️ Son cevabımı yeniden denetleyip düzeltiyorum… / ⚠ Düzeltilecek bir önceki cevap yok.
 - `cevabi duzelt` (metabilis) — **engelli** — ✏️ Son cevabımı yeniden denetleyip düzeltiyorum… / ⚠ Düzeltilecek bir önceki cevap yok.
-- `bunu kapat` (pencere) — **baglam_gerekli** · ilgili ekran açık olmalı — “bunu kapat” kayıtlı bir pencere komutu, ama şu an çalıştıracak açık bir pencere ekranı yok — bu yüzden hiçbir şey yapmadım.
 - `acil guvenlik` (aegis) — **engelli** · kamera, mikrofon — 🚨 ACİL GÜVENLİK AÇIK — tüm otonom döngüler durdu · otonomi “her şeyi sor” · kamera/mikrofon/ses bekçisi kapandı · kilit kurulu değil (Ayarl
 - `guvenlik kilidi` (aegis) — **engelli** · kamera, mikrofon — 🚨 ACİL GÜVENLİK AÇIK — tüm otonom döngüler durdu · otonomi “her şeyi sor” · kamera/mikrofon/ses bekçisi kapandı · kilit kurulu değil (Ayarl
 - `panik` (aegis) — **engelli** · kamera, mikrofon — 🚨 ACİL GÜVENLİK AÇIK — tüm otonom döngüler durdu · otonomi “her şeyi sor” · kamera/mikrofon/ses bekçisi kapandı · kilit kurulu değil (Ayarl
@@ -2915,6 +2916,11 @@ Toplam 2641 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ◐ yalnız yükleniyor görüldü — `teleport al`
 - ✓ taklitte geçti — `gorunmez isletim sistemi`
 - ✓ taklitte geçti — `gorunmez os`
+
+### ruh (2)
+
+- ✓ taklitte geçti — `kufur serbest`
+- ✓ taklitte geçti — `kufurlu konus`
 
 ### ruya (9)
 

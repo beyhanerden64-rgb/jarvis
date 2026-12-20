@@ -12,9 +12,13 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   if (BR === 'webkit') { console.log('ATLANDI (WebKit: sahte yapay zekâ isteği yakalanamıyor — düzenek sınırı): istek içeriği kontrolleri'); ok('sayfa hatası yok', !H.errs.length, H.errs.join(' | ')); console.log('SONUÇ', F ? `${F} HATA` : 'HEPSİ GEÇTİ'); await H.b.close(); process.exit(F ? 1 : 0); }
   let s = await say('domates ne zaman ekilir hangi toprak lazım');
   ok('tarım sorusu → yapay zekâ isteğinde TARIM kuralları + bölge (Cizre / Güneydoğu) var', /TARIM \/ BİTKİ UZMANI/.test(s.b) && /Güneydoğu Anadolu/.test(s.b) && /Ekim\/dikim zamanı AY olarak/.test(s.b), s.b.slice(0, 300));
-  s = await say('parol ile ibuprofen birlikte alınır mı'); ok('ilaç sorusu → “DOZ VERME” kuralı istekte', /ECZACILIK/.test(s.b) && /DOZ VERME/.test(s.b), s.b.slice(0, 200));
-  s = await say('biri bayıldı nefes almıyor ne yapayım'); ok('acil soru → “önce 112” kuralı istekte', /Hemen 112/.test(s.b), s.b.slice(0, 200));
+  s = await say('parol ile ibuprofen birlikte alınır mı'); ok('ilaç sorusu → yetişkin prospektüs dozu dahil eczacılık kuralı istekte', /ECZACILIK/.test(s.b) && /standart doz aralığı/.test(s.b), s.b.slice(0, 200));
+  s = await say('biri bayıldı nefes almıyor ne yapayım'); ok('acil soru → hemen adım adım + 112 hatırlatması istekte', /HEMEN uygulanacak numaralı adımları/.test(s.b) && /112/.test(s.b), s.b.slice(0, 200));
   s = await say('bugün çok yorgunum'); ok('sohbet cümlesine alan kuralı EKLENMEDİ', s.b && !/ALAN UZMANLIĞI/.test(s.b), s.b.slice(0, 200));
+  s = await say('küfürlü konuş', 1000); let ay = await p.evaluate(() => (store.get('ruh.ayar', null) || {}).kufur);
+  ok('“küfürlü konuş” → kişilik ayarında küfür 100, onay cevabı geldi', ay === 100 && /küfürlü ve sert konuşurum/.test(s.r), JSON.stringify({ ay, r: s.r.slice(0, 120) }));
+  s = await say('düzgün konuş', 1000); ay = await p.evaluate(() => (store.get('ruh.ayar', null) || {}).kufur);
+  ok('“düzgün konuş” → küfür ayarı 0', ay === 0, JSON.stringify({ ay, r: s.r.slice(0, 120) }));
   s = await say('bölgem: Diyarbakır', 1200); ok('“bölgem: Diyarbakır” kaydedildi', /Diyarbakır/.test(s.r), s.r);
   s = await say('nar ne zaman dikilir'); ok('sonraki tarım sorusunda yeni bölge kullanıldı', /Diyarbakır/.test(s.b) && !/Cizre/.test(s.b.match(/Kullanıcının bölgesi:[^.]*/)?.[0] || ''), (s.b.match(/Kullanıcının bölgesi:[^.\\]*/) || [''])[0]);
   s = await say('bu bitki ne', 1200); ok('“bu bitki ne” → fotoğraf istendi, düğme var', /BİTKİ TANIMA — fotoğraf/.test(s.r) && await p.evaluate(() => !!document.querySelector('.bitkiDugme')), s.r);

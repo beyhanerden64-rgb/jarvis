@@ -107,6 +107,7 @@ CİDDİYET: klinik, hasta, sağlık, ilaç, para ve acil konularda mizah ve argo
     if (/^(daha ciddi ol|mizahi azalt|saka yapma|espri yapma|espriyi birak)$/.test(f)) { const k = setSoul({ mizah: /yapma|birak/.test(f) ? 0 : Math.max(0, (+soul().mizah || 0) - 1) }); return `🧐 Mizah ${k.mizah}/3: ${MZ[k.mizah]}.`; }
     if (/^(ironiyi|ironi) (ac|kullan)$/.test(f)) { setSoul({ ironi: true }); return '😏 İroni açık (ölçülü).'; }
     if (/^(ironiyi|ironi) (kapat|birak)$|^ironi yapma$/.test(f)) { setSoul({ ironi: false }); return 'İroni kapalı.'; }
+    if (/^(kufurlu konus|kufur serbest|kufur edebilirsin|kufur modunu ac|kufur et|sert konus)$/.test(f)) { setSoul({ argo: 'küfür serbest (Beyhan istedi): seninle konuşurken gerektiğinde küfürlü ve sert; başkasına gidecek metinde değil, kimseye nefret söylemi yok' }); setAyar('kufur', 100); return '🤬 Tamam, seninle konuşurken gerektiğinde küfürlü ve sert konuşurum. Kapatmak için “düzgün konuş”.'; } /* bakım 2026-12-21 */
     if (/^(argo kullan|argoyu ac|biraz argo konus|samimi konus)$/.test(f)) { setSoul({ argo: 'hafif' }); setAyar('kufur', 60); return '🤙 Hafif gündelik argo açık — küfür ve hakaret asla.'; }
     if (/^(argo kullanma|argoyu kapat|duzgun konus)$/.test(f)) { setSoul({ argo: 'yok' }); setAyar('kufur', 0); return 'Argo kapalı.'; }
     if ((m = raw.match(/^(?:satürn[, ]+)?bana\s+(.{2,30}?)\s+de(?:\s+bundan sonra)?[.!]*$/i)) && !/ne |neden|nasıl|kaç|şunu|bunu|bir şey/i.test(m[1])) { setSoul({ hitap: m[1].trim() }); return `Tamam, sana bundan sonra “${m[1].trim()}” diyeceğim.`; }
