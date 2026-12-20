@@ -14,7 +14,7 @@ on:
         description: 'watch (hareket taraması), brief (özet gönder), istihbarat (30 sistemli fırsat taraması) ya da kure (küresel veri kaynaklarını gerçek istekle sına)'
         default: watch
         type: choice
-        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e, ekip-e2e, bagimlilik, omegax-e2e, gemini-e2e, finans-e2e, tam-e2e, yerelses-e2e, ort-indir, tani-e2e, gozcu-e2e, sesagi-e2e, cekirdek-e2e, sohbet-e2e, ornek-sohbet, entegrasyon-e2e, dal-e2e, onizleme, komut-haritasi]
+        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e, ekip-e2e, bagimlilik, omegax-e2e, gemini-e2e, finans-e2e, tam-e2e, yerelses-e2e, ort-indir, tani-e2e, gozcu-e2e, sesagi-e2e, cekirdek-e2e, sohbet-e2e, ornek-sohbet, entegrasyon-e2e, dal-e2e, komut-haritasi]
 permissions:
   contents: read
 concurrency:
@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   watch:
-    if: ${{ inputs.mode != 'onizleme' && inputs.mode != 'komut-haritasi' && inputs.mode != 'kure-e2e' && inputs.mode != 'beden-e2e' && inputs.mode != 'anatomi-e2e' && inputs.mode != 'ekip-e2e' && inputs.mode != 'bagimlilik' && inputs.mode != 'omegax-e2e' && inputs.mode != 'tam-e2e' }}
+    if: ${{ inputs.mode != 'komut-haritasi' && inputs.mode != 'kure-e2e' && inputs.mode != 'beden-e2e' && inputs.mode != 'anatomi-e2e' && inputs.mode != 'ekip-e2e' && inputs.mode != 'bagimlilik' && inputs.mode != 'omegax-e2e' && inputs.mode != 'tam-e2e' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -438,26 +438,6 @@ jobs:
           [ "$BR" = chromium ] && L="$L ses-bakim-e2e.cjs"   # mikrofon senaryoları yapay mikrofon ister (yalnız Chromium)
           [ -f kasitli-hata.cjs ] && L="$L kasitli-hata.cjs"  # yalnız CI kanıt dalında bulunur
           node kos.cjs $L
-
-  onizleme:
-    # ÖNİZLEME (bakım 2026-12-17): seçilen DALIN kodu runner'da yerel sunucuda açılır ve Cloudflare'in hesapsız, ücretsiz geçici tüneliyle
-    # (trycloudflare.com) HTTPS adresi verilir. Canlı site (GitHub Pages / jarvis-gemini) DEĞİŞMEZ. Süre bitince adres kapanır.
-    # Önizleme ayrı bir kökendir: canlı sitedeki veriler/anahtarlar burada görünmez; anahtarı kullanıcı kendisi girer.
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'onizleme' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 100
-    steps:
-      - uses: actions/checkout@v4
-      - name: Dalın kodu + geçici HTTPS tüneli (90 dk)
-        run: |
-          python3 -m http.server 8000 >/dev/null 2>&1 &
-          curl -fsSL -o cf https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 && chmod +x cf
-          ./cf tunnel --no-autoupdate --url http://localhost:8000 > cf.log 2>&1 &
-          for i in $(seq 1 60); do U=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' cf.log | head -1); [ -n "$U" ] && break; sleep 2; done
-          [ -n "$U" ] || { cat cf.log; exit 1; }
-          echo "ÖNİZLEME ADRESİ: $U/?iz=1  (dal: ${GITHUB_REF_NAME}, commit: ${GITHUB_SHA::7})"
-          echo "### SATÜRN önizleme: $U/?iz=1 — dal ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7} · 90 dk açık · canlı site değişmedi" >> $GITHUB_STEP_SUMMARY
-          for i in $(seq 1 90); do sleep 60; curl -fs -o /dev/null "$U/sw.js" && echo "dk $i: açık" || echo "dk $i: tünel yanıt vermedi"; done
 
   komut-haritasi:
     # KOMUT HARİTASI: katalogdaki her komut dalın yerel kopyasında (canlı site DEĞİL) ana sohbet yolundan çalıştırılır; dış ağ sayfa içinde kapalı,
