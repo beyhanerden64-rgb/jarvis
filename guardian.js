@@ -19,7 +19,7 @@
   const errs = store.get('grdErrs', []);
   let errDirty = false;
   function catchErr(msg, src) {
-    msg = String(msg || '').slice(0, 200); if (!msg || /ResizeObserver|Script error\.?$|AbortError|The user aborted/.test(msg)) return;
+    msg = String(msg || '').slice(0, 200); if (!msg || /ResizeObserver|Script error\.?$|AbortError|The user aborted|^__tatbikat/.test(msg)) return; /* bakım: onarım tatbikatının bilerek ürettiği sahte hata gerçek hata sayılmaz */
     const mod = (String(src || '').match(/\/([a-z0-9-]+)\.js/i) || [])[1] || 'bilinmiyor';
     const k = mod + '|' + msg.slice(0, 80); const e = errs.find(x => x.k === k);
     if (e) { e.n++; e.last = Date.now(); } else errs.push({ k, mod, msg, n: 1, first: Date.now(), last: Date.now() });

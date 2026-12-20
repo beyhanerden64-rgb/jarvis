@@ -102,7 +102,7 @@
   const TIMELY = /bugün|yarın|şu an|şimdi|güncel|son dakika|fiyat|kur|dolar|euro|altın|borsa|hava|saat|tarih|haber|maç|skor|deprem|bitcoin|btc/i;
   const qk = q => [...new Set(fold(q).replace(/[^\p{L}\d ]/gu, ' ').split(/\s+/).filter(w => w.length > 2 && !/^(icin|ile|gibi|nasil|nedir|hangi|hangileri|neler|midir|mudur)$/.test(w)).map(w => w.slice(0, 5)))].sort().join(' ');
   const simK = (a, b) => { const A = new Set(a.split(' ')), B = new Set(b.split(' ')), i = [...A].filter(w => B.has(w)).length; return i / Math.max(1, A.size + B.size - i); };
-  function learnPack(q, a) { if (!q || !a || TIMELY.test(q) || a.length < 40 || a.length > 4000 || /^⚠|hata|bağlantı/i.test(a)) return; const P = PACK(), k = qk(q); if (!k) return; const x = P.find(p => p.k === k || simK(p.k, k) >= 0.7); if (x) { x.n++; x.a = short(a, 1500); x.t = Date.now(); } else P.push({ k, q: short(q, 120), a: short(a, 1500), n: 1, t: Date.now() }); S.set('paket', P.sort((a, b) => b.n - a.n).slice(0, 150)); }
+  function learnPack(q, a) { if (window.jarvisHassas?.(a)) return; if (!q || !a || TIMELY.test(q) || a.length < 40 || a.length > 4000 || /^⚠|hata|bağlantı/i.test(a)) return; const P = PACK(), k = qk(q); if (!k) return; const x = P.find(p => p.k === k || simK(p.k, k) >= 0.7); if (x) { x.n++; x.a = short(a, 1500); x.t = Date.now(); } else P.push({ k, q: short(q, 120), a: short(a, 1500), n: 1, t: Date.now() }); S.set('paket', P.sort((a, b) => b.n - a.n).slice(0, 150)); }
   function fromPack(q) { const k = qk(q); if (!k) return null; const P = PACK().filter(p => p.n >= 2); let best = null; for (const p of P) { const s = simK(p.k, k); if (s >= 0.7 && (!best || s > best.s)) best = { ...p, s }; } return best; }
   const _think = think;
   think = async (text, o = {}) => {

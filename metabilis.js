@@ -49,7 +49,7 @@
     return { flags: F, ciddi: F.filter(x => x.ag === 'yüksek').length };
   }
   const RLOG = () => S.get('rlog', []);
-  function logCheck(q, a, R) { const L = RLOG(); L.push({ t: Date.now(), q: short(q, 70), a: short(a, 60), k: R.flags.map(x => x.k) }); S.set('rlog', L.slice(-120)); }
+  function logCheck(q, a, R) { if (window.jarvisHassas?.(a)) return; const L = RLOG(); L.push({ t: Date.now(), q: short(q, 70), a: short(a, 60), k: R.flags.map(x => x.k) }); S.set('rlog', L.slice(-120)); }
   const hostOf = a => [...document.querySelectorAll('#feed .msg.ai')].reverse().find(m => m.textContent.includes(String(a).slice(0, 40)));
   function reasonText(a0) {
     const a = a0 ?? lastQA().a; if (!a) return '🧠 Denetlenecek bir cevabım yok — bir şey sor, sonra “muhakeme denetimi” de.';

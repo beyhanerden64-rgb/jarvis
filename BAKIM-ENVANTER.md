@@ -269,3 +269,5 @@ Not: 42 bin satırlık birinci taraf kod SATIR SATIR elle okunmadı; elle incele
 | bg/komut-iz-e2e.cjs, bg/ses-bakim-e2e.cjs, bg/ortak.cjs, bg/kos.cjs | birinci taraf (CI) | düzeltildi ve doğrulandı |
 | komutlar.js, anlam.js, niyet.js, sesagi.js, cekirdek.js, app.js, live.js | birinci taraf | düzeltildi ve doğrulandı (taklit) |
 | 68 modülün later() akışı (geç sonuç sırası) | birinci taraf | düzeltildi; mekanizma taklitte doğrulandı, modüllerin tek tek geç sonucu ölçülmedi |
+
+| radyoloji.js | birinci taraf (yeni, 2026-12-20) | radyoloji raporu/görüntüsü okuma → anatomide işaretleme; taklitte doğrulandı (bg/radyoloji-e2e.cjs), gerçek rapor/görüntü ve gerçek sağlayıcıyla doğrulanmadı |

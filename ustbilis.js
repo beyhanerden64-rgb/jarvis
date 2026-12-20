@@ -29,7 +29,7 @@
   think = async (text, o = {}) => {
     const t0 = performance.now(), tr = { t: Date.now(), q: String(text || '').slice(0, 140), yol: 'yapay zekâ', araclar: [], ses: !!o.voiceTurn, gorsel: !!o.image };
     cur = tr;
-    try { const r = await _think(text, o); tr.ms = Math.round(performance.now() - t0); tr.cevap = String(r || '').slice(0, 200); return r; }
+    try { const r = await _think(text, o); tr.ms = Math.round(performance.now() - t0); tr.cevap = window.jarvisHassas?.(r) ? '[radyoloji — kaydedilmedi]' : String(r || '').slice(0, 200); return r; }
     catch (e) { tr.ms = Math.round(performance.now() - t0); tr.hata = String(e.message || e).slice(0, 120); throw e; }
     finally {
       try {

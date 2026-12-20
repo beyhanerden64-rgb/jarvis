@@ -23,7 +23,7 @@
   const errs = (S.get('hatalar', []) || []).slice(-15);
   const srcOf = e => { const m = String(e?.stack || '').match(/\/([\w\-]+\.js)(?:\?[^:\s)]*)?:(\d+)/); return m ? m[1] + ':' + m[2] : ''; };
   function rec(m, src) { errs.push({ t: NOW(), m: short(m || '?', 180), src: String(src || '').slice(0, 60) }); while (errs.length > 25) errs.shift(); try { S.set('hatalar', errs.slice(-15)); } catch {} }
-  addEventListener('error', e => { if (!e.message) return; rec(e.message, (String(e.filename || '').split('/').pop().split('?')[0]) + (e.lineno ? ':' + e.lineno : '')); });
+  addEventListener('error', e => { if (!e.message || /^__tatbikat/.test(e.message)) return; rec(e.message, (String(e.filename || '').split('/').pop().split('?')[0]) + (e.lineno ? ':' + e.lineno : '')); });
   addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError') return; rec(r?.message || r, srcOf(r)); });
   const feedN = () => document.querySelectorAll('#feed .msg').length;
   const busy = () => { try { return (typeof answering !== 'undefined' && answering) || (typeof phase !== 'undefined' && (phase === 'thinking' || phase === 'speaking')); } catch { return false; } };

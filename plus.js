@@ -119,7 +119,7 @@ function stats(list) {
 
 /* ================= kalıcı konuşma arşivi ================= */
 let archive = store.get('archive', []);
-function archiveTurn(q, a) { archive.push({ t: Date.now(), q: short(q, 2000), a: short(a, 4000) }); archive = archive.slice(-600); store.set('archive', archive); }
+function archiveTurn(q, a) { if (window.jarvisHassas?.(a)) a = '🩻 [radyoloji okuması — sağlık verisi olduğu için arşive yazılmadı]'; /* bakım 2026-12-20 */ archive.push({ t: Date.now(), q: short(q, 2000), a: short(a, 4000) }); archive = archive.slice(-600); store.set('archive', archive); }
 function searchArchive(q, n = 6) {
   const words = fold(q).split(/\s+/).filter(w => w.length > 2);
   if (!words.length) return [];

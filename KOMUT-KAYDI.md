@@ -6,7 +6,7 @@
 
 **Ortam: TAKLİT** (CI Chromium, sahte yapay zekâ sağlayıcısı, dış ağ kapalı, onaylar reddedildi). Hiçbir komut gerçek iPhone/Windows, gerçek mikrofon ya da gerçek sağlayıcıyla doğrulanmadı → her satırda “gerçek cihaz: doğrulanmadı”.
 
-Toplam 2617 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **2206** · yalnız “yükleniyor” onayı görüldü (gerçek sonuç ölçülmedi): **74** · engelli (izin/anahtar/ağ/cihaz): **276** · ilgili ekran açık olmalı: **54** · tek kısa kelime (bilerek sohbete bırakıldı): **5** · sayfayı yeniledi: **2** · çalıştırıcısı yok (yapay zekâya düştü): **0** · sonuç görünmedi: **0** · hata: **0**
+Toplam 2631 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **2220** · yalnız “yükleniyor” onayı görüldü (gerçek sonuç ölçülmedi): **74** · engelli (izin/anahtar/ağ/cihaz): **276** · ilgili ekran açık olmalı: **54** · tek kısa kelime (bilerek sohbete bırakıldı): **5** · sayfayı yeniledi: **2** · çalıştırıcısı yok (yapay zekâya düştü): **0** · sonuç görünmedi: **0** · hata: **0**
 
 | Modül | Söyleyiş | Taklitte geçti | Yalnız yükleniyor | Engelli | Ekran açık olmalı | Kısa kelime | Sayfa yenilendi | Çalıştırıcı yok | Sonuç görünmedi | Hata |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -94,6 +94,7 @@ Toplam 2617 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 | pratik | 27 | 27 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | pro | 27 | 9 | 0 | 0 | 18 | 0 | 0 | 0 | 0 | 0 |
 | proaktif | 9 | 3 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| radyoloji | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | refleks | 30 | 27 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | ruya | 9 | 9 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | sade | 23 | 23 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -2881,6 +2882,23 @@ Toplam 2617 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ◐ yalnız yükleniyor görüldü — `sabah karti`
 - ✓ taklitte geçti — `sabah ozeti`
 - ✓ taklitte geçti — `gunun ozeti`
+
+### radyoloji (14)
+
+- ✓ taklitte geçti — `mr oku`
+- ✓ taklitte geçti — `mr raporunu oku`
+- ✓ taklitte geçti — `rontgen oku`
+- ✓ taklitte geçti — `rontgen raporunu oku`
+- ✓ taklitte geçti — `tomografi oku`
+- ✓ taklitte geçti — `radyoloji raporunu oku`
+- ✓ taklitte geçti — `goruntuyu yorumla`
+- ✓ taklitte geçti — `mr oku ve anatomide goster`
+- ✓ taklitte geçti — `raporu anatomide goster`
+- ✓ taklitte geçti — `sorunu anatomide goster`
+- ✓ taklitte geçti — `sorun nerede`
+- ✓ taklitte geçti — `sonraki bulgu`
+- ✓ taklitte geçti — `onceki bulgu`
+- ✓ taklitte geçti — `2. bulguyu goster`
 
 ### refleks (30)
 
