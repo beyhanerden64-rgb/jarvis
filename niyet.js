@@ -92,6 +92,29 @@
 
     /* ---- iPhone ---- */
     if ((m = f.match(/^(?:el )?fener(?:i|ini)? (ac|kapat|yak|sondur)$/))) { if (!ios()) return '🔦 Fener yalnız iPhone’da (Kestirmeler ile) açılır.'; return T(`iphone|fener|${/ac|yak/.test(m[1]) ? 'ac' : 'kapat'}`, '🔦 Fener kestirmesi hazırlanıyor…'); }
+    /* ---- kalıcı hafıza: “hatırla: …” / “beni hatırla, adım …” / “unutma: …” yapay zekâya gitmeden anında kaydedilir ---- */
+    if ((m = l.match(/^(?:beni |bunu |şunu |şunu da )?(?:hat[ıi]rla(?![tmy])|unutma(?![ky]))[:,]?\s+(.{3,400})$/)) && typeof saveItem === 'function') {
+      const rc = String(raw || '').trim().replace(/[?!.,]+$/g, ''), tail = rc.slice(rc.length - m[1].length), bilgi = (tail.toLocaleLowerCase('tr-TR') === m[1] ? tail : m[1]).replace(/^(ki|şunu|bunu)\s+/i, '').trim(); /* büyük harfler (isimler) korunur */ const id = saveItem({ kind: 'memory', text: bilgi, src: 'komut' });
+      try { note('Hafızaya eklendi: ' + bilgi, () => removeItem(id)); } catch {}
+      return `🧠 Kalıcı hafızaya kaydettim: “${bilgi}”. (“benim hakkımda ne biliyorsun” ile görebilirsin.)`;
+    }
+    /* ---- yerel hatırlatma (yapay zekâ kotası/internet olmadan da çalışır): “yarın 9'da toplantıyı hatırlat”, “hatırlat yarın 14:30 ilaç” ---- */
+    if (/hat[ıi]rlat/.test(l) && !/^hat[ıi]rlatma(lar)?(ım|[ıi]m[ıi]z|[ıi]|y[ıi])?(\s|$)/.test(l) && typeof saveItem === 'function') {
+      const mm = l.match(/(?:^|\s)(?:(bugün|yarın|öbür gün|ertesi gün)\s+)?(?:(sabah|akşam|gece|öğleden sonra|öğlen?)\s+)?(?:saat\s+)?(\d{1,2})(?:[:.](\d{2}))?(?:['’]?(?:y?[ae]|d[ae]|t[ae]))?(?=\s|$)/);
+      if (mm && (mm[1] || mm[2] || mm[4] || /saat|['’]|[dt][ae]$/.test(mm[0]))) {
+        let h = +mm[3]; const mi = +(mm[4] || 0); if (/akşam|gece|öğleden/.test(mm[2] || '') && h < 12) h += 12;
+        if (h <= 23 && mi <= 59) {
+          const now = new Date(), at = new Date(now); at.setHours(h, mi, 0, 0);
+          if (/yarın|ertesi/.test(mm[1] || '')) at.setDate(at.getDate() + 1); else if (/öbür/.test(mm[1] || '')) at.setDate(at.getDate() + 2); else if (at <= now) at.setDate(at.getDate() + 1);
+          const txt = l.replace(mm[0], ' ').replace(/(^|\s)(bana|beni|lütfen)(?=\s|$)/g, ' ').replace(/\s*hat[ıi]rlat\S*(\s+m[ıi]s[ıi]n)?\s*/, ' ').replace(/\s+/g, ' ').trim();
+          if (!txt) return '⏰ Neyi hatırlatayım? Örnek: “yarın 9’da toplantıyı hatırlat”.';
+          const due = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
+          saveItem({ kind: 'task', text: txt, due });
+          return `⏰ Hatırlatma kuruldu: ${txt} · ${typeof dueText === 'function' ? dueText(due) : due.replace('T', ' ')}`;
+        }
+      }
+    }
+    if ((m = f.match(/^alarm (kur|ayarla|koy)\s+(.{1,40})$/))) return localCommand(m[2] + ' alarm ' + m[1]); /* “alarm kur 7:30” sırası da çalışsın */
     if ((m = f.match(/^(?:(yarin|bu aksam|bu sabah)\s+)?(?:(sabah|aksam|gece|ogleden sonra)\s+)?(?:saat\s+)?(\d{1,2})(?:[:. ](\d{2}))?(?:y?[ae]|d[ae]|t[ae])?\s+alarm (?:kur|ayarla|koy)$/))) {
       let h = +m[3]; const mi = +(m[4] || 0); if ((/aksam|gece|ogleden/.test((m[1] || '') + (m[2] || ''))) && h < 12) h += 12; if (h > 23 || mi > 59) return null;
       const now = new Date(), at = new Date(now); at.setHours(h, mi, 0, 0); if (m[1] === 'yarin' || at <= now) at.setDate(at.getDate() + 1);
@@ -103,7 +126,7 @@
 
     /* ---- hesap ---- */
     if ((m = f.match(/^(\d[\d.,]*)\s*(?:un|un|in|nin|nun|ın)?\s*yuzde\s*(\d[\d.,]*)\s*(?:i|u|si|su)?\s*(?:kac|kac eder|nedir|ne kadar)$/))) { const a = +m[1].replace(',', '.'), b = +m[2].replace(',', '.'); return `🧮 ${m[1]}’in %${m[2]}’i = ${+(a * b / 100).toFixed(4)}`; }
-    if ((m = f.match(/^(\d[\d.,]*(?:\s*(?:arti|eksi|carpi|bolu|x|\+|-|\*|\/)\s*\d[\d.,]*)+)\s*(?:kac|kac eder|eder|nedir|ne eder|ne kadar)?$/)) && /arti|eksi|carpi|bolu|[x+*\/-]/.test(m[1])) {
+    if ((m = f.replace(/^(?:hesap makinesi(?:nde)?|hesapla|hesap)\s+/, '').match(/^(\d[\d.,]*(?:\s*(?:arti|eksi|carpi|bolu|x|\+|-|\*|\/)\s*\d[\d.,]*)+)\s*(?:kac|kac eder|eder|nedir|ne eder|ne kadar)?$/)) && /arti|eksi|carpi|bolu|[x+*\/-]/.test(m[1])) {
       const e = m[1].replace(/arti/g, '+').replace(/eksi/g, '-').replace(/carpi|x/g, '*').replace(/bolu/g, '/').replace(/(\d),(\d)/g, '$1.$2');
       return T(`hesapla|${e}`, '🧮');
     }
@@ -185,6 +208,7 @@
     }
     if ((m = l.match(/^(.{3,40}?)\s+(?:bey|hanım)?\s*(?:seansa|tedaviye|randevusuna)\s+geldi$/)) || (m = l.match(/^(.{3,40}?)['’]?(?:n[ıiuü]n|[ıiuü]n)\s+seans[ıi]n[ıi]\s+(?:kaydet|ekle|gir)$/))) return T(`seans_ekle|${m[1].replace(/\s+(bey|hanım)$/i, '').trim()}||seans yapıldı`, '🩺 Seans kaydediliyor…');
     if ((m = f.match(/^(?:hasta programi hazirla|egzersiz programi hazirla|program hazirla|egzersiz programi|ev programi)\s+(.{2,30})$/)) || (m = f.match(/^(.{2,30}?)\s+(?:icin\s+)?(?:egzersiz programi|egzersizleri|ev programi|egzersiz oner|egzersizi)$/))) {
+      if (/^(?:(?:kare|yatay|dikey|youtube) )?(?:video|reels|kisa video|shorts)\b/.test(m[1])) return null; /* “video yap: … egzersizleri” video isteğidir, program değil */
       const b = Object.keys(BOLGE).sort((a, c) => c.length - a.length).find(k => m[1].includes(k)); if (b) return T(`egzersiz_kutuphanesi|${BOLGE[b]}|orta`, '🏋 Egzersiz programı hazırlanıyor…');
     }
     if (/^(oswestry|ndi|dash|quickdash|lefs|womac)( hesapla| olcegi| skoru)?$/.test(f) && _lcRef(l) == null) return `📋 ${f.split(' ')[0].toUpperCase()} için madde puanlarını sırayla söyle, ör. “${f.split(' ')[0]} 2 1 3 0 2 1 2 3 1 2”. Hesaplayıp yorumlarım.`;
@@ -220,6 +244,7 @@
     if (/^(sonraki sarki|siradaki sarki|sarkiyi gec|sarkiyi atla|sonrakine gec|sonraki video|sonrakini cal)$/.test(f)) return playing() ? _lcRef('sonraki') : later(async () => (await pcOn()) ? '⏭ ' + await tool('pc|medya|sonraki') : '⏭ Ön ekranda çalan bir şey yok — önce “… çal” de.', '⏭');
     if (/^(onceki sarki|bir onceki sarki|onceki video|oncekine don|geri sarki)$/.test(f)) return playing() ? _lcRef('önceki') : later(async () => (await pcOn()) ? '⏮ ' + await tool('pc|medya|onceki') : '⏮ Ön ekranda çalan bir şey yok.', '⏮');
     if (/^(devam ettir|kaldigi yerden devam|muzige devam|videoya devam|devam)$/.test(f)) return _lcRef('devam et');
+    if ((m = f.match(/^(?:sesi?|sesi biraz|ses biraz)\s+(ac|artir|yukselt|kis|azalt|dusur)$/)) && !(window.jarvisMedya?.W || []).some(w => !w.closed)) { const v = /ac|artir|yukselt/.test(m[1]) ? 80 : 30; return later(async () => (await pcOn()) ? '🔊 ' + await tool(`pc|ses_ayarla|${v}`) : ios() ? '🔈 iPhone’da ses seviyesini yan tuşlarla ayarla (Apple izin vermiyor).' : '🔈 Bilgisayar yardımcısı bağlı değil; “sesi 50 yap” gibi komutlar onunla çalışır.', '🔊'); } /* “ses aç/kıs” yapay zekâya gitmesin */
     if ((m = f.match(/^(?:sesi|ses seviyesini|sesi yuzde|ses)\s*(?:yuzde\s*)?(\d{1,3})\s*(?:yap|e getir|a getir|ayarla|ye ayarla|ya ayarla)?$/))) { const v = Math.min(100, +m[1]); return later(async () => (await pcOn()) ? '🔊 ' + await tool(`pc|ses_ayarla|${v}`) : ios() ? '🔈 iPhone’da ses seviyesini yan tuşlarla ayarla (Apple izin vermiyor).' : '🔈 Bilgisayar yardımcısı bağlı değil.', '🔊'); }
     /* sosyal */
     if (/^(kanalimin istatistikleri|kanalim nasil|youtube kanalim|youtube istatistiklerim|kac abonem var|abone sayim|youtube kanalim nasil|(?:son |en son )?(?:youtube )?videolarim(?:i)?(?: goster| getir| ac| neler)?|son (?:youtube )?videolarimi (?:goster|getir|ac)|kanalimdaki (?:son )?videolar(?:i)?(?: goster| getir)?)$/.test(f)) return T('youtube|durum', '📺 Kanal verisi alınıyor…');

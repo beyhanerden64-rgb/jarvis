@@ -437,6 +437,7 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
     for (let i = 0; i < 3; i++) t = t.replace(/^(hey\s+)?(satürn|saturn|jarvis)[,!.\s]+/i, '').replace(/^(lütfen|bana)\s+/i, '').replace(/[,\s]+(lütfen|satürn|saturn|jarvis)$/i, '').trim();
     t = t.replace(/\s+(açar mısın|açabilir misin|açar mısınız|açsana|açıver|aç bana|bana aç|göster bana|gösterir misin|gösterebilir misin|göstersene|oynatır mısın|oynatsana|oynat bana|izletir misin|izletsene|izlet bana|izlemek istiyorum|izlemek isterim|izleyelim|izleyeyim|açmanı istiyorum|aç lütfen)$/i, ' aç')
          .replace(/\s+(ön ekranımda|ön ekranımdan|ön ekranda|ön ekrana|ön ekranımızda|ekranımda|ekranda|ekrana|burada|satürn['’]?de|satürnde|tam ekran|tam ekranda)(?=\s|$)/gi, ' ').replace(/\s+/g, ' ').trim();
+    { const fv = t.match(/^(film|filmi|dizi|diziyi)\s+(aç|göster|oynat|izlet|başlat)\s+(.{2,80})$/i); if (fv) t = `${fv[3]} ${/^dizi/i.test(fv[1]) ? 'dizisini' : 'filmini'} ${fv[2]}`; } /* “film aç Inception” (fiil başta) da çalışsın */
     const verb = /\s(aç|göster|oynat|izlet|izle|getir|başlat|bul ve aç|bul aç)$/i;
     if (!verb.test(' ' + t)) return null;
     let site = null, m, rest = t, viaHarici = false;
