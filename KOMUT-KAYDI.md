@@ -6,7 +6,7 @@
 
 **Ortam: TAKLİT** (CI Chromium, sahte yapay zekâ sağlayıcısı, dış ağ kapalı, onaylar reddedildi). Hiçbir komut gerçek iPhone/Windows, gerçek mikrofon ya da gerçek sağlayıcıyla doğrulanmadı → her satırda “gerçek cihaz: doğrulanmadı”.
 
-Toplam 2631 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **2220** · yalnız “yükleniyor” onayı görüldü (gerçek sonuç ölçülmedi): **74** · engelli (izin/anahtar/ağ/cihaz): **276** · ilgili ekran açık olmalı: **54** · tek kısa kelime (bilerek sohbete bırakıldı): **5** · sayfayı yeniledi: **2** · çalıştırıcısı yok (yapay zekâya düştü): **0** · sonuç görünmedi: **0** · hata: **0**
+Toplam 2636 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **2224** · yalnız “yükleniyor” onayı görüldü (gerçek sonuç ölçülmedi): **74** · engelli (izin/anahtar/ağ/cihaz): **276** · ilgili ekran açık olmalı: **55** · tek kısa kelime (bilerek sohbete bırakıldı): **5** · sayfayı yeniledi: **2** · çalıştırıcısı yok (yapay zekâya düştü): **0** · sonuç görünmedi: **0** · hata: **0**
 
 | Modül | Söyleyiş | Taklitte geçti | Yalnız yükleniyor | Engelli | Ekran açık olmalı | Kısa kelime | Sayfa yenilendi | Çalıştırıcı yok | Sonuç görünmedi | Hata |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -88,6 +88,7 @@ Toplam 2631 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 | orkestra | 23 | 22 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | otonomi | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | oztest | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| pencere | 5 | 4 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
 | picks | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | piton | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | platform | 20 | 20 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -120,6 +121,7 @@ Toplam 2631 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 
 ## Taklitte geçmeyen söyleyişler
 
+- `bunu kapat` (pencere) — **baglam_gerekli** · ilgili ekran açık olmalı — “bunu kapat” kayıtlı bir pencere komutu, ama şu an çalıştıracak açık bir pencere ekranı yok — bu yüzden hiçbir şey yapmadım.
 - `bagimlilik denetimi` (denetim) — **engelli** · internet — 🛡 Kütüphaneler npm ve OSV.dev ile karşılaştırılıyor… / 🛡 BAĞIMLILIK DENETİMİ (canlı: npm + OSV.dev)
 - `kutuphane denetimi` (denetim) — **engelli** · internet — 🛡 Kütüphaneler npm ve OSV.dev ile karşılaştırılıyor… / 🛡 BAĞIMLILIK DENETİMİ (canlı: npm + OSV.dev)
 - `kutuphane guvenligi` (denetim) — **engelli** · internet — 🛡 Kütüphaneler npm ve OSV.dev ile karşılaştırılıyor… / 🛡 BAĞIMLILIK DENETİMİ (canlı: npm + OSV.dev)
@@ -2774,6 +2776,14 @@ Toplam 2631 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ✓ taklitte geçti — `kendini test et`
 - ✓ taklitte geçti — `tum sistemi test et`
 - ✓ taklitte geçti — `calisiyor musun`
+
+### pencere (5)
+
+- ◇ ekran açık olmalı — `bunu kapat` · ilgili ekran açık olmalı
+- ✓ taklitte geçti — `paneli kapat`
+- ✓ taklitte geçti — `pencereyi kapat`
+- ✓ taklitte geçti — `hepsini kapat`
+- ✓ taklitte geçti — `tum pencereleri kapat`
 
 ### picks (4)
 

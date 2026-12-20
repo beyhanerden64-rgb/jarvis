@@ -271,3 +271,4 @@ Not: 42 bin satırlık birinci taraf kod SATIR SATIR elle okunmadı; elle incele
 | 68 modülün later() akışı (geç sonuç sırası) | birinci taraf | düzeltildi; mekanizma taklitte doğrulandı, modüllerin tek tek geç sonucu ölçülmedi |
 
 | radyoloji.js | birinci taraf (yeni, 2026-12-20) | radyoloji raporu/görüntüsü okuma → anatomide işaretleme; taklitte doğrulandı (bg/radyoloji-e2e.cjs), gerçek rapor/görüntü ve gerçek sağlayıcıyla doğrulanmadı |
+| pencere.js | birinci taraf (yeni, 2026-12-20) | panel yöneticisi: tek panel, kapat/Esc, taşma düzeltme; taklitte doğrulandı (bg/pencere-e2e.cjs) |
