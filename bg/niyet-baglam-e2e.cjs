@@ -57,6 +57,8 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   // 6) model kayıtta olmayan aracı çalıştıramaz
   const u = await p.evaluate(async () => { try { const x = await window.jarvisRunTools(['uydurma_islev|deneme'], { say: false }); return String(x?.text || x); } catch (e) { return 'HATA ' + e.message; } });
   ok('kayıtta olmayan araç (uydurma_islev) ÇALIŞMADI, başarı denmedi', !/BAŞARILI/.test(u) && /(bilinmeyen|yok|tanımsız|BAŞARISIZ|HATA|unknown)/i.test(u), u);
+  { const b = await p.evaluate(() => [bubble('ai', '⚠ HTTP 503').body.textContent, bubble('ai', '⚠ Failed to fetch dynamically imported module: https://cdn.jsdelivr.net/npm/x.js').body.textContent]);
+    ok('bağlantı hatasında HANGİ bağlantının koptuğu yazıyor', /bağlantı sorunu: sunucu yanıt vermedi — servis geçici/.test(b[0]) && /bağlantı sorunu: cdn\.jsdelivr\.net yanıt vermedi/.test(b[1]), JSON.stringify(b)); }
   ok('sayfa hatası yok', !H.errs.length, H.errs.join(' | '));
   console.log('SONUÇ', F ? `${F} HATA` : 'HEPSİ GEÇTİ'); await H.b.close(); process.exit(F ? 1 : 0);
 })().catch(e => { console.error('ÇÖKTÜ', e.message); process.exit(1); });

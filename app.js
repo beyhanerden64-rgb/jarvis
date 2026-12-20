@@ -194,6 +194,8 @@ function bubble(kind, text, opts = {}) {
   d.className = 'msg ' + kind;
   if (kind === 'me' || kind === 'ai') { const w = document.createElement('span'); w.className = 'who'; w.textContent = kind === 'me' ? 'BEYHAN' : 'SATÜRN'; d.append(w); }
   if (opts.image) { const im = document.createElement('img'); im.src = opts.image; im.alt = 'Eklenen görsel'; d.append(im); }
+  if (kind === 'ai' && typeof text === 'string' && /^\s*⚠/.test(text) && /(Failed to fetch|NetworkError|Load failed|HTTP 5\d\d|ERR_[A-Z_]+|fetch dynamically imported module)/.test(text) && !/bağlantı sorunu/.test(text)) { /* bakım 2026-12-17: hangi bağlantı koptu, açıkça */
+    const h = (text.match(/https?:\/\/([^/\s:]+)/) || [])[1]; text += ` (bağlantı sorunu: ${navigator.onLine === false ? 'cihaz çevrimdışı' : (h ? h + ' yanıt vermedi' : 'sunucu yanıt vermedi') + (/HTTP 5\d\d/.test(text) ? ' — servis geçici olarak kapalı olabilir' : '')})`; }
   const body = document.createElement('span'); body.textContent = text; d.append(body);
   const gk = kind === 'ai' ? window.jarvisGec.al1() : null;
   if (kind === 'ai') d.dataset.tur = (gk ? gk.tur : !!window.__turAktif) ? '1' : '0'; /* 1 = kullanıcı emrinin sonucu · 0 = kendiliğinden gelen kart/bildirim */
