@@ -14,7 +14,7 @@ on:
         description: 'watch (hareket taraması), brief (özet gönder), istihbarat (30 sistemli fırsat taraması) ya da kure (küresel veri kaynaklarını gerçek istekle sına)'
         default: watch
         type: choice
-        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e, ekip-e2e, bagimlilik, omegax-e2e, gemini-e2e, finans-e2e, tam-e2e, yerelses-e2e, ort-indir, tani-e2e, gozcu-e2e, sesagi-e2e, cekirdek-e2e, sohbet-e2e, ornek-sohbet, entegrasyon-e2e, dal-e2e, onizleme]
+        options: [watch, brief, istihbarat, kure, kure2, kure-yer, kure-e2e, beden-e2e, anatomi-e2e, ekip-e2e, bagimlilik, omegax-e2e, gemini-e2e, finans-e2e, tam-e2e, yerelses-e2e, ort-indir, tani-e2e, gozcu-e2e, sesagi-e2e, cekirdek-e2e, sohbet-e2e, ornek-sohbet, entegrasyon-e2e, dal-e2e, onizleme, komut-haritasi]
 permissions:
   contents: read
 concurrency:
@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   watch:
-    if: ${{ inputs.mode != 'onizleme' && inputs.mode != 'kure-e2e' && inputs.mode != 'beden-e2e' && inputs.mode != 'anatomi-e2e' && inputs.mode != 'ekip-e2e' && inputs.mode != 'bagimlilik' && inputs.mode != 'omegax-e2e' && inputs.mode != 'tam-e2e' }}
+    if: ${{ inputs.mode != 'onizleme' && inputs.mode != 'komut-haritasi' && inputs.mode != 'kure-e2e' && inputs.mode != 'beden-e2e' && inputs.mode != 'anatomi-e2e' && inputs.mode != 'ekip-e2e' && inputs.mode != 'bagimlilik' && inputs.mode != 'omegax-e2e' && inputs.mode != 'tam-e2e' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -458,3 +458,26 @@ jobs:
           echo "ÖNİZLEME ADRESİ: $U/?iz=1  (dal: ${GITHUB_REF_NAME}, commit: ${GITHUB_SHA::7})"
           echo "### SATÜRN önizleme: $U/?iz=1 — dal ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7} · 90 dk açık · canlı site değişmedi" >> $GITHUB_STEP_SUMMARY
           for i in $(seq 1 90); do sleep 60; curl -fs -o /dev/null "$U/sw.js" && echo "dk $i: açık" || echo "dk $i: tünel yanıt vermedi"; done
+
+  komut-haritasi:
+    # KOMUT HARİTASI: katalogdaki her komut dalın yerel kopyasında (canlı site DEĞİL) ana sohbet yolundan çalıştırılır; dış ağ sayfa içinde kapalı,
+    # onaylar reddedilir. Sonuç her kayıt için 'HARITA {json}' satırı olarak loga yazılır. Taklit ortam — gerçek cihaz testi değildir.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'komut-haritasi' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        parca: [0, 1, 2, 3, 4, 5]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Katalog parçası
+        env:
+          SATURN_URL: http://localhost:8000/
+          HARITA_LOG: '1'
+        run: |
+          python3 -m http.server 8000 >/dev/null 2>&1 &
+          sleep 2
+          cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+          B=$(( ${{ matrix.parca }} * 440 )); E=$(( B + 440 ))
+          node komut-haritasi.cjs $B $E /tmp/h.json

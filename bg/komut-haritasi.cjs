@@ -39,5 +39,6 @@ const gorunur = () => { const out = []; for (const e of document.querySelectorAl
     if (R.length % 100 === 0) { fs.writeFileSync(OUT, JSON.stringify(R)); console.log('ilerleme', BAS + R.length); }
   }
   try { await H?.b.close(); } catch {} fs.writeFileSync(OUT, JSON.stringify(R));
+  if (process.env.HARITA_LOG) for (const r of R) console.log('HARITA ' + JSON.stringify(r));
   const say = {}; for (const r of R) say[r.sinif] = (say[r.sinif] || 0) + 1; console.log('BİTTİ', JSON.stringify(say)); process.exit(0);
 })().catch(e => { console.error('ÇÖKTÜ', e.message); process.exit(1); });
