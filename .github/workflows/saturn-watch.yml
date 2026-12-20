@@ -474,10 +474,11 @@ jobs:
       - name: Katalog parçası
         env:
           SATURN_URL: http://localhost:8000/
-          HARITA_LOG: '1'
         run: |
           python3 -m http.server 8000 >/dev/null 2>&1 &
           sleep 2
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
           B=$(( ${{ matrix.parca }} * 440 )); E=$(( B + 440 ))
-          node komut-haritasi.cjs $B $E /tmp/h.json
+          node komut-haritasi.cjs $B $E /tmp/h.json || echo "tarayıcı hata koduyla bitti"
+          node -e "for (const r of require('/tmp/h.json')) console.log('HARITA ' + JSON.stringify(r))" > /tmp/h.txt
+          cat /tmp/h.txt
