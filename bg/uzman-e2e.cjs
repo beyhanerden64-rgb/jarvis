@@ -1,6 +1,6 @@
 // CI (bakım 2026-12-21): ALAN UZMANI — soru alanı doğru tanınır, o alanın kuralları (bölge dahil) yapay zekâ isteğine GERÇEKTEN eklenir,
 // sohbet cümlesine alan kuralı eklenmez, ilaçta doz kuralı, acilde 112, bitki fotoğrafı → tanıma akışı, bölge ayarı. SAHTE sağlayıcı: bilgi DOĞRULUĞU ölçülmez.
-const { open } = require('./ortak.cjs');
+const { open, BR } = require('./ortak.cjs');
 let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' → ' + String(x).slice(0, 400))); };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 (async () => {
@@ -9,6 +9,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const p = H.p; const say = async (t, ms = 2500) => { const b0 = bodies.length, n = await p.evaluate(() => document.querySelectorAll('#feed .msg.ai').length); await p.evaluate(t => typedTurn(t, false).catch(() => {}), t); await p.waitForTimeout(ms); return { b: bodies.slice(b0).join('\n'), r: await p.evaluate(n => [...document.querySelectorAll('#feed .msg.ai')].slice(n).map(b => b.innerText).join(' || '), n) }; };
   const T = await p.evaluate(() => Object.fromEntries(['domates ne zaman ekilir hangi toprak lazım', 'parol ile ibuprofen birlikte alınır mı', 'biri bayıldı nefes almıyor ne yapayım', 'integralini hesapla x kare', 'sülfürik asit nedir', 'bugün çok yorgunum'].map(t => [t, window.jarvisUzman.tespit(t)])));
   ok('alan tespiti doğru (tarım, ilaç, acil, matematik, kimya; sohbet → yok)', T['domates ne zaman ekilir hangi toprak lazım'].includes('tarim') && T['parol ile ibuprofen birlikte alınır mı'].includes('ilac') && T['biri bayıldı nefes almıyor ne yapayım'].includes('acil') && T['integralini hesapla x kare'].includes('matematik') && T['sülfürik asit nedir'].includes('kimya') && !T['bugün çok yorgunum'].length, JSON.stringify(T));
+  if (BR === 'webkit') { console.log('ATLANDI (WebKit: sahte yapay zekâ isteği yakalanamıyor — düzenek sınırı): istek içeriği kontrolleri'); ok('sayfa hatası yok', !H.errs.length, H.errs.join(' | ')); console.log('SONUÇ', F ? `${F} HATA` : 'HEPSİ GEÇTİ'); await H.b.close(); process.exit(F ? 1 : 0); }
   let s = await say('domates ne zaman ekilir hangi toprak lazım');
   ok('tarım sorusu → yapay zekâ isteğinde TARIM kuralları + bölge (Cizre / Güneydoğu) var', /TARIM \/ BİTKİ UZMANI/.test(s.b) && /Güneydoğu Anadolu/.test(s.b) && /Ekim\/dikim zamanı AY olarak/.test(s.b), s.b.slice(0, 300));
   s = await say('parol ile ibuprofen birlikte alınır mı'); ok('ilaç sorusu → “DOZ VERME” kuralı istekte', /ECZACILIK/.test(s.b) && /DOZ VERME/.test(s.b), s.b.slice(0, 200));
