@@ -121,7 +121,7 @@
    * Var olan komutlar ÖNCE denenir. Bulunmazsa ana ekrandaki son cevaplara bakılır: az önceki sonuç yeniden ÖNE (en alta, görünür) getirilir;
    * son cevaptaki tek açılabilir öğe doğrudan açılır; birden çoksa TEK kısa soru sorulur. Hiçbir şey uydurulmaz: bulunamazsa açıkça söylenir. */
   const ARAC_YAZI = /^(Kopyala|Not olarak kaydet|Sesli oku|WhatsApp|Yazdır|Paylaş|👍|👎|✕|Evet|Hayır|İptal|Vazgeç|Onayla)$/;
-  const aiB = () => [...document.querySelectorAll('#feed .msg.ai')];
+  const aiB = () => [...document.querySelectorAll('#feed .msg.ai:not(.krsTanitim)')]; /* açılış tanıtımı “az önceki rapor” sayılmaz */
   const bMetin = b => { const c = b.cloneNode(true); c.querySelectorAll('.who, button, .acts, .tools, .msgtools').forEach(x => x.remove()); return (c.innerText || c.textContent || '').replace(/(Kopyala|Not olarak kaydet).*$/s, '').trim(); };
   const bEylem = b => [...b.querySelectorAll('a[href], button')].filter(x => { const t = x.textContent.trim(); return t && t.length <= 60 && !ARAC_YAZI.test(t); });
   let secim = null;

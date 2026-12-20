@@ -177,10 +177,15 @@ html[data-theme=light] .krsK,:root.light .krsK{color:#0b2233;background:rgb(255 
     let b = null; try { b = bubble('ai', metin); } catch { return; }
     const sat = mk('div', { class: 'krsSecim', role: 'group', 'aria-label': 'Eğlence seçenekleri' }); for (const [ad, k] of ACIK) { const x = mk('button', { type: 'button', class: 'tool' }, esc(ad)); x.onclick = () => { try { typedTurn(k, false); } catch {} }; sat.append(x); }
     try { (b?.el || b)?.append?.(sat); } catch {}
+    try { (b?.el || b)?.classList?.add('krsTanitim'); } catch {}
     const soz = `Merhaba Beyhan Bey. Kısaca: YouTube’da video, müzik ve fragman açarım; gökyüzü ve dünya haritası, haber, hava, piyasa, belge tarama ve tercüme yaparım; istersen küçük bir oyun da yaparım. Bugün oyun, film ya da eğlence olarak ne yapmak istersin?`;
     let okundu = false; const oku = () => { if (okundu) return; try { const u = new SpeechSynthesisUtterance(soz); u.lang = 'tr-TR'; u.onstart = () => { okundu = true; }; window.speechSynthesis?.speak(u); } catch {} };
     oku(); const dok = () => { setTimeout(() => { if (!okundu && !window.speechSynthesis?.speaking) oku(); }, 50); }; document.addEventListener('pointerdown', dok, { once: true, capture: true });
     window.jarvisKarsilama.tanitim = { metin, soz, okundu: () => okundu };
+    /* bakım 2026-12-20 · HAZIR VE NAZIR: arka plan (sensörsüz) özellikleri bir kez kendiliğinden açılır — mevcut “tüm özellikleri aç” (jarvisTarama.activate) kullanılır.
+     * Sürekli mikrofon/kamera kullananlar (alkışla uyanma, el hareketi, konuşmacı kilidi) kendiliğinden AÇILMAZ (pil + gizlilik); tek komutla açılır, mesajda yazar. */
+    setTimeout(async () => { if (store.get('set.otoAktifEdildi', null)) return; const A = window.jarvisTarama?.activate; if (typeof A !== 'function') return; let r = ''; try { r = await A(); store.set('set.otoAktifEdildi', Date.now()); } catch (e) { r = '⚠ ' + e.message; }
+      try { const b2 = bubble('ai', `⚡ Özelliklerim hazır (ilk açılışta bir kez):\n${String(r).split('\n').slice(0, 14).join('\n')}\n\n🎙 Sürekli mikrofon/kamera kullananlar pil ve gizlilik için kapalı; istersen tek komut: “alkışla uyan”, “el hareketini aç”, “konuşmacı kilidini aç”.`); b2?.el?.classList?.add('krsTanitim'); } catch {} }, 2500);
   }
   const ilk = (n = 0) => { if (guest() || store.get('set.karsilamaAcilis', '1') === '0') { setTimeout(tanit, 600); return; } const g = document.getElementById('gate'); if (g && !g.hidden) return n < 600 && setTimeout(() => ilk(n + 1), 1000); hosGoster(); setTimeout(tanit, 900); };
   setTimeout(ilk, 1400);
