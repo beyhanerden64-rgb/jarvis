@@ -15,7 +15,7 @@
   const S = { get: (k, d) => store.get('harita.' + k, null) ?? d, set: (k, v) => store.set('harita.' + k, v) };
   const NOW = () => Date.now(), R_E = 6371000, rad = d => d * Math.PI / 180;
   const guest = () => !!window.jarvisUltra?.guest?.();
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', String(t)); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
   const inc = (k, n = 1) => { const m = S.get('olcum', {}); m[k] = (m[k] || 0) + n; S.set('olcum', m); };
   const tmo = (p, ms, msg) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(Error(msg)), ms))]);
   const getJ = async (u, ms = 12000, msg = 'servis geç yanıt verdi') => { const r = await tmo(fetch(u), ms, msg); if (!r.ok) throw Error(msg + ' (' + r.status + ')'); return r.json(); };

@@ -110,7 +110,7 @@
   }
 
   const lst = s => s.split(/\s*(?:,|;| ve |\+)\s*/).map(x => x.trim()).filter(Boolean).slice(0, 8);
-  const later = (fn, msg) => { setTimeout(async () => { try { bubble('ai', await fn()); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); bubble('ai', t); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
   const _lc = localCommand;
   localCommand = t0 => {
     const raw = String(t0 || '').trim(), f = fold(raw).replace(/[?!.]+$/, '').trim(); let m;

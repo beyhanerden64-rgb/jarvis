@@ -8,7 +8,7 @@
   const S = { get: (k, d) => store.get('denetim.' + k, null) ?? d, set: (k, v) => store.set('denetim.' + k, v) };
   const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/['’]/g, '').replace(/\s+/g, ' ').trim();
   const guest = () => !!window.jarvisUltra?.guest?.();
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', String(t)); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
   const DEPS = [['@mediapipe/tasks-vision', '0.10.35', 'görüntü/el/poz modelleri'], ['@mediapipe/tasks-audio', '0.10.35', 'ses sınıflandırma'], ['maplibre-gl', '5.24.1', '3B harita'], ['pdfjs-dist', '6.5.438', 'PDF görüntüleyici'], ['@vladmandic/face-api', '1.7.15', 'yüz algılama'], ['three', '0.187.0', '3B anatomi'], ['pyodide', '0.29.3', 'Python kum havuzu']];
   const cmpV = (a, b) => { const A = String(a).split('.').map(Number), B = String(b).split('.').map(Number); for (let i = 0; i < Math.max(A.length, B.length); i++) { const d = (A[i] || 0) - (B[i] || 0); if (d) return d; } return 0; };
   async function audit() {

@@ -15,7 +15,7 @@
   const B = () => window.jarvisBakim, E = () => window.jarvisEgemen, O = () => window.jarvisOmega, P = () => window.jarvisPlatform;
   const stopped = () => !!store.get('omega.estop', null);
   const ago = t => { const s = Math.round((NOW() - t) / 1000); return s < 90 ? s + ' sn' : s < 5400 ? Math.round(s / 60) + ' dk' : s < 2 * 86400 ? Math.round(s / 3600) + ' sa' : Math.round(s / 86400) + ' gün'; };
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) { const b = bubble('ai', typeof t === 'string' ? t : t.text); if (t.buttons?.length) b.el.append(el('div', { class: 'tool' }, ...t.buttons.map(([l, fn2]) => el('button', { type: 'button', class: 'btn', onclick: e => { e.target.closest('.tool').remove(); Promise.resolve(fn2()).then(x => { if (x) bubble('ai', typeof x === 'string' ? x : x.text); }).catch(err => bubble('ai', '⚠ ' + err.message)); } }, l)))); } } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) { const b = bubble('ai', typeof t === 'string' ? t : t.text); if (t.buttons?.length) b.el.append(el('div', { class: 'tool' }, ...t.buttons.map(([l, fn2]) => el('button', { type: 'button', class: 'btn', onclick: e => { e.target.closest('.tool').remove(); Promise.resolve(fn2()).then(x => { if (x) bubble('ai', typeof x === 'string' ? x : x.text); }).catch(err => bubble('ai', '⚠ ' + err.message)); } }, l)))); } } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
 
   /* ================= SAĞLIK PUANI (ölçülebilirlik) ================= */
   function score() {

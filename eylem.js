@@ -10,7 +10,7 @@
   const guest = () => !!window.jarvisUltra?.guest?.();
   const F = s => String(s || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').replace(/['’]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', String(t)); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
   const stat = { foto: 0, analiz: 0, yon: 0, son: [] };
   const logR = (k, ok, d = '') => { stat.son.push({ t: Date.now(), k, ok, d }); stat.son = stat.son.slice(-30); try { logOp('eylem:' + k, [], ok ? 'başarılı' : 'başarısız', d); } catch {} };
 

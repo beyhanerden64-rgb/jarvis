@@ -12,7 +12,7 @@
   const guest = () => !!window.jarvisUltra?.guest?.();
   const S = { get: (k, d) => store.get('chronos.' + k, d), set: (k, v) => store.set('chronos.' + k, v) };
   const O = () => window.jarvisOmega;
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', t); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', t); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
   const DAY = 864e5, nf = (x, d = 1) => Number(x).toLocaleString('tr-TR', { maximumFractionDigits: d }), pc = x => '%' + nf(x * 100, x < 0.1 ? 1 : 0);
   const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const prob = v => { const x = Number(String(v).replace('%', '').replace(',', '.')); if (!Number.isFinite(x)) throw Error('Olasılık sayı olmalı'); const p = x > 1 ? x / 100 : x; if (p <= 0 || p >= 1) throw Error('Olasılık 0 ile 100 arasında (uçlar hariç) olmalı'); return p; };

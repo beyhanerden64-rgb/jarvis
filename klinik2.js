@@ -267,7 +267,7 @@
     if (guest()) return _lc(text);
     const t = text.trim().replace(/^\s*(?:hey\s+)?(?:jarvis|satürn|saturn)[,\s]+/i, '');
     let m;
-    const later = (fn, msg) => { setTimeout(async () => { try { const r = await fn(); if (r) { const n = bubble('ai', typeof r === 'string' ? r : r.text); if (r.links) addLinks(n.el, r.links); answerTools(n.el, n.el.textContent); } } catch (e) { setPhase('idle', 'Hazır.'); note(e.message); } }, 30); return msg; };
+    const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const r = await fn(); if (r) window.jarvisGec?.bas?.(__gk); if (r) { const n = bubble('ai', typeof r === 'string' ? r : r.text); if (r.links) addLinks(n.el, r.links); answerTools(n.el, n.el.textContent); } } catch (e) { setPhase('idle', 'Hazır.'); note(e.message); } }, 30); return msg; };
     if ((m = t.match(/^(.{3,40}?)\s+(?:için\s+)?seans\s+not(?:u|unu)?\s*(?:yaz|kaydet|ekle)?\s*[:,-]\s*(.{8,})$/i))) return later(() => sessionNote(m[1], m[2]), '📝 Seans notunu düzenleyip kaydediyorum…');
     if ((m = t.match(/^seans\s+not(?:u|unu)?\s*(?:yaz|kaydet|ekle)?\s*[:,-]?\s*(.{12,})$/i))) return later(() => sessionNote('', m[1]), '📝 Seans notunu düzenleyip kaydediyorum…');
     if ((m = t.match(/^(.{3,40}?)['’]?(?:n[ıiuü]n|[ıiuü]n)?\s+(?:ilerlemesi|ilerlemesini göster|gidişatı|seyri|iyileşme grafiği)\??$/i)) && findPatient(m[1])) return later(() => progress(m[1]), 'Seyrini çıkarıyorum…');

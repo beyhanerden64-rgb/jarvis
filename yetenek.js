@@ -12,7 +12,7 @@
 (() => {
   const S = { get: (k, d) => store.get('yetenek.' + k, null) ?? d, set: (k, v) => store.set('yetenek.' + k, v) };
   const F = s => (typeof fold === 'function' ? fold(String(s || '')) : String(s || '').toLowerCase()).replace(/[?!.]+$/, '').replace(/^(saturn|jarvis)[, ]+/, '').trim();
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', String(t)); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
   const pcOK = () => typeof pcLocal !== 'undefined' && !!pcLocal && typeof pcCall === 'function';
   const red = t => { try { const a = window.jarvisRedact?.(t) ?? t, m = window.jarvisEkler?.mask?.(a); return typeof m === 'string' ? m : (m?.text ?? a); } catch { return t; } };
   const DAY = 864e5, guest = () => !!window.jarvisUltra?.guest?.();

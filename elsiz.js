@@ -15,7 +15,7 @@
   const NOW = () => Date.now(), W = n => window['jarvis' + n];
   const guest = () => !!window.jarvisUltra?.guest?.();
   const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', String(t)); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const M = () => { const m = S.get('olcum', {}) || {}; return m; }, inc = (k, n = 1) => { const m = M(); m[k] = (m[k] || 0) + n; S.set('olcum', m); };
   const verified = () => S.get('dogrulandi', {}) || {}, verify = k => { const v = verified(); if (!v[k]) { v[k] = NOW(); S.set('dogrulandi', v); } };

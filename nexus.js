@@ -9,7 +9,7 @@
   const S = { get: (k, d) => store.get('nexus.' + k, null) ?? d, set: (k, v) => store.set('nexus.' + k, v) };
   const NOW = () => Date.now(), W = n => window['jarvis' + n];
   const guest = () => !!window.jarvisUltra?.guest?.();
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', String(t)); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
   const inc = (k, n = 1) => { const m = S.get('olcum', {}); m[k] = (m[k] || 0) + n; S.set('olcum', m); };
 
   /* ================= 16 ANLIK NİYET DÜZELTME ================= */

@@ -49,7 +49,7 @@
     const v = voiceOk(); if (!v.ok) { stat.imzaRed++; return { ok: false, why: `ses imzana uymadı (%${Math.round(v.sim * 100)})` }; }
     return d;
   }
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', String(t)); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
   const ignore = (why, text) => { try { if (text) window.jarvisKulak?.(text, 'klasik'); } catch {} stat.yok++; stat.son = Date.now(); stat.sebep = why; S.set('yok', (S.get('yok', 0) || 0) + 1); };
 
   /* 1 takip penceresi */

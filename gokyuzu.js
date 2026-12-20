@@ -13,7 +13,7 @@
   const S = { get: (k, d) => store.get('gok.' + k, null) ?? d, set: (k, v) => store.set('gok.' + k, v) };
   const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/['’]/g, '').replace(/\s+/g, ' ').trim();
   const guest = () => !!window.jarvisUltra?.guest?.();
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', String(t)); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
   const D2R = Math.PI / 180, R2D = 180 / Math.PI, nrm = a => ((a % 360) + 360) % 360, sind = a => Math.sin(a * D2R), cosd = a => Math.cos(a * D2R);
   const fmtT = d => d.toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
   const LOC = () => S.get('konum', { lat: 37.33, lon: 42.19, ad: 'Cizre' });

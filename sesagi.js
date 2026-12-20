@@ -8,7 +8,7 @@
 (() => {
   const T = { turns: [], ev: [] }, MAXT = 25, now = () => Date.now();
   const F = s => (typeof fold === 'function' ? fold(String(s || '')) : String(s || '').toLowerCase()).replace(/[?!.]+$/, '').replace(/^(saturn|jarvis)[, ]+/, '').trim();
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', String(t)); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
   const cur = () => T.turns[T.turns.length - 1];
   const ev = (k, d = {}) => { const e = { t: now(), k, ...d }; T.ev.push(e); if (T.ev.length > 300) T.ev.shift(); const c = cur(); if (c && now() - c.t < 90000) (c.ev ||= []).push(e); return e; };
   const sinceS = t => ((now() - t) / 1000).toFixed(1) + ' sn';

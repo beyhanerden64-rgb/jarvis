@@ -19,7 +19,7 @@
   const S = { get: (k, d) => store.get('medya.' + k, null) ?? d, set: (k, v) => store.set('medya.' + k, v) };
   const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const O = () => window.jarvisOmega;
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) { const b = bubble('ai', typeof t === 'string' ? t : t.text); if (t.links?.length) addLinks(b.el, t.links); } } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) { const b = bubble('ai', typeof t === 'string' ? t : t.text); if (t.links?.length) addLinks(b.el, t.links); } } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
   const P = () => window.jarvisPlatform?.plat?.() || { ios: /iphone|ipad/i.test(navigator.userAgent), mobile: /iphone|ipad|android/i.test(navigator.userAgent) };
   const toks = s => [...new Set(fold(s).replace(/[^\p{L}\d ]/gu, ' ').split(/\s+/).filter(w => w.length > 1))];
   const fmtT = s => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };

@@ -180,7 +180,7 @@
   } catch {}
 
   /* ---------- komutlar ---------- */
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', String(t)); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
   const _lc2 = localCommand;
   localCommand = text => {
     const f0 = fold(text); let f = f0; try { const v = window.jarvisKomutlar?.variants?.(text)?.[0]; if (v && fold(v) !== f && !/^_/.test(String(text).trim())) { const fv = fold(v); if (/^(neden|niye|nicin|cevap|yanit|sistem tanisi|tani koy|ariza tespiti|kurtarma modu|sistemi kurtar|takildin|takilmayi gider|mikrofon|beni duyuyor|hata kaydi|son hatalar|hata gunlugu|hata kaydini temizle|hatalari temizle)/.test(fv)) f = fv; } } catch {}

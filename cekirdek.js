@@ -12,7 +12,7 @@
   const stopped = () => !!store.get('omega.estop', null);
   const ago = t => { const s = Math.round((NOW() - t) / 1000); return s < 90 ? s + ' sn' : s < 5400 ? Math.round(s / 60) + ' dk' : s < 172800 ? Math.round(s / 3600) + ' sa' : Math.round(s / 86400) + ' gün'; };
   const lastAnswer = (min) => { const B = [...document.querySelectorAll('#feed .msg.ai')].map(b => { const c = b.cloneNode(true); c.querySelectorAll('.who,.tool,button,.src').forEach(x => x.remove()); return c.textContent.trim(); }).filter(t => t.length >= min && !/^(📝|📱) /.test(t)); return B.at(-1) || ''; };
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', String(t)); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
   const has = (mod, fns) => fns.every(f => typeof W(mod)?.[f] === 'function');
 
   /* ================= 20 SİSTEM → gerçek motorlar + test paketleri + canlı yoklama + dürüst sınır ================= */

@@ -17,7 +17,7 @@
   const show = t => { const b = bubble('ai', t); try { answerTools(b.el, t); } catch {} return b; };
   const pc = (x, d = 1) => '%' + (x * 100).toFixed(d).replace('.', ',');
   const nf = (x, d = 2) => Number(x).toLocaleString('tr-TR', { maximumFractionDigits: d });
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) show(t); } catch (e) { show('⚠ ' + e.message); } }, 10); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) show(t); } catch (e) { window.jarvisGec?.bas?.(__gk); show('⚠ ' + e.message); } }, 10); return msg; };
   const stopped = () => !!S.get('estop', null);
 
   /* ======================= ORTAK: model çağrısı ======================= */

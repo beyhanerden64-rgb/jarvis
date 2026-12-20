@@ -9,7 +9,7 @@
   const guest = () => !!window.jarvisUltra?.guest?.();
   const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const DAY = 864e5;
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', t); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', t); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
   const ts = v => { if (v == null || v === '') return NaN; if (typeof v === 'number') return v; const d = Date.parse(String(v).length === 10 ? v + 'T09:00' : v); return d; };
   const toks = s => [...new Set(fold(s).replace(/[^\p{L}\d ]/gu, ' ').split(/\s+/).filter(w => w.length > 2).map(w => w.slice(0, 5)))];
 

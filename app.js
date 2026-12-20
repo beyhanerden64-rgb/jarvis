@@ -185,6 +185,9 @@ if (!window.jarvisAvatarLevel) window.jarvisAvatarLevel = () => {};
 window.jarvisAvatarSpeech = () => {};
 
 /* ================= feed ================= */
+/* bakım 2026-12-17 — GEÇ SONUÇ: her kullanıcı emri bir sıra numarası (ep) artırır. Arka plan işi (modüllerdeki later()) başladığı andaki ep'i taşır;
+ * sonucu geldiğinde araya YENİ bir emir girmişse sonuç en alta (yeni ekranın üstüne) değil, kendi komutunun arkasına, yeni emrin ÖNÜNE konur ve işaretlenir. */
+window.jarvisGec = (() => { let ep = 0, aktif = null; return { yeni() { ep++; }, al() { return { ep, n: document.getElementById('feed')?.children.length || 0 }; }, bas(k) { aktif = k || null; }, /* hemen ardından gelen TEK ai balonu tüketir */ al1() { const k = aktif; aktif = null; return k; }, aktif: () => aktif, ep: () => ep, say: 0 }; })();
 function bubble(kind, text, opts = {}) {
   $('empty')?.remove();
   const d = document.createElement('div');
@@ -192,6 +195,8 @@ function bubble(kind, text, opts = {}) {
   if (kind === 'me' || kind === 'ai') { const w = document.createElement('span'); w.className = 'who'; w.textContent = kind === 'me' ? 'BEYHAN' : 'SATÜRN'; d.append(w); }
   if (opts.image) { const im = document.createElement('img'); im.src = opts.image; im.alt = 'Eklenen görsel'; d.append(im); }
   const body = document.createElement('span'); body.textContent = text; d.append(body);
+  const gk = kind === 'ai' ? window.jarvisGec.al1() : null;
+  if (gk && gk.ep < window.jarvisGec.ep()) { const L = [...$('feed').children], sonraki = L.slice(gk.n).find(x => x.classList.contains('me')); if (sonraki) { d.classList.add('gec'); d.title = 'Önceki komutun geç gelen sonucu'; body.textContent = '⏱ (önceki komutun sonucu) ' + text; $('feed').insertBefore(d, sonraki); window.jarvisGec.say++; return { el: d, body }; } }
   $('feed').append(d); $('feed').scrollTop = $('feed').scrollHeight;
   return { el: d, body };
 }
@@ -804,6 +809,7 @@ const blobToBase64 = blob => new Promise((res, rej) => { const fr = new FileRead
 /* Typed turn (and recording fallback): speak the streamed answer with the same engine. */
 let turnIptal = false;
 async function typedTurn(text, voiceTurn = false) {
+  try { window.jarvisGec.yeni(); } catch {}
   if (window.jarvisConfirmAnswer?.(text)) return;
   /* bakım: önceki cevap hâlâ üretilirken YENİ soru gelirse eski cevap iptal edilir (sonradan ekrana/sese düşmez); durdur/devam komutları hariç */
   if (answering && controller && !window.jarvisOtoCekirdek?.kontrolMu?.(text) && !/^(sus|yeter|kes)$/i.test(String(text).trim())) { try { turnIptal = true; controller.abort(); } catch {} try { player.cancel?.(); window.speechSynthesis?.cancel(); } catch {} }

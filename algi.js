@@ -15,7 +15,7 @@
   const guest = () => !!window.jarvisUltra?.guest?.();
   const S = { get: (k, d) => store.get('algi.' + k, d), set: (k, v) => store.set('algi.' + k, v) };
   const show = t => bubble('ai', t);
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) show(t); } catch (e) { show('⚠ ' + e.message); } }, 10); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) show(t); } catch (e) { window.jarvisGec?.bas?.(__gk); show('⚠ ' + e.message); } }, 10); return msg; };
   const pc = x => '%' + Math.round(x * 100);
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const timeout = (p, ms, what) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(Error(what + ' zaman aşımı (internet yavaş olabilir)')), ms))]);

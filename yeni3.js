@@ -296,7 +296,7 @@
   const _tp = toolsPrompt;
   toolsPrompt = () => _tp() + '\nGÜNLÜK 27: toplantı/görüşme kaydı → toplanti_kaydi; belge tarayıp PDF → belge_tara; belge çeviri → belge_cevir; yol/mesafe/yakıt → rota; nakit projeksiyonu → nakit_akisi; vergi/SGK son günleri → vergi_takvimi; belge/sigorta bitiş tarihi → sure_takibi; ilaç saati → ilac_hatirlatici; ezan/namaz hatırlatma → namaz_hatirlatici; hava/toz uyarısı → hava_uyari; YouTube video paketi → youtube_studyo; bilgisayarda indirilenleri incele → indirilenler_analiz, toparla → indirilenler_duzenle, geri al → indirilenler_geri_al.';
   const _lc = localCommand;
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) show(t); } catch (e) { note(e.message); } }, 10); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) show(t); } catch (e) { window.jarvisGec?.bas?.(__gk); note(e.message); } }, 10); return msg; };
   localCommand = t0 => {
     const t = String(t0 || '').trim(), f = fold(t).replace(/[?!.]+$/, '');
     if (window.jarvisUltra?.guest?.()) return _lc(t0);

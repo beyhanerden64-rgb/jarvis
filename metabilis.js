@@ -20,7 +20,7 @@
   const guest = () => !!window.jarvisUltra?.guest?.();
   const S = { get: (k, d) => store.get('metabilis.' + k, null) ?? d, set: (k, v) => store.set('metabilis.' + k, v) };
   const O = () => window.jarvisOmega, U = () => window.jarvisUstbilis;
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', t); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', t); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
   const DAY = 864e5, pc = x => '%' + Math.round(x * 100), short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const HONEST = '(İşlevsel öz-değerlendirme: kayıtlı ölçümlerden hesaplanır; bilinç ya da öznel deneyim iddiası yoktur.)';
   const lastQA = () => { const m = (typeof chat !== 'undefined' ? chat.messages : []) || []; let a = null, q = null; for (let i = m.length - 1; i >= 0; i--) { if (!a && m[i].role === 'assistant' && typeof m[i].content === 'string') a = m[i].content; else if (a && m[i].role === 'user') { q = typeof m[i].content === 'string' ? m[i].content : ''; break; } } return { q, a }; };

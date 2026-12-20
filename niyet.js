@@ -7,7 +7,7 @@
 (() => {
   const guest = () => !!window.jarvisUltra?.guest?.();
   const mobile = () => /android|iphone|ipad|ipod/i.test(navigator.userAgent), ios = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', typeof t === 'string' ? t : t.text || ''); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', typeof t === 'string' ? t : t.text || ''); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
   const tool = async spec => { const r = await window.jarvisRunTools([spec], { say: false }); return String(r?.text || '').replace(/^[a-z_]+(?:\|[^\n:]*)?: BAŞARILI — /gm, '').trim() || 'Tamam.'; };
   const T = (spec, msg) => later(() => tool(spec), msg);
   const pcOn = async () => !mobile() && !!opt('pcToken') && ((typeof pcLocal !== 'undefined' && pcLocal) || (typeof pcPing === 'function' && await pcPing().catch(() => false)));

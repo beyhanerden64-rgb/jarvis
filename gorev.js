@@ -18,7 +18,7 @@
   const show = t => { const b = bubble('ai', t); try { answerTools(b.el, t); } catch {} return b; };
   const stopped = () => !!window.jarvisOmega?.stopped?.();
   const ST = { bekliyor: '⏳', calisiyor: '⚙️', onay: '✋', tamam: '✓', basarisiz: '✗', engellendi: '⛔', iptal: '⊘' };
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) show(t); } catch (e) { show('⚠ ' + e.message); } }, 10); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) show(t); } catch (e) { window.jarvisGec?.bas?.(__gk); show('⚠ ' + e.message); } }, 10); return msg; };
   async function llm(system, user, { tier = 'default', ms = 60000, alt = false } = {}) {
     if (guest()) throw Error('Misafir modunda kapalı');
     const r = await withTimeout(api('/api/chat', { method: 'POST', body: JSON.stringify({ tier, system, alt, messages: [{ role: 'user', content: String(user).slice(0, 24000) }] }) }), ms, 'model geç kaldı');

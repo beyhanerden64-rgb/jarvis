@@ -24,7 +24,7 @@
   const guest = () => !!window.jarvisUltra?.guest?.();
   const S = { get: (k, d) => store.get('platform.' + k, null) ?? d, set: (k, v) => store.set('platform.' + k, v) };
   const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) { const b = bubble('ai', typeof t === 'string' ? t : t.text); if (t.links?.length) addLinks(b.el, t.links); try { answerTools(b.el, typeof t === 'string' ? t : t.text); } catch {} } } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) { const b = bubble('ai', typeof t === 'string' ? t : t.text); if (t.links?.length) addLinks(b.el, t.links); try { answerTools(b.el, typeof t === 'string' ? t : t.text); } catch {} } } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
   const O = () => window.jarvisOmega;
   const APP = 'https://beyhanerden64-rgb.github.io/jarvis/';
   const UA = () => navigator.userAgent || '';

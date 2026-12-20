@@ -17,7 +17,7 @@
   const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const NOW = () => Date.now(), DAY = 864e5, HOUR = 36e5;
   const W = n => window['jarvis' + n];
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', String(t)); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
   const nf = (v, d = 0) => Number(v).toLocaleString('tr-TR', { maximumFractionDigits: d });
   const ago = t => { const s = Math.round((NOW() - t) / 1000); return s < 5400 ? Math.round(s / 60) + ' dk' : s < 172800 ? Math.round(s / 3600) + ' sa' : Math.round(s / 86400) + ' gün'; };
   const tasks = () => (typeof items !== 'undefined' ? items : []).filter(i => i.kind === 'task');

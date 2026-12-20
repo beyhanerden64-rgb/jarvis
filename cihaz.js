@@ -11,7 +11,7 @@
 (() => {
   const guest = () => !!window.jarvisUltra?.guest?.();
   const S = { get: (k, d) => store.get('cihaz.' + k, d), set: (k, v) => store.set('cihaz.' + k, v) };
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) bubble('ai', t); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', t); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
   const mobile = () => /android|iphone|ipad|ipod/i.test(navigator.userAgent);
   const pcReady = async () => { try { return !!opt('pcToken') && ((typeof pcLocal !== 'undefined' && pcLocal) || await pcPing() || (typeof sync !== 'undefined' && sync.ready())); } catch { return false; } };
   const link = (url, title) => { pendingLinks.push({ url, title }); };

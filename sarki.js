@@ -7,7 +7,7 @@
  *  Ön ekranda (Satürn'ün kendi oynatıcısında) çalan varsa adı doğrudan oradan okunur. Kayıt cihazda işlenir, saklanmaz. */
 (() => {
   const guest = () => !!window.jarvisUltra?.guest?.();
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) { const b = bubble('ai', typeof t === 'string' ? t : t.text); if (t.play) b.el.append(el('div', { class: 'tool' }, el('button', { type: 'button', onclick: () => window.jarvisMedya?.playQuery?.(t.play, 'muzik') }, '▶ Ön ekranda çal'))); } } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) { const b = bubble('ai', typeof t === 'string' ? t : t.text); if (t.play) b.el.append(el('div', { class: 'tool' }, el('button', { type: 'button', onclick: () => window.jarvisMedya?.playQuery?.(t.play, 'muzik') }, '▶ Ön ekranda çal'))); } } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
   const F = s => String(s || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const NOTES = ['Do', 'Do♯', 'Re', 'Re♯', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'La♯', 'Si'];

@@ -293,7 +293,7 @@
   toolsPrompt = () => _tp() + '\nYENİ (26): para/altın çevirisi → para_cevir; Kapalıçarşı tablosu → kapalicarsi; günün borsa hareketleri → borsa_tara; fiyat geçmişi/grafiği → fiyat_gecmisi; hızlı ev programı (yapay zekâsız) → egzersiz_kutuphanesi; ödeme makbuzu → makbuz; tatiller → resmi_tatil; hasta istatistikleri → klinik_panosu; deprem uyarısı → deprem_alarm; “bugün ne yaptım” → gun_gunlugu.';
 
   /* ================= doğal dil kısayolları (yapay zekâ beklemeden, internet kotası harcamadan) ================= */
-  const later = (fn, msg) => { setTimeout(async () => { try { const t = await fn(); if (t) show(t); } catch (e) { note(e.message); } }, 20); return msg; };
+  const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) show(t); } catch (e) { window.jarvisGec?.bas?.(__gk); note(e.message); } }, 20); return msg; };
   const _lc = localCommand;
   localCommand = text0 => {
     const t = String(text0 || '').trim(), f = fold(t).replace(/[?!.]+$/, '');
