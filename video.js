@@ -114,6 +114,8 @@ YALNIZ JSON döndür: {"baslik":"en çok 6 kelime","sahneler":[{"metin":"ekranda
   localCommand = text0 => {
     const t = text0.trim().replace(/^\s*(?:hey\s+)?(?:jarvis|satürn|saturn)[,\s]+/i, '').replace(/[?.!]+$/, ''); let m;
     if (window.jarvisUltra?.guest?.()) return _lc(text0);
+    /* bakım 2026-12-20: ölçüldü — “video durdur” oynatıcıyı durdurmak yerine “durdur” konulu VİDEO ÜRETİYORDU. Oynatıcı kontrol sözleri video üretimi sayılmaz. */
+    if (/^(?:video(?:yu|yı)?|müziği?|şarkıyı?|klibi)\s+(?:durdur|duraklat|dur|oynat|devam(?:\s+et|\s+ettir)?|başlat|kapat|aç|sustur|sessize al|sesini (?:aç|kapat|kıs|yükselt)|ileri(?:\s+sar|\s+al)?|geri(?:\s+sar|\s+al)?|tam ekran(?:\s+yap)?|büyüt|küçült|baştan(?:\s+başlat)?|tekrar(?:\s+oynat)?)(?:\s.*)?$/iu.test(t)) return _lc(text0);
     if ((m = t.match(/^(?:(kare|yatay|dikey|youtube) )?(?:video|reels|kısa video|shorts)(?: (?:yap|oluştur|hazırla|üret))?[: ]+(.{3,600})$/i)) || (m = t.match(/^(?:(kare|yatay|dikey|youtube) )?(.{3,300}?) (?:hakkında|için|konulu) (?:bir )?(?:video|reels|kısa video)(?: (?:yap|oluştur|hazırla|üret))?$/i))) {
       if (/^(?:bir |bana |şimdi )*(?:yap|oluştur|hazırla|üret|çek)(?:ar mısın|abilir misin|sana|)$/i.test(m[2].trim())) return '🎬 Hangi konuda video yapayım? Örnek: “video yap: diz ağrısında 3 egzersiz” ya da “bel fıtığı hakkında reels hazırla”.'; /* “video yap” → konu “yap” sanılıyordu */
       const size = /kare/i.test(m[1] || '') ? 'kare' : /yatay|youtube/i.test(m[1] || '') || /youtube/i.test(t) ? 'yatay' : 'dikey';
