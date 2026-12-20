@@ -272,3 +272,4 @@ Not: 42 bin satırlık birinci taraf kod SATIR SATIR elle okunmadı; elle incele
 
 | radyoloji.js | birinci taraf (yeni, 2026-12-20) | radyoloji raporu/görüntüsü okuma → anatomide işaretleme; taklitte doğrulandı (bg/radyoloji-e2e.cjs), gerçek rapor/görüntü ve gerçek sağlayıcıyla doğrulanmadı |
 | pencere.js | birinci taraf (yeni, 2026-12-20) | panel yöneticisi: tek panel, kapat/Esc, taşma düzeltme; taklitte doğrulandı (bg/pencere-e2e.cjs) |
+| uzman.js | birinci taraf (yeni, 2026-12-21) | alan uzmanı (tarım, ilaç, acil, hemşirelik, fizyo, kimya, biyoloji, fizik, matematik, hayvancılık, teknoloji) + fotoğraftan bitki tanıma; taklitte doğrulandı (bg/uzman-e2e.cjs) |
