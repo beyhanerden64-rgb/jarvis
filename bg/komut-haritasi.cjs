@@ -20,7 +20,7 @@ const gorunur = () => { const out = []; for (const e of document.querySelectorAl
   const K0 = await (async () => { const H = await sayfa(); const k = await H.p.evaluate(() => window.jarvisKomutlar.KAT); await H.b.close(); return k; })();
   const K = K0.slice(BAS, BIT); const R = []; let H = null, n = 0;
   for (const [ph, mod] of K) {
-    if (!H || n % PARTI === 0) { try { await H?.b.close(); } catch {} H = await sayfa(); await H.p.evaluate(() => { window.__gor = null; }); }
+    if (!H || n % PARTI === 0) { try { await H?.b.close(); } catch {} H = await sayfa(); await H.p.waitForFunction(() => [...document.querySelectorAll('#feed .msg.ai')].some(b => /sistem özeti/.test(b.textContent)), null, { timeout: 7000 }).catch(() => {}); await H.p.waitForTimeout(800); /* açılış özeti ilk komutun cevabı sanılmasın */ }
     n++; const p = H.p; const t0 = Date.now();
     try {
       await p.waitForFunction(() => !!window.jarvisSesAgi?.T, null, { timeout: 15000 }); const once = await p.evaluate(g => ({ gor: (new Function('return ' + g))()(), ai: document.querySelectorAll('#feed .msg.ai').length, ev: window.jarvisSesAgi.T.ev.length, dis: window.__dis.length, err: 0 }), gorunur.toString());
@@ -36,7 +36,7 @@ const gorunur = () => { const out = []; for (const e of document.querySelectorAl
       const sinif = hata.length ? 'sayfa_hatasi' : /kayıtlı bir .* komutu, ama şu an çalıştıracak açık/.test(metin) ? 'baglam_gerekli' : s.karar === 'kayıt yok' && s.ai.length ? (yz && yalinYZ ? 'yapay_zekaya_dustu' : yz ? 'modul_yz_ile_gorundu' : 'yerel_gorundu_ust_katman') : s.karar === 'KOMUT' ? (/(^|\| )\s*(SATÜRN)?\s*⚠|başarısız|bulunamadı|anahtar(ı|ını)? (yok|gerek|gir|ekle)|izin(i)? (ver|gerek|yok|reddedildi)|bağlantı(sı)? (yok|kur|kesildi)|kurulu değil|bağlı değil|desteklemiyor|açılamadı|erişilemedi|ulaşılamadı|yanıt alınamadı|çalışmıyor/i.test(metin + s.ozet) ? 'engel_veya_hata' : (s.yeniPanel.length || s.ai.length || s.islem.length || s.dis.length) ? 'yerel_gorundu' : 'yerel_gorunur_sonuc_yok') : yz ? 'yapay_zekaya_dustu' : 'belirsiz';
       R.push({ ph, mod, sinif, karar: s.karar, ozet: s.ozet, ekran: s.yeniPanel, ai: metin.slice(0, 200), islem: s.islem, dis: s.dis, yz, hata: hata.slice(0, 2), ms: Date.now() - t0 });
       if (s.url !== '/' && !/^\/\?/.test(s.url)) { try { await H.b.close(); } catch {} H = null; n = 0; }
-    } catch (e) { R.push({ ph, mod, sinif: 'cokme', hata: [e.message.slice(0, 160)] }); try { await H.b.close(); } catch {} H = null; n = 0; }
+    } catch (e) { R.push({ ph, mod, sinif: /context was destroyed|navigat|reading 'T'|Target page, context or browser has been closed/i.test(e.message) ? 'sayfa_yenilendi' : 'cokme', hata: [e.message.slice(0, 160)] }); try { await H.b.close(); } catch {} H = null; n = 0; }
     if (R.length % 100 === 0) { fs.writeFileSync(OUT, JSON.stringify(R)); console.log('ilerleme', BAS + R.length); }
   }
   try { await H?.b.close(); } catch {} fs.writeFileSync(OUT, JSON.stringify(R));

@@ -63,6 +63,11 @@
     const R = score(q); if (!R.length) return null;
     const best = R[0], second = R.find(x => fold(x.k) !== fold(best.k)), gap = best.s - (second?.s || 0);
     const risky = RISK.test(fold(best.k));
+    /* bakım 2026-12-17: ZIT ANLAM — “kapat” denince “aç”, “durdur” denince “başlat” çalışmasın (ölçüldü: “el hareketiyle kontrolü kapat” → “…aç” çalışıyordu) */
+    const KUTUP = [[/\b(ac|acil|baslat|goster|calistir|ekle|ac\w*)\b/, /\b(kapat|kapa|durdur|gizle|sil|kaldir|bitir|iptal|kes)\w*\b/]];
+    const kutup = x => { const g = fold(x); for (const [A, B] of KUTUP) { const b = B.test(g), a = !b && A.test(g); if (a || b) return b ? -1 : 1; } return 0; };
+    const zit = kutup(q) && kutup(best.k) && kutup(q) !== kutup(best.k);
+    if (zit) { stat.zit = (stat.zit || 0) + 1; const C = R.filter(x => kutup(x.k) === kutup(q) && x.s >= ESIK_SOR).slice(0, 3); return C.length ? suggest(q, C) : null; }
     if (best.s >= ESIK_RUN && gap >= FARK && !risky) { const r = _lc(best.k); if (r != null) { stat.run++; try { logOp('anlam', [q, best.k], 'başarılı', best.s.toFixed(2)); } catch {} return typeof r === 'string' ? `↪ “${best.k}” olarak anladım.\n` + r : r; } }
     if (best.s >= ESIK_SOR && looksCmd(q)) { const C = R.filter(x => x.s >= ESIK_SOR - 0.05 && fold(x.k) !== f).slice(0, 3); /* cümlenin kendisini önermek işe yaramaz: zaten denendi, karşılanmadı */ if (C.length) return suggest(q, C); }
     return null;

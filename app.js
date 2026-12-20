@@ -187,7 +187,7 @@ window.jarvisAvatarSpeech = () => {};
 /* ================= feed ================= */
 /* bakım 2026-12-17 — GEÇ SONUÇ: her kullanıcı emri bir sıra numarası (ep) artırır. Arka plan işi (modüllerdeki later()) başladığı andaki ep'i taşır;
  * sonucu geldiğinde araya YENİ bir emir girmişse sonuç en alta (yeni ekranın üstüne) değil, kendi komutunun arkasına, yeni emrin ÖNÜNE konur ve işaretlenir. */
-window.jarvisGec = (() => { let ep = 0, aktif = null; return { yeni() { ep++; }, al() { return { ep, n: document.getElementById('feed')?.children.length || 0 }; }, bas(k) { aktif = k || null; }, /* hemen ardından gelen TEK ai balonu tüketir */ al1() { const k = aktif; aktif = null; return k; }, aktif: () => aktif, ep: () => ep, say: 0 }; })();
+window.jarvisGec = (() => { let ep = 0, aktif = null; return { yeni() { ep++; }, al() { return { ep, n: document.getElementById('feed')?.children.length || 0, tur: !!window.__turAktif }; }, bas(k) { aktif = k || null; }, /* hemen ardından gelen TEK ai balonu tüketir */ al1() { const k = aktif; aktif = null; return k; }, aktif: () => aktif, ep: () => ep, say: 0 }; })();
 function bubble(kind, text, opts = {}) {
   $('empty')?.remove();
   const d = document.createElement('div');
@@ -196,6 +196,7 @@ function bubble(kind, text, opts = {}) {
   if (opts.image) { const im = document.createElement('img'); im.src = opts.image; im.alt = 'Eklenen görsel'; d.append(im); }
   const body = document.createElement('span'); body.textContent = text; d.append(body);
   const gk = kind === 'ai' ? window.jarvisGec.al1() : null;
+  if (kind === 'ai') d.dataset.tur = (gk ? gk.tur : !!window.__turAktif) ? '1' : '0'; /* 1 = kullanıcı emrinin sonucu · 0 = kendiliğinden gelen kart/bildirim */
   if (gk && gk.ep < window.jarvisGec.ep()) { const L = [...$('feed').children], sonraki = L.slice(gk.n).find(x => x.classList.contains('me')); if (sonraki) { d.classList.add('gec'); d.title = 'Önceki komutun geç gelen sonucu'; body.textContent = '⏱ (önceki komutun sonucu) ' + text; $('feed').insertBefore(d, sonraki); window.jarvisGec.say++; return { el: d, body }; } }
   $('feed').append(d); $('feed').scrollTop = $('feed').scrollHeight;
   return { el: d, body };
@@ -591,7 +592,9 @@ async function streamOnce(body, onText) {
 /** Answers with tools: the model may call ⟦ARAC|…⟧, the app runs them, feeds the results back and the model continues (max 4 rounds).
  * onDelta receives only the speakable part. Returns the clean reply. */
 async function think(text, { voiceTurn = false, onDelta = () => {}, image = null } = {}) {
-  if (text) text = text.replace(/^\s*(?:hey\s+)?(?:s[aâ]t[uüıi]r[uüı]?n(?![\s,]*gezegen)|jarvis)\s*[,:!.]?\s+(?=\S)/iu, ''); // “Satürn, …” / “Jarvis, …” → komut
+  /* bakım 2026-12-17: adı komutun PARÇASI olan kayıtlı söyleyişler (“hey satürn aç”, “satürn deyince dinle”) hitap sanılıp silinmesin */
+  const adliKomut = (() => { try { const f = (typeof fold === 'function' ? fold(text || '') : String(text || '').toLowerCase()).replace(/['’]/g, '').replace(/[?!.,]+/g, '').replace(/\s+/g, ' ').trim(); return /^(hey )?(saturn|jarvis)\b/.test(f) && (window.jarvisKomutlar?.KAT || []).some(([k]) => k === f); } catch { return false; } })();
+  if (text && !adliKomut) text = text.replace(/^\s*(?:hey\s+)?(?:s[aâ]t[uüıi]r[uüı]?n(?![\s,]*gezegen)|jarvis)\s*[,:!.]?\s+(?=\S)/iu, ''); // “Satürn, …” / “Jarvis, …” → komut
   window.jarvisCurText = text || '';
   const pre = turnPre; turnPre = null; let preData = '';
   window.__lastUserMsg = Date.now();
@@ -809,7 +812,7 @@ const blobToBase64 = blob => new Promise((res, rej) => { const fr = new FileRead
 /* Typed turn (and recording fallback): speak the streamed answer with the same engine. */
 let turnIptal = false;
 async function typedTurn(text, voiceTurn = false) {
-  try { window.jarvisGec.yeni(); } catch {}
+  try { window.jarvisGec.yeni(); } catch {} window.__turAktif = true;
   if (window.jarvisConfirmAnswer?.(text)) return;
   /* bakım: önceki cevap hâlâ üretilirken YENİ soru gelirse eski cevap iptal edilir (sonradan ekrana/sese düşmez); durdur/devam komutları hariç */
   if (answering && controller && !window.jarvisOtoCekirdek?.kontrolMu?.(text) && !/^(sus|yeter|kes)$/i.test(String(text).trim())) { try { turnIptal = true; controller.abort(); } catch {} try { player.cancel?.(); window.speechSynthesis?.cancel(); } catch {} }
@@ -822,7 +825,7 @@ async function typedTurn(text, voiceTurn = false) {
     const reply = await think(text, { voiceTurn, image, onDelta: d => stream?.push(d) });
     if (!reply) { stream && voiceSession.stop('Durdurdum.'); if (!stream) setPhase('idle', 'Durdurdum.'); return; }
     if (stream) { if (!stream.received) stream.push(reply); stream.finish(); } else setPhase('idle', 'Hazırım.');
-  } catch (e) { stream && voiceSession.stop(); setPhase('error', e.status === 429 ? 'Kullanım sınırı; biraz bekle.' : 'Yanıt alınamadı. Bağlantını kontrol et.'); }
+  } catch (e) { stream && voiceSession.stop(); setPhase('error', e.status === 429 ? 'Kullanım sınırı; biraz bekle.' : 'Yanıt alınamadı. Bağlantını kontrol et.'); } finally { window.__turAktif = false; }
 }
 
 /* kurtarma ağı (kurtarma.js) için: modüller sarmadan ÖNCEKİ temel işlevler */

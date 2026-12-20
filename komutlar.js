@@ -146,10 +146,10 @@
       /* önce SON EMRİN cevapları (önceki “me” balonu ile bu emir arası); araya giren öneri/haber kartları “onu” sayılmaz */
       const C = [...document.getElementById('feed').children], me = C.map((x, i) => x.classList.contains('me') ? i : -1).filter(i => i >= 0);
       const bu = me.length && fold(C[me.at(-1)].textContent.replace(/^BEYHAN/, '')) === fold(text) && !C.slice(me.at(-1) + 1).some(x => x.classList.contains('ai')) ? me.at(-1) : C.length, /* bu emrin balonu henüz eklenmemiş olabilir */ onc = me.filter(i => i < bu).at(-1);
-      const sonEmir = onc == null ? [] : C.slice(onc + 1, bu).filter(x => x.classList.contains('ai') && !x.classList.contains('gec'));
+      const sonEmir = onc == null ? [] : C.slice(onc + 1, bu).filter(x => x.classList.contains('ai') && x.dataset.tur !== '0');
       for (const b of sonEmir) { const E = bEylem(b); if (!E.length) continue; const L = E.map(el => ({ el, ad: el.textContent.trim() })).filter((o, i, a) => a.findIndex(z => z.ad === o.ad) === i);
         if (L.length === 1) return ac(L[0].el, L[0].ad); secim = { t: Date.now(), L: L.slice(0, 6) }; return 'Hangisini açayım? ' + secim.L.map((o, i) => `${i + 1}) ${o.ad}`).join(' · '); }
-      for (const b of aiB().slice(-3).reverse()) { const E = bEylem(b); if (!E.length) continue;
+      for (const b of aiB().filter(x => x.dataset.tur !== '0').slice(-3).reverse()) { const E = bEylem(b); if (!E.length) continue;
         const L = E.map(el => ({ el, ad: el.textContent.trim() })).filter((o, i, a) => a.findIndex(z => z.ad === o.ad) === i);
         if (L.length === 1) return ac(L[0].el, L[0].ad);
         secim = { t: Date.now(), L: L.slice(0, 6) }; return 'Hangisini açayım? ' + secim.L.map((o, i) => `${i + 1}) ${o.ad}`).join(' · ');

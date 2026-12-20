@@ -132,7 +132,10 @@
       `🛡 Güvenlik — şifreli kasa, bağışıklık, acil durdurma, onaysız dış işlem yok · “dijital bağışıklık”`
     ];
     const v = W('Omega')?.APPV || '';
-    return `🪐 SATÜRN ${v} — sistem özeti (hepsi aktif)\n${L.join('\n')}\nKısa yollar listesi: “üretken araçlar” · tüm sistemi sına: “güvenli tarama”`;
+    /* bakım 2026-12-17: “hepsi aktif” kanıtsızdı → komut kaydından (komut-kaydi.json, taklit testi) gerçek sayılar; okunamazsa açıkça söylenir */
+    let kd = 'komut kaydı okunamadı — durum doğrulanmadı';
+    try { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 1500); const r = await fetch('komut-kaydi.json', { signal: ac.signal, cache: 'no-cache' }); clearTimeout(tm); if (r.ok) { const T = (await r.json()).toplam || {}; kd = `kayıtlı ${T.komut} komut söyleyişi · taklit testinde sonucu görünen ${T.taklitte_gecti} · engelli/ekran gerekli ${(T.engelli || 0) + (T.baglam_gerekli || 0)} · gerçek cihazda henüz doğrulanmadı`; } } catch {}
+    return `🪐 SATÜRN ${v} — sistem özeti (${kd})\n${L.join('\n')}\nKısa yollar listesi: “üretken araçlar” · tüm sistemi sına: “güvenli tarama”`;
   }
   const BOOT_N = document.querySelectorAll('#feed .msg').length; /* geçmiş sohbet + açılış anındaki mesajlar */
   async function showSummary() {
