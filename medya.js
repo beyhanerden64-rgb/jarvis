@@ -104,7 +104,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   function md2html(md, base) {
     const abs = u => { try { return new URL(u, base).href; } catch { return '#'; } };
-    const inline = s => esc(s).replace(/!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g, (m, a, u) => /^https?:/.test(abs(u)) ? `<img alt="${a}" src="${esc(abs(u))}" loading="lazy">` : '').replace(/\[([^\]]+)\]\(([^)\s]+)[^)]*\)/g, (m, t, u) => `<a href="${esc(abs(u))}" data-mw="1">${t}</a>`).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+    const inline = s => esc(s).replace(/!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g, (m, a, u) => /^https?:/.test(abs(u)) ? `<img alt="${a}" src="${esc(abs(u))}" loading="lazy">` : '').replace(/\[([^\]]+)\]\(([^)\s]+)[^)]*\)/g, (m, t, u) => /^https?:/.test(abs(u)) ? `<a href="${esc(abs(u))}" data-mw="1">${t}</a>` : t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
     const out = []; let list = false;
     for (const raw of String(md).split('\n')) { const l = raw.trimEnd(); if (/^#{1,3} /.test(l)) { if (list) { out.push('</ul>'); list = false; } const n = l.match(/^#+/)[0].length; out.push(`<h${n}>${inline(l.replace(/^#+ /, ''))}</h${n}>`); } else if (/^\s*[-*+] /.test(l)) { if (!list) { out.push('<ul>'); list = true; } out.push(`<li>${inline(l.replace(/^\s*[-*+] /, ''))}</li>`); } else if (l.trim()) { if (list) { out.push('</ul>'); list = false; } out.push(`<p>${inline(l)}</p>`); } }
     if (list) out.push('</ul>'); return out.join('');
@@ -117,7 +117,7 @@
     try { md = await jina(url, 'markdown'); } catch (e) { w.body.replaceChildren(el('div', { class: 'mw-r' }, el('p', {}, `⚠ Sayfa okunamadı (${e.message}).`), el('p', {}, el('a', { href: url, target: '_blank', rel: 'noopener' }, 'Gerçek sekmede aç ↗')))); w.verified = false; return { ok: false }; }
     const title = (md.match(/^Title:\s*(.+)$/m) || [])[1]; const body = md.replace(/^(Title|URL Source|Published Time|Markdown Content):.*$/gm, '').trim();
     if (title) w.tl.textContent = w.title = short(title, 80);
-    const r = el('div', { class: 'mw-r' }); r.innerHTML = md2html(body, url); r.style.fontSize = (15 * w.zoom) + 'px';
+    const r = el('div', { class: 'mw-r' }); (window.jarvisSafe?.setHTML || ((e,h)=>e.innerHTML=h))(r, md2html(body, url)); r.style.fontSize = (15 * w.zoom) + 'px';
     r.addEventListener('click', e => { const a = e.target.closest('a[data-mw]'); if (!a) return; e.preventDefault(); readerLoad(w, a.href); });
     w.body.replaceChildren(r); w.text = body; w.links = [...r.querySelectorAll('a[data-mw]')].map(a => ({ t: a.textContent.trim(), u: a.href }));
     const words = body.split(/\s+/).length; w.verified = words > 30; verifyLog({ tur: 'sayfa', ad: w.title, ok: w.verified, ayrinti: `${words} kelime, ${Math.round(performance.now() - t0)} ms` });

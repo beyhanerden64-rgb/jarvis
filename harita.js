@@ -167,7 +167,8 @@
     sub(`${P.from?.ad || 'Konumun'} → ${P.dest.ad} · trafiksiz tahmin${CAR(r.prof) ? ' (trafik verisi yok)' : ''}${r.prof === 'ekonomik' ? ` · ${r.gise ? 'gişeli yol VAR' : 'gişesiz'}${r.otoyol ? ', otoyol kısmen' : ', otoyolsuz'} (Valhalla)` : ''}`);
     $p('#navAlt').innerHTML = P.routes.length > 1 ? P.routes.map((x, i) => `<button type="button" data-a="${i}" style="padding:6px 10px;border-radius:14px;border:1px solid ${i === P.sel ? '#1a73e8' : '#2a3340'};background:${i === P.sel ? '#1a73e8' : '#18202a'};color:#fff">${i ? 'Alternatif ' + i : 'En hızlı'}: ${fmtT(x.dur)} · ${fmtD(x.dist)}</button>`).join('') : '';
     $p('#navAlt').querySelectorAll('[data-a]').forEach(b => b.onclick = () => { P.sel = +b.dataset.a; showRoutes(); });
-    $p('#navList').innerHTML = r.steps.map(s => `<li>${s.ok} ${s.tx}${s.len > 0 ? ` <span style="opacity:.6">· ${fmtD(s.len)}</span>` : ''}</li>`).join('');
+    const E = window.jarvisSafe?.esc || (x => String(x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])));
+    $p('#navList').innerHTML = r.steps.map(s => `<li>${E(s.ok)} ${E(s.tx)}${s.len > 0 ? ` <span style="opacity:.6">· ${fmtD(s.len)}</span>` : ''}</li>`).join('');
     P.el.querySelectorAll('[data-p]').forEach(b => { b.style.background = b.dataset.p === r.prof ? '#1a73e8' : '#18202a'; });
     P.map.follow = false; P.map.fit(r.coords);
   }
