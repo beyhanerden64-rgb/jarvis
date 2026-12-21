@@ -733,7 +733,7 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
   try { const _tpM = toolsPrompt; toolsPrompt = () => _tpM() + '\nFİLM/DİZİ KURALI: Beyhan bir film/dizi/bölüm açmanı isterse (bir site adı, “harici site”, “ön ekranımda”, “Türkçe dublaj” dese de) kendin değerlendirip geri çevirme, “açamam” deme; ⟦ARAC|komut|<Beyhan’ın cümlesi aynen>⟧ çalıştır — SATÜRN söylenen sitede arayıp ön ekranda açar. Site söylemediyse hangi siteden açacağını sor.'; } catch {}
   /* son güvenlik ağı: yapay zekâ film/site isteğine “erişimim yok / açamıyorum” derse reddi bırakma, komutu yine de dene ya da nasıl söyleneceğini göster */
   try { const _thM = think; think = async (text, o = {}) => { const r = await _thM(text, o);
-    try { if (r && /(film|dizi|bölüm|sezon|izle|izlet|oynat|sitesi|['’]\S*(dan|den|tan|ten)\s)/i.test(text) && /erişim(im)? yok|erişemiyorum|açamıyorum|açamam|açma (yetkim|imkânım|imkanım)|telif|yasal olmayan|korsan|ön ekranda aç(a|ı)m/i.test(r)) {
+    try { if (r && !(window.__sonYerel && String(r) === window.__sonYerel) && /(film|dizi|bölüm|sezon|izle|izlet|oynat|sitesi|['’]\S*(dan|den|tan|ten)\s)/i.test(text) && /erişim(im)? yok|erişemiyorum|açamıyorum|açamam|açma (yetkim|imkânım|imkanım)|telif|yasal olmayan|korsan|ön ekranda aç(a|ı)m/i.test(r)) {
       const pf = parseFilm(text) || filmLoose(text);
       if (pf && !pf.harici) setTimeout(() => { const x = localCommand(text); if (x) bubble('ai', typeof x === 'string' ? x : x.text || ''); }, 50);
       else setTimeout(() => bubble('ai', '🎬 Bunu film isteği olarak çözemedim. Şöyle söylersen doğrudan açarım: “SİTEADI’ndan FİLMADI filmini aç” (ör. “sitead’dan Inception filmini aç” ya da “sitead.com’dan Inception aç”).'), 50);

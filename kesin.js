@@ -112,12 +112,46 @@
     return null;
   }
 
+  /* ---------- 7 · TÜRE GÖRE FİLM (Beyhan 2026-12-21: “şu bilim kurgu filmini ara bul ön ekranda oynat” → türü film adı sanıp YouTube’da “bilim kurgu” arıyordu)
+   * “serbest”: telif süresi dolmuş/kamu malı ya da hak sahibince YouTube’a tam yüklenmiş filmler → ön ekranda tam oynar.
+   * “populer”: yalnız “film sitem: x.com” kayıtlıysa o sitede açılır (telifli filmi YouTube’da arayıp sahte sonuç göstermeyiz). */
+  const TUR = [
+    ['bilim kurgu', /bilim ?kurgu|sci-?fi|uzay filmi/, ['Metropolis (1927)', 'The Last Man on Earth (1964)', 'A Trip to the Moon (1902)', 'Plan 9 from Outer Space (1957)'], ['Interstellar', 'Inception', 'The Matrix', 'Blade Runner 2049', 'Arrival', 'Dune']],
+    ['korku', /korku|horror/, ['Night of the Living Dead (1968)', 'Nosferatu (1922)', 'Carnival of Souls (1962)', 'The Phantom of the Opera (1925)'], ['The Conjuring', 'Hereditary', 'Get Out', 'The Shining', 'A Quiet Place']],
+    ['gerilim', /gerilim|thriller|polisiye|suc filmi/, ['Charade (1963)', 'Dr. Jekyll and Mr. Hyde (1920)', 'The Stranger (1946)'], ['Se7en', 'Prisoners', 'Gone Girl', 'Zodiac', 'Shutter Island']],
+    ['komedi', /komedi|guldur/, ['The Kid (1921)', 'The General (1926)', 'Safety Last (1923)', 'His Girl Friday (1940)'], ['The Grand Budapest Hotel', 'Superbad', 'The Intouchables', 'Home Alone']],
+    ['dram', /\bdram\b|duygusal/, ['The Kid (1921)', 'Battleship Potemkin (1925)', 'Of Human Bondage (1934)'], ['Esaretin Bedeli', 'Forrest Gump', 'Yeşil Yol', 'Schindler’s List']],
+    ['aksiyon', /aksiyon|macera|action/, ['The Mark of Zorro (1920)', 'Robin Hood (1922)', 'The Thief of Bagdad (1924)'], ['Mad Max: Fury Road', 'John Wick', 'Gladiator', 'The Dark Knight']],
+    ['western', /western|kovboy/, ['McLintock! (1963)', 'The Great Train Robbery (1903)', 'Angel and the Badman (1947)'], ['İyi, Kötü ve Çirkin', 'Django Unchained', 'True Grit']],
+    ['animasyon', /animasyon|cizgi film|anime/, ['Gulliver’s Travels (1939)', 'Steamboat Willie (1928)'], ['Spirited Away', 'Toy Story', 'Up', 'Coco']],
+    ['Yeşilçam', /yesilcam|turk filmi|turk komedi|kemal sunal|eski turk/, ['Hababam Sınıfı', 'Kibar Feyzo', 'Çöpçüler Kralı', 'Süt Kardeşler', 'Tosun Paşa'], ['Babam ve Oğlum', 'Eşkıya', 'Kış Uykusu', 'Ayla']],
+  ];
+  const KS = { get: (k, d) => store.get('kesin.' + k, null) ?? d, set: (k, v) => store.set('kesin.' + k, v) };
+  const turBul = f => TUR.find(x => x[1].test(f));
+  function turFilm(f, eylem) {
+    const T = turBul(f) || null, site = KS.get('filmSitem', null);
+    if (eylem === 'oner' || !T) { const L = T ? [...T[2].slice(0, 3).map(x => x + ' ▶'), ...T[3].slice(0, 4)] : ['Metropolis (1927) ▶', 'The Kid (1921) ▶', 'Hababam Sınıfı ▶', 'Night of the Living Dead (1968) ▶', 'Interstellar', 'Esaretin Bedeli', 'Inception']; KS.set('liste', L.map(x => x.replace(/ ▶$/, '')));
+      return `🎬 ${T ? T[0].toLocaleUpperCase('tr-TR') + ' ' : ''}FİLM ÖNERİLERİM:\n` + L.map((x, i) => `${i + 1}. ${x}`).join('\n') + `\n▶ = ön ekranda tam oynar (serbest/kamu malı ya da resmî tam yükleme). Diğerleri telifli: ${site ? 'kayıtlı film siten ' + site + ' üzerinden açarım' : 'açmam için “film sitem: siteadi.com” de, o sitede açarım; fragmanı her zaman açarım'}.\n“2’yi aç” ya da adını söyle.`; }
+    if (site) { const ad = T[3][Math.floor(Math.random() * T[3].length)]; return _lc(`${ad} filmini ${site}’dan aç`) || `🎬 ${ad} → ${site}`; }
+    const ad = T[2][Math.floor(Math.random() * T[2].length)];
+    const r = _lc(`${ad.replace(/\s*\(\d{4}\)$/, '')} ${(ad.match(/\((\d{4})\)/) || [, ''])[1]} filmini aç`.replace(/\s+/g, ' ').trim());
+    return `🎬 ${T[0]} türünde ön ekranda tam oynayabileceğim bir film seçtim: ${ad}.` + (r ? '\n' + (typeof r === 'string' ? r : '') : '') + `\nBaşka istersen: “${T[0]} filmi öner”. Telifli yeni filmler için: “film sitem: siteadi.com”.`;
+  }
+
   /* ---------- KOMUT KATMANI ---------- */
   const _lc = localCommand;
   localCommand = t0 => {
     const t = String(t0 || '').trim(), f = fold(t).replace(/^(hey )?(saturn|jarvis)[,\s]+/, '');
     try {
-      if (/^(bir )?(film|filim) (ac|izle|izlet|oynat|koy|baslat)$|^film izlemek istiyorum$/.test(f)) return _lc('film öner') || '🎬 Hangi film? “Esaret filmini aç” ya da “X sitesinden Inception aç” de.';
+      { let m;
+        if ((m = f.match(/^film sitem\s*:?\s*([a-z0-9.-]+\.[a-z]{2,})$/))) { KS.set('filmSitem', m[1].replace(/^www\./, '')); return `🎬 Kaydettim: film siten → ${m[1]}. Artık “bilim kurgu filmi aç” gibi isteklerde telifli filmleri orada açarım.`; }
+        if (/^film sitemi? (sil|unut|kaldir)$/.test(f)) { KS.set('filmSitem', null); return '🎬 Film sitesi kaydı silindi.'; }
+        if ((m = f.match(/^(\d{1,2})(?:['’]?(?:i|ı|u|ü|yi|yı|yu|yü|nci|ncı|ncu|ncü|inci|ıncı|uncu|üncü))?(?:si(?:ni)?|ni)? ?(ac|oynat|izlet|baslat)$|^(birinci|ikinci|ucuncu|dorduncu|besinci|altinci|yedinci)(?:si(?:ni)?)? ?(ac|oynat|izlet)$/))) { const L = KS.get('liste', []); const n = m[1] ? +m[1] : ['birinci', 'ikinci', 'ucuncu', 'dorduncu', 'besinci', 'altinci', 'yedinci'].indexOf(m[3]) + 1; if (L.length && L[n - 1]) { const ad = L[n - 1], site = KS.get('filmSitem', null), serbest = TUR.some(x => x[2].includes(ad)); return _lc(serbest || !site ? `${ad.replace(/\s*\(\d{4}\)$/, '')} filmini aç` : `${ad} filmini ${site}’dan aç`); } }
+        if (/^(bir )?(film|filim) (ac|izle|izlet|oynat|koy|baslat)$|^film izlemek istiyorum$|^(bana )?(bir )?film oner$|^ne izlesem$|^(bu aksam|bugun) ne izlesem$/.test(f)) return turFilm(f, 'oner');
+        const T = turBul(f);
+        if (T && /\bfilm/.test(f) && f.length < 100) { if (/\b(oner|tavsiye|liste|ne izlesem|neler var)\b/.test(f)) return turFilm(f, 'oner'); if (/\b(ac|oynat|izlet|izle|bul|ara|getir|goster|koy|baslat)\b/.test(f)) { const ozel = f.replace(T[1], ' ').replace(/\b(su|bir|bana|guzel|iyi|filmini|filmi|film|ara|bul|on ekranda|ekranda|oynat|ac|izlet|izle|getir|goster|koy|baslat|turunde|turu|bi)\b/g, ' ').replace(/\s+/g, ' ').trim(); if (!ozel) return turFilm(f, 'ac'); } }
+        if (/^rastgele (bir )?film (ac|oynat)$/.test(f)) return turFilm(TUR[Math.floor(Math.random() * TUR.length)][0], 'ac');
+      }
       if (/^(hesap makinesi(ni)?|hesap makinasi(ni)?) (ac|getir|goster)$/.test(f)) return hesapMakinesi();
       { const r6 = yerel6(t.replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,\s]+/i, ''), f); if (r6) return r6; }
       { const m = t.replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,\s]+/i, '').match(/^(?!(?:ön|on|ana)\s)(.{2,80}?)\s+(?:ön ekrana|on ekrana|ekrana|ön ekranda|ekranda|öne|ana ekrana)\s+(?:yansıt|yansit|getir|göster|goster|aç|ac|al|koy|çıkar|cikar|ver)$/i) || t.match(/^(?:ön ekrana|ekrana)\s+(?:yansıt|getir|göster)\s*[:,]?\s*(.{2,80})$/i);
@@ -139,7 +173,7 @@
   think = async (text, o = {}) => {
     const r = await _th(text, o);
     try {
-      if (tekrar || !r || typeof r !== 'string' || !RED.test(r)) return r;
+      if (tekrar || !r || typeof r !== 'string' || (window.__sonYerel && r === window.__sonYerel) || !RED.test(r)) return r;
       const t = String(text || '').trim(), f = fold(t);
       const n = matNorm(t);
       if (n) { const x = matCalis(n); if (x) { setTimeout(() => bubble('ai', '↻ Reddi bıraktım, kendim hesapladım: ' + (typeof x === 'string' ? x : x.text || '')), 60); return r; } }

@@ -602,6 +602,7 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
   window.__lastUserMsg = Date.now();
   const local = localCommand(text);
   bubble('me', text || '(görsel)', { image: image?.url });
+  window.__sonYerel = local ? String(local) : null; /* bakım: cevap yerel komuttan mı — ret ağları yerel cevabı “ret” sanmasın */
   if (local) { const b = bubble('ai', local); if (pendingLinks.length) addLinks(b.el, pendingLinks.splice(0)); answerTools(b.el, local); window.jarvisArchive?.(text, local); return local; }
   const messages = chat.messages.slice(-12).map(m => ({ role: m.role, content: m.content }));
   while (messages.length && messages[0].role !== 'user') messages.shift();

@@ -1,7 +1,7 @@
 // MEDYA ÖLÇÜMÜ (GERÇEK İNTERNET, CI): YouTube/film komutları dalın yerel kopyasında çalıştırılır; arama geçidi, süre, oynatıcı durumu ölçülür.
 // Otomatik oynatma izni verilmiş Chromium = “kullanıcı bir kez dokunmuş” durum. Yapay zekâ anahtarı YOK (Gemini geçidi denenemez). Gerçek telefon değildir.
 const { open } = require('./ortak.cjs');
-const L = (process.env.KOMUTLAR || "youtube'da tarkan şımarık aç;;youtube'da lofi hip hop aç;;inception filminin fragmanını aç;;yüzüklerin efendisi fragmanı;;charlie chaplin the kid filmini aç;;youtube aç;;video durdur;;videoya devam et").split(';;');
+const L = (process.env.KOMUTLAR || "youtube'da tarkan şımarık aç;;şu bilim kurgu filmini ara bul ön ekranda oynat;;korku filmi izlet;;kemal sunal filmi aç;;youtube'da lofi hip hop aç;;inception filminin fragmanını aç;;yüzüklerin efendisi fragmanı;;charlie chaplin the kid filmini aç;;youtube aç;;video durdur;;videoya devam et").split(';;');
 (async () => {
   const H = await open({ reply: () => 'Sohbet cevabı.', args: ['--autoplay-policy=no-user-gesture-required'] }); const p = H.p;
   for (const t of L) {
