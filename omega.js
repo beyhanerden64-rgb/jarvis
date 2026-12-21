@@ -527,7 +527,7 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
     const NUM = '(-?\\d[\\d.,]*\\d|-?\\d)';
     const re = new RegExp(NUM + '\\s*([+\\-−×x*·\\/÷])\\s*' + NUM + '\\s*=\\s*' + NUM + '(?![\\d.,]*\\s*[+\\-×x*·\\/÷]\\s*\\d)', 'g');
     let m; while ((m = re.exec(T))) {
-      const pre = T.slice(Math.max(0, m.index - 12), m.index); if (/[≈~]|yaklaşık|civarı|\d[-/.]$/.test(pre) || /^\d{4}-\d{2}/.test(m[0])) continue; // yaklaşık değerler ve tarihler denetlenmez
+      const pre = T.slice(Math.max(0, m.index - 12), m.index); if (/[+\-−×*·\/÷^(]\s*$/.test(pre) || /[≈~]|yaklaşık|civarı|\d[-/.]$/.test(pre) || /^\d{4}-\d{2}/.test(m[0])) continue; // yaklaşık değerler ve tarihler denetlenmez
       const a = num(m[1]), b = num(m[3]), c = num(m[4]), op = m[2]; if (![a, b, c].every(Number.isFinite)) continue;
       const v = /[+]/.test(op) ? a + b : /[-−]/.test(op) ? a - b : /[×x*·]/.test(op) ? a * b : b ? a / b : NaN; if (!Number.isFinite(v)) continue;
       const tol = Math.max(0.5 * 10 ** -decs(m[4]), Math.abs(v) * 0.005) + 1e-9;
