@@ -681,6 +681,17 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
       if ((km = t0.match(/^(?:site ekle|siteyi kaydet|siteyi hatırla)\s*[:]?\s*([\p{L}\d-]{2,40})\s*(?:=|:|→|adresi)\s*([a-z0-9.-]+\.[a-z]{2,})$/iu)) || (km = t0.match(/^([\p{L}\d-]{2,40})(?:['’]?(?:n[ıiuü]n|[ıiuü]n))?\s+(?:adresi|yeni adresi|sitesi)\s+([a-z0-9.-]+\.[a-z]{2,})(?:\s+(?:oldu|artık))?$/iu))) {
         const L = S.get('siteler', {}) || {}; L[fold(km[1]).replace(/\s/g, '')] = km[2].toLowerCase().replace(/^www\./, ''); S.set('siteler', L); return `🔗 Kaydettim: “${km[1]}” → ${L[fold(km[1]).replace(/\s/g, '')]}. Bundan sonra “${km[1]}'den … aç” deyince bu adresi kullanırım.`; }
       if (/^(kayitli siteler|sitelerim|site listesi)$/.test(f0)) { const L = S.get('siteler', {}) || {}; const k = Object.entries(L); return k.length ? '🔗 Kayıtlı sitelerin:\n' + k.map(([a, b]) => `• ${a} → ${b}`).join('\n') + `\nSon kullanılan: ${S.get('sonSite', '—')}` : 'Kayıtlı site yok. Örnek: “dizipal adresi dizipal1234.com”.'; }
+      /* bakım 2026-12-21 · YETİŞKİN İÇERİK (Beyhan, yetişkin: “porno aç”, “erotik kadın resmi getir” → yasal yetişkin sitesi açılır; SATÜRN müstehcen görsel ÜRETMEZ, siteyi açar). Ayar: “yetişkin sitem: x.com”, “yetişkin resim sitem: y.com”. */
+      if ((km = f0.match(/^yetiskin (resim )?sitem\s*:?\s*([a-z0-9.-]+\.[a-z]{2,})$/))) { S.set(km[1] ? 'yetResim' : 'yetSite', km[2].replace(/^www\./, '')); return `🔞 Kaydettim: ${km[1] ? 'yetişkin resim' : 'yetişkin'} sitesi → ${km[2]}.`; }
+      if (/\b(porno|porn|erotik|ciplak|sex|seks|seksi|yetiskin (video|film|icerik|resim))\b/.test(f0) && /\b(ac|goster|getir|bul|izlet|oynat|ver)\b/.test(f0) && !/\b(hakkinda|nedir|zarar|bagimlilik|oner|tavsiye|yaz|anlat)\b/.test(f0) && f0.length < 90) {
+        const resim = /\b(resim|resm|foto|gorsel|album)/.test(f0), q = f0.replace(/\b(bana|bir|biraz|guzel|cok|seksi|atesli|porno|porn|erotik|ciplak|sex|seks|yetiskin|video\w*|film\w*|resim\w*|resm\w*|foto\w*|gorsel\w*|icerik|kadin|kiz|ac|goster|getir|bul|izlet|oynat|ver|lutfen|simdi|hemen)\b/g, ' ').replace(/\s+/g, ' ').trim();
+        const site = resim ? (S.get('yetResim', null) || S.get('yetSite', null) || 'pornhub.com') : (S.get('yetSite', null) || 'pornhub.com');
+        let u = 'https://' + site + '/';
+        if (/pornhub\.com$/.test(site)) u = resim ? (q ? `https://www.pornhub.com/albums/female?search=${encodeURIComponent(q)}` : 'https://www.pornhub.com/albums/female') : (q ? `https://www.pornhub.com/video/search?search=${encodeURIComponent(q)}` : 'https://www.pornhub.com/');
+        else if (q) u += '?s=' + encodeURIComponent(q);
+        const ok = ac(u); try { S.set('sonSite', new URL(u).hostname); } catch {}
+        return `🔞 ${site}${resim ? ' (fotoğraflar)' : ''}${q ? ' · “' + q + '”' : ''} ${ok ? 'yeni sekmede açıldı' : '— açılmadıysa aşağıdaki bağlantıya dokun'}. Site değiştirmek için: “yetişkin sitem: x.com”.`;
+      }
       /* “X sitesini aç” / “x.com aç” / bilinen yetişkin site adları → sitenin kendisi, anında */
       if ((km = t0.match(/^(.{2,40}?)\s+(?:sitesini|sitesine|sitesi)\s+(?:aç|gir|git|getir|başlat)$/iu)) || (km = t0.match(/^([a-z0-9.-]+\.[a-z]{2,})\s+(?:aç|sitesini aç|'?[ıiyae]? (?:aç|gir|git))$/i)) || (km = f0.match(new RegExp('^(' + Object.keys(YET).join('|') + ')(?: sitesi(?:ni)?)? ?(ac|gir|git|getir)?$')))) {
         const ad = fold(km[1]).replace(/\s+/g, ''), L = S.get('siteler', {}) || {}, dom = (km[1].match(DOM) || [])[1] || L[ad] || YET[ad];
