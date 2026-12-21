@@ -45,6 +45,39 @@
     return '🧮 Hesap makinesi açıldı (uygulama içinde). Bilgisayardakini istersen: “bilgisayarda hesap makinesi aç”.';
   }
 
+  /* ---------- 5 · “ÖN EKRANA YANSIT / EKRANA GETİR” + “SİTEYE GİR” (Beyhan 2026-12-21) ---------- */
+  function onPanel(baslik, metin) {
+    document.querySelector('.ksOn')?.remove();
+    const p = document.createElement('div'); p.className = 'ksOn'; p.style.cssText = 'position:fixed;inset:6vh 4vw;background:#0b1420;color:#f2f8ff;border:1px solid #2b4a66;border-radius:18px;padding:18px 20px;z-index:60;overflow:auto;box-shadow:0 12px 50px rgba(0,0,0,.65);font:500 20px/1.5 system-ui';
+    const h = document.createElement('div'); h.textContent = baslik; h.style.cssText = 'font:800 22px system-ui;margin-bottom:10px;color:#7fd3ff';
+    const b = document.createElement('div'); b.textContent = metin; b.style.whiteSpace = 'pre-wrap';
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'close'; x.textContent = '✕'; x.setAttribute('aria-label', 'Kapat'); x.style.cssText = 'position:sticky;float:right;top:0;width:38px;height:38px;border-radius:50%;border:0;background:#ff3b30;color:#fff;font:700 18px system-ui'; x.onclick = () => p.remove();
+    p.append(x, h, b); document.body.append(p); return p;
+  }
+  const sonCevap = () => { const L = [...document.querySelectorAll('#feed .msg.ai')].filter(d => !d.classList.contains('krsTanitim')); for (let i = L.length - 1; i >= 0; i--) { const c = L[i].cloneNode(true); c.querySelectorAll('button,.acts,.tools,.chips,nav').forEach(e => e.remove()); const t = c.innerText.replace(/^SATÜRN\s*/, '').replace(/(Kopyala|Not olarak kaydet|Sesli oku|WhatsApp|Yazdır|Paylaş|👍|👎)+/g, '').trim(); if (t && !/^(🦴|⏳|🔎)/.test(t)) return t; } return ''; };
+  const ekBas = w => [w, w.replace(/['’]?(?:n[ıiuü]|y[ıiuü]|[ıiuü])$/i, ''), w.replace(/['’]?(?:s[ıiuü]n[ıiuü]|s[ıiuü])$/i, ''), w.replace(/(?:ini|ını|unu|ünü)$/i, 'i')].filter((x, i, a) => x && a.indexOf(x) === i);
+  const gercek = r => r && typeof r === 'string' ? !/^🤔|bunu mu demek istedin/.test(r) : !!r;
+  function ekrana(obj) {
+    const o = obj.trim(), fo = fold(o);
+    if (/^(bunu|sunu|onu|son cevabi|cevabi|son cevabini|cevabini|son mesaji|yaziyi|bu cevabi)$/.test(fo)) { const t = sonCevap(); if (!t) return '🖥 Ön ekrana yansıtacak bir cevap yok; önce bir şey sor ya da “X’i ön ekrana yansıt” de.'; onPanel('SATÜRN', t); return '🖥 Son cevap ön ekranda (büyük yazı). Kapatmak için ✕ ya da “kapat”.'; }
+    if (/^(butun|tum|hep|her)( (modullerini|modulleri|modullerin|ozelliklerini|ozellikleri|panelleri|panellerini))|^(modullerini|modulleri)$/.test(fo)) return _lc('tüm modülleri göster');
+    const SAHTE = /cümle yarım kaldı|görsellerini ana ekrana getiriyorum|^Tam görünüm|^🤔|bunu mu demek istedin/;
+    const ok = r => gercek(r) && !SAHTE.test(String(r)) && !(/MERKEZ paneli/.test(String(r)) && !/merkez/.test(fo));
+    const C = ekBas(o).flatMap(c => [c, c.replace(/\s+(paneli|panelini|panel|merkezi|merkezini|ekrani|ekranini|modulu|modulunu|modülü|modülünü)$/i, '')]).filter((x, i, a) => x && a.indexOf(x) === i);
+    for (const c of C) for (const v of [c + ' aç', c, c + ' göster']) { let r; try { r = _lc(v); } catch { r = null; } if (ok(r)) return r; }
+    const KAT = window.jarvisKomutlar?.KAT || [];
+    for (const c of C) { const fc = fold(c); if (fc.length < 3) continue; const L = KAT.map(k => k[0]).filter(k => k === fc || k.startsWith(fc + ' ') || k.startsWith(fc.replace(/[ıiuü]$/, '') + ' ')).filter(k => !/\b(test|testi|dogrula|denetle|sina)\b/.test(k)).sort((a, b) => a.length - b.length); for (const k of L.slice(0, 3)) { let r; try { r = _lc(k); } catch { r = null; } if (ok(r)) return r; } }
+    return null;
+  }
+  function siteyeGir(q) {
+    const T = window.TOOLS || (typeof TOOLS !== 'undefined' ? TOOLS : null);
+    try { if (T?.siteyi_ac) return T.siteyi_ac.run([q]); } catch {}
+    const u = 'https://duckduckgo.com/?q=' + encodeURIComponent('! ' + q);
+    let ok = false; try { ok = !!window.open(u, '_blank', 'noopener'); } catch {}
+    try { pendingLinks.push({ url: u, title: '🌐 ' + q }); } catch {}
+    return `🌐 “${q}” adresini bilmiyordum: aradım ve ilk sonuca ${ok ? 'giriyorum (yeni sekme)' : 'giden bağlantı hazır — dokun'}. Doğru siteyse kaydet: “${q} adresi alanadi.com”.`;
+  }
+
   /* ---------- KOMUT KATMANI ---------- */
   const _lc = localCommand;
   localCommand = t0 => {
@@ -52,6 +85,11 @@
     try {
       if (/^(bir )?(film|filim) (ac|izle|izlet|oynat|koy|baslat)$|^film izlemek istiyorum$/.test(f)) return _lc('film öner') || '🎬 Hangi film? “Esaret filmini aç” ya da “X sitesinden Inception aç” de.';
       if (/^(hesap makinesi(ni)?|hesap makinasi(ni)?) (ac|getir|goster)$/.test(f)) return hesapMakinesi();
+      { const m = t.replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,\s]+/i, '').match(/^(?!(?:ön|on|ana)\s)(.{2,80}?)\s+(?:ön ekrana|on ekrana|ekrana|ön ekranda|ekranda|öne|ana ekrana)\s+(?:yansıt|yansit|getir|göster|goster|aç|ac|al|koy|çıkar|cikar|ver)$/i) || t.match(/^(?:ön ekrana|ekrana)\s+(?:yansıt|getir|göster)\s*[:,]?\s*(.{2,80})$/i);
+        if (m) { const r = ekrana(m[1]); if (r) return r; return `🖥 “${m[1]}” için ekranda gösterecek bir modül bulamadım. Eksik olan: o modül SATÜRN’de yok. İstersen “${m[1]}” için yeni ekran üreteyim (“uygulama üret: ${m[1]}”) ya da “tüm modülleri göster” ile listeden seç.`; }
+        if (/^(on ekrana|ekrana) (yansit|getir|goster)$/.test(f)) return ekrana('bunu'); }
+      { const m = t.replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,\s]+/i, '').match(/^(.{2,60}?)\s*['’]?(?:n?[ıiuü]n)?\s+(?:web\s+)?(?:sitesine|sitesini|adresine|sayfasına|sayfasina)\s+(?:gir|git|aç|ac|bağlan|baglan)$/i) || t.match(/^(.{2,60}?)['’]?(?:ya|ye|a|e|na|ne)\s+(?:gir|git)$/i);
+        if (m && !/\b(film|dizi|video|youtube)\b/i.test(m[1])) { let r = null; try { r = _lc(t0); } catch {} if (gercek(r) && /↗|🌐|🔞|açıl/.test(String(r))) return r; return siteyeGir(m[1].trim()); } }
       if (/^(matematik|hesap|hesabi|islemi|denklem|soru|problem|su|bu|bunu|sunu|\d|-?\d|x|sin|cos|tan|karekok)/.test(f) || /\b(kac eder|kactir|carpi|bolu|arti|eksi|faktoriyel|denklem|coz|turevi|turevini)\b/.test(f)) {
         if (!/^(hesapla|hesap|cevir|coz|denklem\w*)\s*:/.test(f)) { const n = matNorm(t); if (n) { const r = matCalis(n); if (r) return r; } }
       }
