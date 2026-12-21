@@ -634,6 +634,8 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
       const map = MEDIA_MAP;
       for (const [re, c] of map) if (re.test(f)) { const r = media(c, n); if (r) return r; }
       if ((m = f.match(/^(\d{1,2})[:.](\d{2})\s*(e|a|ye|ya)?\s*(git|gec|atla|sar)$/))) return media('git', +m[1] * 60 + +m[2]);
+      /* bakım 2026-12-21: mutlak ses — “sesi yüzde 40 yap / sesi %40’a getir / ses 40” (açık oynatıcıda) */
+      if ((m = f.match(/^(?:videonun |muzigin |oynaticinin )?ses(?:i|ini)?\s*(?:seviyesini\s*)?(?:yuzde\s*|%\s*)?(\d{1,3})\s*(?:e|a|ye|ya|'e|'a)?\s*(?:yap|getir|ayarla|indir|cikar|al)?$/))) { const v = Math.max(0, Math.min(100, +m[1])); const w = players().sort((a, b) => b.z - a.z)[0]; if (P().ios) return '🔈 iPhone’da Apple, web oynatıcının sesini uygulamadan değiştirmeye izin vermiyor — telefonun ses tuşlarını kullan. (Bilgisayarda ve Android’de çalışır.)'; try { w.yt.unMute(); w.muted = false; w.yt.setVolume(v); S.set('ses', v); return `🔊 Ses %${v}.`; } catch (e) { return '⚠ Ses ayarlanamadı: ' + e.message; } }
     }
     if (/^(tam ekran( yap)?|videoyu tam ekran yap|tam ekrana al)$/.test(f)) { const w = cur(); if (!w) return null; setTimeout(() => fullscreen(w, true).then(t => note(t)), 10); return '⛶ Tam ekran.'; }
     if (/^(tam ekrandan cik|kucult|pencereyi kucult|videoyu kucult)$/.test(f) && cur()) { const w = cur(); fullscreen(w, false); maximize(w, false); return '🗗 Küçültüldü.'; }

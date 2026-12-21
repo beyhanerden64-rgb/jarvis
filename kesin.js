@@ -154,6 +154,20 @@
       }
       if (/^(hesap makinesi(ni)?|hesap makinasi(ni)?) (ac|getir|goster)$/.test(f)) return hesapMakinesi();
       { const r6 = yerel6(t.replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,\s]+/i, ''), f); if (r6) return r6; }
+      { let m; /* çoklu adım: “YouTube'u aç, uzayla ilgili bir belgesel bul, oynat (ve sesi yüzde 40'a getir)” → tek doğru zincir */
+        const fq = f.replace(/[’']/g, '');
+        if ((m = fq.match(/^(?:youtube(?:u|yu)? ac(?:,| ve)?\s+)?(.{2,50}?)\s*(?:ile ilgili|hakkinda|konulu|uzerine)?\s+(?:bir\s+)?(belgesel|video|sarki|muzik|film fragmani)\w*\s+(?:bul|ara)(?:,|\s+ve)?\s+(?:onu\s+)?(?:oynat|ac|baslat|izlet)(?:(?:,|\s+ve)\s+ses(?:i)?\s*(?:yuzde\s*|%\s*)?(\d{1,3})\s*\S*\s*(?:getir|yap|ayarla|indir|cikar)?)?$/))) {
+          const konu = m[1].replace(/^(uzay)la$/, '$1').replace(/(la|le)$/, '').trim(), tur = m[2], vol = m[3];
+          const ad = t.replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,\s]+/i, '').match(new RegExp('(?:aç,?|ac,?)?\\s*(.{2,50}?)\\s*(?:ile ilgili|hakkında|konulu|üzerine)?\\s+(?:bir\\s+)?' + tur.slice(0, 4), 'i'))?.[1]?.replace(/^youtube[’']?(?:u|yu)?\s+aç,?\s*/i, '').replace(/(la|le)$/i, '').trim() || konu;
+          const r = _lc(`youtube'da ${ad} ${tur === 'belgesel' ? 'belgeseli' : tur} aç`);
+          if (vol) setTimeout(() => { try { if (!(window.jarvisMedya?.players?.() > 0)) { bubble('ai', `🔊 Ses %${vol} ayarı bekliyor: video henüz açılmadı.`); return; } const x = localCommand(`sesi yüzde ${vol} yap`); if (x) bubble('ai', typeof x === 'string' ? x : x.text || ''); } catch {} }, 6000);
+          return (typeof r === 'string' ? r : `▶ “${ad} ${tur}” aranıyor…`) + (vol ? `\n🔊 Video başlayınca ses %${vol}’a ayarlanacak.` : '');
+        }
+        if (/^geri don(\s+(onceki|bir onceki)\s+(ekrana|sayfaya))?$|^bir onceki ekrana don$/.test(f)) { const r = _lc('geri'); return r || '↩ Geri dönülecek açık bir ekran yok; ana ekrandasın.'; }
+        if ((m = t.replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,\s]+/i, '').match(/^(.{2,40}?)['’]?(?:[ıiuü]|y[ıiuü]|n[ıiuü])?\s+(?:durumunu\s+)?(?:kontrol et|denetle|tara|bir bak|kontrol)$/i))) { const r = ekrana(m[1]); if (r) return r; }
+        if (/^fizyovita(?:['’]?(?:yı|yi|ı|i))?\s+(?:aç|ac)$|^fizyovita instagram(ı|i)?\s+(aç|ac)$/i.test(t.replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,\s]+/i, ''))) { const u = 'https://www.instagram.com/fizyo_vitaaa/'; const ok = linkAc(u, '📷 FİZYOVİTA Instagram'); return `📷 FİZYOVİTA Instagram ${ok ? 'açıldı' : 'hazır — dokun'} (@fizyo_vitaaa). Klinik web siten varsa bir kez söyle: “fizyovita adresi alanadi.com”.`; }
+        if ((m = f.match(/^(?:bilgisayarim(?:daki|da)?\s+)?(indirilenler(?:i)?|indirilen dosyalar(?:i)?|son indirilenler(?:i)?|masaustu(?:nu)?|belgelerim(?:i)?|belgeler(?:i)?)\s*(?:klasorunu|klasoru)?\s*(?:goster|ac|listele)$/))) { const T = typeof TOOLS !== 'undefined' ? TOOLS : null; const pc = /windows|mac|linux/i.test(navigator.userAgent) && !/android|iphone/i.test(navigator.userAgent); if (!pc) return '💻 Eksik olan: bu istek bilgisayarındaki klasöre bakmak; telefondan bilgisayarına doğrudan erişemem. Bilgisayarda SATÜRN yardımcısını çalıştırıp eşleştirirsen (“bilgisayarı eşleştir”) telefondan da listelerim.'; return _lc('Bilgisayarımdaki son indirilen dosyaları listele') || '💻 Bilgisayar yardımcısına soruluyor…'; }
+      }
       { const m = t.replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,\s]+/i, '').match(/^(?!(?:ön|on|ana)\s)(.{2,80}?)\s+(?:ön ekrana|on ekrana|ekrana|ön ekranda|ekranda|öne|ana ekrana)\s+(?:yansıt|yansit|getir|göster|goster|aç|ac|al|koy|çıkar|cikar|ver)$/i) || t.match(/^(?:ön ekrana|ekrana)\s+(?:yansıt|getir|göster)\s*[:,]?\s*(.{2,80})$/i);
         if (m) { const r = ekrana(m[1]); if (r) return r; return `🖥 “${m[1]}” için ekranda gösterecek bir modül bulamadım. Eksik olan: o modül SATÜRN’de yok. İstersen “${m[1]}” için yeni ekran üreteyim (“uygulama üret: ${m[1]}”) ya da “tüm modülleri göster” ile listeden seç.`; }
         if (/^(on ekrana|ekrana) (yansit|getir|goster)$/.test(f)) return ekrana('bunu'); }
@@ -177,6 +191,7 @@
       const t = String(text || '').trim(), f = fold(t);
       const n = matNorm(t);
       if (n) { const x = matCalis(n); if (x) { setTimeout(() => bubble('ai', '↻ Reddi bıraktım, kendim hesapladım: ' + (typeof x === 'string' ? x : x.text || '')), 60); return r; } }
+      if (/\s(ac)$/.test(f) && !/\b(sarki|muzik|video|klip|film|belgesel)/.test(f) && (/\b(belediye|bakanlik|universite|hastane|okul|valilik|kaymakamlik|banka|kurum|resmi|site|portal|sayfa|gov|e-?devlet|magaza)/.test(f) || window.jarvisPlatform?.siteOf?.(f.replace(/\s+ac$/, '')))) { const ad = t.replace(/\s+aç$/i, '').replace(/^(?:satürn|saturn|jarvis)[,\s]+/i, '').replace(/['’]?(?:yı|yi|yu|yü|ı|i|u|ü|nı|ni)$/i, ''); setTimeout(() => { try { const x = ekrana(ad) || siteyeGir(ad); bubble('ai', '↻ Reddi bıraktım: ' + (typeof x === 'string' ? x : '')); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 60); return r; }
       const fiil = f.match(/^(.{2,80}?)\s+(ac|cal|oynat|izle|izlet|dinle|dinlet)$/);
       if (fiil && !/\b(kamera|mikrofon|bluetooth|wifi|isik|kapi|bilgisayar|telefon|ayar|panel|merkez|modul|harita|anatomi)\b/.test(f)) {
         const ad = t.replace(/\s+(aç|çal|oynat|izle|izlet|dinle|dinlet)$/i, '').replace(/^(?:satürn|saturn|jarvis)[,\s]+/i, '');

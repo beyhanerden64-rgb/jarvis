@@ -20,7 +20,7 @@
     if (T.length) { let w = verb(T[T.length - 1]); const extra = [];
       if (q && /r$/.test(w) && w.length > 3) { const a = w.slice(0, -1); w = a; if (/[aeiu]$/.test(a) && a.length >= 3) extra.push(a.slice(0, -1)); } // geniş zaman + soru: açar mısın → ac, gösterir misin → goster, tanır mısın → tani/tan
       T[T.length - 1] = w; T.push(...extra); }
-    return T.map(w => SYN[w] || w); };
+    return T.map(w => SYN[w] || w).map(w => w.length > 3 ? w.replace(/(\p{L})\1+/gu, '$1') : w); }; /* bakım 2026-12-21: yazım hatası — çift harf (“kriipto”, “sisstem”) sorguda ve katalogda aynı tekleştirilir */
   const stem = w => w.slice(0, 5);
   const grams = toks => { const s = ' ' + toks.join(' ') + ' ', m = new Map(); for (let i = 0; i < s.length - 2; i++) { const g = s.slice(i, i + 3); m.set(g, (m.get(g) || 0) + 1); } return m; };
   let IDX = null;
