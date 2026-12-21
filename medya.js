@@ -690,7 +690,8 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
         if (/pornhub\.com$/.test(site)) u = resim ? (q ? `https://www.pornhub.com/albums/female?search=${encodeURIComponent(q)}` : 'https://www.pornhub.com/albums/female') : (q ? `https://www.pornhub.com/video/search?search=${encodeURIComponent(q)}` : 'https://www.pornhub.com/');
         else if (q) u += '?s=' + encodeURIComponent(q);
         const ok = ac(u); try { S.set('sonSite', new URL(u).hostname); } catch {}
-        return `🔞 ${site}${resim ? ' (fotoğraflar)' : ''}${q ? ' · “' + q + '”' : ''} ${ok ? 'yeni sekmede açıldı' : '— açılmadıysa aşağıdaki bağlantıya dokun'}. Site değiştirmek için: “yetişkin sitem: x.com”.`;
+        for (const d of ['xhamster.com', 'xvideos.com', 'eporner.com', 'spankbang.com', 'youporn.com'].filter(d => d !== site)) pendingLinks.push({ url: 'https://' + d + '/' + (q ? '?s=' + encodeURIComponent(q) : ''), title: '🔞 ' + d });
+        return `🔞 ${site}${resim ? ' (fotoğraflar)' : ''}${q ? ' · “' + q + '”' : ''} ${ok ? 'yeni sekmede açıldı' : '— açılmadıysa aşağıdaki bağlantıya dokun'}. Diğer siteler aşağıda tek dokunuşla. Kalıcı değiştirmek için: “yetişkin sitem: x.com”; istediğin her site için: “x.com aç”.\nNot: “bu siteye ulaşılamıyor / erişim engellendi” sayfası çıkıyorsa engel SATÜRN’de değil, internet sağlayıcısında (Türkiye’de bu sitelerin çoğuna erişim engeli var).`;
       }
       /* “X sitesini aç” / “x.com aç” / bilinen yetişkin site adları → sitenin kendisi, anında */
       if ((km = t0.match(/^(.{2,40}?)\s+(?:sitesini|sitesine|sitesi)\s+(?:aç|gir|git|getir|başlat)$/iu)) || (km = t0.match(/^([a-z0-9.-]+\.[a-z]{2,})\s+(?:aç|sitesini aç|'?[ıiyae]? (?:aç|gir|git))$/i)) || (km = f0.match(new RegExp('^(' + Object.keys(YET).join('|') + ')(?: sitesi(?:ni)?)? ?(ac|gir|git|getir)?$')))) {
