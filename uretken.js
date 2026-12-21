@@ -188,13 +188,16 @@
     bilgilendirme: { t: 'Hasta Bilgilendirme ve Seans Kuralları', b: p => `<p>Sayın <b>${p}</b>, tedavinizden en iyi sonucu almanız için:</p><ul><li>Seanslara rahat kıyafetle ve randevu saatinden 5 dakika önce gelin.</li><li>Gelemeyecekseniz en az 3 saat önce haber verin; seansınızı başka güne alalım.</li><li>Size verilen ev egzersizlerini her gün, ağrı sınırını aşmadan düzenli yapın — iyileşmenin yarısı evde olur.</li><li>Ağrınızda belirgin artış, uyuşma, güç kaybı veya ateş olursa seansı beklemeden bize ve doktorunuza bildirin.</li><li>Seans sonrası hafif yorgunluk ve kas ağrısı normaldir; 24 saat içinde geçer.</li><li>Kullandığınız ilaçlarda değişiklik olursa terapistinize söyleyin.</li></ul><p>Sorularınız için bize her zaman ulaşabilirsiniz${store.get('set.brandContact', '') ? ': ' + store.get('set.brandContact', '') : ''}.</p>` },
     randevu: { t: 'Randevu Kartı', b: (p, extra) => `<p><b>${p}</b></p><p style="font-size:20px">📅 ${extra || '……… / ……… / 20……  saat ……:……'}</p><p>Lütfen randevunuzdan 5 dakika önce geliniz. Gelemeyecekseniz en az 3 saat önce haber veriniz.</p>${store.get('set.brandContact', '') ? `<p>☎ ${store.get('set.brandContact', '')}</p>` : ''}` }
   };
+  /* 52.63: hasta adı ve serbest metin belge HTML'ine kaçışlı girer (kullanıcı girdisi ham HTML olamaz) */
+  const htmlKac = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   function doc(kind, ad = '', extra = '') {
     const k = Object.keys(DOCS).find(x => fold(kind).includes(x)) || (/onay/.test(fold(kind)) ? 'onam' : /kisisel|veri|aydinlatma/.test(fold(kind)) ? 'kvkk' : /kural|bilgi/.test(fold(kind)) ? 'bilgilendirme' : null);
     if (!k) return 'Belge türleri: onam formu, KVKK aydınlatma metni, hasta bilgilendirme, randevu kartı. Örnek: “Ayşe Yılmaz için onam formu hazırla”.';
-    const p = ad ? pat(ad) : null, name = p?.ad || String(ad || '').trim() || '……………………………';
+    const p = ad ? pat(ad) : null, name = htmlKac(p?.ad || String(ad || '').trim() || '……………………………');
     if (k === 'randevu' && !extra && p) { const nx = items.filter(i => i.kind === 'task' && !i.done && i.due && i.due >= isoLocal(now()) && fold(i.text).includes(fold(p.ad.split(' ')[0]))).sort((a, b) => a.due.localeCompare(b.due))[0]; if (nx) extra = new Date(nx.due).toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' }); }
     const D = DOCS[k];
-    const body = `<header>${brand().toUpperCase()}</header><h1>${D.t}</h1>${D.b(name, extra)}${D.sign ? `<p>Tarih: ${new Date().toLocaleDateString('tr-TR')}</p><div class="sig"><div>Hasta / Yasal temsilci<br>Ad Soyad – İmza</div><div>Fizyoterapist<br>Ad Soyad – İmza</div></div>` : ''}<footer>Bu belge ${brand()} için hazırlanmış şablondur; mevzuat değişikliklerine göre gözden geçiriniz.</footer>`;
+    extra = htmlKac(extra);
+    const body =`<header>${brand().toUpperCase()}</header><h1>${D.t}</h1>${D.b(name, extra)}${D.sign ? `<p>Tarih: ${new Date().toLocaleDateString('tr-TR')}</p><div class="sig"><div>Hasta / Yasal temsilci<br>Ad Soyad – İmza</div><div>Fizyoterapist<br>Ad Soyad – İmza</div></div>` : ''}<footer>Bu belge ${brand()} için hazırlanmış şablondur; mevzuat değişikliklerine göre gözden geçiriniz.</footer>`;
     const css = 'font:15px/1.55 Georgia,serif;color:#111;max-width:720px;margin:0 auto;padding:20px';
     const html = `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${D.t}</title><style>body{${css}}h1{font-size:20px;text-align:center}header{text-align:center;font:600 13px system-ui;color:#0e7c86;border-bottom:2px solid #0e7c86;padding-bottom:8px}.sig{display:flex;gap:24px;margin-top:40px}.sig div{flex:1;border-top:1px solid #333;padding-top:6px;font:13px system-ui}footer{margin-top:28px;font:11px system-ui;color:#666;text-align:center}</style></head><body>${body}</body></html>`;
     lastDoc = { t: D.t, html, body };
@@ -210,7 +213,8 @@
   document.head.append(pst);
   function openDoc(d) {
     document.getElementById('docView')?.remove();
-    const page = el('div', { class: 'page' }); page.innerHTML = d.body;
+    const page = el('div', { class: 'page' });
+    if (window.jarvisSafe?.setHTML) window.jarvisSafe.setHTML(page, d.body); else page.textContent = String(d.body || '').replace(/<[^>]+>/g, ' ');
     const v = el('div', { id: 'docView', role: 'dialog', 'aria-label': d.t },
       el('div', { class: 'bar' },
         el('button', { type: 'button', onclick: () => window.print() }, '🖨 Yazdır / PDF'),
