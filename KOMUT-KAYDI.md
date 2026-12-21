@@ -6,13 +6,13 @@
 
 **Ortam: TAKLİT** (CI Chromium, sahte yapay zekâ sağlayıcısı, dış ağ kapalı, onaylar reddedildi). Hiçbir komut gerçek iPhone/Windows, gerçek mikrofon ya da gerçek sağlayıcıyla doğrulanmadı → her satırda “gerçek cihaz: doğrulanmadı”.
 
-Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **2264** · yalnız “yükleniyor” onayı görüldü (gerçek sonuç ölçülmedi): **76** · engelli (izin/anahtar/ağ/cihaz): **223** · ilgili ekran açık olmalı: **73** · tek kısa kelime (bilerek sohbete bırakıldı): **5** · sayfayı yeniledi: **2** · çalıştırıcısı yok (yapay zekâya düştü): **0** · sonuç görünmedi: **0** · hata: **0**
+Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **2270** · yalnız “yükleniyor” onayı görüldü (gerçek sonuç ölçülmedi): **75** · engelli (izin/anahtar/ağ/cihaz): **218** · ilgili ekran açık olmalı: **73** · tek kısa kelime (bilerek sohbete bırakıldı): **5** · sayfayı yeniledi: **2** · çalıştırıcısı yok (yapay zekâya düştü): **0** · sonuç görünmedi: **0** · hata: **0**
 
 | Modül | Söyleyiş | Taklitte geçti | Yalnız yükleniyor | Engelli | Ekran açık olmalı | Kısa kelime | Sayfa yenilendi | Çalıştırıcı yok | Sonuç görünmedi | Hata |
 |---|---|---|---|---|---|---|---|---|---|---|
 | aegis | 30 | 26 | 0 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
 | akil | 11 | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| algi | 53 | 29 | 5 | 19 | 0 | 0 | 0 | 0 | 0 | 0 |
+| algi | 53 | 30 | 4 | 19 | 0 | 0 | 0 | 0 | 0 | 0 |
 | anatomi3d | 56 | 31 | 0 | 3 | 20 | 2 | 0 | 0 | 0 | 0 |
 | anlam | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | app | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -20,12 +20,12 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 | bakim | 31 | 31 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | beden | 19 | 19 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | beden2 | 30 | 30 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| belge | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| belge | 5 | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | benlik | 26 | 26 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | bilim2 | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | bilimhesap | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | canli | 18 | 15 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| cekirdek | 74 | 63 | 6 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| cekirdek | 74 | 64 | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
 | chronos | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | cihaz | 11 | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | claw | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -42,20 +42,20 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 | ek33 | 21 | 20 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | ekip | 29 | 26 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
 | ekler | 12 | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| elsiz | 90 | 73 | 0 | 15 | 2 | 0 | 0 | 0 | 0 | 0 |
-| entegre | 10 | 7 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| elsiz | 90 | 74 | 0 | 14 | 2 | 0 | 0 | 0 | 0 | 0 |
+| entegre | 10 | 7 | 2 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | evrim | 7 | 6 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| eylem | 75 | 17 | 0 | 55 | 2 | 1 | 0 | 0 | 0 | 0 |
+| eylem | 75 | 20 | 0 | 52 | 2 | 1 | 0 | 0 | 0 | 0 |
 | features | 2 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 0 |
 | figure | 80 | 80 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| finans | 79 | 48 | 21 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
+| finans | 79 | 47 | 22 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
 | forecast | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | gecit | 16 | 16 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | gokyuzu | 36 | 22 | 0 | 14 | 0 | 0 | 0 | 0 | 0 | 0 |
 | gorev | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | guardian | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | gunluk | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| harita | 5 | 0 | 0 | 4 | 1 | 0 | 0 | 0 | 0 | 0 |
+| harita | 5 | 4 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
 | hiper | 23 | 23 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | hivemind | 12 | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | hizli | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -73,7 +73,7 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 | komuta | 20 | 20 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | kontrol | 16 | 16 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | kure | 53 | 40 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 0 |
-| kurtarma | 15 | 10 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| kurtarma | 15 | 9 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
 | live | 25 | 25 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | markets | 26 | 14 | 0 | 11 | 1 | 0 | 0 | 0 | 0 | 0 |
 | medya | 69 | 60 | 0 | 3 | 6 | 0 | 0 | 0 | 0 | 0 |
@@ -101,7 +101,7 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 | ruya | 9 | 9 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | sade | 23 | 23 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | sarki | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| tamtarama | 14 | 9 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| tamtarama | 14 | 8 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
 | ultra | 28 | 10 | 3 | 0 | 15 | 0 | 0 | 0 | 0 | 0 |
 | ultron | 12 | 5 | 0 | 0 | 7 | 0 | 0 | 0 | 0 | 0 |
 | uretken | 23 | 23 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -123,56 +123,64 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 
 ## Taklitte geçmeyen söyleyişler
 
-- `araci kur` (omega) — **engelli** — 🧬 Kurulum için son test… / ⚠ Kurulacak araç yok.
-- `aracı kur` (omega) — **engelli** — 🧬 Kurulum için son test… / ⚠ Kurulacak araç yok.
-- `son surume gec` (omega) — **sayfa_yenilendi** · komut sayfayı yeniledi (taklitte sonucu ölçülemedi) — (boş)
-- `performans analizi` (omega) — **sayfa_yenilendi** · komut sayfayı yeniledi (taklitte sonucu ölçülemedi) — (boş)
-- `performans raporu` (omega) — **engelli** — 📊 ÖLÇÜLEN PERFORMANSIM (uydurma yok — yalnız kayıtlı veri)
-- `basari oranin` (omega) — **engelli** — 📊 ÖLÇÜLEN PERFORMANSIM (uydurma yok — yalnız kayıtlı veri)
-- `emin misin` (omega) — **engelli** — 🧭 Son cevabımı üstbiliş motoruyla değerlendiriyorum… / ⚠ Değerlendirecek bir önceki cevap yok.
-- `ne kadar eminsin` (omega) — **engelli** — 🧭 Son cevabımı üstbiliş motoruyla değerlendiriyorum… / ⚠ Değerlendirecek bir önceki cevap yok.
-- `bu cevaba ne kadar guveniyorsun` (omega) — **engelli** — 🧭 Son cevabımı üstbiliş motoruyla değerlendiriyorum… / ⚠ Değerlendirecek bir önceki cevap yok.
-- `guven olc` (omega) — **engelli** — 🧭 Son cevabımı üstbiliş motoruyla değerlendiriyorum… / ⚠ Değerlendirecek bir önceki cevap yok.
-- `guvenini olc` (omega) — **engelli** — 🧭 Son cevabımı üstbiliş motoruyla değerlendiriyorum… / ⚠ Değerlendirecek bir önceki cevap yok.
-- `model durumu` (omega) — **engelli** · API anahtarı, internet — 🧠 ÇOKLU MODEL BEYNİ — 2 sağlayıcı açık
-- `modeller` (omega) — **engelli** · API anahtarı, internet — 🧠 ÇOKLU MODEL BEYNİ — 2 sağlayıcı açık
-- `hangi modeller` (omega) — **engelli** · API anahtarı, internet — 🧠 ÇOKLU MODEL BEYNİ — 2 sağlayıcı açık
-- `hangi model` (omega) — **engelli** · API anahtarı, internet — 🧠 ÇOKLU MODEL BEYNİ — 2 sağlayıcı açık
-- `coklu model` (omega) — **engelli** · API anahtarı, internet — 🧠 ÇOKLU MODEL BEYNİ — 2 sağlayıcı açık
-- `beyin durumu` (omega) — **engelli** · API anahtarı, internet — 🧠 ÇOKLU MODEL BEYNİ — 2 sağlayıcı açık
-- `modellerin` (omega) — **engelli** · API anahtarı, internet — 🧠 ÇOKLU MODEL BEYNİ — 2 sağlayıcı açık
-- `jarvis dikteyi kapat` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikteyi kapat” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım. / ⚡ Özellikle
-- `jarvis dikteyi bitir` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikteyi bitir” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `jarvis dikteyi durdur` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikteyi durdur” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `jarvis dikte modunu kapat` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikte modunu kapat” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `jarvis dikte modunu bitir` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikte modunu bitir” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `jarvis dikte modunu durdur` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikte modunu durdur” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `jarvis dikte kapat` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikte kapat” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `jarvis dikte bitir` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikte bitir” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `jarvis dikte durdur` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikte durdur” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `dikteyi kapat` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikteyi kapat” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `dikteyi bitir` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikteyi bitir” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `dikteyi durdur` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikteyi durdur” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `dikte modunu kapat` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikte modunu kapat” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `dikte modunu bitir` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikte modunu bitir” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `dikte modunu durdur` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikte modunu durdur” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `dikte kapat` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikte kapat” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `dikte bitir` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikte bitir” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `dikte durdur` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikte durdur” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `oneriler` (proaktif) — **yalniz_yukleniyor_goruldu** — 🔎 Verilerini tarıyorum…
-- `oneri` (proaktif) — **yalniz_yukleniyor_goruldu** — 🔎 Verilerini tarıyorum…
-- `neyi kaciriyorum` (proaktif) — **yalniz_yukleniyor_goruldu** — 🔎 Verilerini tarıyorum…
-- `bugun ne yapmaliyim` (proaktif) — **yalniz_yukleniyor_goruldu** — 🔎 Verilerini tarıyorum…
-- `eksik ne var` (proaktif) — **yalniz_yukleniyor_goruldu** — 🔎 Verilerini tarıyorum…
-- `sabah karti` (proaktif) — **yalniz_yukleniyor_goruldu** — ☀ Sabah kartı hazırlanıyor…
-- `baglami ice al` (refleks) — **yalniz_yukleniyor_goruldu** — 🛸 Bağlam paketi dosyasını seç…
-- `baglam paketi yukle` (refleks) — **yalniz_yukleniyor_goruldu** — 🛸 Bağlam paketi dosyasını seç…
-- `teleport al` (refleks) — **yalniz_yukleniyor_goruldu** — 🛸 Bağlam paketi dosyasını seç…
-- `derin sistem taramasi` (tamtarama) — **engelli** — 🔬 Tam sistem taraması başladı (68 test paketi, ~1-2 dakika)… / ⚠ Tarama zaten sürüyor
-- `tum testleri calistir` (tamtarama) — **engelli** — 🔬 Tam sistem taraması başladı (68 test paketi, ~1-2 dakika)… / ⚠ Tarama zaten sürüyor
-- `hatalari bul ve ayikla` (tamtarama) — **engelli** — 🔬 Tam sistem taraması başladı (68 test paketi, ~1-2 dakika)… / ⚠ Tarama zaten sürüyor
-- `sistemi tara ve aktif et` (tamtarama) — **engelli** — 🔬 Tam sistem taraması başladı (68 test paketi, ~1-2 dakika) — ardından sistem aktif edilecek… / ⚠ Tarama zaten sürüyor
-- `tara ve aktif et` (tamtarama) — **engelli** — 🔬 Tam sistem taraması başladı (68 test paketi, ~1-2 dakika) — ardından sistem aktif edilecek… / ⚠ Tarama zaten sürüyor
+- `ogren bunlari` (zihin) — **yalniz_yukleniyor_goruldu** — 🧠 Son konuşmamızdan öğreniyorum…
+- `telefonda devam et` (cekirdek) — **engelli** — 📱 Telefona gönderiliyor… / ⚠ Telefona bildirim gönderilemedi (Bildirim gönderilemedi (503)).
+- `telefona gonder` (cekirdek) — **engelli** — 📱 Telefona gönderiliyor… / ⚠ Telefona bildirim gönderilemedi (Bildirim gönderilemedi (503)).
+- `telefonuma gonder` (cekirdek) — **engelli** — 📱 Telefona gönderiliyor… / ⚠ Telefona bildirim gönderilemedi (Bildirim gönderilemedi (503)).
+- `bunu telefona gonder` (cekirdek) — **engelli** — 📱 Telefona gönderiliyor… / ⚠ Telefona bildirim gönderilemedi (Bildirim gönderilemedi (503)).
+- `telefonda goster` (cekirdek) — **engelli** — 📱 Telefona gönderiliyor… / ⚠ Telefona bildirim gönderilemedi (Bildirim gönderilemedi (503)).
+- `uzay havasi` (dunya) — **engelli** · internet — 🌌 NOAA verisi alınıyor… / ⚠ NOAA uzay havası verisine ulaşılamadı (HTTP 503). İnternet bağlantısını kontrol et. (bağlantı sorunu: sunucu ya
+- `jeomanyetik firtina` (dunya) — **engelli** · internet — 🌌 NOAA verisi alınıyor… / ⚠ NOAA uzay havası verisine ulaşılamadı (HTTP 503). İnternet bağlantısını kontrol et. (bağlantı sorunu: sunucu ya
+- `kp indeksi` (dunya) — **engelli** · internet — 🌌 NOAA verisi alınıyor… / ⚠ NOAA uzay havası verisine ulaşılamadı (HTTP 503). İnternet bağlantısını kontrol et. (bağlantı sorunu: sunucu ya
+- `gunes firtinasi var mi` (dunya) — **engelli** · internet — 🌌 NOAA verisi alınıyor… / ⚠ NOAA uzay havası verisine ulaşılamadı (HTTP 503). İnternet bağlantısını kontrol et. (bağlantı sorunu: sunucu ya
+- `salgin haberleri` (dunya) — **engelli** · internet — 🦠 DSÖ verisi alınıyor… / ⚠ DSÖ salgın haberlerine ulaşılamadı (HTTP 503). İnternet bağlantısını kontrol et. (bağlantı sorunu: sunucu yanıt 
+- `dso salgin haberleri` (dunya) — **engelli** · internet — 🦠 DSÖ verisi alınıyor… / ⚠ DSÖ salgın haberlerine ulaşılamadı (HTTP 503). İnternet bağlantısını kontrol et. (bağlantı sorunu: sunucu yanıt 
+- `who salgin` (dunya) — **engelli** · internet — 🦠 DSÖ verisi alınıyor… / ⚠ DSÖ salgın haberlerine ulaşılamadı (HTTP 503). İnternet bağlantısını kontrol et. (bağlantı sorunu: sunucu yanıt 
+- `salgin var mi` (dunya) — **engelli** · internet — 🦠 DSÖ verisi alınıyor… / ⚠ DSÖ salgın haberlerine ulaşılamadı (HTTP 503). İnternet bağlantısını kontrol et. (bağlantı sorunu: sunucu yanıt 
+- `internetsiz mod` (egemen) — **engelli** · internet — 🔌 İnternetsiz çalışma durumu ölçülüyor… / 🔌 İNTERNETSİZ ÇALIŞMA DURUMU
+- `günün özeti` (ek26) — **yalniz_yukleniyor_goruldu** — ☀ Sabah kartı hazırlanıyor…
+- `sınırların` (ek33) — **engelli** · bilgisayar yardımcısı, internet, Home Assistant — 🚧 SINIRLARIM (canlı durumdan)
+- `yerel modeli ac` (ekip) — **engelli** · internet — 🖥 Bağlanıyor… / ⚠ Ollama’ya bağlanılamadı (“yerel model durumu” kurulum adımlarını gösterir).
+- `ollamayi ac` (ekip) — **engelli** · internet — 🖥 Bağlanıyor… / ⚠ Ollama’ya bağlanılamadı (“yerel model durumu” kurulum adımlarını gösterir).
+- `yerel model ac` (ekip) — **engelli** · internet — 🖥 Bağlanıyor… / ⚠ Ollama’ya bağlanılamadı (“yerel model durumu” kurulum adımlarını gösterir).
+- `alkis ritmini ogret` (elsiz) — **engelli** · mikrofon — 👏 6 saniye içinde ritmini alkışla… / ⚠ Mikrofon bulunamadı. / ⚡ Özelliklerim hazır (ilk açılışta bir kez):
+- `alkis ritmini ogren` (elsiz) — **engelli** · mikrofon — 👏 6 saniye içinde ritmini alkışla… / ⚠ Mikrofon bulunamadı.
+- `ritmimi ogren` (elsiz) — **engelli** · mikrofon — 👏 6 saniye içinde ritmini alkışla… / ⚠ Mikrofon bulunamadı.
+- `el hareketiyle kontrolu ac` (elsiz) — **engelli** — ✋ El hareketi motoru yükleniyor (ilk seferde ~8 MB)… / ⚠ El hareketi motoru indirilemedi (Failed to fetch dynamically imported module: https
+- `el hareketini ac` (elsiz) — **engelli** — ✋ El hareketi motoru yükleniyor (ilk seferde ~8 MB)… / ⚠ El hareketi motoru indirilemedi (Failed to fetch dynamically imported module: https
+- `el hareketlerini ac` (elsiz) — **engelli** — ✋ El hareketi motoru yükleniyor (ilk seferde ~8 MB)… / ⚠ El hareketi motoru indirilemedi (Failed to fetch dynamically imported module: https
+- `el hareketleri ac` (elsiz) — **engelli** — ✋ El hareketi motoru yükleniyor (ilk seferde ~8 MB)… / ⚠ El hareketi motoru indirilemedi (Failed to fetch dynamically imported module: https
+- `el hareketiyle kontrolu kapat` (elsiz) — **baglam_gerekli** · ilgili ekran açık olmalı — “el hareketiyle kontrolu kapat” kayıtlı bir elsiz komutu, ama şu an çalıştıracak açık bir elsiz ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `kamerayi kapat` (elsiz) — **baglam_gerekli** · kamera, ilgili ekran açık olmalı — “kamerayı durdur” kayıtlı bir eylem komutu, ama şu an çalıştıracak açık bir eylem ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `sesimi ogren` (elsiz) — **engelli** · mikrofon — 🎙 Sesini dinliyorum — 4 saniye normal konuş… / ⚠ Mikrofon bulunamadı.
+- `ses imzami olustur` (elsiz) — **engelli** · mikrofon — 🎙 Sesini dinliyorum — 4 saniye normal konuş… / ⚠ Mikrofon bulunamadı.
+- `sesimi tani` (elsiz) — **engelli** · mikrofon — 🎙 Sesini dinliyorum — 4 saniye normal konuş… / ⚠ Mikrofon bulunamadı.
+- `eller serbest durumu` (elsiz) — **engelli** · bilgisayar yardımcısı, internet — 🖐 ELLER SERBEST MOD — 24 sistem
+- `eller serbest mod` (elsiz) — **engelli** · bilgisayar yardımcısı, internet — 🖐 ELLER SERBEST MOD — 24 sistem
+- `always on durumu` (elsiz) — **engelli** · bilgisayar yardımcısı, internet — 🖐 ELLER SERBEST MOD — 24 sistem
+- `hands free durumu` (elsiz) — **engelli** · bilgisayar yardımcısı, internet — 🖐 ELLER SERBEST MOD — 24 sistem
+- `randevu talepleri` (entegre) — **yalniz_yukleniyor_goruldu** — 📩 Gelen kutusunu kontrol ediyorum…
+- `kripto radar` (entegre) — **yalniz_yukleniyor_goruldu** — 📡 Kripto Radar taranıyor (1–2 dk)…
+- `radari tara` (entegre) — **engelli** · internet — 🌧 Radar çekiliyor… / ⚠ HTTP 503 (bağlantı sorunu: sunucu yanıt vermedi — servis geçici olarak kapalı olabilir)
+- `algoritmayi kur` (evrim) — **engelli** — 🧬 / ⚠ Kurulacak araç yok.
+- `on kamerayi ac` (eylem) — **engelli** · kamera — 📷 Ön kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
+- `on kamera ac` (eylem) — **engelli** · kamera — 📷 Ön kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
+- `on kamera` (eylem) — **engelli** · kamera — 📷 Ön kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
+- `selfie kamerasini ac` (eylem) — **engelli** · kamera — 📷 Ön kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
+- `selfie kamerasi ac` (eylem) — **engelli** · kamera — 📷 Ön kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
+- `on kamerayi calistir` (eylem) — **engelli** · kamera — 📷 Ön kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
+- `on kameraya gec` (eylem) — **engelli** · kamera — 📷 Ön kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
+- `arka kamerayi ac` (eylem) — **engelli** · kamera — 📷 Arka kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
+- `arka kamera ac` (eylem) — **engelli** · kamera — 📷 Arka kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
+- `arka kamera` (eylem) — **engelli** · kamera — 📷 Arka kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
+- `arka kameraya gec` (eylem) — **engelli** · kamera — 📷 Arka kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
+- `kamerayi ac` (eylem) — **engelli** · kamera — 📷 Arka kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
+- `kamera ac` (eylem) — **engelli** · kamera — 📷 Arka kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
+- `kamerayi baslat` (eylem) — **engelli** · kamera — 📷 Arka kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
+- `kamerayi calistir` (eylem) — **engelli** · kamera — 📷 Arka kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
+- `arka kamerayi ac ve fotograf cek` (eylem) — **engelli** · kamera — 📸 Fotoğraf çekiliyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
+- `arka kamera ac ve fotograf cek` (eylem) — **engelli** · kamera — 📸 Fotoğraf çekiliyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
+- `cek` (eylem) — **kisa_kelime_sohbete** · tek kısa kelime: ilgili ekran açıkken modül çalıştırır, değilse sohbet sayılır (bilerek emir sayılmaz) — Sohbet cevabı.
 - `bunu kapat` (pencere) — **baglam_gerekli** · ilgili ekran açık olmalı — “bunu kapat” kayıtlı bir pencere komutu, ama şu an çalıştıracak açık bir pencere ekranı yok — bu yüzden hiçbir şey yapmadım.
 - `acil guvenlik` (aegis) — **engelli** · kamera, mikrofon — 🚨 ACİL GÜVENLİK AÇIK — tüm otonom döngüler durdu · otonomi “her şeyi sor” · kamera/mikrofon/ses bekçisi kapandı · kilit kurulu değil (Ayarl
 - `guvenlik kilidi` (aegis) — **engelli** · kamera, mikrofon — 🚨 ACİL GÜVENLİK AÇIK — tüm otonom döngüler durdu · otonomi “her şeyi sor” · kamera/mikrofon/ses bekçisi kapandı · kilit kurulu değil (Ayarl
@@ -197,7 +205,6 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - `sensorler` (algi) — **yalniz_yukleniyor_goruldu** — 📡 Sensörler okunuyor…
 - `sensorleri oku` (algi) — **yalniz_yukleniyor_goruldu** — 📡 Sensörler okunuyor… / 📡 Sensörler okunuyor…
 - `sensorleri degerlendir` (algi) — **yalniz_yukleniyor_goruldu** — 📡 Sensörler okunuyor… / 📡 Sensörler okunuyor…
-- `pusula izni` (algi) — **yalniz_yukleniyor_goruldu** — 🧭 İzin isteniyor…
 - `hareket izni` (algi) — **yalniz_yukleniyor_goruldu** — 🧭 İzin isteniyor…
 - `yuzumu dogrula` (algi) — **engelli** · kamera — 🙂 Ön kamera açılıyor… / ⚠ Kamera bulunamadı.
 - `yuz dogrula` (algi) — **engelli** · kamera — 🙂 Ön kamera açılıyor… / ⚠ Kamera bulunamadı.
@@ -230,14 +237,14 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - `bilgisayar guvenlik taramasi` (bagisiklik) — **engelli** · bilgisayar yardımcısı, internet — 🖥 Bilgisayar taranıyor… / 🖥 Bilgisayar yardımcısı kurulu değil (Ayarlar → Bağlantı). Bilgisayarın güvenlik taraması için gerekir.
 - `bilgisayari tara` (bagisiklik) — **engelli** · bilgisayar yardımcısı, internet — 🖥 Bilgisayar taranıyor… / 🖥 Bilgisayar yardımcısı kurulu değil (Ayarlar → Bağlantı). Bilgisayarın güvenlik taraması için gerekir.
 - `bilgisayar guvenligi` (bagisiklik) — **engelli** · bilgisayar yardımcısı, internet — 🖥 Bilgisayar taranıyor… / 🖥 Bilgisayar yardımcısı kurulu değil (Ayarlar → Bağlantı). Bilgisayarın güvenlik taraması için gerekir. / ⚡ Özel
-- `bilgisayar ag baglantilarini tara` (bagisiklik) — **engelli** · bilgisayar yardımcısı, internet — 🖥 Bilgisayar ve ağ bağlantıları taranıyor… / 🖥 Bilgisayar yardımcısı kurulu değil (Ayarlar → Bağlantı). Bilgisayarın güvenlik taraması içi
+- `bilgisayar ag baglantilarini tara` (bagisiklik) — **engelli** · bilgisayar yardımcısı, internet — ↪ “bilgisayar ağ bağlantılarını tara” olarak anladım.
 - `bilgisayarin ag baglantilari` (bagisiklik) — **engelli** · bilgisayar yardımcısı, internet — 🖥 Bilgisayar ve ağ bağlantıları taranıyor… / 🖥 Bilgisayar yardımcısı kurulu değil (Ayarlar → Bağlantı). Bilgisayarın güvenlik taraması içi
 - `bilgisayarda supheli baglanti var mi` (bagisiklik) — **engelli** · bilgisayar yardımcısı, internet — 🖥 Bilgisayar ve ağ bağlantıları taranıyor… / 🖥 Bilgisayar yardımcısı kurulu değil (Ayarlar → Bağlantı). Bilgisayarın güvenlik taraması içi
+- `belgelerimi goster` (belge) — **yalniz_yukleniyor_goruldu** — 💻 Bilgisayar yardımcısına soruluyor…
 - `ekranima bak` (canli) — **yalniz_yukleniyor_goruldu** — 🖥 Ekranına bakıyorum (izin isteyeceğim)…
 - `ekrani gor` (canli) — **yalniz_yukleniyor_goruldu** — 🖥 Ekranına bakıyorum (izin isteyeceğim)…
 - `ekranda ne var` (canli) — **yalniz_yukleniyor_goruldu** — 🖥 Ekranına bakıyorum (izin isteyeceğim)…
 - `bilissel cekirdek raporu` (cekirdek) — **yalniz_yukleniyor_goruldu** — 🧠 20 sistemin canlı testleri çalışıyor (~1-2 dk)…
-- `hyper autonomous intelligence rapor` (cekirdek) — **yalniz_yukleniyor_goruldu** — 🧠 20 sistemin canlı testleri çalışıyor (~1-2 dk)…
 - `hyper autonomous raporu` (cekirdek) — **yalniz_yukleniyor_goruldu** — 🧠 20 sistemin canlı testleri çalışıyor (~1-2 dk)…
 - `hyper autonomous rapor` (cekirdek) — **yalniz_yukleniyor_goruldu** — 🧠 20 sistemin canlı testleri çalışıyor (~1-2 dk)…
 - `hyper intelligence raporu` (cekirdek) — **yalniz_yukleniyor_goruldu** — 🧠 20 sistemin canlı testleri çalışıyor (~1-2 dk)…
@@ -288,64 +295,113 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - `toz var mi` (yeni3) — **yalniz_yukleniyor_goruldu** — 🌦 Bakıyorum…
 - `toz tasinimi var mi` (yeni3) — **yalniz_yukleniyor_goruldu** — 🌦 Bakıyorum…
 - `ne yapmak istersin` (zihin) — **yalniz_yukleniyor_goruldu** — 🧭 Gündemime bakıyorum…
-- `telefonda devam et` (cekirdek) — **engelli** — 📱 Telefona gönderiliyor… / ⚠ Telefona bildirim gönderilemedi (Bildirim gönderilemedi (503)).
-- `telefona gonder` (cekirdek) — **engelli** — 📱 Telefona gönderiliyor… / ⚠ Telefona bildirim gönderilemedi (Bildirim gönderilemedi (503)).
-- `telefonuma gonder` (cekirdek) — **engelli** — 📱 Telefona gönderiliyor… / ⚠ Telefona bildirim gönderilemedi (Bildirim gönderilemedi (503)).
-- `bunu telefona gonder` (cekirdek) — **engelli** — 📱 Telefona gönderiliyor… / ⚠ Telefona bildirim gönderilemedi (Bildirim gönderilemedi (503)).
-- `telefonda goster` (cekirdek) — **engelli** — 📱 Telefona gönderiliyor… / ⚠ Telefona bildirim gönderilemedi (Bildirim gönderilemedi (503)).
-- `uzay havasi` (dunya) — **engelli** · internet — 🌌 NOAA verisi alınıyor… / ⚠ NOAA uzay havası verisine ulaşılamadı (HTTP 503). İnternet bağlantısını kontrol et. (bağlantı sorunu: sunucu ya
-- `jeomanyetik firtina` (dunya) — **engelli** · internet — 🌌 NOAA verisi alınıyor… / ⚠ NOAA uzay havası verisine ulaşılamadı (HTTP 503). İnternet bağlantısını kontrol et. (bağlantı sorunu: sunucu ya
-- `kp indeksi` (dunya) — **engelli** · internet — 🌌 NOAA verisi alınıyor… / ⚠ NOAA uzay havası verisine ulaşılamadı (HTTP 503). İnternet bağlantısını kontrol et. (bağlantı sorunu: sunucu ya
-- `gunes firtinasi var mi` (dunya) — **engelli** · internet — 🌌 NOAA verisi alınıyor… / ⚠ NOAA uzay havası verisine ulaşılamadı (HTTP 503). İnternet bağlantısını kontrol et. (bağlantı sorunu: sunucu ya
-- `salgin haberleri` (dunya) — **engelli** · internet — 🦠 DSÖ verisi alınıyor… / ⚠ DSÖ salgın haberlerine ulaşılamadı (HTTP 503). İnternet bağlantısını kontrol et. (bağlantı sorunu: sunucu yanıt 
-- `dso salgin haberleri` (dunya) — **engelli** · internet — 🦠 DSÖ verisi alınıyor… / ⚠ DSÖ salgın haberlerine ulaşılamadı (HTTP 503). İnternet bağlantısını kontrol et. (bağlantı sorunu: sunucu yanıt 
-- `who salgin` (dunya) — **engelli** · internet — 🦠 DSÖ verisi alınıyor… / ⚠ DSÖ salgın haberlerine ulaşılamadı (HTTP 503). İnternet bağlantısını kontrol et. (bağlantı sorunu: sunucu yanıt 
-- `salgin var mi` (dunya) — **engelli** · internet — 🦠 DSÖ verisi alınıyor… / ⚠ DSÖ salgın haberlerine ulaşılamadı (HTTP 503). İnternet bağlantısını kontrol et. (bağlantı sorunu: sunucu yanıt 
-- `internetsiz mod` (egemen) — **engelli** · internet — 🔌 İnternetsiz çalışma durumu ölçülüyor… / 🔌 İNTERNETSİZ ÇALIŞMA DURUMU
-- `günün özeti` (ek26) — **yalniz_yukleniyor_goruldu** — ☀ Sabah kartı hazırlanıyor…
-- `sınırların` (ek33) — **engelli** · bilgisayar yardımcısı, internet, Home Assistant — 🚧 SINIRLARIM (canlı durumdan)
-- `yerel modeli ac` (ekip) — **engelli** · internet — 🖥 Bağlanıyor… / ⚠ Ollama’ya bağlanılamadı (“yerel model durumu” kurulum adımlarını gösterir).
-- `ollamayi ac` (ekip) — **engelli** · internet — 🖥 Bağlanıyor… / ⚠ Ollama’ya bağlanılamadı (“yerel model durumu” kurulum adımlarını gösterir).
-- `yerel model ac` (ekip) — **engelli** · internet — 🖥 Bağlanıyor… / ⚠ Ollama’ya bağlanılamadı (“yerel model durumu” kurulum adımlarını gösterir).
-- `alkis ritmini ogret` (elsiz) — **engelli** · mikrofon — 👏 6 saniye içinde ritmini alkışla… / ⚠ Mikrofon bulunamadı. / ⚡ Özelliklerim hazır (ilk açılışta bir kez):
-- `alkis ritmini ogren` (elsiz) — **engelli** · mikrofon — 👏 6 saniye içinde ritmini alkışla… / ⚠ Mikrofon bulunamadı.
-- `ritmimi ogren` (elsiz) — **engelli** · mikrofon — 👏 6 saniye içinde ritmini alkışla… / ⚠ Mikrofon bulunamadı.
-- `el hareketiyle kontrolu ac` (elsiz) — **engelli** — ✋ El hareketi motoru yükleniyor (ilk seferde ~8 MB)… / ⚠ El hareketi motoru indirilemedi (Failed to fetch dynamically imported module: https
-- `el hareketini ac` (elsiz) — **engelli** — ✋ El hareketi motoru yükleniyor (ilk seferde ~8 MB)… / ⚠ El hareketi motoru indirilemedi (Failed to fetch dynamically imported module: https
-- `el hareketlerini ac` (elsiz) — **engelli** — ✋ El hareketi motoru yükleniyor (ilk seferde ~8 MB)… / ⚠ El hareketi motoru indirilemedi (Failed to fetch dynamically imported module: https
-- `el hareketleri ac` (elsiz) — **engelli** — ✋ El hareketi motoru yükleniyor (ilk seferde ~8 MB)… / ⚠ El hareketi motoru indirilemedi (Failed to fetch dynamically imported module: https
-- `hareketle kontrol` (elsiz) — **engelli** — ✋ El hareketi motoru yükleniyor (ilk seferde ~8 MB)… / ⚠ El hareketi motoru indirilemedi (Failed to fetch dynamically imported module: https
-- `el hareketiyle kontrolu kapat` (elsiz) — **baglam_gerekli** · ilgili ekran açık olmalı — “el hareketiyle kontrolu kapat” kayıtlı bir elsiz komutu, ama şu an çalıştıracak açık bir elsiz ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `kamerayi kapat` (elsiz) — **baglam_gerekli** · kamera, ilgili ekran açık olmalı — “kamerayı durdur” kayıtlı bir eylem komutu, ama şu an çalıştıracak açık bir eylem ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `sesimi ogren` (elsiz) — **engelli** · mikrofon — 🎙 Sesini dinliyorum — 4 saniye normal konuş… / ⚠ Mikrofon bulunamadı.
-- `ses imzami olustur` (elsiz) — **engelli** · mikrofon — 🎙 Sesini dinliyorum — 4 saniye normal konuş… / ⚠ Mikrofon bulunamadı.
-- `sesimi tani` (elsiz) — **engelli** · mikrofon — 🎙 Sesini dinliyorum — 4 saniye normal konuş… / ⚠ Mikrofon bulunamadı.
-- `eller serbest durumu` (elsiz) — **engelli** · bilgisayar yardımcısı, internet — 🖐 ELLER SERBEST MOD — 24 sistem
-- `eller serbest mod` (elsiz) — **engelli** · bilgisayar yardımcısı, internet — 🖐 ELLER SERBEST MOD — 24 sistem
-- `always on durumu` (elsiz) — **engelli** · bilgisayar yardımcısı, internet — 🖐 ELLER SERBEST MOD — 24 sistem
-- `hands free durumu` (elsiz) — **engelli** · bilgisayar yardımcısı, internet — 🖐 ELLER SERBEST MOD — 24 sistem
-- `randevu talepleri` (entegre) — **yalniz_yukleniyor_goruldu** — 📩 Gelen kutusunu kontrol ediyorum…
-- `kripto radar` (entegre) — **yalniz_yukleniyor_goruldu** — 📡 Kripto Radar taranıyor (1–2 dk)…
-- `radari tara` (entegre) — **yalniz_yukleniyor_goruldu** — 📡 Kripto Radar taranıyor (1–2 dk)…
-- `algoritmayi kur` (evrim) — **engelli** — 🧬 / ⚠ Kurulacak araç yok.
-- `on kamerayi ac` (eylem) — **engelli** · kamera — 📷 Ön kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
-- `on kamera ac` (eylem) — **engelli** · kamera — 📷 Ön kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
-- `on kamera` (eylem) — **engelli** · kamera — 📷 Ön kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
-- `selfie kamerasini ac` (eylem) — **engelli** · kamera — 📷 Ön kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
-- `selfie kamerasi ac` (eylem) — **engelli** · kamera — 📷 Ön kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
-- `on kamerayi calistir` (eylem) — **engelli** · kamera — 📷 Ön kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
-- `on kameraya gec` (eylem) — **engelli** · kamera — 📷 Ön kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
-- `arka kamerayi ac` (eylem) — **engelli** · kamera — 📷 Arka kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
-- `arka kamera ac` (eylem) — **engelli** · kamera — 📷 Arka kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
-- `arka kamera` (eylem) — **engelli** · kamera — 📷 Arka kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
-- `arka kameraya gec` (eylem) — **engelli** · kamera — 📷 Arka kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
-- `kamerayi ac` (eylem) — **engelli** · kamera — 📷 Arka kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
-- `kamera ac` (eylem) — **engelli** · kamera — 📷 Arka kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
-- `kamerayi baslat` (eylem) — **engelli** · kamera — 📷 Arka kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
-- `kamerayi calistir` (eylem) — **engelli** · kamera — 📷 Arka kamera açılıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
-- `arka kamerayi ac ve fotograf cek` (eylem) — **engelli** · kamera — 📸 Fotoğraf çekiliyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
-- `arka kamera ac ve fotograf cek` (eylem) — **engelli** · kamera — 📸 Fotoğraf çekiliyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
-- `cek` (eylem) — **kisa_kelime_sohbete** · tek kısa kelime: ilgili ekran açıkken modül çalıştırır, değilse sohbet sayılır (bilerek emir sayılmaz) — Sohbet cevabı.
+- `uretim testi` (insa) — **yalniz_yukleniyor_goruldu** — 🛠 Üretken zekâ sınanıyor…
+- `uretken zeka testi` (insa) — **yalniz_yukleniyor_goruldu** — 🛠 Üretken zekâ sınanıyor… / 🛠 Üretken zekâ sınanıyor…
+- `arac gelistirme testi` (insa) — **yalniz_yukleniyor_goruldu** — 🛠 Üretken zekâ sınanıyor… / 🛠 Üretken zekâ sınanıyor…
+- `modulu kur` (insa) — **engelli** — 🛠 Üretken zekâ sınanıyor… / 🧩 / ⚠ Kurulacak modül yok.
+- `modulu yukle` (insa) — **engelli** — 🧩 / ⚠ Kurulacak modül yok.
+- `paxg` (izle) — **engelli** · internet — 💱 paxg canlı fiyatı alınıyor… / 💱 “paxg” fiyatı şu an alınamadı (“paxg” için veri bulunamadı (hisse verisi için bilgisayar y…). Bağlantı g
+- `dolar kuru` (izle) — **yalniz_yukleniyor_goruldu** — Bakıyorum…
+- `usdtry` (izle) — **engelli** · internet — 💱 usdtry canlı fiyatı alınıyor… / 💱 “usdtry” fiyatı şu an alınamadı (“usdtry” için veri bulunamadı (hisse verisi için bilgisayar…). Bağlan
+- `piyasa tahmini` (kahin) — **yalniz_yukleniyor_goruldu** — 🔮 KAHİN 7 günlük tahmini hesaplıyor (yapay zekâ kotası gerekmez)…
+- `kahin karnesi` (kahin) — **yalniz_yukleniyor_goruldu** — 🔮 KAHİN hesaplıyor (ileriye dönük test birkaç saniye sürer)…
+- `kahin karne` (kahin) — **yalniz_yukleniyor_goruldu** — 🔮 KAHİN hesaplıyor (ileriye dönük test birkaç saniye sürer)…
+- `kasa grafiği` (klinik) — **yalniz_yukleniyor_goruldu** — 📉 Geçmiş verisini alıyorum…
+- `deprem radari` (kure) — **engelli** · internet — 〰 Deprem verisi çekiliyor (USGS + EMSC)… / ⚠ Deprem kaynaklarına ulaşılamadı (USGS, EMSC).
+- `depremler haritada` (kure) — **engelli** · internet — 〰 Deprem verisi çekiliyor (USGS + EMSC)… / ⚠ Deprem kaynaklarına ulaşılamadı (USGS, EMSC).
+- `son depremler haritada` (kure) — **engelli** · internet — 〰 Deprem verisi çekiliyor (USGS + EMSC)… / ⚠ Deprem kaynaklarına ulaşılamadı (USGS, EMSC).
+- `deprem haritasi` (kure) — **engelli** · internet — 〰 Deprem verisi çekiliyor (USGS + EMSC)… / ⚠ Deprem kaynaklarına ulaşılamadı (USGS, EMSC).
+- `ucuslar` (kure) — **engelli** · bilgisayar yardımcısı — ✈ Uçuş verisi çekiliyor… / ⚠ tarayıcıdan erişilemiyor (CORS) — bilgisayar yardımcısı açıkken çalışır
+- `ucuslari goster` (kure) — **engelli** · bilgisayar yardımcısı — ✈ Uçuş verisi çekiliyor… / ⚠ tarayıcıdan erişilemiyor (CORS) — bilgisayar yardımcısı açıkken çalışır
+- `ustumdeki ucaklar` (kure) — **engelli** · bilgisayar yardımcısı — ✈ Uçuş verisi çekiliyor… / ⚠ tarayıcıdan erişilemiyor (CORS) — bilgisayar yardımcısı açıkken çalışır
+- `yakindaki ucaklar` (kure) — **engelli** · bilgisayar yardımcısı — ✈ Uçuş verisi çekiliyor… / ⚠ tarayıcıdan erişilemiyor (CORS) — bilgisayar yardımcısı açıkken çalışır
+- `ucus haritasi` (kure) — **engelli** · bilgisayar yardımcısı — ✈ Uçuş verisi çekiliyor… / ⚠ tarayıcıdan erişilemiyor (CORS) — bilgisayar yardımcısı açıkken çalışır
+- `3b dunya` (kure) — **engelli** · internet — 🌐 3B küre yükleniyor (MapLibre GL)… / ⚠ MapLibre GL indirilemedi (cdn.jsdelivr.net erişilemedi) — internet gerekli, ~1 MB
+- `3d dunya` (kure) — **engelli** · internet — 🌐 3B küre yükleniyor (MapLibre GL)… / ⚠ MapLibre GL indirilemedi (cdn.jsdelivr.net erişilemedi) — internet gerekli, ~1 MB
+- `3b kure` (kure) — **engelli** · internet — 🌐 3B küre yükleniyor (MapLibre GL)… / ⚠ MapLibre GL indirilemedi (cdn.jsdelivr.net erişilemedi) — internet gerekli, ~1 MB
+- `uc boyutlu dunya` (kure) — **engelli** · internet — 🌐 3B küre yükleniyor (MapLibre GL)… / ⚠ MapLibre GL indirilemedi (cdn.jsdelivr.net erişilemedi) — internet gerekli, ~1 MB
+- `mikrofon testi` (kurtarma) — **engelli** · mikrofon — 🎙 Mikrofon dinleniyor… / 🎙 Mikrofon açılamadı (açılamadı: NotFoundError) — adres çubuğundaki kilit → Mikrofon: İzin ver. / ⚡ Özelliklerim 
+- `mikrofonum calisiyor mu` (kurtarma) — **engelli** · mikrofon — 🎙 Mikrofon dinleniyor… / 🎙 Mikrofon açılamadı (açılamadı: NotFoundError) — adres çubuğundaki kilit → Mikrofon: İzin ver.
+- `beni duyuyor musun` (kurtarma) — **engelli** · mikrofon — 🎙 Mikrofon dinleniyor… / 🎙 Mikrofon açılamadı (açılamadı: NotFoundError) — adres çubuğundaki kilit → Mikrofon: İzin ver.
+- `beni duyuyor` (kurtarma) — **engelli** · mikrofon — 🎙 Mikrofon dinleniyor… / 🎙 Mikrofon açılamadı (açılamadı: NotFoundError) — adres çubuğundaki kilit → Mikrofon: İzin ver.
+- `mikrofonum calisiyor` (kurtarma) — **engelli** · mikrofon — 🎙 Mikrofon dinleniyor… / 🎙 Mikrofon açılamadı (açılamadı: NotFoundError) — adres çubuğundaki kilit → Mikrofon: İzin ver.
+- `son hatalar` (kurtarma) — **engelli** — ✓ Kayıtta başarısız görev yok.
+- `has altin` (markets) — **baglam_gerekli** · ilgili ekran açık olmalı — “has altin” kayıtlı bir markets komutu, ama şu an çalıştıracak açık bir markets ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `sol` (markets) — **engelli** · internet — 💱 sol canlı fiyatı alınıyor… / 💱 “sol” fiyatı şu an alınamadı (“sol” için veri bulunamadı (hisse verisi için bilgisayar ya…). Bağlantı gel
+- `xrp` (markets) — **engelli** · internet — 💱 xrp canlı fiyatı alınıyor… / 💱 “xrp” fiyatı şu an alınamadı (“xrp” için veri bulunamadı (hisse verisi için bilgisayar ya…). Bağlantı gel
+- `bnb` (markets) — **engelli** · internet — 💱 bnb canlı fiyatı alınıyor… / 💱 “bnb” fiyatı şu an alınamadı (“bnb” için veri bulunamadı (hisse verisi için bilgisayar ya…). Bağlantı gel
+- `doge` (markets) — **engelli** · internet — 💱 doge canlı fiyatı alınıyor… / 💱 “doge” fiyatı şu an alınamadı (“doge” için veri bulunamadı (hisse verisi için bilgisayar y…). Bağlantı g
+- `ada` (markets) — **engelli** · internet — 💱 ada canlı fiyatı alınıyor… / 💱 “ada” fiyatı şu an alınamadı (“ada” için veri bulunamadı (hisse verisi için bilgisayar ya…). Bağlantı gel
+- `avax` (markets) — **engelli** · internet — 💱 avax canlı fiyatı alınıyor… / 💱 “avax” fiyatı şu an alınamadı (“avax” için veri bulunamadı (hisse verisi için bilgisayar y…). Bağlantı g
+- `trx` (markets) — **engelli** · internet — 💱 trx canlı fiyatı alınıyor… / 💱 “trx” fiyatı şu an alınamadı (“trx” için veri bulunamadı (hisse verisi için bilgisayar ya…). Bağlantı gel
+- `ton` (markets) — **engelli** · internet — 💱 ton canlı fiyatı alınıyor… / 💱 “ton” fiyatı şu an alınamadı (“ton” için veri bulunamadı (hisse verisi için bilgisayar ya…). Bağlantı gel
+- `link` (markets) — **engelli** · internet — 💱 link canlı fiyatı alınıyor… / 💱 “link” fiyatı şu an alınamadı (“link” için veri bulunamadı (hisse verisi için bilgisayar y…). Bağlantı g
+- `dot` (markets) — **engelli** · internet — 💱 dot canlı fiyatı alınıyor… / 💱 “dot” fiyatı şu an alınamadı (“dot” için veri bulunamadı (hisse verisi için bilgisayar ya…). Bağlantı gel
+- `ltc` (markets) — **engelli** · internet — 💱 ltc canlı fiyatı alınıyor… / 💱 “ltc” fiyatı şu an alınamadı (“ltc” için veri bulunamadı (hisse verisi için bilgisayar ya…). Bağlantı gel
+- `tam ekran yap` (medya) — **baglam_gerekli** · ilgili ekran açık olmalı — “tam ekran yap” kayıtlı bir medya komutu, ama şu an çalıştıracak açık bir medya ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `tam ekran` (medya) — **baglam_gerekli** · ilgili ekran açık olmalı — “tam ekran” kayıtlı bir medya komutu, ama şu an çalıştıracak açık bir medya ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `videoyu tam ekran yap` (medya) — **baglam_gerekli** · ilgili ekran açık olmalı — “videoyu tam ekran yap” kayıtlı bir medya komutu, ama şu an çalıştıracak açık bir medya ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `tam ekrana al` (medya) — **baglam_gerekli** · ilgili ekran açık olmalı — “tam ekran” kayıtlı bir medya komutu, ama şu an çalıştıracak açık bir medya ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `asagi indir` (medya) — **baglam_gerekli** · ilgili ekran açık olmalı — “asagi indir” kayıtlı bir medya komutu, ama şu an çalıştıracak açık bir medya ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `asagi kaydir` (medya) — **engelli** — 🌐 … / ⚠ Sekme/kaydırma kontrolü bilgisayardaki tarayıcı için (SATÜRN yardımcısı çalışırken). Telefonda başka bir uygulamanın sekmelerini we
+- `yukari kaydir` (medya) — **engelli** — 🌐 … / ⚠ Sekme/kaydırma kontrolü bilgisayardaki tarayıcı için (SATÜRN yardımcısı çalışırken). Telefonda başka bir uygulamanın sekmelerini we
+- `en uste cik` (medya) — **baglam_gerekli** · ilgili ekran açık olmalı — “en uste cik” kayıtlı bir medya komutu, ama şu an çalıştıracak açık bir medya ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `ilkini oynat` (medya) — **engelli** · internet — 🎵 Parça bulunuyor, ön ekranda çalınıyor… / ⚠ YouTube araması şu an yanıt vermedi (internet ya da arama geçitleri). Gerçek YouTube uygulamas
+- `sonucu duzelt` (metabilis) — **engelli** — ✏️ Son cevabımı yeniden denetleyip düzeltiyorum… / ⚠ Düzeltilecek bir önceki cevap yok.
+- `cevabini duzelt` (metabilis) — **engelli** — ✏️ Son cevabımı yeniden denetleyip düzeltiyorum… / ⚠ Düzeltilecek bir önceki cevap yok.
+- `hatani duzelt` (metabilis) — **engelli** — ✏️ Son cevabımı yeniden denetleyip düzeltiyorum… / ⚠ Düzeltilecek bir önceki cevap yok.
+- `cevabi duzelt` (metabilis) — **engelli** — ✏️ Son cevabımı yeniden denetleyip düzeltiyorum… / ⚠ Düzeltilecek bir önceki cevap yok.
+- `araci kur` (omega) — **engelli** — 🧬 Kurulum için son test… / ⚠ Kurulacak araç yok.
+- `aracı kur` (omega) — **engelli** — 🧬 Kurulum için son test… / ⚠ Kurulacak araç yok.
+- `son surume gec` (omega) — **sayfa_yenilendi** · komut sayfayı yeniledi (taklitte sonucu ölçülemedi) — (boş)
+- `performans analizi` (omega) — **sayfa_yenilendi** · komut sayfayı yeniledi (taklitte sonucu ölçülemedi) — (boş)
+- `performans raporu` (omega) — **engelli** — 📊 ÖLÇÜLEN PERFORMANSIM (uydurma yok — yalnız kayıtlı veri)
+- `basari oranin` (omega) — **engelli** — 📊 ÖLÇÜLEN PERFORMANSIM (uydurma yok — yalnız kayıtlı veri)
+- `emin misin` (omega) — **engelli** — 🧭 Son cevabımı üstbiliş motoruyla değerlendiriyorum… / ⚠ Değerlendirecek bir önceki cevap yok.
+- `ne kadar eminsin` (omega) — **engelli** — 🧭 Son cevabımı üstbiliş motoruyla değerlendiriyorum… / ⚠ Değerlendirecek bir önceki cevap yok.
+- `bu cevaba ne kadar guveniyorsun` (omega) — **engelli** — 🧭 Son cevabımı üstbiliş motoruyla değerlendiriyorum… / ⚠ Değerlendirecek bir önceki cevap yok.
+- `guven olc` (omega) — **engelli** — 🧭 Son cevabımı üstbiliş motoruyla değerlendiriyorum… / ⚠ Değerlendirecek bir önceki cevap yok.
+- `guvenini olc` (omega) — **engelli** — 🧭 Son cevabımı üstbiliş motoruyla değerlendiriyorum… / ⚠ Değerlendirecek bir önceki cevap yok.
+- `model durumu` (omega) — **engelli** · API anahtarı, internet — 🧠 ÇOKLU MODEL BEYNİ — 2 sağlayıcı açık
+- `modeller` (omega) — **engelli** · API anahtarı, internet — 🧠 ÇOKLU MODEL BEYNİ — 2 sağlayıcı açık
+- `hangi modeller` (omega) — **engelli** · API anahtarı, internet — 🧠 ÇOKLU MODEL BEYNİ — 2 sağlayıcı açık
+- `hangi model` (omega) — **engelli** · API anahtarı, internet — 🧠 ÇOKLU MODEL BEYNİ — 2 sağlayıcı açık
+- `coklu model` (omega) — **engelli** · API anahtarı, internet — 🧠 ÇOKLU MODEL BEYNİ — 2 sağlayıcı açık
+- `beyin durumu` (omega) — **engelli** · API anahtarı, internet — 🧠 ÇOKLU MODEL BEYNİ — 2 sağlayıcı açık
+- `modellerin` (omega) — **engelli** · API anahtarı, internet — 🧠 ÇOKLU MODEL BEYNİ — 2 sağlayıcı açık
+- `jarvis dikteyi kapat` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikteyi kapat” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım. / ⚡ Özellikle
+- `jarvis dikteyi bitir` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikteyi bitir” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `jarvis dikteyi durdur` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikteyi durdur” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `jarvis dikte modunu kapat` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikte modunu kapat” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `jarvis dikte modunu bitir` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikte modunu bitir” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `jarvis dikte modunu durdur` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikte modunu durdur” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `jarvis dikte kapat` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikte kapat” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `jarvis dikte bitir` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikte bitir” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `jarvis dikte durdur` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “jarvis dikte durdur” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `dikteyi kapat` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikteyi kapat” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `dikteyi bitir` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikteyi bitir” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `dikteyi durdur` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikteyi durdur” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `dikte modunu kapat` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikte modunu kapat” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `dikte modunu bitir` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikte modunu bitir” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `dikte modunu durdur` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikte modunu durdur” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `dikte kapat` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikte kapat” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `dikte bitir` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikte bitir” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `dikte durdur` (pro) — **baglam_gerekli** · ilgili ekran açık olmalı — “dikte durdur” kayıtlı bir pro komutu, ama şu an çalıştıracak açık bir pro ekranı yok — bu yüzden hiçbir şey yapmadım.
+- `oneriler` (proaktif) — **yalniz_yukleniyor_goruldu** — 🔎 Verilerini tarıyorum…
+- `oneri` (proaktif) — **yalniz_yukleniyor_goruldu** — 🔎 Verilerini tarıyorum…
+- `neyi kaciriyorum` (proaktif) — **yalniz_yukleniyor_goruldu** — 🔎 Verilerini tarıyorum…
+- `bugun ne yapmaliyim` (proaktif) — **yalniz_yukleniyor_goruldu** — 🔎 Verilerini tarıyorum…
+- `eksik ne var` (proaktif) — **yalniz_yukleniyor_goruldu** — 🔎 Verilerini tarıyorum…
+- `sabah karti` (proaktif) — **yalniz_yukleniyor_goruldu** — ☀ Sabah kartı hazırlanıyor…
+- `baglami ice al` (refleks) — **yalniz_yukleniyor_goruldu** — 🛸 Bağlam paketi dosyasını seç…
+- `baglam paketi yukle` (refleks) — **yalniz_yukleniyor_goruldu** — 🛸 Bağlam paketi dosyasını seç…
+- `teleport al` (refleks) — **yalniz_yukleniyor_goruldu** — 🛸 Bağlam paketi dosyasını seç…
+- `derin sistem taramasi` (tamtarama) — **engelli** — 🔬 Tam sistem taraması başladı (68 test paketi, ~1-2 dakika)… / ⚠ Tarama zaten sürüyor
+- `tum testleri calistir` (tamtarama) — **engelli** — 🔬 Tam sistem taraması başladı (68 test paketi, ~1-2 dakika)… / ⚠ Tarama zaten sürüyor
+- `hatalari bul ve ayikla` (tamtarama) — **engelli** — 🔬 Tam sistem taraması başladı (68 test paketi, ~1-2 dakika)… / ⚠ Tarama zaten sürüyor
+- `sistemi tara ve aktif et` (tamtarama) — **engelli** — 🔬 Tam sistem taraması başladı (68 test paketi, ~1-2 dakika) — ardından sistem aktif edilecek… / ⚠ Tarama zaten sürüyor
+- `tara ve aktif et` (tamtarama) — **engelli** — 🔬 Tam sistem taraması başladı (68 test paketi, ~1-2 dakika) — ardından sistem aktif edilecek… / ⚠ Tarama zaten sürüyor
+- `tum sistemi tara ve aktif et` (tamtarama) — **engelli** — 🔬 Tam sistem taraması başladı (68 test paketi, ~1-2 dakika) — ardından sistem aktif edilecek… / ⚠ Tarama zaten sürüyor
 - `selfie cek` (eylem) — **engelli** · kamera — 📸 Selfie çekiliyor… / ⚠ Bu cihazda istenen kamera bulunamadı. / ⚡ Özelliklerim hazır (ilk açılışta bir kez):
 - `on kamerayla fotograf cek` (eylem) — **engelli** · kamera — 📸 Selfie çekiliyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
 - `fotografimi cek` (eylem) — **engelli** · kamera — 📸 Selfie çekiliyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
@@ -382,10 +438,7 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - `zoom kamera ac` (eylem) — **engelli** · kamera — 📷 Telefoto kamera aranıyor… / ⚠ Bu cihazda istenen kamera bulunamadı.
 - `kamera kapat` (eylem) — **baglam_gerekli** · kamera, ilgili ekran açık olmalı — “kamerayı durdur” kayıtlı bir eylem komutu, ama şu an çalıştıracak açık bir eylem ekranı yok — bu yüzden hiçbir şey yapmadım.
 - `kamerayi durdur` (eylem) — **baglam_gerekli** · kamera, ilgili ekran açık olmalı — “kamerayı durdur” kayıtlı bir eylem komutu, ama şu an çalıştıracak açık bir eylem ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `bulundugum konumu haritada goster` (eylem) — **engelli** · konum — 🗺 Konumun alınıyor… / ⚠ Konum izni verilmedi (tarayıcı/telefon ayarlarından SATÜRN’e konum izni ver).
 - `beni haritada goster` (eylem) — **engelli** · konum — 🗺 Konumun alınıyor… / ⚠ Konum izni verilmedi (tarayıcı/telefon ayarlarından SATÜRN’e konum izni ver).
-- `bulundugum yeri goster` (eylem) — **engelli** · konum — 🗺 Konumun alınıyor… / ⚠ Konum izni verilmedi (tarayıcı/telefon ayarlarından SATÜRN’e konum izni ver).
-- `bulundugum yeri haritada goster` (eylem) — **engelli** · konum — 🗺 Konumun alınıyor… / ⚠ Konum izni verilmedi (tarayıcı/telefon ayarlarından SATÜRN’e konum izni ver).
 - `gelir` (features) — **kisa_kelime_sohbete** · tek kısa kelime: ilgili ekran açıkken modül çalıştırır, değilse sohbet sayılır (bilerek emir sayılmaz) — Sohbet cevabı.
 - `gider` (features) — **kisa_kelime_sohbete** · tek kısa kelime: ilgili ekran açıkken modül çalıştırır, değilse sohbet sayılır (bilerek emir sayılmaz) — Sohbet cevabı.
 - `usdt fiyati` (finans) — **yalniz_yukleniyor_goruldu** — Bakıyorum…
@@ -406,6 +459,7 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - `btc` (finans) — **engelli** · internet — 💱 btc canlı fiyatı alınıyor… / 💱 “btc” fiyatı şu an alınamadı (“btc” için veri bulunamadı (hisse verisi için bilgisayar ya…). Bağlantı gel
 - `bitcoin fiyati` (finans) — **yalniz_yukleniyor_goruldu** — Bakıyorum…
 - `bitcoin kac` (finans) — **yalniz_yukleniyor_goruldu** — Bakıyorum…
+- `bitcoin kac dolar` (finans) — **yalniz_yukleniyor_goruldu** — Bakıyorum…
 - `eth fiyati` (finans) — **yalniz_yukleniyor_goruldu** — Bakıyorum…
 - `eth kac` (finans) — **yalniz_yukleniyor_goruldu** — Bakıyorum…
 - `eth ne kadar` (finans) — **yalniz_yukleniyor_goruldu** — Bakıyorum…
@@ -433,11 +487,7 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - `gunes etkinligi` (gokyuzu) — **engelli** · internet — ☀ NOAA verisi alınıyor… / ⚠ NOAA SWPC verisine ulaşılamadı.
 - `gozlem konumumu guncelle` (gokyuzu) — **engelli** · konum — 📍 Konum alınıyor… / ⚠ User denied Geolocation
 - `konumumu gokyuzu icin kullan` (gokyuzu) — **engelli** · konum — 📍 Konum alınıyor… / ⚠ User denied Geolocation
-- `burasi` (harita) — **engelli** · konum — 🗺 Konumun alınıyor… / ⚠ Konum izni verilmedi (tarayıcı/telefon ayarlarından SATÜRN’e konum izni ver).
 - `buradan` (harita) — **baglam_gerekli** · ilgili ekran açık olmalı — “buradan” kayıtlı bir harita komutu, ama şu an çalıştıracak açık bir harita ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `konumum` (harita) — **engelli** · konum — 🗺 Konumun alınıyor… / ⚠ Konum izni verilmedi (tarayıcı/telefon ayarlarından SATÜRN’e konum izni ver).
-- `bulundugum yer` (harita) — **engelli** · konum — 🗺 Konumun alınıyor… / ⚠ Konum izni verilmedi (tarayıcı/telefon ayarlarından SATÜRN’e konum izni ver).
-- `bulundugum konum` (harita) — **engelli** · konum — 🗺 Konumun alınıyor… / ⚠ Konum izni verilmedi (tarayıcı/telefon ayarlarından SATÜRN’e konum izni ver).
 - `hareket aktarimi ac` (holoprism) — **engelli** · internet — 🦵 Poz modeli yükleniyor… / ⚠ Failed to fetch dynamically imported module: https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/visi
 - `hareket aktarimi` (holoprism) — **engelli** · internet — 🦵 Poz modeli yükleniyor… / ⚠ Failed to fetch dynamically imported module: https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/visi
 - `hareketimi modele aktar ac` (holoprism) — **engelli** · internet — 🦵 Poz modeli yükleniyor… / ⚠ Failed to fetch dynamically imported module: https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/visi
@@ -446,62 +496,6 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - `hareketimi aktar` (holoprism) — **engelli** · internet — 🦵 Poz modeli yükleniyor… / ⚠ Failed to fetch dynamically imported module: https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/visi
 - `temsilci` (ikiz) — **yalniz_yukleniyor_goruldu** — 🧬 TEMSİLCİ VE BAŞARI MOTORU
 - `temsilci ve basari` (ikiz) — **yalniz_yukleniyor_goruldu** — 🧬 TEMSİLCİ VE BAŞARI MOTORU
-- `uretim testi` (insa) — **yalniz_yukleniyor_goruldu** — 🛠 Üretken zekâ sınanıyor…
-- `uretken zeka testi` (insa) — **yalniz_yukleniyor_goruldu** — 🛠 Üretken zekâ sınanıyor… / 🛠 Üretken zekâ sınanıyor…
-- `arac gelistirme testi` (insa) — **yalniz_yukleniyor_goruldu** — 🛠 Üretken zekâ sınanıyor… / 🛠 Üretken zekâ sınanıyor…
-- `modulu kur` (insa) — **engelli** — 🛠 Üretken zekâ sınanıyor… / 🧩 / ⚠ Kurulacak modül yok.
-- `modulu yukle` (insa) — **engelli** — 🧩 / ⚠ Kurulacak modül yok.
-- `paxg` (izle) — **engelli** · internet — 💱 paxg canlı fiyatı alınıyor… / 💱 “paxg” fiyatı şu an alınamadı (“paxg” için veri bulunamadı (hisse verisi için bilgisayar y…). Bağlantı g
-- `dolar kuru` (izle) — **yalniz_yukleniyor_goruldu** — Bakıyorum…
-- `usdtry` (izle) — **engelli** · internet — 💱 usdtry canlı fiyatı alınıyor… / 💱 “usdtry” fiyatı şu an alınamadı (“usdtry” için veri bulunamadı (hisse verisi için bilgisayar…). Bağlan
-- `piyasa tahmini` (kahin) — **yalniz_yukleniyor_goruldu** — 🔮 KAHİN 7 günlük tahmini hesaplıyor (yapay zekâ kotası gerekmez)…
-- `kahin karnesi` (kahin) — **yalniz_yukleniyor_goruldu** — 🔮 KAHİN hesaplıyor (ileriye dönük test birkaç saniye sürer)…
-- `kahin karne` (kahin) — **yalniz_yukleniyor_goruldu** — 🔮 KAHİN hesaplıyor (ileriye dönük test birkaç saniye sürer)…
-- `kasa grafiği` (klinik) — **yalniz_yukleniyor_goruldu** — 📉 Geçmiş verisini alıyorum…
-- `deprem radari` (kure) — **engelli** · internet — 〰 Deprem verisi çekiliyor (USGS + EMSC)… / ⚠ Deprem kaynaklarına ulaşılamadı (USGS, EMSC).
-- `depremler haritada` (kure) — **engelli** · internet — 〰 Deprem verisi çekiliyor (USGS + EMSC)… / ⚠ Deprem kaynaklarına ulaşılamadı (USGS, EMSC).
-- `son depremler haritada` (kure) — **engelli** · internet — 〰 Deprem verisi çekiliyor (USGS + EMSC)… / ⚠ Deprem kaynaklarına ulaşılamadı (USGS, EMSC).
-- `deprem haritasi` (kure) — **engelli** · internet — 〰 Deprem verisi çekiliyor (USGS + EMSC)… / ⚠ Deprem kaynaklarına ulaşılamadı (USGS, EMSC).
-- `ucuslar` (kure) — **engelli** · bilgisayar yardımcısı — ✈ Uçuş verisi çekiliyor… / ⚠ tarayıcıdan erişilemiyor (CORS) — bilgisayar yardımcısı açıkken çalışır
-- `ucuslari goster` (kure) — **engelli** · bilgisayar yardımcısı — ✈ Uçuş verisi çekiliyor… / ⚠ tarayıcıdan erişilemiyor (CORS) — bilgisayar yardımcısı açıkken çalışır
-- `ustumdeki ucaklar` (kure) — **engelli** · bilgisayar yardımcısı — ✈ Uçuş verisi çekiliyor… / ⚠ tarayıcıdan erişilemiyor (CORS) — bilgisayar yardımcısı açıkken çalışır
-- `yakindaki ucaklar` (kure) — **engelli** · bilgisayar yardımcısı — ✈ Uçuş verisi çekiliyor… / ⚠ tarayıcıdan erişilemiyor (CORS) — bilgisayar yardımcısı açıkken çalışır
-- `ucus haritasi` (kure) — **engelli** · bilgisayar yardımcısı — ✈ Uçuş verisi çekiliyor… / ⚠ tarayıcıdan erişilemiyor (CORS) — bilgisayar yardımcısı açıkken çalışır
-- `3b dunya` (kure) — **engelli** · internet — 🌐 3B küre yükleniyor (MapLibre GL)… / ⚠ MapLibre GL indirilemedi (cdn.jsdelivr.net erişilemedi) — internet gerekli, ~1 MB
-- `3d dunya` (kure) — **engelli** · internet — 🌐 3B küre yükleniyor (MapLibre GL)… / ⚠ MapLibre GL indirilemedi (cdn.jsdelivr.net erişilemedi) — internet gerekli, ~1 MB
-- `3b kure` (kure) — **engelli** · internet — 🌐 3B küre yükleniyor (MapLibre GL)… / ⚠ MapLibre GL indirilemedi (cdn.jsdelivr.net erişilemedi) — internet gerekli, ~1 MB
-- `uc boyutlu dunya` (kure) — **engelli** · internet — 🌐 3B küre yükleniyor (MapLibre GL)… / ⚠ MapLibre GL indirilemedi (cdn.jsdelivr.net erişilemedi) — internet gerekli, ~1 MB
-- `mikrofon testi` (kurtarma) — **engelli** · mikrofon — 🎙 Mikrofon dinleniyor… / 🎙 Mikrofon açılamadı (açılamadı: NotFoundError) — adres çubuğundaki kilit → Mikrofon: İzin ver. / ⚡ Özelliklerim 
-- `mikrofonum calisiyor mu` (kurtarma) — **engelli** · mikrofon — 🎙 Mikrofon dinleniyor… / 🎙 Mikrofon açılamadı (açılamadı: NotFoundError) — adres çubuğundaki kilit → Mikrofon: İzin ver.
-- `beni duyuyor musun` (kurtarma) — **engelli** · mikrofon — 🎙 Mikrofon dinleniyor… / 🎙 Mikrofon açılamadı (açılamadı: NotFoundError) — adres çubuğundaki kilit → Mikrofon: İzin ver.
-- `beni duyuyor` (kurtarma) — **engelli** · mikrofon — 🎙 Mikrofon dinleniyor… / 🎙 Mikrofon açılamadı (açılamadı: NotFoundError) — adres çubuğundaki kilit → Mikrofon: İzin ver.
-- `mikrofonum calisiyor` (kurtarma) — **engelli** · mikrofon — 🎙 Mikrofon dinleniyor… / 🎙 Mikrofon açılamadı (açılamadı: NotFoundError) — adres çubuğundaki kilit → Mikrofon: İzin ver.
-- `has altin` (markets) — **baglam_gerekli** · ilgili ekran açık olmalı — “has altin” kayıtlı bir markets komutu, ama şu an çalıştıracak açık bir markets ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `sol` (markets) — **engelli** · internet — 💱 sol canlı fiyatı alınıyor… / 💱 “sol” fiyatı şu an alınamadı (“sol” için veri bulunamadı (hisse verisi için bilgisayar ya…). Bağlantı gel
-- `xrp` (markets) — **engelli** · internet — 💱 xrp canlı fiyatı alınıyor… / 💱 “xrp” fiyatı şu an alınamadı (“xrp” için veri bulunamadı (hisse verisi için bilgisayar ya…). Bağlantı gel
-- `bnb` (markets) — **engelli** · internet — 💱 bnb canlı fiyatı alınıyor… / 💱 “bnb” fiyatı şu an alınamadı (“bnb” için veri bulunamadı (hisse verisi için bilgisayar ya…). Bağlantı gel
-- `doge` (markets) — **engelli** · internet — 💱 doge canlı fiyatı alınıyor… / 💱 “doge” fiyatı şu an alınamadı (“doge” için veri bulunamadı (hisse verisi için bilgisayar y…). Bağlantı g
-- `ada` (markets) — **engelli** · internet — 💱 ada canlı fiyatı alınıyor… / 💱 “ada” fiyatı şu an alınamadı (“ada” için veri bulunamadı (hisse verisi için bilgisayar ya…). Bağlantı gel
-- `avax` (markets) — **engelli** · internet — 💱 avax canlı fiyatı alınıyor… / 💱 “avax” fiyatı şu an alınamadı (“avax” için veri bulunamadı (hisse verisi için bilgisayar y…). Bağlantı g
-- `trx` (markets) — **engelli** · internet — 💱 trx canlı fiyatı alınıyor… / 💱 “trx” fiyatı şu an alınamadı (“trx” için veri bulunamadı (hisse verisi için bilgisayar ya…). Bağlantı gel
-- `ton` (markets) — **engelli** · internet — 💱 ton canlı fiyatı alınıyor… / 💱 “ton” fiyatı şu an alınamadı (“ton” için veri bulunamadı (hisse verisi için bilgisayar ya…). Bağlantı gel
-- `link` (markets) — **engelli** · internet — 💱 link canlı fiyatı alınıyor… / 💱 “link” fiyatı şu an alınamadı (“link” için veri bulunamadı (hisse verisi için bilgisayar y…). Bağlantı g
-- `dot` (markets) — **engelli** · internet — 💱 dot canlı fiyatı alınıyor… / 💱 “dot” fiyatı şu an alınamadı (“dot” için veri bulunamadı (hisse verisi için bilgisayar ya…). Bağlantı gel
-- `ltc` (markets) — **engelli** · internet — 💱 ltc canlı fiyatı alınıyor… / 💱 “ltc” fiyatı şu an alınamadı (“ltc” için veri bulunamadı (hisse verisi için bilgisayar ya…). Bağlantı gel
-- `tam ekran yap` (medya) — **baglam_gerekli** · ilgili ekran açık olmalı — “tam ekran yap” kayıtlı bir medya komutu, ama şu an çalıştıracak açık bir medya ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `tam ekran` (medya) — **baglam_gerekli** · ilgili ekran açık olmalı — “tam ekran” kayıtlı bir medya komutu, ama şu an çalıştıracak açık bir medya ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `videoyu tam ekran yap` (medya) — **baglam_gerekli** · ilgili ekran açık olmalı — “videoyu tam ekran yap” kayıtlı bir medya komutu, ama şu an çalıştıracak açık bir medya ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `tam ekrana al` (medya) — **baglam_gerekli** · ilgili ekran açık olmalı — “tam ekran” kayıtlı bir medya komutu, ama şu an çalıştıracak açık bir medya ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `asagi indir` (medya) — **baglam_gerekli** · ilgili ekran açık olmalı — “asagi indir” kayıtlı bir medya komutu, ama şu an çalıştıracak açık bir medya ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `asagi kaydir` (medya) — **engelli** — 🌐 … / ⚠ Sekme/kaydırma kontrolü bilgisayardaki tarayıcı için (SATÜRN yardımcısı çalışırken). Telefonda başka bir uygulamanın sekmelerini we
-- `yukari kaydir` (medya) — **engelli** — 🌐 … / ⚠ Sekme/kaydırma kontrolü bilgisayardaki tarayıcı için (SATÜRN yardımcısı çalışırken). Telefonda başka bir uygulamanın sekmelerini we
-- `en uste cik` (medya) — **baglam_gerekli** · ilgili ekran açık olmalı — “en uste cik” kayıtlı bir medya komutu, ama şu an çalıştıracak açık bir medya ekranı yok — bu yüzden hiçbir şey yapmadım.
-- `ilkini oynat` (medya) — **engelli** · internet — 🎵 Parça bulunuyor, ön ekranda çalınıyor… / ⚠ YouTube araması şu an yanıt vermedi (internet ya da arama geçitleri). Gerçek YouTube uygulamas
-- `sonucu duzelt` (metabilis) — **engelli** — ✏️ Son cevabımı yeniden denetleyip düzeltiyorum… / ⚠ Düzeltilecek bir önceki cevap yok.
-- `cevabini duzelt` (metabilis) — **engelli** — ✏️ Son cevabımı yeniden denetleyip düzeltiyorum… / ⚠ Düzeltilecek bir önceki cevap yok.
-- `hatani duzelt` (metabilis) — **engelli** — ✏️ Son cevabımı yeniden denetleyip düzeltiyorum… / ⚠ Düzeltilecek bir önceki cevap yok.
-- `cevabi duzelt` (metabilis) — **engelli** — ✏️ Son cevabımı yeniden denetleyip düzeltiyorum… / ⚠ Düzeltilecek bir önceki cevap yok.
-- `ogren bunlari` (zihin) — **yalniz_yukleniyor_goruldu** — 🧠 Son konuşmamızdan öğreniyorum…
 
 ## Bütün söyleyişler (modüle göre) — gerçek cihaz: hepsi doğrulanmadı
 
@@ -591,7 +585,7 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ✓ taklitte geçti — `sensor durumu`
 - ◐ yalnız yükleniyor görüldü — `sensorleri degerlendir`
 - ✓ taklitte geçti — `sensor izni`
-- ◐ yalnız yükleniyor görüldü — `pusula izni`
+- ✓ taklitte geçti — `pusula izni`
 - ◐ yalnız yükleniyor görüldü — `hareket izni`
 - ✓ taklitte geçti — `yuzumu kaydet`
 - ✓ taklitte geçti — `yuz kaydi olustur`
@@ -848,7 +842,7 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 
 - ✓ taklitte geçti — `dosyalarim`
 - ✓ taklitte geçti — `dosya merkezi`
-- ✓ taklitte geçti — `belgelerimi goster`
+- ◐ yalnız yükleniyor görüldü — `belgelerimi goster`
 - ✓ taklitte geçti — `urettigin dosyalar`
 - ✓ taklitte geçti — `ortak dosyalar`
 
@@ -918,10 +912,36 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 
 ### cekirdek (74)
 
+- ✓ taklitte geçti — `ilk sonucu ac`
+- ✓ taklitte geçti — `ilk videoyu ac`
+- ✓ taklitte geçti — `ikincisini ac`
+- ✓ taklitte geçti — `ilki`
+- ✓ taklitte geçti — `ikincisi`
+- ✓ taklitte geçti — `birinci`
+- ✓ taklitte geçti — `ikinci`
+- ✓ taklitte geçti — `hepsini kapat`
+- ✓ taklitte geçti — `hepsini kaldir`
+- ✓ taklitte geçti — `her seyi kapat`
+- ✓ taklitte geçti — `kaldir`
+- ✓ taklitte geçti — `pencereyi gizle`
+- ✓ taklitte geçti — `bunu ozetle`
+- ✓ taklitte geçti — `ozetini cikar`
+- ✓ taklitte geçti — `bunu kisalt`
+- ✓ taklitte geçti — `kisaca ozetle`
+- ✓ taklitte geçti — `son cevabi ozetle`
+- ⛔ engelli — `telefonda devam et`
+- ⛔ engelli — `telefona gonder`
+- ⛔ engelli — `telefonuma gonder`
+- ⛔ engelli — `bunu telefona gonder`
+- ⛔ engelli — `telefonda goster`
+- ✓ taklitte geçti — `her zamankini yap`
+- ✓ taklitte geçti — `her zamanki gibi`
+- ✓ taklitte geçti — `her zamankini`
+- ✓ taklitte geçti — `rutinimi yap`
 - ✓ taklitte geçti — `cekirdek raporu`
 - ◐ yalnız yükleniyor görüldü — `bilissel cekirdek raporu`
 - ✓ taklitte geçti — `hyper autonomous intelligence raporu`
-- ◐ yalnız yükleniyor görüldü — `hyper autonomous intelligence rapor`
+- ✓ taklitte geçti — `hyper autonomous intelligence rapor`
 - ◐ yalnız yükleniyor görüldü — `hyper autonomous raporu`
 - ◐ yalnız yükleniyor görüldü — `hyper autonomous rapor`
 - ◐ yalnız yükleniyor görüldü — `hyper intelligence raporu`
@@ -966,32 +986,6 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ✓ taklitte geçti — `klinik durumu`
 - ✓ taklitte geçti — `klinigim`
 - ✓ taklitte geçti — `ilkini ac`
-- ✓ taklitte geçti — `ilk sonucu ac`
-- ✓ taklitte geçti — `ilk videoyu ac`
-- ✓ taklitte geçti — `ikincisini ac`
-- ✓ taklitte geçti — `ilki`
-- ✓ taklitte geçti — `ikincisi`
-- ✓ taklitte geçti — `birinci`
-- ✓ taklitte geçti — `ikinci`
-- ✓ taklitte geçti — `hepsini kapat`
-- ✓ taklitte geçti — `hepsini kaldir`
-- ✓ taklitte geçti — `her seyi kapat`
-- ✓ taklitte geçti — `kaldir`
-- ✓ taklitte geçti — `pencereyi gizle`
-- ✓ taklitte geçti — `bunu ozetle`
-- ✓ taklitte geçti — `ozetini cikar`
-- ✓ taklitte geçti — `bunu kisalt`
-- ✓ taklitte geçti — `kisaca ozetle`
-- ✓ taklitte geçti — `son cevabi ozetle`
-- ⛔ engelli — `telefonda devam et`
-- ⛔ engelli — `telefona gonder`
-- ⛔ engelli — `telefonuma gonder`
-- ⛔ engelli — `bunu telefona gonder`
-- ⛔ engelli — `telefonda goster`
-- ✓ taklitte geçti — `her zamankini yap`
-- ✓ taklitte geçti — `her zamanki gibi`
-- ✓ taklitte geçti — `her zamankini`
-- ✓ taklitte geçti — `rutinimi yap`
 
 ### chronos (5)
 
@@ -1386,7 +1380,7 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ⛔ engelli — `el hareketini ac`
 - ⛔ engelli — `el hareketlerini ac`
 - ⛔ engelli — `el hareketleri ac`
-- ⛔ engelli — `hareketle kontrol`
+- ✓ taklitte geçti — `hareketle kontrol`
 - ✓ taklitte geçti — `el hareketlerim`
 - ✓ taklitte geçti — `el hareketi listesi`
 - ✓ taklitte geçti — `el hareketini kapat`
@@ -1425,7 +1419,7 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ✓ taklitte geçti — `whatsapp mesajlari`
 - ◐ yalnız yükleniyor görüldü — `randevu talepleri`
 - ◐ yalnız yükleniyor görüldü — `kripto radar`
-- ◐ yalnız yükleniyor görüldü — `radari tara`
+- ⛔ engelli — `radari tara` · internet
 - ✓ taklitte geçti — `kripto radari tara`
 - ✓ taklitte geçti — `merkez`
 - ✓ taklitte geçti — `merkezi ac`
@@ -1513,11 +1507,11 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ✓ taklitte geçti — `komut hazirlik testi`
 - ✓ taklitte geçti — `eylem hazirligi`
 - ✓ taklitte geçti — `eylem motoru testi`
-- ⛔ engelli — `bulundugum konumu haritada goster` · konum
+- ✓ taklitte geçti — `bulundugum konumu haritada goster`
 - ✓ taklitte geçti — `konumumu haritada goster`
 - ⛔ engelli — `beni haritada goster` · konum
-- ⛔ engelli — `bulundugum yeri goster` · konum
-- ⛔ engelli — `bulundugum yeri haritada goster` · konum
+- ✓ taklitte geçti — `bulundugum yeri goster`
+- ✓ taklitte geçti — `bulundugum yeri haritada goster`
 
 ### features (2)
 
@@ -1670,7 +1664,7 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ◐ yalnız yükleniyor görüldü — `bitcoin kac`
 - ✓ taklitte geçti — `bitcoin ne kadar`
 - ✓ taklitte geçti — `bitcoin kac tl`
-- ✓ taklitte geçti — `bitcoin kac dolar`
+- ◐ yalnız yükleniyor görüldü — `bitcoin kac dolar`
 - ✓ taklitte geçti — `bitcoin`
 - ◐ yalnız yükleniyor görüldü — `eth fiyati`
 - ◐ yalnız yükleniyor görüldü — `eth kac`
@@ -1785,11 +1779,11 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 
 ### harita (5)
 
-- ⛔ engelli — `burasi` · konum
+- ✓ taklitte geçti — `burasi`
 - ◇ ekran açık olmalı — `buradan` · ilgili ekran açık olmalı
-- ⛔ engelli — `konumum` · konum
-- ⛔ engelli — `bulundugum yer` · konum
-- ⛔ engelli — `bulundugum konum` · konum
+- ✓ taklitte geçti — `konumum`
+- ✓ taklitte geçti — `bulundugum yer`
+- ✓ taklitte geçti — `bulundugum konum`
 
 ### hiper (23)
 
@@ -1943,17 +1937,6 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 
 ### iletisim (29)
 
-- ✓ taklitte geçti — `ses testi`
-- ✓ taklitte geçti — `sesli iletisim testi`
-- ✓ taklitte geçti — `konusma testi`
-- ✓ taklitte geçti — `ses gecikmesi`
-- ✓ taklitte geçti — `gecikme olc`
-- ✓ taklitte geçti — `ne kadar hizli cevap veriyorsun`
-- ✓ taklitte geçti — `cevap gecikmesi`
-- ✓ taklitte geçti — `konusma tarzim`
-- ✓ taklitte geçti — `tarzim`
-- ✓ taklitte geçti — `uslubum`
-- ✓ taklitte geçti — `tarzima uy`
 - ✓ taklitte geçti — `nasil konusuyorum`
 - ✓ taklitte geçti — `tarz uyumunu kapat`
 - ✓ taklitte geçti — `tarz uyumunu durdur`
@@ -1972,6 +1955,17 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ✓ taklitte geçti — `uyandirma kelimesin kapat`
 - ✓ taklitte geçti — `uyandirma kelimesin durdur`
 - ✓ taklitte geçti — `surekli dinlemeyi kapat`
+- ✓ taklitte geçti — `ses testi`
+- ✓ taklitte geçti — `sesli iletisim testi`
+- ✓ taklitte geçti — `konusma testi`
+- ✓ taklitte geçti — `ses gecikmesi`
+- ✓ taklitte geçti — `gecikme olc`
+- ✓ taklitte geçti — `ne kadar hizli cevap veriyorsun`
+- ✓ taklitte geçti — `cevap gecikmesi`
+- ✓ taklitte geçti — `konusma tarzim`
+- ✓ taklitte geçti — `tarzim`
+- ✓ taklitte geçti — `uslubum`
+- ✓ taklitte geçti — `tarzima uy`
 
 ### insa (8)
 
@@ -2235,7 +2229,7 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ⛔ engelli — `beni duyuyor musun` · mikrofon
 - ⛔ engelli — `beni duyuyor` · mikrofon
 - ⛔ engelli — `mikrofonum calisiyor` · mikrofon
-- ✓ taklitte geçti — `son hatalar`
+- ⛔ engelli — `son hatalar`
 - ✓ taklitte geçti — `hata gunlugu`
 - ✓ taklitte geçti — `hata kaydini temizle`
 - ✓ taklitte geçti — `hatalari temizle`
@@ -2431,18 +2425,6 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 
 ### nesil (32)
 
-- ✓ taklitte geçti — `merak sorulari`
-- ✓ taklitte geçti — `bilgi bosluklari`
-- ✓ taklitte geçti — `merak ve bilgi boslugu`
-- ✓ taklitte geçti — `merak sorusunu arastir`
-- ✓ taklitte geçti — `anayasa`
-- ✓ taklitte geçti — `bilissel anayasa`
-- ✓ taklitte geçti — `anayasan`
-- ✓ taklitte geçti — `supervizor raporu`
-- ✓ taklitte geçti — `supervizor`
-- ✓ taklitte geçti — `ust zeka raporu`
-- ✓ taklitte geçti — `supervizor tam test`
-- ✓ taklitte geçti — `supervizor tam denetim`
 - ✓ taklitte geçti — `yeni nesil testi`
 - ✓ taklitte geçti — `yeni nesil zeka testi`
 - ✓ taklitte geçti — `ileri zeka testi`
@@ -2463,6 +2445,18 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ✓ taklitte geçti — `kolektif ogrenme`
 - ✓ taklitte geçti — `kolektif ogrenme agi`
 - ✓ taklitte geçti — `neden modelim`
+- ✓ taklitte geçti — `merak sorulari`
+- ✓ taklitte geçti — `bilgi bosluklari`
+- ✓ taklitte geçti — `merak ve bilgi boslugu`
+- ✓ taklitte geçti — `merak sorusunu arastir`
+- ✓ taklitte geçti — `anayasa`
+- ✓ taklitte geçti — `bilissel anayasa`
+- ✓ taklitte geçti — `anayasan`
+- ✓ taklitte geçti — `supervizor raporu`
+- ✓ taklitte geçti — `supervizor`
+- ✓ taklitte geçti — `ust zeka raporu`
+- ✓ taklitte geçti — `supervizor tam test`
+- ✓ taklitte geçti — `supervizor tam denetim`
 
 ### nexus (10)
 
@@ -2966,20 +2960,20 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 
 ### tamtarama (14)
 
+- ✓ taklitte geçti — `saglik taramasi`
+- ✓ taklitte geçti — `sistemi aktif et`
+- ✓ taklitte geçti — `tum ozellikleri ac`
+- ✓ taklitte geçti — `sistemi aktiflestir`
+- ✓ taklitte geçti — `tarama gecmisi`
 - ✓ taklitte geçti — `derin tarama`
 - ⛔ engelli — `derin sistem taramasi`
 - ⛔ engelli — `tum testleri calistir`
 - ⛔ engelli — `hatalari bul ve ayikla`
 - ⛔ engelli — `sistemi tara ve aktif et`
 - ⛔ engelli — `tara ve aktif et`
-- ✓ taklitte geçti — `tum sistemi tara ve aktif et`
+- ⛔ engelli — `tum sistemi tara ve aktif et`
 - ✓ taklitte geçti — `guvenli tarama`
 - ✓ taklitte geçti — `hizli tarama`
-- ✓ taklitte geçti — `saglik taramasi`
-- ✓ taklitte geçti — `sistemi aktif et`
-- ✓ taklitte geçti — `tum ozellikleri ac`
-- ✓ taklitte geçti — `sistemi aktiflestir`
-- ✓ taklitte geçti — `tarama gecmisi`
 
 ### ultra (28)
 
@@ -3441,6 +3435,9 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 
 ### zihin (36)
 
+- ✓ taklitte geçti — `konusmadan ogren`
+- ✓ taklitte geçti — `bunu ogren`
+- ◐ yalnız yükleniyor görüldü — `ogren bunlari`
 - ✓ taklitte geçti — `amaclarim`
 - ✓ taklitte geçti — `amaclarim neler`
 - ✓ taklitte geçti — `benim hakkimda ne biliyorsun`
@@ -3474,7 +3471,4 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ✓ taklitte geçti — `hafizayi duzenle`
 - ✓ taklitte geçti — `hafizayi temizle`
 - ✓ taklitte geçti — `kopyalari birlestir`
-- ✓ taklitte geçti — `konusmadan ogren`
-- ✓ taklitte geçti — `bunu ogren`
-- ◐ yalnız yükleniyor görüldü — `ogren bunlari`
 

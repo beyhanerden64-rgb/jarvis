@@ -30,6 +30,6 @@ const VAR = [['hitap', ph => 'Satürn, ' + ph], ['nezaket', ph => ph + ' lütfen
   let top = 0, gec = 0; for (const [ad, [g, n]] of Object.entries(sonuc)) { top += n; gec += g; console.log(`${g === n ? 'PASS' : 'BİLGİ'} ${ad}: ${g}/${n} (%${Math.round(100 * g / n)})`); }
   console.log(`TOPLAM ${gec}/${top} (%${Math.round(100 * gec / top)}) — ${sec.length} komut, ${mods.length} modül`);
   for (const x of kotu.slice(0, 60)) console.log(`KAÇTI [${x.ad}] “${x.v}” → ${JSON.stringify(x.r)} (temel: ${JSON.stringify(x.b0)})`);
-  fs.writeFileSync('/tmp/dogal-500.json', JSON.stringify({ sonuc, kotu }, null, 1));
+  fs.writeFileSync(path.join(require('os').tmpdir(), 'dogal-500.json'), JSON.stringify({ sonuc, kotu }, null, 1));
   const oran = gec / top; console.log(oran >= 0.9 ? 'PASS genel oran ≥ %90' : `FAIL genel oran %${Math.round(100 * oran)} < %90`); process.exit(oran >= 0.9 ? 0 : 1);
 })().catch(e => { console.log('FAIL çöktü', e.message); process.exit(1); });
