@@ -13,7 +13,7 @@ let F = 0, N = 0; const ok = (n, c, x = '') => { N++; if (!c) F++; console.log((
   console.log('ANON', names.join(' '));
   console.log('PLAN', await p.evaluate(() => { try { return JSON.stringify(window.jarvisModels?.plan?.({ tier: 'quick', messages: [{ role: 'user', content: 'x' }] })); } catch (e) { return e.message; } }));
   const t0 = Date.now();
-  const r = await p.evaluate(async () => { try { window.jarvisButce?.mark?.(); } catch {} const x = await api('/api/chat', { method: 'POST', body: JSON.stringify({ tier: 'quick', system: 'Türkçe ve çok kısa cevap ver.', messages: [{ role: 'user', content: 'Türkiye’nin başkenti neresi? Tek kelime yaz.' }] }) }); return { st: x.status, t: await x.text(), prov: window.jarvisLastProvider, model: window.jarvisLastModel }; });
+  const r = await p.evaluate(async () => { try { return await (async () => { try { window.jarvisButce?.mark?.(); } catch {} const x = await api('/api/chat', { method: 'POST', body: JSON.stringify({ tier: 'quick', system: 'Türkçe ve çok kısa cevap ver.', messages: [{ role: 'user', content: 'Türkiye’nin başkenti neresi? Tek kelime yaz.' }] }) }); return { st: x.status, t: await x.text(), prov: window.jarvisLastProvider, model: window.jarvisLastModel }; })(); } catch (e) { return { prov: 'yok', t: '', err: String(e.message) }; } });
   const yedekOk = r.prov === 'pollinations' && /ankara/i.test(r.t);
   console.log((yedekOk ? 'BİLGİ yedek beyin ÇALIŞIYOR' : 'BİLGİ yedek beyin şu an cevap vermiyor (sağlayıcı tarafı)') + ` · ${Date.now() - t0} ms · ` + JSON.stringify(r).slice(0, 220));
   await p.waitForTimeout(16000); // anonim sınır ~15 sn

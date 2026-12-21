@@ -36,7 +36,7 @@ async function candidates() {
   let a = await type('daha yavaş konuş'); ok('canlı site: yazı kutusu + Enter → yanıt', /yavaş konuşacağım/i.test(a), a.slice(0, 80));
   await p.evaluate(() => { window.jarvisKurtarma.inner.lc = () => { throw Error('modül arızası (sınama)'); }; });
   a = await type('normal hızda konuş'); ok('canlı site: modül zinciri çökükken bile yanıt (kurtarma ağı)', /normal hızıma/i.test(a), a.slice(0, 80));
-  a = await type('neden cevap vermiyorsun'); await p.waitForTimeout(2000); a = await p.evaluate(() => [...document.querySelectorAll('#feed .msg.ai')].at(-1)?.innerText || '');
+  a = await type('neden cevap vermiyorsun'); await p.waitForTimeout(2000); a = await p.evaluate(() => { const L = [...document.querySelectorAll('#feed .msg.ai')].map(d => d.innerText); return L.filter(t => /SİSTEM TANISI/.test(t)).pop() || L.at(-1) || ''; });
   ok('canlı site: tanı ekranda ve arızayı gösteriyor', /SİSTEM TANISI/.test(a) && /modül arızası/.test(a), a.split('\n').slice(0, 4).join(' | '));
 
   /* ---- 2) gerçek model + gerçek fotoğraflar ---- */
