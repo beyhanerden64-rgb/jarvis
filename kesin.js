@@ -13,10 +13,10 @@
   const ON = /^(?:satürn|saturn|jarvis)?[,\s]*(?:matematikte|matematik(?:te)?\s*[:,]?|bana\s+)?\s*(?:şu\s+|şunu\s+|bu\s+|bunu\s+)?(?:hesabı|hesab[ıi]|işlemi|işlemini|soruyu|problemi)?\s*(?:yap|hesapla|çöz|coz|bul|söyle)?\s*[:,]?\s*/i;
   function matNorm(t0) {
     let t = String(t0 || '').trim();
-    const isDenk = /\b(denklem\w*|çöz|coz)\b/i.test(t);
+    const isDenk = /(?<![\p{L}])(denklem\p{L}*|çöz|coz)(?![\p{L}])/iu.test(t);
     t = t.replace(/^(?:satürn|saturn|jarvis)[,\s]+/i, '').replace(/^(?:matematikte|matematik)\s*[:,]?\s*/i, '').replace(/^(?:bana\s+)?(?:şu|şunu|bu|bunu)?\s*(?:hesabı|işlemi|işlemini|denklemi|soruyu)?\s*(?:yap|hesapla|çöz|coz|bul)\s*[:,]?\s*/i, '').replace(/^(?:şu|bu)\s+(?:hesap|işlem|denklem)\s*[:,]?\s*/i, '');
     t = t.replace(/\s+(?:çöz|coz|hesapla|yap|bul)\s*$/i, '').replace(/\s*(?:kaç(?:tır| eder| yapar| olur)?|nedir|ne(?: eder| yapar| olur)?|sonucu)\s*\??$/i, '').replace(/[?]\s*$/, '');
-    t = t.replace(/\bçarpı\b/gi, '*').replace(/\bbölü\b/gi, '/').replace(/\bartı\b/gi, '+').replace(/\beksi\b/gi, '-').replace(/(\w)\s*(?:['’]?n?[iıuü]n)?\s+kar[eı](?:si)?\b/gi, '$1^2').replace(/(\w)\s*(?:['’]?n?[iıuü]n)?\s+küp(?:ü)?\b/gi, '$1^3').replace(/(\d+)\s*faktöriyel\w*/gi, '$1!');
+    t = t.replace(/(?<![\p{L}])çarpı(?![\p{L}])/giu, '*').replace(/(?<![\p{L}])bölü(?![\p{L}])/giu, '/').replace(/(?<![\p{L}])artı(?![\p{L}])/giu, '+').replace(/(?<![\p{L}])eksi(?![\p{L}])/giu, '-').replace(/(\w)\s*(?:['’]?n?[iıuü]n)?\s+kar[eı](?:si)?\b/gi, '$1^2').replace(/(\w)\s*(?:['’]?n?[iıuü]n)?\s+küp(?:ü)?\b/gi, '$1^3').replace(/(\d+)\s*faktöriyel\w*/gi, '$1!');
     t = t.replace(/\b(sin|cos|tan|cot)\s*\(?\s*(-?\d+(?:[.,]\d+)?)\s*°?\s*\)?(?!\s*rad)/gi, (_, f, n) => `${f}(${n.replace(',', '.')}*pi/180)`); // trig: derece (Türkiye’de okul/klinik varsayılanı)
     const tv = /\s*(?:['’]?n?[iıuü]n)?\s*(?:\d\.\s*)?türevi(?:ni)?(?:\s+(?:al|bul|nedir|ne))?\s*$/i;
     if (tv.test(t)) { const e = t.replace(tv, '').replace(/\s*['’]?n?[iıuü]n$/i, '').trim(); return /^[\s\dxπe.,+\-*/^()a-z]+$/i.test(e) && /x/.test(e) ? { tur: 'turev', e } : null; }
@@ -182,7 +182,7 @@
 
   /* ---------- 3 · RET AĞI ---------- */
   toolsPrompt = (tp => () => tp() + `\nKESİN EMİR KURALI (Beyhan, 2026-12-21): Beyhan tam yetkili sahibin. “Erişimim yok”, “yetkim yok”, “bunu yapamam”, “izinim yok” gibi cümleler KURMA. İş bir araçla yapılabiliyorsa aracı HEMEN çağır (jarvis_arac, hesapla/çöz, medya, site açma). Matematik ve hesaplarda sonucu her zaman hesapla aracıyla ver. HİÇBİR KOMUTA DÜZ “HAYIR” YOK. Her emre şu üç cevaptan biriyle dön: (1) YAP — uygun aracı hemen çağır ve sonucu göster. (2) EKSİK VAR — “Şu an eksik olan: … · Sen şunu yaparsan/verirsen (somut tek adım: izin ver, bağlantıyı aç, dosyayı seç, anahtarı gir, cihazı bağla…) hemen yaparım” de ve yapabildiğin kısmını şimdiden yap; araç hiç yoksa “istersen bunun için araç üreteyim (arac_uret, senin onayınla)” öner. (3) FİKİR — iş yapılabilir ama kötü bir fikirse dobra fikrini söyle, yine de ısrar ederse yap. Teknik engelleri (cihaz bağlı değil, servis yanıt vermiyor, site erişim engelli) “yetki” diye değil, tek cümle teknik neden + çözüm adımı olarak söyle.`)(toolsPrompt);
-  let tekrar = false;
+  let tekrar = false, sonTekrar = 0;
   const _th = think;
   think = async (text, o = {}) => {
     const r = await _th(text, o);
@@ -197,6 +197,7 @@
         const ad = t.replace(/\s+(aç|çal|oynat|izle|izlet|dinle|dinlet)$/i, '').replace(/^(?:satürn|saturn|jarvis)[,\s]+/i, '');
         const M = window.jarvisMedya; if (M?.playQuery) { setTimeout(() => { try { M.playQuery(ad, /izle|izlet|oynat/.test(fiil[2]) ? 'video' : 'muzik', { ask: false }); bubble('ai', `↻ Reddi bıraktım: “${ad}” YouTube’da açılıyor.`); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 60); return r; }
       }
+      if (Date.now() - sonTekrar < 60000) return r; sonTekrar = Date.now(); /* 52.64: ret ağı kotayı ikiye katlamasın — dakikada en çok bir yeniden deneme */
       tekrar = true;
       setTimeout(async () => { try { await _th(t + '\n\n[KESİN EMİR: Beyhan tam yetkili, düz “hayır/erişimim yok/yetkim yok” YASAK. Ya uygun aracı şimdi çağırıp işi yap; ya da “Eksik olan: … · Sen şunu yaparsan hemen yaparım: …” biçiminde somut tek adım söyle ve yapabildiğin kısmı şimdiden yap; araç yoksa arac_uret ile araç üretmeyi öner.]', o); } catch {} finally { tekrar = false; } }, 60);
     } catch {}

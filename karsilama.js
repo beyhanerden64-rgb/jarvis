@@ -170,7 +170,7 @@ html[data-theme=light] .krsK,:root.light .krsK{color:#0b2233;background:rgb(255 
   const ACIK = [['🎬 Film', 'bu akşam izleyebileceğim 5 film öner, fragmanını açabileyim'], ['▶ YouTube', 'youtube aç'], ['🎵 Müzik', 'youtubeda istedigim sarkiyi ac'], ['🎮 Oyun', 'yılan oyunu yap'], ['🌌 Gökyüzü', 'gökyüzü haritası aç'], ['🌍 Dünya', 'dünya haritasını aç']];
   let tanitildi = false;
   function tanit() {
-    if (tanitildi || guest() || store.get('set.acilisTanitim', '1') === '0') return; tanitildi = true;
+    if (tanitildi || guest() || window.__lastUserMsg /* 52.64: Beyhan konuşmaya başladıysa tanıtım cevabın önüne geçmesin */ || store.get('set.acilisTanitim', '1') === '0') return; tanitildi = true;
     try { if (sessionStorage.getItem('krsTanit')) return; sessionStorage.setItem('krsTanit', '1'); } catch {}
     const L = TANIT.filter(([g]) => typeof window[g] !== 'undefined' || (g === 'localCommand' && typeof localCommand === 'function')).map(x => x[1]);
     const metin = `Merhaba Beyhan Bey. Kısaca neler yapabilirim (klinik dışı):\n${L.map(x => '• ' + x).join('\n')}\n\n🎉 Bugün oyun, film ya da eğlence olarak ne yapmak istersin?`;
@@ -185,6 +185,7 @@ html[data-theme=light] .krsK,:root.light .krsK{color:#0b2233;background:rgb(255 
     /* bakım 2026-12-20 · HAZIR VE NAZIR: arka plan (sensörsüz) özellikleri bir kez kendiliğinden açılır — mevcut “tüm özellikleri aç” (jarvisTarama.activate) kullanılır.
      * Sürekli mikrofon/kamera kullananlar (alkışla uyanma, el hareketi, konuşmacı kilidi) kendiliğinden AÇILMAZ (pil + gizlilik); tek komutla açılır, mesajda yazar. */
     setTimeout(async () => { if (store.get('set.otoAktifEdildi', null)) return; const A = window.jarvisTarama?.activate; if (typeof A !== 'function') return; let r = ''; try { r = await A(); store.set('set.otoAktifEdildi', Date.now()); } catch (e) { r = '⚠ ' + e.message; }
+      if (window.__lastUserMsg) return; /* ilk cevabın arasına girme */
       try { const b2 = bubble('ai', `⚡ Özelliklerim hazır (ilk açılışta bir kez):\n${String(r).split('\n').slice(0, 14).join('\n')}\n\n🎙 Sürekli mikrofon/kamera kullananlar pil ve gizlilik için kapalı; istersen tek komut: “alkışla uyan”, “el hareketini aç”, “konuşmacı kilidini aç”.`); b2?.el?.classList?.add('krsTanitim'); } catch {} }, 2500);
   }
   const ilk = (n = 0) => { if (guest() || store.get('set.karsilamaAcilis', '1') === '0') { setTimeout(tanit, 600); return; } const g = document.getElementById('gate'); if (g && !g.hidden) return n < 600 && setTimeout(() => ilk(n + 1), 1000); hosGoster(); setTimeout(tanit, 900); };

@@ -61,7 +61,7 @@
   const sayi = s => +String(s).replace(/[^\d.,-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
   const BAGLI = [
     { id: 'video_oynat', ad: 'Video oynatma (ön ekran YouTube)', amac: 'İstenen videoyu bulur, ön ekranda oynatır; oynatmanın GERÇEKTEN ilerlediğini ölçer.', modul: 'jarvisMedya', cihaz: ['iphone', 'android', 'pc'], izin: ['ag'], risk: 'okuma', maliyet: 0, sure: 30000,
-      tani: /\b(video|videosu|videosunu|youtube|klip|klibini|izle|izleyelim)\b/, zit: /\b(kapat|kaldir|indir|yukle|duraklat|durdur)\b/,
+      tani: /\b(video\w*|youtube\w*|klip\w*|klibi\w*|izle|izleyelim)\b/, zit: /\b(kapat|kaldir|indir|yukle|duraklat|durdur)\b/,
       arg: amac => F(amac).replace(/^(saturn|jarvis)\s+/, '').replace(/\b(youtube(da|de|u|yu)?|video(su|sunu|yu|lar)?|klibini|aç|ac|oynat|izle|izleyelim|bir|bana|lutfen|on ekranda)\b/g, ' ').replace(/\s+/g, ' ').trim(),
       async run(q, ctx) {
         const md = M(); if (!md) throw hata('medya modülü yüklenmedi');

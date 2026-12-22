@@ -182,7 +182,7 @@ YALNIZ JSON:
     .replace(/(^|[^\p{L}\p{N}])(ne olacak|ne olur|nasıl olacak|kaç olacak|ne kadar olacak|ne kadar olur|kaç olur|olacak mı|olacak mi|yükselecek mi|yükselecek|yükselir mi|çıkacak mı|çıkar mı|düşecek mi|düşecek|düşer mi|artacak mı|artacak|artar mı|azalacak mı|azalacak|azalır mı|geriler mi|gerileyecek mi|kazanacak mı|kazanacak|kazanır mı|kim kazanır|nereye gider|nereye gidecek|tahmin(i|in|ini)?|tahmin et|tahmin ver|öngörün?|beklentin?|senaryo(ları|lar)?|ihtimali?|olasılığı?|şansı|nedir|ne|ver|yap|et|için|sence|hakkında|konusunda|bana|söyle|mi|mı|mu|mü)(?![\p{L}\p{N}])/giu, '$1 ')
     .replace(/\b20\d\d(['’]?(de|da|te|ta|e|a|ye|ya))?\b/gi, ' ').replace(/\s{2,}/g, ' ').trim());
   function isForecast(text) {
-    const t = String(text || ''); if (t.length < 6 || t.length > 160 || !FUT.test(t) || NOT_FC.test(t)) return '';
+    const t = String(text || ''); if (t.length < 6 || t.length > 160 || !FUT.test(t) || NOT_FC.test(t) || window.jarvisGundelik?.hesapMi?.(t)) return ''; /* 52.64: “yüzde 20 indirimli 450 lira ne kadar olur” tahmin değil hesaptır */
     const subj = subjectOf(t); return subj.length >= 2 && subj.split(' ').length <= 8 && !/^(bu|şu|o|bunlar|şunlar|onlar|ne|kim|hangisi)$/i.test(subj) ? subj : '';
   }
   const _thinkF = think;

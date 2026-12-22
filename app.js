@@ -601,7 +601,7 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
   const pre = turnPre; turnPre = null; let preData = '';
   window.__lastUserMsg = Date.now();
   const local = localCommand(text);
-  bubble('me', text || '(görsel)', { image: image?.url });
+  if (!/\[KESİN EMİR:/.test(text || '')) bubble('me', text || '(görsel)', { image: image?.url }); /* iç yeniden deneme kullanıcı sözü gibi görünmesin */
   window.__sonYerel = local ? String(local) : null; /* bakım: cevap yerel komuttan mı — ret ağları yerel cevabı “ret” sanmasın */
   if (local) { const b = bubble('ai', local); if (pendingLinks.length) addLinks(b.el, pendingLinks.splice(0)); answerTools(b.el, local); window.jarvisArchive?.(text, local); return local; }
   const messages = chat.messages.slice(-12).map(m => ({ role: m.role, content: m.content }));
@@ -816,7 +816,7 @@ const blobToBase64 = blob => new Promise((res, rej) => { const fr = new FileRead
 let turnIptal = false;
 async function typedTurn(text, voiceTurn = false) {
   try { window.jarvisGec.yeni(); } catch {} window.__turAktif = true;
-  if (window.jarvisConfirmAnswer?.(text)) return;
+  if (window.jarvisConfirmAnswer?.(text)) { window.__turAktif = false; return; } /* 52.64: onay cevabından sonra “tur açık” kalıyordu */
   /* bakım: önceki cevap hâlâ üretilirken YENİ soru gelirse eski cevap iptal edilir (sonradan ekrana/sese düşmez); durdur/devam komutları hariç */
   if (answering && controller && !window.jarvisOtoCekirdek?.kontrolMu?.(text) && !/^(sus|yeter|kes)$/i.test(String(text).trim())) { try { turnIptal = true; controller.abort(); } catch {} try { player.cancel?.(); window.speechSynthesis?.cancel(); } catch {} }
   const noImg = turnNoImage; turnNoImage = false;

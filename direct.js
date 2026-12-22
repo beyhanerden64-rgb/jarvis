@@ -35,7 +35,7 @@
     async pull(ctrl) {
       try {
         while (true) {
-          const { value, done } = await reader.read();
+          const { value, done } = await okuSinirli(reader);
           if (done) {
             ctrl.close();
             return;
@@ -253,7 +253,8 @@
     return out;
   }
   async function gemini(body, signal, pass = 0) {
-    let last = null; const busy = [], T0 = performance.now();
+    let last = null; const busy = [], T0 = body._t0 || performance.now(), agir = body.tier === 'complex' || !!body.search; body = { ...body, _t0: T0 };
+    const BUTCE = agir ? 45000 : 24000, kalan = () => BUTCE - (performance.now() - T0); /* 52.64: süre bütçesi yeniden denemeler DAHİL tek; önceden her tur 55 sn'yi baştan alıyordu (en kötü ~3 dk) */
     const list = pass ? body._retry : routed(geminiOrder(body.tier), body.tier).filter(m => !(body.search && /^gemma/.test(m)));
     for (const model of list) {
       const t0 = performance.now();
@@ -261,8 +262,8 @@
       // Each model gets 20 s to start answering; a busy model is skipped instead of hanging the app.
       const ac = new AbortController(), stop = () => ac.abort();
       signal?.addEventListener('abort', stop, { once: true });
-      if (performance.now() - T0 > 55000 && last) break; // toplam süre sınırı: kullanıcı sonsuza dek beklemesin
-      const timer = setTimeout(stop, body.tier === 'complex' || body.search ? 25000 : 12000);
+      if (kalan() < 1500 && last) break; // toplam süre sınırı: kullanıcı sonsuza dek beklemesin
+      const timer = setTimeout(stop, Math.max(1500, Math.min(agir ? 22000 : body.tier === 'quick' ? 7000 : 10000, kalan())));
       let r;
       try {
         // DERİN DÜŞÜNME: karmaşık sorularda model cevaptan önce düşünür (Gemini 3: thinkingLevel, 2.5: thinkingBudget); reddederse düşünmesiz tekrar
@@ -293,10 +294,12 @@
     }
     // hepsi başarısız: (1) yoğunluk (503) verenleri kısa bir beklemeden sonra bir kez daha dene,
     // (2) Google aramalı istekte arama kotası dolmuş olabilir → aramasız tekrar dene (Gemma dahil tüm modeller)
-    if (!pass && busy.length && !signal?.aborted) { await new Promise(r => setTimeout(r, 1500)); const r2 = await gemini({ ...body, _retry: busy }, signal, 1); if (r2?.ok) return r2; last = r2 || last; }
-    if (!pass && body.search && !signal?.aborted) { const r3 = await gemini({ ...body, search: false }, signal); if (r3?.ok) return r3; last = r3 || last; }
+    if (!pass && busy.length && !signal?.aborted && kalan() > 4000) { await new Promise(r => setTimeout(r, 1500)); const r2 = await gemini({ ...body, _retry: busy }, signal, 1); if (r2?.ok) return r2; last = r2 || last; }
+    if (!pass && body.search && !signal?.aborted && kalan() > 3000) { const r3 = await gemini({ ...body, search: false }, signal); if (r3?.ok) return r3; last = r3 || last; }
     return last;
   }
+  /* 52.64: akış ortada takılırsa (bağlantı açık ama veri yok) sonsuza dek beklenmez */
+  const okuSinirli = (reader, ms = 30000) => { let t; return Promise.race([reader.read(), new Promise((_, no) => { t = setTimeout(() => { try { reader.cancel().catch(() => {}); } catch {} no(Error('akış takıldı')); }, ms); })]).finally(() => clearTimeout(t)); };
   function geminiStream(upstream) {
     const reader = upstream.body.getReader(), dec = new TextDecoder(), enc = new TextEncoder();
     let buffer = '';
@@ -305,7 +308,7 @@
       async pull(ctrl) {
         try {
           while (true) {
-            const { value, done } = await reader.read();
+            const { value, done } = await okuSinirli(reader);
             if (done) {
               if (sources.size) ctrl.enqueue(enc.encode('\u0000SRC:' + JSON.stringify([...sources].map(([url, title]) => ({ url, title })))));
               ctrl.close(); return;
@@ -371,7 +374,7 @@
     for (const model of P.list(tier).filter(m => !GONE().has(p + ':' + m))) {
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
       const ac = new AbortController(), stop = () => ac.abort(); signal?.addEventListener('abort', stop, { once: true });
-      const timer = setTimeout(stop, tier === 'complex' ? 30000 : 12000), t0 = performance.now();
+      const timer = setTimeout(stop, tier === 'complex' ? 25000 : 8000), t0 = performance.now();
       const req = { model, messages, stream: !P.noAuth, max_tokens: Math.min(8000, Number(body.maxTokens) || MAX_TOKENS[tier] * 2), temperature: 0.6 };
       if (p === 'groq' && /gpt-oss/.test(model)) req.reasoning_effort = tier === 'complex' && setv('deepThink') !== '0' ? 'high' : 'medium';
       if (p === 'groq' && /qwen3|deepseek/.test(model)) req.reasoning_format = 'hidden';
@@ -402,7 +405,7 @@
       async pull(ctrl) {
         try {
           while (true) {
-            const { value, done } = await reader.read(); if (done) { if (pend && !think) ctrl.enqueue(enc.encode(pend)); pend = ''; ctrl.close(); return; }
+            const { value, done } = await okuSinirli(reader); if (done) { if (pend && !think) ctrl.enqueue(enc.encode(pend)); pend = ''; ctrl.close(); return; }
             buffer += dec.decode(value, { stream: true }); let at, out = '';
             while ((at = buffer.indexOf('\n')) >= 0) {
               const line = buffer.slice(0, at).trim(); buffer = buffer.slice(at + 1);

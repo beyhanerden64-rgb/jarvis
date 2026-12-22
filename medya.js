@@ -109,12 +109,20 @@
     for (const raw of String(md).split('\n')) { const l = raw.trimEnd(); if (/^#{1,3} /.test(l)) { if (list) { out.push('</ul>'); list = false; } const n = l.match(/^#+/)[0].length; out.push(`<h${n}>${inline(l.replace(/^#+ /, ''))}</h${n}>`); } else if (/^\s*[-*+] /.test(l)) { if (!list) { out.push('<ul>'); list = true; } out.push(`<li>${inline(l.replace(/^\s*[-*+] /, ''))}</li>`); } else if (l.trim()) { if (list) { out.push('</ul>'); list = false; } out.push(`<p>${inline(l)}</p>`); } }
     if (list) out.push('</ul>'); return out.join('');
   }
+  /* 52.64: okuma geçidi (r.jina.ai) çalışmazsa ya da site izin vermezse çıkmaz sokak yerine tek dokunuşluk açılış ekranı */
+  function acilisKarti(w, url, neden) {
+    const h = new URL(url).hostname.replace(/^www\./, ''), st = 'display:block;width:100%;box-sizing:border-box;margin:12px 0;padding:18px;border-radius:14px;text-align:center;font:700 20px system-ui;text-decoration:none;border:0;cursor:pointer;';
+    return el('div', { class: 'mw-r mw-acilis' }, el('h2', {}, h), el('a', { href: url, target: '_blank', rel: 'noopener', style: st + 'background:#0a84ff;color:#fff' }, '↗ ' + h + ' sitesini aç'),
+      el('button', { type: 'button', style: st + 'background:#1f3550;color:#fff', onclick: () => liveLoad(w, url) }, '🖥 Burada, ön ekranda dene'),
+      el('button', { type: 'button', style: st + 'background:#16263a;color:#cfe6ff', onclick: () => readerLoad(w, url, false) }, '↻ Metnini yeniden oku'),
+      el('p', { style: 'opacity:.7' }, 'Metin okunamadı: ' + neden + '. Banka, e-Devlet, alışveriş gibi siteler kendilerini başka uygulamanın içinde göstermeyi yasaklar; gerçek sekmede açılır.'));
+  }
   async function readerLoad(w, url, push = true) {
     if (push && w.url) { w.hist.push({ url: w.url, y: w.body.scrollTop }); w.fwd = []; }
     w.url = url; w.mode = 'okuma'; w.tl.textContent = w.title = new URL(url).hostname.replace(/^www\./, '');
     w.body.replaceChildren(el('div', { class: 'mw-r' }, el('p', {}, '⏳ ' + url)));
     const t0 = performance.now(); let md;
-    try { md = await jina(url, 'markdown'); } catch (e) { w.body.replaceChildren(el('div', { class: 'mw-r' }, el('p', {}, `⚠ Sayfa okunamadı (${e.message}).`), el('p', {}, el('a', { href: url, target: '_blank', rel: 'noopener' }, 'Gerçek sekmede aç ↗')))); w.verified = false; return { ok: false }; }
+    try { md = await jina(url, 'markdown'); } catch (e) { w.body.replaceChildren(acilisKarti(w, url, e.message)); w.verified = false; return { ok: false }; }
     const title = (md.match(/^Title:\s*(.+)$/m) || [])[1]; const body = md.replace(/^(Title|URL Source|Published Time|Markdown Content):.*$/gm, '').trim();
     if (title) w.tl.textContent = w.title = short(title, 80);
     const r = el('div', { class: 'mw-r' }); (window.jarvisSafe?.setHTML || ((e,h)=>e.innerHTML=h))(r, md2html(body, url)); r.style.fontSize = (15 * w.zoom) + 'px';

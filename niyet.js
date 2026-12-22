@@ -9,7 +9,7 @@
   const mobile = () => /android|iphone|ipad|ipod/i.test(navigator.userAgent), ios = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
   const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', typeof t === 'string' ? t : t.text || ''); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
   const tool = async spec => { const r = await window.jarvisRunTools([spec], { say: false }); return String(r?.text || '').replace(/^[a-z_]+(?:\|[^\n:]*)?: BAŞARILI — /gm, '').trim() || 'Tamam.'; };
-  const T = (spec, msg) => later(() => tool(spec), msg);
+  const T = (spec, msg) => later(async () => { const r = await tool(spec); if (typeof r !== 'string') return r; const x = r.replace(/\n?\(Tarafsız aktar;[^)]*\)/g, '').trim(); return x || (/^haber/.test(spec) ? '📰 Haber kaynaklarına şu an ulaşamadım; birazdan yeniden dene ya da “ntv aç” de.' : r); }, msg); /* 52.64: modele yazılmış iç not ekrana düşmesin */
   const pcOn = async () => !mobile() && !!opt('pcToken') && ((typeof pcLocal !== 'undefined' && pcLocal) || (typeof pcPing === 'function' && await pcPing().catch(() => false)));
   const playing = () => (window.jarvisMedya?.W || []).some(w => !w.closed && w.type === 'yt' && w.yt);
   const cap = s => s ? s.charAt(0).toLocaleUpperCase('tr-TR') + s.slice(1) : s;
