@@ -100,7 +100,7 @@
     }
     /* ---- yerel hatırlatma (yapay zekâ kotası/internet olmadan da çalışır): “yarın 9'da toplantıyı hatırlat”, “hatırlat yarın 14:30 ilaç” ---- */
     if (/hat[ıi]rlat/.test(l) && !/^her\s/.test(l) /* “her gün …” tek seferlik değil, tekrarlayan iş (pro.js) */ && !/^hat[ıi]rlatma(lar)?(ım|[ıi]m[ıi]z|[ıi]|y[ıi])?(\s|$)/.test(l) && typeof saveItem === 'function') {
-      const mm = l.match(/(?:^|\s)(?:(bugün|yarın|öbür gün|ertesi gün)\s+)?(?:(sabah|akşam|gece|öğleden sonra|öğlen?)\s+)?(?:saat\s+)?(\d{1,2})(?:[:.](\d{2}))?(?:['’]?(?:y?[ae]|d[ae]|t[ae]))?(?=\s|$)/);
+      const mm = l.match(/(?:^|\s)(?:(bugün|yarın|öbür gün|ertesi gün)\s+)?(?:(sabah|akşam|gece|öğleden sonra|öğlen?)\s+)?(?:saat\s+)?(\d{1,2})(?:[:.](\d{2}))?(?:['’]?(?:y?[ae]|d[ae]|t[ae])|\s(?:d[ae]|t[ae]))?(?=\s|$)/); /* “8 de ilacımı” → “de” metne karışmasın */
       if (mm && (mm[1] || mm[2] || mm[4] || /saat|['’]|[dt][ae]$/.test(mm[0]))) {
         let h = +mm[3]; const mi = +(mm[4] || 0); if (/akşam|gece|öğleden/.test(mm[2] || '') && h < 12) h += 12; else if (!mm[2]) h = window.jarvisOgle?.(h, mm[4], l) ?? h;
         if (h <= 23 && mi <= 59) {
@@ -203,7 +203,7 @@
     if ((m = f.match(/^kasaya\s+(\d[\d.,]*)\s*(?:tl|lira)?\s+(?:ekle|yaz|gir)(?:\s+(.*))?$/))) return T(`kasa|gelir|${m[1].replace(/\./g, '').replace(',', '.')}|${m[2] || 'seans'}`, '💰 Kasaya yazılıyor…');
     /* hasta */
     if ((m = l.match(/^(.{3,40}?)['’]?(?:n[ıiuü]n|[ıiuü]n)\s+(?:dosyasını|kaydını|bilgilerini|durumunu|seanslarını)\s*(?:aç|göster|getir|bul)?$/)) || (m = l.match(/^(.{3,40}?)['’]?(?:y?[ıiuü])\s+bul$/)) || (m = l.match(/^(.{3,40}?)\s+(?:hastasını|adlı hastayı|isimli hastayı)\s+(?:bul|aç|göster)$/)) || (m = l.match(/^hasta\s+(?:bul|ara)[:,\s]+(.{3,40})$/))) {
-      const ad = m[1].replace(/\s+(bey|hanım|hanim)$/i, '').trim(); if (ad.split(' ').length > 4 || /^(bunu|şunu|onu|konumu|yolu|eczane)/.test(ad)) return null;
+      const ad = m[1].replace(/\s+(bey|hanım|hanim)$/i, '').trim(); if (ad.split(' ').length > 4 || /^(bunu|şunu|onu|konumu|yolu|eczane)/.test(ad) || (/bul$/.test(l) && !/^hasta/.test(l) && !findPatient(ad))) return null; /* “telefonumu/şarkı sözü bul” hasta araması değildir */
       return T(`hasta_bul|${ad}`, '🩺 Hasta dosyası açılıyor…');
     }
     if ((m = l.match(/^(.{3,40}?)\s+(?:bey|hanım)?\s*(?:seansa|tedaviye|randevusuna)\s+geldi$/)) || (m = l.match(/^(.{3,40}?)['’]?(?:n[ıiuü]n|[ıiuü]n)\s+seans[ıi]n[ıi]\s+(?:kaydet|ekle|gir)$/))) return T(`seans_ekle|${m[1].replace(/\s+(bey|hanım)$/i, '').trim()}||seans yapıldı`, '🩺 Seans kaydediliyor…');

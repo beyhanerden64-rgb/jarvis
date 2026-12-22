@@ -136,7 +136,6 @@
     /* 52.7 GERÇEKÇİ GÖKYÜZÜ — Samanyolu kuşağı (yaygın ışık + toz şeritleri) ve binlerce sönük yıldız, bir kez çizilir.
      * Yıldız sayısı parlaklığa göre üstel artar (gerçek kadir dağılımı: sönük yıldız çok, parlak az); renk yüzey sıcaklığından. */
     const NW = neb.width, NH = neb.height, bA = -0.52, bc = Math.cos(bA), bs = Math.sin(bA), bx0 = NW * 0.5, by0 = NH * 0.5, BW = Math.max(NW, NH) * 0.13;
-    const bandD = (x, y) => (-(x - bx0) * bs + (y - by0) * bc) / BW;                 // kuşak ekseninden uzaklık (kuşak genişliği biriminde)
     const along = (x, y) => ((x - bx0) * bc + (y - by0) * bs) / Math.hypot(NW, NH);  // kuşak boyunca konum (-0.5…0.5)
     n.save(); n.translate(bx0, by0); n.rotate(bA); n.globalCompositeOperation = 'lighter';
     for (let i = 0; i < (small ? 70 : 130); i++) { const u = rnd(-0.6, 0.6) * Math.hypot(NW, NH), v = (Math.random() + Math.random() + Math.random() - 1.5) * BW * 0.9, r = rnd(0.5, 1.6) * BW, core = Math.exp(-Math.pow(u / (Math.hypot(NW, NH) * 0.22), 2)); const w = 0.005 + core * 0.010, c = Math.random() < 0.6 ? '205,200,220' : '235,215,185'; const gr = n.createRadialGradient(u, v, 0, u, v, r); gr.addColorStop(0, `rgba(${c},${w})`); gr.addColorStop(1, `rgba(${c},0)`); n.fillStyle = gr; n.beginPath(); n.ellipse(u, v, r * 1.8, r * 0.7, 0, 0, Math.PI * 2); n.fill(); }

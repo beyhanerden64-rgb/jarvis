@@ -610,7 +610,7 @@ EL HAREKETLERİ: kıstır+sürükle=döndür (bileği çevir=eksen döndür) · 
     if ((m = f.match(/^yanlis algilama testi( (\d{1,2}) saniye)?$/))) return later(async () => { if (!ANATOPEN()) await panel(); return falseTest(m[2] ? clamp(+m[2], 5, 60) : 20); }, '🧪 Yanlış algılama testi başlıyor…');
     if ((m = raw.match(/^(?:molekül|molekul|molecule)\s*(?:göster|goster|aç|ac)?\s*:\s*(.{1,60})$/i)) || (m = raw.match(/^(.{1,40}?)\s+molekül(?:ünü|unu|ü)?\s+göster$/i))) return later(async () => { const mol = await molecule(m[1].trim()); return `⚛ ${m[1].trim()}: ${mol.atoms.length} atom, ${mol.bonds.length} bağ (PubChem 3B). Aynı el/fare kontrolleriyle döndür.`; }, '⚛ PubChem’den 3B yapı alınıyor…');
     if (/^harita(yi)? el (hareketi|hareketleri|kontrolu)(yle|yla|ile) (kontrol et|yonet|ac)$|^haritada el kontrolu( ac)?$/.test(f)) return later(() => mapControl(true), '🗺 Harita el kontrolü açılıyor…');
-    if (/^harita el kontrolu(nu)? kapat$/.test(f)) return mapControl(false);
+    if (/^harita el kontrolu(nu)? kapat$/.test(f)) return later(() => mapControl(false), '🗺 Harita el kontrolü kapatılıyor…');
     const v = voice(f, raw); if (v != null) { M.src = 'ses'; return v; }
     return _lc(t0);
   };

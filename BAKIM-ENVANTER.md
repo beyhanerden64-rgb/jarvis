@@ -15,7 +15,6 @@ Not: 42 bin satırlık birinci taraf kod SATIR SATIR elle okunmadı; elle incele
 | dosya | tür | satır | durum | ilgili testler |
 |---|---|---|---|---|
 | .github/workflows/saturn-watch.yml | birinci taraf | 439 | düzeltildi ve doğrulandı |  |
-| BIRLESTIRME.md | birinci taraf | 12 | incelendi (yapılandırma/belge) |  |
 | aegis.js | birinci taraf | 208 | incelendi (otomatik: sözdizimi + ilgili testler) | aegis.cjs, tarama.cjs |
 | agent.js | birinci taraf | 101 | incelendi (otomatik: sözdizimi + ilgili testler) | bagisiklik.cjs, bakim.cjs, beceri.cjs, ek33.cjs … |
 | akil.js | birinci taraf | 141 | doğrulanamadı (doğrudan testi yok; yalnız sözdizimi) |  |
@@ -43,7 +42,6 @@ Not: 42 bin satırlık birinci taraf kod SATIR SATIR elle okunmadı; elle incele
 | bg/anatomi-e2e.cjs | birinci taraf | 70 | incelendi (otomatik: sözdizimi + ilgili testler) | anatomi-e2e.cjs |
 | bg/bagimlilik.mjs | birinci taraf | 19 | doğrulanamadı (doğrudan testi yok; yalnız sözdizimi) |  |
 | bg/beden-e2e.cjs | birinci taraf | 129 | düzeltildi ve doğrulandı | beden-e2e.cjs |
-| bg/canlikesinti.cjs | birinci taraf | 37 | incelendi (otomatik: sözdizimi + ilgili testler) | canlikesinti.cjs |
 | bg/cekirdek-e2e.cjs | birinci taraf | 109 | incelendi (otomatik: sözdizimi + ilgili testler) | cekirdek-e2e.cjs |
 | bg/config.json | birinci taraf | 6 | incelendi (yapılandırma/belge) |  |
 | bg/ekip-e2e.cjs | birinci taraf | 50 | incelendi (otomatik: sözdizimi + ilgili testler) | ekip-e2e.cjs |
@@ -55,13 +53,10 @@ Not: 42 bin satırlık birinci taraf kod SATIR SATIR elle okunmadı; elle incele
 | bg/gorev.mjs | birinci taraf | 89 | doğrulanamadı (doğrudan testi yok; yalnız sözdizimi) |  |
 | bg/gozcu-e2e.cjs | birinci taraf | 22 | incelendi (otomatik: sözdizimi + ilgili testler) | gozcu-e2e.cjs |
 | bg/istihbarat.mjs | birinci taraf | 68 | doğrulanamadı (doğrudan testi yok; yalnız sözdizimi) |  |
-| bg/karsilama.cjs | birinci taraf | 80 | incelendi (otomatik: sözdizimi + ilgili testler) | gozcu-e2e.cjs, gozcu.cjs, iphone-kural.cjs, karsilama.cjs … |
 | bg/kure-e2e.cjs | birinci taraf | 43 | düzeltildi ve doğrulandı | kure-e2e.cjs |
 | bg/kure.mjs | birinci taraf | 71 | doğrulanamadı (doğrudan testi yok; yalnız sözdizimi) |  |
-| bg/mikrofon.cjs | birinci taraf | 46 | incelendi (otomatik: sözdizimi + ilgili testler) | iphone-kural.cjs, karsilama.cjs, mikrofon.cjs, sohbet-canli.cjs … |
 | bg/omegax-e2e.cjs | birinci taraf | 55 | incelendi (otomatik: sözdizimi + ilgili testler) | omegax-e2e.cjs |
 | bg/ornek-sohbet.cjs | birinci taraf | 25 | düzeltildi ve doğrulandı | ornek-sohbet.cjs |
-| bg/otoacilis.cjs | birinci taraf | 37 | incelendi (otomatik: sözdizimi + ilgili testler) | otoacilis.cjs |
 | bg/sesagi-e2e.cjs | birinci taraf | 31 | incelendi (otomatik: sözdizimi + ilgili testler) | sesagi-e2e.cjs |
 | bg/sohbet-e2e.cjs | birinci taraf | 86 | düzeltildi ve doğrulandı | iphone-kural.cjs, karsilama.cjs, mikrofon.cjs, sohbet-canli.cjs … |
 | bg/tam-e2e.cjs | birinci taraf | 69 | düzeltildi ve doğrulandı | tam-e2e.cjs |

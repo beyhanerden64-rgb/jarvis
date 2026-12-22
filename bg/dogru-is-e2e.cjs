@@ -57,6 +57,22 @@ const MODEL = x => /MODELE_GITTI/.test(x) || (process.env.BR === 'webkit' && /Ye
   await kos('yedeği geri yükle'); await p.evaluate(() => [...document.querySelectorAll('.diDugme')].at(-1)?.querySelector('button')?.click()); ok('yedeği geri yükle → dosya seçici', await p.evaluate(() => window.__yed === 1));
   for (const t of ['bugün 5 hasta var', 'hastalarıma mesaj yaz', 'gelir vergisi nedir', 'radyoterapi nedir', 'kar yağacak mı', 'acil servis protokolü yaz', 'konumum: Cizre', 'karanlık madde nedir', 'randevu mesajı yaz', 'bir film öner']) { const x = await p.evaluate(t => window.jarvisDogruIs.coz(t), t); ok('karışmamalı: ' + t, !x, x); }
 
+  /* 5b · 52.67 temizliği */
+  await p.evaluate(() => { window.__ind = 0; window.__yed = 0; document.getElementById('backupSave').addEventListener('click', e => { window.__ind++; e.stopImmediatePropagation(); e.preventDefault(); }, true); window.__sil = 0; document.getElementById('clearChat').addEventListener('click', e => { window.__sil++; e.stopImmediatePropagation(); }, true); });
+  r = await kos('yedek al'); ok('yedek al → İNDİRİR (yükleme açmaz)', await p.evaluate(() => window.__ind === 1 && !window.__yed) && !/seç/.test(r.t), r.t);
+  r = await kos('sohbeti temizle'); ok('sohbeti temizle → düğmesiz silmez', await p.evaluate(() => window.__sil === 0) && /eminsen/.test(r.t), r.t);
+  await p.evaluate(() => { for (const i of items.filter(i => i.kind === 'task')) removeItem(i.id); });
+  r = await kos('yarın Zeki randevu 15:00 ekle'); ok('sözcük sırası farklı randevu', /T15:00/.test(await son()) && /Zeki/.test(await p.evaluate(() => items.filter(i => i.kind === 'task').at(-1)?.text)), r.t);
+  r = await kos('yarın ilk randevu kaçta'); ok('yarın ilk randevu', /15:00/.test(r.t), r.t); r = await kos('yarın kaç hasta var'); ok('yarın kaç hasta var', /1 randevu/.test(r.t), r.t);
+  const d0 = await son(); r = await kos('randevuyu haftaya ertele'); const d1 = await son(); ok('randevu 7 gün ertelendi', (new Date(d1) - new Date(d0)) / 864e5 === 7, d0 + ' ' + d1 + r.t);
+  await kos("akşam 8 de ilacımı hatırlat"); ok('“8 de” metne karışmaz', await p.evaluate(() => items.some(i => i.text === 'ilacımı' && /T20:00/.test(i.due))));
+  r = await kos('tüm hatırlatmaları sil'); ok('toplu silme onay ister, randevuya dokunmaz', /Eminsen/.test(r.t) && !/randevu/i.test(r.t) && await p.evaluate(() => items.some(i => i.text === 'ilacımı')), r.t);
+  r = await kos('Zeki Deneme seans ekle'); ok('seans ekle', await p.evaluate(() => patients.find(x => x.ad === 'Zeki Deneme').seanslar.length === 1) && !/Zeki Deneme/.test(r.t), r.t);
+  r = await kos('hasta notu ekle Zeki Deneme: ağrı azaldı'); ok('hasta notu', /ağrı azaldı/.test(await p.evaluate(() => patients.find(x => x.ad === 'Zeki Deneme').notlar || '')), r.t);
+  for (const [t, re] of [['kilo hesapla 180 boy 80 kilo', /24,7/], ['faiz hesapla 100000 tl yüzde 45 12 ay', /45\.000/], ['kira stopajı hesapla 20000', /25\.000/], ['23 nisan hangi gün', /23 Nisan/], ['şifremi göster', /göstermem/], ['btc al', /emri vermem/], ['harita el kontrolünü kapat', /Harita/], ['basit kiriş ortada tekil yük sehim P=1000 L=2 E=2e11 I=8e-6', /0,0001041667/], ['eve nasıl giderim', /kayıtlı değil/], ['0530 000 00 00 ara', /aranmaya hazır/]]) { r = await kos(t, 600); ok(t, re.test(r.t) && !/object|MODELE/.test(r.t), r.t); }
+  if (await p.evaluate(() => new Date() < new Date('2027-02-08'))) { r = await kos('ramazan ne zaman'); ok('ramazan ne zaman', /8 Şubat 2027/.test(r.t), r.t); r = await kos('bayrama kaç gün var'); ok('bayrama kaç gün var', /9 Mart 2027/.test(r.t), r.t); }
+  r = await kos('trt 1 canlı izle'); ok('trt 1 canlı', /trt1\.com\.tr/.test(r.op), r.t);
+
   /* 6 · yeni video eski oynatıcıyı kapatır */
   r = await p.evaluate(async () => { window.YT = { Player: function (h, o) { this.destroy = () => {}; this.playVideo = () => {}; this.pauseVideo = () => {}; this.setVolume = () => {}; this.mute = () => {}; this.isMuted = () => false; this.getCurrentTime = () => performance.now() / 1000; setTimeout(() => o.events.onStateChange({ data: 1, target: this }), 60); } }; const M = window.jarvisMedya; for (const i of ['aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc']) await M.playYT({ id: i, title: i }); const n = M.W.filter(w => !w.closed); n.forEach(w => 0); return [n.length, n[0]?.vid]; });
   ok('3 video açıldı → yalnız sonuncusu açık', r[0] === 1 && r[1] === 'ccccccccccc', JSON.stringify(r));

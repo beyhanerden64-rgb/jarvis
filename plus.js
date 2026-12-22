@@ -431,7 +431,6 @@ const TOOLS = new Proxy({
   zamanlayici: { d: 'zamanlayici|dakika|etiket', run: ([m, l]) => { const ms = Number(String(m).replace(',', '.')) * 60000; if (!(ms > 0)) throw Error('Süre geçersiz'); startTimer(ms, l || m + ' dk'); return 'Sayaç kuruldu: ' + m + ' dk.'; } }
 }, { set(o, k, v) { if (!toolSwap && o[k] && o[k] !== v) { const h = TOOL_HIST[k] ||= []; h.push(o[k]); if (h.length > 3) h.shift(); } o[k] = v; return true; } });
 window.jarvisToolHist = { get: k => (TOOL_HIST[k] || []).slice(), swap(k, v) { toolSwap = true; try { TOOLS[k] = v; } finally { toolSwap = false; } }, drop(k, v) { const h = TOOL_HIST[k]; if (h) { const i = h.lastIndexOf(v); if (i >= 0) h.splice(i, 1); } } };
-const TOOL_RE = /⟦ARAC\|([^⟧]*)⟧/g;
 /* Araç yönlendirici: her istekte 78 aracın tamamını göndermek yanıtı yavaşlatıp kotayı yiyor.
  * İsteğe uyan gruplar + çekirdek araçlar ayrıntılı, kalanlar yalnız adıyla verilir (yanlış kullanılırsa hata mesajı kullanımı öğretir). */
 const TOOL_GROUPS = [

@@ -83,7 +83,6 @@
     const t = String(t0 || '').trim(), f = fold(t);
     if (t.length > 120 || /\?$/.test(t)) return null;
     const p = patientIn(t), a = amount(t);
-    const undoOf = fn => fn;
     // hasta ödemesi
     if (p && a > 0 && /(odedi|verdi|yatirdi|getirdi|tahsil|nakit|kartla|eft|havale)/.test(f)) {
       setTimeout(async () => { try { const amt = String(a).replace('.', ','); const R = store.get('receivables', []).filter(r => fold(r.ad) === fold(p.ad) && r.tutar - (r.odenen || []).reduce((s, x) => s + x.amt, 0) > 0); const txt = await runTool(R.length ? `alacak|ode|${p.ad}|${amt}` : `kasa|gelir|${amt}|${p.ad} ödeme`, false); bubble('ai', `⚡ ${nm(p)} → ${tl(a)} kasaya gelir yazıldı${R.length ? ' ve açık alacağından düşüldü' : ''}.\n${txt}`); } catch (e) { note(e.message); } }, 5);
