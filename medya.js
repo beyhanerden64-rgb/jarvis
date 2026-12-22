@@ -24,7 +24,7 @@
   const toks = s => [...new Set(fold(s).replace(/[^\p{L}\d ]/gu, ' ').split(/\s+/).filter(w => w.length > 1))];
   const fmtT = s => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
   const JINA = 'https://r.jina.ai/';
-  const jina = async (url, fmt = 'markdown', ms = 20000) => { const r = await withTimeout(fetch(JINA + url, { headers: { 'X-Return-Format': fmt } }), ms, 'Sayfa geçidi zaman aşımı'); if (!r.ok) throw Error('Sayfa alınamadı (' + r.status + ')'); return r.text(); };
+  const jina = async (url, fmt = 'markdown', ms = 20000, n = 0) => { const r = await withTimeout(fetch(JINA + url, { headers: { 'X-Return-Format': fmt } }), ms, 'Sayfa geçidi zaman aşımı'); if (r.status === 429 && n < 2) { await new Promise(z => setTimeout(z, 1800 + n * 2500)); return jina(url, fmt, ms, n + 1); } /* dakikalık sınır: kısa bekleyip yeniden dene */ if (!r.ok) throw Error('Sayfa alınamadı (' + r.status + ')'); return r.text(); };
 
   /* ================= GÖRÜNÜM (yalnız pencere açıkken) ================= */
   const css = el('style', {}); css.textContent = `
@@ -592,9 +592,9 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
         return `🎬 ${ad}${ad === v.title ? ` — ${v.ch || 'YouTube'} (${fmtT(v.sec)})` : ''}\n${r.ok ? '✓ Ön ekranda oynatılıyor.' : r.blocked ? '⏯ Ekrana bir kez dokun, başlar.' : '⚠ Oynatma doğrulanamadı; başlamazsa “sonraki” de.'}${dub && !/dublaj/i.test(ad) ? '\n⚠ Başlıkta “dublaj” geçmiyor; dil farklı olabilir.' : ''}${C.length > 1 ? `\nDiğer adaylar: ${C.slice(1, 4).map((x, i) => `${i + 2}. ${short(x.v.title, 50)} (${fmtT(x.v.sec)})`).join(' · ')}` : ''}`; }
     }
     for (const d of A) { try { return arsivMetin(await arsivOynat(d, w)); } catch {} }
-    const BAG = []; if (w) closeWin(w); const F = await filmFind(q).catch(() => ({ where: [] })), yt = C0[0]?.v; if (yt) BAG.push({ url: 'https://www.youtube.com/watch?v=' + yt.id, title: '▶ YouTube’da aç: ' + short(yt.title, 40) });
+    const BAG = []; if (w) closeWin(w); const F = await filmFind(q).catch(() => ({ where: [] })), yt = F.where.length ? null : C0[0]?.v; /* yasal platform varken kaynağı belirsiz yükleme önerilmez */ if (yt) BAG.push({ url: 'https://www.youtube.com/watch?v=' + yt.id, title: '▶ YouTube’da aç: ' + short(yt.title, 40) });
     const P2 = F.where.slice(0, 4); P2.forEach(k => BAG.push({ url: PLAT[k][1] + encodeURIComponent(q), title: '🎬 ' + PLAT[k][0] + '’da aç' })); const onde = P2.find(k => GOMULU[k]); if (onde) { const ww = openWin({ type: 'web', title: `${q} · ${PLAT[onde][0]}` }); liveLoad(ww, PLAT[onde][1] + encodeURIComponent(q)); maximize(ww, true); }
-    return { links: BAG, text: `🎬 “${q}”: ön ekranda oynatabileceğim serbest ve tam bir kopya yok.${yt ? '\n▶ YouTube’da tam hâli var ama yükleyen, başka uygulamada oynatmayı kapatmış → aşağıdaki bağlantıya dokun.' : ''}${P2.length ? `\nİzlenebildiği yerler: ${P2.map(k => PLAT[k][0]).join(', ')}.${onde ? ` ${PLAT[onde][0]} ön ekranda açıldı.` : ' Bağlantıya dokun; oturumun açıksa doğrudan izlersin.'}` : yt ? '' : '\nTürkiye’de yayınlandığı platformu bulamadım.'}\nFragman için: “${q} fragmanı aç”.` };
+    return { links: BAG, text: `🎬 “${q}”: ön ekranda oynatabileceğim serbest ve tam bir kopya yok.${yt ? '\n▶ YouTube’da aynı adlı uzun bir video var; başka uygulamada oynatmaya kapalı, yalnız YouTube’da açılır (resmî yükleme olup olmadığını doğrulayamam).' : ''}${P2.length ? `\nİzlenebildiği yerler: ${P2.map(k => PLAT[k][0]).join(', ')}.${onde ? ` ${PLAT[onde][0]} ön ekranda açıldı.` : ' Bağlantıya dokun; oturumun açıksa doğrudan izlersin.'}` : yt ? '' : '\nTürkiye’de yayınlandığı platformu bulamadım.'}\nFragman için: “${q} fragmanı aç”.` };
   }
   async function resolveOpen(q) {
     const r = await resolve(q); const { w, ok, words } = await openWeb(r.url);

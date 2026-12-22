@@ -8,7 +8,7 @@
   const DOLGU = /^(nedir|ne|kim|kimdir|nasil|neden|nicin|hangi|kac|bana|bir|ve|ile|icin|mi|mu|var|yok|en|son|bu|su|o|da|de|hakkinda|internetten|internette|arastir|ara|bul|soyle|anlat|site|com|www|filmi|filmini|izle|the|of|a)$/;
   const koken = q => [...new Set(fold(q).replace(/site:\S+/g, ' ').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 1 && !DOLGU.test(w)).map(w => w.length > 6 ? w.slice(0, 6) : w.length > 4 ? w.slice(0, 5) : w))];
   const sure = (p, ms, ad) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(Error(ad + ' zaman aşımı')), ms))]);
-  const gecit = async (u, fmt, ms) => { const r = await sure(fetch('https://r.jina.ai/' + u, { headers: { 'X-Return-Format': fmt } }), ms, 'okuma geçidi'); if (!r.ok) throw Error(r.status === 429 ? 'okuma geçidi yoğun (dakikalık sınır)' : 'okuma geçidi ' + r.status); return r.text(); };
+  const gecit = async (u, fmt, ms, n = 0) => { const r = await sure(fetch('https://r.jina.ai/' + u, { headers: { 'X-Return-Format': fmt } }), ms, 'okuma geçidi'); if (r.status === 429 && !n) { await new Promise(z => setTimeout(z, 1800)); return gecit(u, fmt, ms, 1); } if (!r.ok) throw Error(r.status === 429 ? 'okuma geçidi yoğun (dakikalık sınır)' : 'okuma geçidi ' + r.status); return r.text(); };
   const KENDI = /(^|\.)(startpage|startmail|qwant|yahoo|yimg|bing|microsoft|google|duckduckgo|jina|welcometothejungle|apple|discord)\.[a-z.]+$/;
   const ev = h => h.replace(/^www\./, '');
 
