@@ -43,7 +43,7 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   const c = await p.evaluate(() => window.__starts.slice()); const yeni = c.slice(n1);
   const ilk = yeni[0];
   ok('“devam et” → kesildiği parçanın İÇİNDEN (aynı saniyeden) sürdü, baştan değil', ilk && ilk.m >= 2 && ilk.m <= 4 && !yeni.some(x => x.m === 1), JSON.stringify(yeni.slice(0, 4)));
-  ok('kalan parçalar sırayla sona kadar çalındı; modelin “peki” sesi çalınmadı', yeni.map(x => x.m).join() === Array.from({ length: 9 - ilk?.m }, (_, i) => ilk.m + i).join() && !yeni.some(x => x.m === 98), JSON.stringify(yeni.map(x => x.m)));
+  ok('kalan parçalar sırayla sona kadar çalındı; modelin “peki” sesi çalınmadı', yeni.map(x => x.m).join() === Array.from({ length: 9 - ilk?.m }, (_, i) => ilk.m + i).join() && !yeni.some(x => x.m === 98), JSON.stringify(yeni.map(x => x.m)) + ' ' + JSON.stringify(yeni.filter(x => x.m === 0).map(x => x.y)));
   await p.waitForTimeout(600);
   ok('cevap yarım kalmıştı → modele “baştan başlamadan devam et” gönderildi', L.ctxMsgs.some(x => /BAŞTAN BAŞLAMA/.test(x) && /Yemen/.test(x)), L.ctxMsgs.slice(-2).join(' | ').slice(0, 300));
   // “dur” = bekletme (iptal değil); beklerken model sesi çalınmaz; beklerken YENİ SORU → eski iptal, yeni cevap çalınır
@@ -74,8 +74,9 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
     if (!window.__tonMic) { window.__tonMic = true; AudioHub.mic = async () => { const ac = new AudioContext(); await ac.resume(); const o = ac.createOscillator(), g = ac.createGain(); g.gain.value = 0.4; const d = ac.createMediaStreamDestination(); o.connect(g).connect(d); o.start(); return d.stream; }; } /* sürekli konuşma benzeri yüksek sinyal */
     const u = new SpeechSynthesisUtterance('Uzun bir cevap okuyorum. '.repeat(30)); u.lang = 'tr-TR'; let bitti = false; u.onend = () => { bitti = true; };
     const ss = window.speechSynthesis; let fakeSpeak = false; if (true) { /* konuşma durumu taklit edilir (gerçek ses motoru CI’da güvenilir başlamıyor) */ fakeSpeak = true; Object.defineProperty(ss, 'speaking', { configurable: true, get: () => !window.__kes }); window.__kes = false; const oc = ss.cancel.bind(ss); ss.cancel = () => { window.__kes = true; oc(); }; } else ss.speak(u);
+    const iz = window.__basIz = []; for (const [n, o] of [['kayıt', recorder], ['oturum', voiceSession]]) { if (o.__iz) continue; o.__iz = true; const f0 = o.start; o.start = function () { window.__basIz.push(n + ': ' + (new Error().stack || '').split('\n').slice(0, 6).map(x => x.trim().replace(/https?:\/\/[^/]+\//, '').slice(0, 60)).join(' < ')); return f0.apply(this, arguments); }; } const once = [recorder.active, voiceSession.active, voiceSession.phase];
     const t0 = Date.now(); while (Date.now() - t0 < 4000 && !(recorder.active || voiceSession.active)) await new Promise(r => setTimeout(r, 100));
-    const r = { kesti: recorder.active || voiceSession.active, ses: ss.speaking, say: store.get('sohbet.sozKesme.say', 0) };
+    const r = { kesti: recorder.active || voiceSession.active, ses: ss.speaking, say: store.get('sohbet.sozKesme.say', 0), once, iz };
     window.__kes = true; try { recorder.stop(); voiceSession.stop(''); } catch {} if (fakeSpeak) delete ss.speaking; return r; }, insanMi);
   const k1 = await kl(false); await p.waitForTimeout(600);
   ok('klasik: SATÜRN konuşurken yankı/insan olmayan ses → söz KESİLMEDİ', !k1.kesti, JSON.stringify(k1));
