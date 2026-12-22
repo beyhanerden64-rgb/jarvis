@@ -40,11 +40,11 @@
       const k0 = p00 / (p00 + this.r), k1 = p01 / (p00 + this.r), y = z - this.x; // güncelle
       this.x += k0 * y; this.v += k1 * y; this.P = [[(1 - k0) * p00, (1 - k0) * p01], [p01 - k1 * p00, p11 - k1 * p01]]; return this.x; }
     ahead(s) { return this.x + this.v * s; } }
-  const KF = {}; let kalOn = S.get('kalman', true);
+  const KFT = {}, KF = {}; let kalOn = S.get('kalman', true);
   const leadS = () => { const M = AN()?.M; const a = [...(M?.iMs || [])].sort((x, y) => x - y); const inf = a.length ? a[a.length >> 1] : 25; return clamp(inf + 16, 10, 80) / 1000; };
   function predict(hands, t) {
     if (!kalOn || !hands?.length) return hands; const lead = leadS();
-    return hands.map((h, i) => { const k = h.side || 'h' + i, F = KF[k] ||= h.lm.map(() => [new Kalman(), new Kalman()]); return { ...h, lm: h.lm.map((p, j) => { F[j][0].step(p.x, t); F[j][1].step(p.y, t); return { x: F[j][0].ahead(lead), y: F[j][1].ahead(lead), z: p.z }; }) }; });
+    return hands.map((h, i) => { const k = h.side || 'h' + i; if (t - (KFT[k] || 0) > 300 || Math.hypot((KF[k]?.[0][0].x ?? h.lm[0].x) - h.lm[0].x, (KF[k]?.[0][1].x ?? h.lm[0].y) - h.lm[0].y) > 0.25) delete KF[k]; KFT[k] = t; /* 52.65: el kaybolup dönünce eski hızla sıçramasın */ const F = KF[k] ||= h.lm.map(() => [new Kalman(), new Kalman()]); return { ...h, lm: h.lm.map((p, j) => { F[j][0].step(p.x, t); F[j][1].step(p.y, t); return { x: F[j][0].ahead(lead), y: F[j][1].ahead(lead), z: p.z }; }) }; });
   }
 
   /* ================= 4 kişisel el hareketleri ================= */
@@ -183,6 +183,7 @@
     const fem = a.parts.find(P => fold(P.ad) === 'right femur'), hum = a.parts.find(P => fold(P.ad) === 'right humerus');
     return (RT.groups = { leg, arm, knee: low(fem), elbow: low(hum) }); }
   function pose(knee, elbow) { // derece: 0 = düz
+    if (window.jarvisEklem) { RT.knee = knee; RT.elbow = elbow; window.jarvisEklem.aci(knee, elbow); return; } /* 52.65: gerçek eklem motoru */
     const a = A(), T = a.T, G = groups(), ax = new T.Vector3(1, 0, 0);
     const apply = (L, pivot, deg) => { const q = new T.Quaternion().setFromAxisAngle(ax, deg * Math.PI / 180); for (const P of L) { const v = P.home.clone().sub(pivot).applyQuaternion(q).add(pivot); P.user.copy(v.sub(P.home)); P.pv.quaternion.copy(q); } };
     apply(G.leg, G.knee, clamp(knee, 0, 150)); apply(G.arm, G.elbow, -clamp(elbow, 0, 150)); // diz bükülünce bacak geriye (−Z), dirsek bükülünce ön kol öne (+Z) RT.knee = knee; RT.elbow = elbow;
@@ -193,11 +194,11 @@
     const mk = d => m.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: d }, runningMode: 'VIDEO', numPoses: 1 });
     RT.pose = await mk('GPU').catch(() => mk('CPU'));
     RT.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } }); const v = RT.v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = RT.stream; await v.play(); RT.on = true; RT.last = -1;
-    return '🦵 Hareket aktarımı açık: kameraya tüm vücudun girsin — SAĞ dizini ve dirseğini bük, model aynı açıyla hareket eder. Kapat: “hareket aktarımını kapat”.';
+    return '🦵 Hareket aktarımı açık: kameraya tüm vücudun girsin — omuz, dirsek, kalça ve dizlerini oynat, model aynı hareketi yapar (iki taraf). Kapat: “hareket aktarımını kapat”.';
   }
-  function retargetOff() { RT.on = false; try { RT.stream?.getTracks().forEach(t => t.stop()); } catch {} RT.stream = null; if (A()?.parts?.length) pose(0, 0); }
+  function retargetOff() { RT.on = false; try { RT.stream?.getTracks().forEach(t => t.stop()); } catch {} RT.stream = null; if (window.jarvisEklem) window.jarvisEklem.sifirla(); else if (A()?.parts?.length) pose(0, 0); }
   const kfK = new Kalman(0.5, 4), kfE = new Kalman(0.5, 4);
-  function rtHook() { if (!RT.on || !RT.pose || !RT.v || RT.v.readyState < 2 || RT.v.currentTime === RT.last) return; RT.last = RT.v.currentTime; let r; try { r = RT.pose.detectForVideo(RT.v, PN()); } catch { return; } const L = r.landmarks?.[0]; if (!L) return;
+  function rtHook() { if (!RT.on || !RT.pose || !RT.v || RT.v.readyState < 2 || RT.v.currentTime === RT.last) return; RT.last = RT.v.currentTime; let r; try { r = RT.pose.detectForVideo(RT.v, PN()); } catch { return; } const L = r.landmarks?.[0]; if (!L) return; if (window.jarvisEklem?.kamera(r.worldLandmarks?.[0], L)) return; /* 52.65: iki taraf omuz-dirsek-kalça-diz */
     // kişinin SAĞ tarafı: MediaPipe 24 kalça, 26 diz, 28 ayak bileği, 12 omuz, 14 dirsek, 16 bilek
     const vis = i => (L[i].visibility ?? 1) > 0.5; const t = PN(); let k = RT.knee, e = RT.elbow;
     if (vis(24) && vis(26) && vis(28)) k = kfK.step(ang(L[24], L[26], L[28]), t); if (vis(12) && vis(14) && vis(16)) e = kfE.step(ang(L[12], L[14], L[16]), t); pose(k, e); }
@@ -376,5 +377,5 @@ Bilim: “anatomi kaynakları” · “anatomi bilgisini doğrula: supraspinatus
     return { R, ok, n: R.length, text: `🧪 HOLOPRISM X TESTİ ${ok}/${R.length}\n` + R.map(r => `${r.ok ? '✓' : '✗'} ${r.ad} — ${r.k}`).join('\n') };
   }
   function makeNifti(N, gz = false) { const off = 352, buf = new ArrayBuffer(off + N * N * N), dv = new DataView(buf); dv.setInt32(0, 348, true); dv.setInt16(40, 3, true); dv.setInt16(42, N, true); dv.setInt16(44, N, true); dv.setInt16(46, N, true); dv.setInt16(70, 2, true); dv.setInt16(72, 8, true); for (let i = 0; i < 4; i++) dv.setFloat32(76 + i * 4, 1, true); dv.setFloat32(108, off, true); const u = new Uint8Array(buf); for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const d = Math.hypot(x - N / 2, y - N / 2, z - N / 2); u[off + (z * N + y) * N + x] = d < N * 0.35 ? 230 : 5; } return buf; }
-  window.jarvisHolo = { teachFrom: (ad, cmd, hands) => saveGesture(ad, cmd, hands.map(h => norm(h))), Kalman, predict, norm, dist, teach, gain, graph, graphQuery, innervation, pca, fibers, jointGap, minGap, pose, groups, retargetOn, segmentAt, segPanel, parseNifti, makeNifti, loadVolume, showVolume, applyCut, CUT, zoomTo, multiView, gears, addPin, SOURCES, selfTest, RT, VOL, GEAR, fib };
+  window.jarvisHolo = { teachFrom: (ad, cmd, hands) => saveGesture(ad, cmd, hands.map(h => norm(h))), Kalman, predict, norm, dist, teach, gain, graph, graphQuery, innervation, pca, fibers, jointGap, minGap, pose, groups, retargetOn, retargetOff, segmentAt, segPanel, parseNifti, makeNifti, loadVolume, showVolume, applyCut, CUT, zoomTo, multiView, gears, addPin, SOURCES, selfTest, RT, VOL, GEAR, fib };
 })();

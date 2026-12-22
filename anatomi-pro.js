@@ -2,8 +2,7 @@
 /* SATÜRN 52.58 — PRISM ANATOMİ PRO: katman soyma + eksik kas bilgileri, hareket/biyomekanik, hasta eğitimi modu, MR/röntgen yan yana + kesit.
  * Veri: kas köken/yapışma/sinir/işlev ve normal eklem hareket açıklıkları standart anatomi/kinezyoloji bilgisidir (AAOS ortalama değerleri;
  * kaynaklar arasında ±5–10° fark olur). Model: BodyParts3D (CC BY-SA 2.1 JP) — periferik sinir, menisküs, çapraz bağ, tibialis posterior,
- * ECRB gibi yapılar modelde YOK; bunlar metinde söylenir, sahte parça çizilmez. Model iskelet bağı (rig) içermez → kemikler oynatılmaz,
- * hareket = çalışan kasların işaretlenmesi + açı bilgisi. */
+ * ECRB gibi yapılar modelde YOK; bunlar metinde söylenir, sahte parça çizilmez. Hareketi anatomi-eklem.js canlandırır (52.65). */
 (() => {
   const AN = () => window.jarvisAnatomi;
   if (!AN()) return;
@@ -92,8 +91,9 @@
   async function hareket(k, yan) {
     await ac(); let L = parcalar(k.ag, yan), ayna = false; if (!L.length && yan === 'L') { L = parcalar(k.ag, 'R'); ayna = !!L.length; } const tr = b => { const P = AN().parca().find(p => p.base === b); return P ? P.tr.replace(/^(Sağ|Sol) /, '') : b; };
     if (L.length) AN().isaretle(L, `${k.eklem} ${k.hareket}\nÇalışan kaslar (kırmızı)`);
-    const S1 = (yan === 'L' ? 'Sol' : 'Sağ');
-    return `🦾 ${k.eklem.toLocaleUpperCase('tr-TR')} — ${k.hareket} · ${S1} taraf\nNormal açıklık: ${k.rom}\n• Agonist (kırmızı): ${[...new Set(k.ag.map(tr))].join(', ')}` + (k.an.length ? `\n• Antagonist: ${[...new Set(k.an.map(tr))].join(', ')}` : '') + (k.not ? `\n• Not: ${k.not}` : '') + (ayna ? '\n• Modelde kaslar yalnız SAĞ tarafta var; sol taraf için aynı kaslar sağda gösterildi (simetrik).' : '') + '\n(Model iskelet eklemleri içermediği için kemikler oynatılmaz; çalışan kaslar işaretlenir.)';
+    const S1 = (yan === 'L' ? 'Sol' : 'Sağ'), E = window.jarvisEklem, c = E && (() => { const [j0, h0] = (Object.entries(HAREKET).find(([, v]) => v === k)?.[0] || '|').split('|'), j = { 'el bilegi': 'elbilegi', 'ayak bilegi': 'ayak' }[j0] || j0, m = { fleks: ['fe', 1], ekst: j === 'dirsek' || j === 'diz' ? ['fe', 1] : ['fe', -1], abd: ['ab', 1], add: ['ab', -1], ic: ['ro', 1], dis: ['ro', -1], rot: ['ro', 1], dors: ['fe', 1], plan: ['fe', -1], inver: ['ro', 1], ever: ['ro', -1] }[h0]; return m && E.DOF[j]?.[m[0]] ? { j, d: m[0], u: m[1] * E.DOF[j][m[0]][m[1] > 0 ? 1 : 3] } : null; })();
+    if (c) { E.sifirla(); E.salla(c.j, c.d, yan === 'L' ? 'L' : 'R', c.u); }
+    return `🦾 ${k.eklem.toLocaleUpperCase('tr-TR')} — ${k.hareket} · ${S1} taraf\nNormal açıklık: ${k.rom}\n• Agonist (kırmızı): ${[...new Set(k.ag.map(tr))].join(', ')}` + (k.an.length ? `\n• Antagonist: ${[...new Set(k.an.map(tr))].join(', ')}` : '') + (k.not ? `\n• Not: ${k.not}` : '') + (ayna ? '\n• Modelde kaslar yalnız SAĞ tarafta var; sol taraf için aynı kaslar sağda gösterildi (simetrik).' : '') + (c ? '\nModel hareketi 3 kez yapıyor. Elle oynatmak için “eklem modu aç”.' : '');
   }
 
   /* ---------- 4 · HASTA EĞİTİMİ MODU ---------- */

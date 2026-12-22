@@ -141,15 +141,18 @@
   function features(lm, asp = 1) {
     const w = lm[0], hs = Math.max(dist(w, lm[LM.middleMcp], asp), 1e-6);
     const ext = [[LM.indexPip, LM.indexTip], [LM.middlePip, LM.middleTip], [LM.ringPip, LM.ringTip], [LM.pinkyPip, LM.pinkyTip]].map(([p, t]) => clamp((dist(lm[t], w, asp) / Math.max(dist(lm[p], w, asp), 1e-6) - 0.85) / 0.35, 0, 1));
-    return { ext, pinch: dist(lm[LM.thumbTip], lm[LM.indexTip], asp) / hs, reach: dist(lm[LM.indexTip], w, asp) / hs, hs, roll: Math.atan2(lm[LM.middleMcp].y - w.y, (lm[LM.middleMcp].x - w.x) * asp) };
+    const up = (lm[5].y + lm[17].y) / 2 - lm[4].y, thumb = up > 0.45 * hs && dist(lm[4], lm[6], asp) > 0.35 * hs; // 👍 başparmak yumruğun belirgin üstünde
+    return { ext, thumb, pinch: dist(lm[LM.thumbTip], lm[LM.indexTip], asp) / hs, reach: dist(lm[LM.indexTip], w, asp) / hs, hs, roll: Math.atan2(lm[LM.middleMcp].y - w.y, (lm[LM.middleMcp].x - w.x) * asp) };
   }
   const TH = () => ({ pinchEnter: 0.3, pinchExit: 0.45, ext: 0.5, ...(S.get('kal', null) || {}) });
   function classify(f, prev, th = TH()) {
     const st = f.ext.map(e => e >= th.ext), others = st.slice(1).some(Boolean);
     const lim = prev === 'pinch' ? th.pinchExit : th.pinchEnter;
     if (f.pinch < lim && (f.reach > 1 || others)) return { g: 'pinch', c: 0.5 + 0.5 * clamp(1 - f.pinch / lim, 0, 1) };
-    if (st.every(s => !s)) return { g: 'fist', c: 0.75 };
+    if (st.every(s => !s)) return { g: f.thumb ? 'basparmak' : 'fist', c: 0.75 };
     if (st[0] && !others) return { g: 'point', c: 0.75 };
+    if (st[0] && st[1] && !st[2] && !st[3]) return { g: 'iki', c: 0.75 }; // ✌ kesit
+    if (st[0] && st[1] && st[2] && !st[3]) return { g: 'uc', c: 0.75 }; // üç parmak: katman
     if (st.every(Boolean)) return { g: 'open', c: 0.75 };
     return { g: 'none', c: 0 };
   }
@@ -160,7 +163,7 @@
     put(0, 0, 0); const fx = [-0.38, -0.12, 0.12, 0.34];
     [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]].forEach(([m, p, d, t], k) => {
       put(m, fx[k] * (k === 1 ? 0.1 / 0.12 : 1), -1); const mx = P[m].x, my = P[m].y; void mx; void my;
-      const up = pose === 'open' || (pose === 'point' && k === 0) || (pose === 'pinch' && k > 0);
+      const up = pose === 'open' || (pose === 'point' && k === 0) || (pose === 'pinch' && k > 0) || (pose === 'iki' && k < 2) || (pose === 'uc' && k < 3);
       const bx = fx[k];
       if (up) { put(p, bx, -1.45); put(d, bx, -1.7); put(t, bx, -1.9); }
       else if (pose === 'pinch' && k === 0) { put(p, bx - 0.05, -1.4); put(d, bx + 0.05, -1.55); put(t, -0.62, -1.38); }
@@ -168,6 +171,7 @@
     });
     if (pose === 'pinch') { put(1, -0.3, -0.25); put(2, -0.5, -0.55); put(3, -0.6, -0.95); put(4, -0.66, -1.3); }
     else if (pose === 'open') { put(1, -0.35, -0.2); put(2, -0.65, -0.45); put(3, -0.9, -0.6); put(4, -1.1, -0.75); }
+    else if (pose === 'basparmak') { put(1, -0.35, -0.3); put(2, -0.5, -0.8); put(3, -0.55, -1.3); put(4, -0.55, -1.75); }
     else { put(1, -0.3, -0.2); put(2, -0.4, -0.5); put(3, -0.2, -0.7); put(4, 0.05, -0.75); }
     return P;
   }
@@ -175,49 +179,69 @@
   /* Evrensel el kontrol motoru: el karelerini doğrulanmış niyetlere çevirir; hedef (anatomi, molekül, harita) yalnız bu arayüzü görür:
    * target = { rotate(dx,dy,roll), scale(f), pan(dx,dy), hover(x,y), select(x,y), grab(x,y)→bool, drag(dx,dy), release(), reset(), status(s) } */
   class HandController {
-    constructor(target) { this.target = target; this.F = {}; this.H = {}; this.mode = 'bos'; this.lastSeen = 0; this.m = { commit: 0, flicker: 0, frames: 0, lost: 0, acts: {} }; this.bothOpenT = 0; }
+    /* 52.65: (1) eller etiketle değil KONUMLA izlenir (kamera iki ele aynı “Sağ” etiketini verince eller birbirine karışıyordu) (2) jest onayı kare sayısına değil süreye bağlı → düşük FPS’te de hızlı
+     * (3) jest 3B dünya noktalarından sınıflanır → el dönükken de tanınır (4) kısa kayıpta (≤220 ms) tutuş kopmaz (5) yeni jestler: ✌ kesit, üç parmak katman, iki yumruk ayır/birleştir, açık elle savurma, 👍 odak */
+    constructor(target) { this.target = target; this.F = {}; this.H = {}; this.mode = 'bos'; this.lastSeen = 0; this.m = { commit: 0, flicker: 0, frames: 0, lost: 0, acts: {} }; this.bothOpenT = 0; this.cur = []; this.no = 0; }
     filt(key, lm, t) { const F = this.F[key] ||= lm.map(() => [new OneEuro(), new OneEuro(), new OneEuro()]); return lm.map((p, i) => ({ x: F[i][0].filter(p.x, t), y: F[i][1].filter(p.y, t), z: F[i][2].filter(p.z || 0, t) })); }
     act(k) { this.m.acts[k] = (this.m.acts[k] || 0) + 1; }
+    esle(hands, t) { // en yakın bilek eşlemesi; aynı kişinin iki eli ayrı kimlik alır
+      const iz = Object.entries(this.H).filter(([, H]) => t - H.seen < 500 && H.w), C = []; hands.forEach((h, i) => { for (const [k, H] of iz) { const d = Math.hypot(h.lm[0].x - H.w.x, h.lm[0].y - H.w.y); if (d < 0.3) C.push([d + (h.side && H.side && h.side !== H.side ? 0.03 : 0), i, k]); } }); C.sort((a, b) => a[0] - b[0]);
+      const K = {}, dolu = new Set(); for (const [, i, k] of C) if (!(i in K) && !dolu.has(k)) { K[i] = k; dolu.add(k); } hands.forEach((h, i) => { K[i] ||= 'e' + ++this.no; }); return K; }
     update(hands, t = PN(), asp = 4 / 3) {
-      this.m.frames++;
-      const T = this.target;
+      this.m.frames++; const T = this.target;
       // Jest kırpma: kadraj kenarındaki (%4) eller yok sayılır — yarım görünen el yanlış jest üretir
-      hands = (hands || []).filter(h => { const w = h.lm[0]; return w.x > 0.04 && w.x < 0.96 && w.y > 0.04 && w.y < 0.99; });
-      if (!hands.length) { if (this.mode !== 'bos' && t - this.lastSeen > 150) { this.m.lost++; this.end(); T.status?.('takip yok — model sabit'); } for (const k in this.H) if (t - this.H[k].seen > 400) { delete this.H[k]; delete this.F[k]; } return this.mode; }
-      this.lastSeen = t;
-      const cur = hands.slice(0, 2).map((h, i) => {
-        const key = h.side || 'h' + i, lm = this.filt(key, h.lm, t), f = features(lm, asp), H = this.H[key] ||= { g: 'none', cand: 'none', n: 0, seen: t, t0: t };
-        const c = classify(f, H.g); H.seen = t;
-        if (c.g === H.cand) H.n++; else { if (H.n > 0 && H.n < 3 && H.cand !== H.g) this.m.flicker++; H.cand = c.g; H.n = 1; }
-        if (H.n >= 3 && H.cand !== H.g) { H.g = H.cand; H.t0 = t; this.m.commit++; }
-        return { key, lm, f, g: H.g, p: pointer(H.g, lm), H };
+      hands = (hands || []).filter(h => { const w = h.lm[0]; return w.x > 0.04 && w.x < 0.96 && w.y > 0.04 && w.y < 0.99; }).slice(0, 2);
+      if (!hands.length) { this.cur = []; if (this.mode !== 'bos' && t - this.lastSeen > 220) { this.m.lost++; this.end(); T.status?.('takip yok — model sabit'); } for (const k in this.H) if (t - this.H[k].seen > 500) { delete this.H[k]; delete this.F[k]; } return this.mode; }
+      this.lastSeen = t; for (const k in this.H) if (t - this.H[k].seen > 500) { delete this.H[k]; delete this.F[k]; }
+      const K = this.esle(hands, t);
+      const cur = this.cur = hands.map((h, i) => {
+        const key = K[i], lm = this.filt(key, h.lm, t), f2 = features(lm, asp), H = this.H[key] ||= { g: 'none', cand: 'none', n: 0, seen: t, t0: t, tc: t, iz: [] };
+        let f = f2; if (h.w?.length === 21) { const f3 = features(h.w, 1); f = { ...f2, ext: f3.ext, pinch: f3.pinch * 0.6 + f2.pinch * 0.4, reach: Math.max(f3.reach, f2.reach), thumb: f3.thumb }; }
+        const c = classify(f, H.g); H.seen = t; H.side = h.side; H.w = { x: h.lm[0].x, y: h.lm[0].y };
+        if (c.g === H.cand) H.n++; else { if (H.n > 0 && H.n < 3 && H.cand !== H.g) this.m.flicker++; H.cand = c.g; H.n = 1; H.tc = t; }
+        const bekle = c.g === 'pinch' ? 30 : H.g === 'pinch' ? 130 : /iki|uc|basparmak/.test(c.g) ? 110 : 45; // kıstırma hızlı başlar, bırakma temkinli
+        if (H.cand !== H.g && H.n >= 2 && t - H.tc >= bekle) { H.g = H.cand; H.t0 = t; this.m.commit++; }
+        const p = pointer(H.g, lm), a = pointer('fist', lm); H.iz.push([t, a.x, a.y]); while (H.iz.length && t - H.iz[0][0] > 260) H.iz.shift();
+        return { key, lm, f, g: H.g, p, a, H };
       });
-      const pin = cur.filter(h => h.g === 'pinch');
+      const pin = cur.filter(h => h.g === 'pinch'), yum = cur.filter(h => h.g === 'fist');
       if (pin.length === 2) {
-        const [a, b] = pin, d = Math.hypot((a.p.x - b.p.x) * asp, a.p.y - b.p.y), ang = Math.atan2(b.p.y - a.p.y, (b.p.x - a.p.x) * asp), mid = { x: (a.p.x + b.p.x) / 2, y: (a.p.y + b.p.y) / 2 };
+        const [a, b] = pin.sort((x, y) => x.key < y.key ? -1 : 1), d = Math.hypot((a.p.x - b.p.x) * asp, a.p.y - b.p.y), ang = Math.atan2(b.p.y - a.p.y, (b.p.x - a.p.x) * asp), mid = { x: (a.p.x + b.p.x) / 2, y: (a.p.y + b.p.y) / 2 };
         if (this.mode !== 'olcek') { this.end(); this.mode = 'olcek'; this.s0 = { d, ang, mid }; T.status?.('iki el: ölçek + çevirme'); }
         else { const s = this.s0; if (s.d > 0.02) T.scale?.(d / s.d); let da = ang - s.ang; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; T.rotate?.(0, 0, -da); T.pan?.(mid.x - s.mid.x, mid.y - s.mid.y); this.s0 = { d, ang, mid }; this.act('olcek'); }
         return this.mode;
       }
+      if (yum.length === 2 && T.patlat) { const d = Math.hypot((yum[0].a.x - yum[1].a.x) * asp, yum[0].a.y - yum[1].a.y); if (this.mode !== 'patlat') { this.end(); this.mode = 'patlat'; this.d0 = d; T.status?.('iki yumruk: aç = parçalara ayır, yaklaştır = birleştir'); } else { T.patlat((d - this.d0) * 1.6); this.d0 = d; this.act('patlat'); } return this.mode; }
       const opens = cur.filter(h => h.g === 'open');
-      if (opens.length === 2) { if (!this.bothOpenT) this.bothOpenT = t; else if (t - this.bothOpenT > 1000) { this.bothOpenT = 0; this.end(); T.reset?.(); this.act('sifirla'); T.status?.('iki el açık → görünüm sıfırlandı'); } return this.mode; } else this.bothOpenT = 0;
-      const h = pin[0] || cur.find(x => x.g === 'fist') || cur.find(x => x.g === 'point') || cur[0];
+      if (opens.length === 2) { if (this.mode !== 'bos') this.end(); if (!this.bothOpenT) this.bothOpenT = t; else if (t - this.bothOpenT > 1000) { this.bothOpenT = t + 1e9; this.end(); T.reset?.(); this.act('sifirla'); T.status?.('iki el açık → görünüm sıfırlandı'); } return this.mode; } else this.bothOpenT = 0;
+      const h = pin[0] || cur.find(x => /iki|uc|basparmak/.test(x.g)) || yum[0] || cur.find(x => x.g === 'point') || cur[0];
       if (h.g === 'pinch') {
-        if (this.mode !== 'kavra' || this.k !== h.key) { this.end(); this.mode = 'kavra'; this.k = h.key; this.r0 = { p: h.p, roll: h.f.roll, hs: h.f.hs, t, moved: 0 }; this.grabbed = !!T.grab?.(h.p.x, h.p.y); T.status?.(this.grabbed ? 'parça tutuldu — taşı' : 'kavrandı — döndür'); }
+        if (this.mode !== 'kavra' || this.k !== h.key) { this.end(); this.mode = 'kavra'; this.k = h.key; this.r0 = { p: h.p, roll: h.f.roll, hs: h.f.hs, t, moved: 0 }; this.grabbed = !!T.grab?.(h.p.x, h.p.y); T.status?.(this.grabbed ? 'tutuldu — çek' : 'kavrandı — döndür'); }
         else { const r = this.r0, dx = h.p.x - r.p.x, dy = h.p.y - r.p.y; r.moved += Math.hypot(dx, dy);
           if (this.grabbed) T.drag?.(dx, dy); else { let dr = h.f.roll - r.roll; if (dr > Math.PI) dr -= 2 * Math.PI; if (dr < -Math.PI) dr += 2 * Math.PI; T.rotate?.(dx, dy, Math.abs(dr) > 0.02 ? dr : 0); const z = h.f.hs / r.hs; if (Math.abs(z - 1) > 0.04) { T.scale?.(1 + (z - 1) * 0.6); r.hs = h.f.hs; } }
           r.p = h.p; r.roll = h.f.roll; this.act(this.grabbed ? 'tasi' : 'dondur'); }
         return this.mode;
       }
-      if (this.mode === 'kavra') { const r = this.r0; if (r && t - r.t < 320 && r.moved < 0.03) { T.select?.(r.p.x, r.p.y); this.act('dokun-sec'); } this.end(); }
-      if (h.g === 'fist') { const pp = pointer('fist', h.lm); if (this.mode !== 'kaydir') { this.end(); this.mode = 'kaydir'; this.pp = pp; T.status?.('yumruk: taşı (pan)'); } else { T.pan?.(pp.x - this.pp.x, pp.y - this.pp.y); this.pp = pp; this.act('pan'); } return this.mode; }
+      if (this.mode === 'kavra') { const r = this.r0; if (r && t - r.t < 380 && r.moved < 0.03) { T.select?.(r.p.x, r.p.y); this.act('dokun-sec'); } this.end(); }
+      if (h.g === 'iki' && T.kesit) { if (this.mode !== 'kesit') { this.end(); this.mode = 'kesit'; this.y0 = h.a.y; T.status?.('✌ kesit: elini indir/kaldır'); } else { const dy = h.a.y - this.y0; if (Math.abs(dy) > 0.002) { T.kesit(-dy * 1.5); this.y0 = h.a.y; this.act('kesit'); } } return this.mode; }
+      if (h.g === 'uc' && T.katman) { if (this.mode !== 'katman') { this.end(); this.mode = 'katman'; this.y0 = h.a.y; T.status?.('üç parmak: aşağı = katman soy, yukarı = geri getir'); } else { const dy = h.a.y - this.y0; if (Math.abs(dy) > 0.09) { T.katman(dy > 0 ? 1 : -1); this.y0 = h.a.y; this.act('katman'); } } return this.mode; }
+      if (h.g === 'basparmak' && T.odak) { if (this.mode !== 'odak') { this.end(); this.mode = 'odak'; this.o0 = t; } else if (t - this.o0 > 600) { this.o0 = t + 1e9; T.odak(); this.act('odak'); } return this.mode; }
+      if (h.g === 'fist') { const pp = h.a; if (this.mode !== 'kaydir') { this.end(); this.mode = 'kaydir'; this.pp = pp; T.status?.('yumruk: taşı (pan)'); } else { T.pan?.(pp.x - this.pp.x, pp.y - this.pp.y); this.pp = pp; this.act('pan'); } return this.mode; }
       if (h.g === 'point') { if (this.mode !== 'isaret') { this.end(); this.mode = 'isaret'; this.dw = { p: h.p, t }; T.status?.('işaret: üzerinde 0,8 sn bekle = seç'); } T.hover?.(h.p.x, h.p.y); if (Math.hypot(h.p.x - this.dw.p.x, h.p.y - this.dw.p.y) > 0.025) this.dw = { p: h.p, t }; else if (t - this.dw.t > 800) { T.select?.(h.p.x, h.p.y); this.act('bekle-sec'); this.dw = { p: h.p, t: t + 1e9 }; } return this.mode; }
       if (this.mode !== 'bos') this.end();
+      if (h.g === 'open' && T.savur && cur.length === 1 && t - (this.sv || -1e9) > 900 && t - h.H.t0 > 120) { const z = h.H.iz, a = z[0], b = z.at(-1), dx = b[1] - a[1], dy = b[2] - a[2]; if (b[0] - a[0] > 60 && Math.abs(dx) > 0.24 && Math.abs(dx) > Math.abs(dy) * 2) { this.sv = t; T.savur(Math.sign(dx)); this.act('savur'); return this.mode; } }
       T.status?.(h.g === 'open' ? 'el açık — serbest' : 'el görüldü');
       return this.mode;
     }
+    bekleme(t = PN()) { return this.mode === 'isaret' && this.dw.t < t ? clamp((t - this.dw.t) / 800, 0, 1) : this.mode === 'odak' && this.o0 < t ? clamp((t - this.o0) / 600, 0, 1) : 0; }
     end() { if (this.mode === 'kavra' && this.grabbed) this.target.release?.(); this.mode = 'bos'; this.grabbed = false; }
   }
+  const JEST = { pinch: '🤏', open: '✋', fist: '✊', point: '☝', iki: '✌', uc: '🖖', basparmak: '👍', none: '•' };
+  /* El imleci: her el için halka + jest simgesi; seçme/odak beklemesi halkada dolar */
+  function imlec() { const a = A; if (!a.box?.isConnected) return; const L = HT.on ? a.ctl?.cur || [] : []; const D = a.imlec ||= []; if (D[0] && !D[0].isConnected) D.length = 0;
+    for (let i = 0; i < 2; i++) { let d = D[i]; const h = L[i]; if (!h) { if (d) d.hidden = true; continue; } if (!d) { d = D[i] = el('div', { class: 'anImlec', style: 'position:absolute;z-index:4;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;display:grid;place-items:center;font-size:24px;pointer-events:none;border:3px solid #57d3ff' }); a.ui.host.append(d); } d.hidden = false; const b = a.ctl.bekleme(), tut = h.g === 'pinch'; d.textContent = JEST[h.g] || '•'; d.style.left = (h.p.x * 100) + '%'; d.style.top = (h.p.y * 100) + '%'; d.style.borderColor = tut ? '#ffb020' : '#57d3ff'; d.style.transform = tut ? 'scale(.8)' : ''; d.style.background = b > 0 ? `conic-gradient(#34d27b ${b * 360}deg, rgb(10 30 45/.5) 0)` : 'rgb(10 30 45/.5)'; } }
+  function rehber(on) { A.rehber?.remove(); A.rehber = null; if (!on || !A.box) return; const x = el('button', { type: 'button', style: 'float:right;background:none;border:0;color:#fff;font-size:18px;min-width:36px;min-height:36px', 'aria-label': 'Rehberi kapat' }, '✕'); x.onclick = () => { S.set('rehber', false); rehber(false); };
+    const g = A.rehber = el('div', { class: 'anRehber', style: 'position:absolute;z-index:4;left:10px;bottom:calc(120px + env(safe-area-inset-bottom,0px));background:rgb(3 12 20/.97);border:1px solid var(--line-2);border-radius:12px;padding:10px 12px;font:14px/1.7 system-ui;color:#eaf5ff;max-width:300px' }, x); for (const t of ['🤏 kıstır-sürükle: döndür · hızlı kıstır: seç', '🤏🤏 iki elle kıstır: büyüt, çevir, taşı', '☝ 0,8 sn işaret et: seç', '✊ yumruk: taşı', '✌ indir/kaldır: kesit', '🖖 üç parmak indir: katman soy, kaldır: geri', '✊✊ aç/kapa: parçalara ayır', '✋ yana savur: 90° çevir', '👍 0,6 sn: seçileni yalnız göster / geri', '✋✋ 1 sn: sıfırla']) g.append(el('div', {}, t)); A.box.append(g); }
 
   /* ================= 3 · SAHNE ================= */
   const A = { T: null, meta: null, bin: null, parts: [], open: false };
@@ -339,7 +363,7 @@
     const sl = (lab, min, max, val, fn) => { const w = el('label', { style: 'display:flex;gap:4px;align-items:center;font:11px var(--f-mono);color:var(--muted)' }, lab); const i = el('input', { type: 'range', min, max, value: val, style: 'width:90px' }); i.oninput = () => fn(+i.value); w.append(i); return w; };
     top.append(el('b', { style: 'font:700 13px var(--f-display);letter-spacing:.2em;color:var(--holo-2)' }, 'PRISM ANATOMİ'), chips,
       sl('Ayır', 0, 100, 0, v => { A.explodeTo = v / 100; }), sl('Deri', 0, 100, 22, v => { A.L.deri.op = v / 100; A.L.deri.on = v > 0; applyLayers(); drawChips(); }), sl('Kas', 0, 100, 100, v => { A.L.kas.op = v / 100; A.L.kas.on = v > 0; applyLayers(); drawChips(); }), sl('Kesit', 0, 100, 100, v => setClip(v >= 100 ? null : v / 100)),
-      B('✋ El', () => toggleHands().catch(e => status('⚠ ' + e.message)), 'İki elle kontrol (cihaz içi)'), B('📷 Arka plan', () => toggleBg().catch(e => status('⚠ ' + e.message))), B('Parça modu', () => { A.partMode = !A.partMode; status(A.partMode ? 'parça modu: tutulan/seçili parça ayrı döner/büyür' : 'model modu'); }), B('Birleştir', () => assemble()), B('Sıfırla', () => { fit(); A.iso = null; A.mark.clear(); select(null); }), B('✕', () => close()));
+      B('✋ El', () => toggleHands().catch(e => status('⚠ ' + e.message)), 'İki elle kontrol (cihaz içi)'), B('📷 Arka plan', () => toggleBg().catch(e => status('⚠ ' + e.message))), B('🦴 Eklem', () => { A.eklemModu = !A.eklemModu; status(A.eklemModu ? 'eklem modu: kolu, bacağı, başı tut ve çek' : 'model modu'); }, 'Uzuvları tutup oynat'), B('📋 Değerlendir', () => window.jarvisDeger?.ac()), B('Parça modu', () => { A.partMode = !A.partMode; status(A.partMode ? 'parça modu: tutulan/seçili parça ayrı döner/büyür' : 'model modu'); }), B('Birleştir', () => assemble()), B('Sıfırla', () => { fit(); A.iso = null; A.mark.clear(); select(null); }), B('✕', () => close()));
     const srch = el('input', { placeholder: 'yapı ara: patella, kuadriseps…', style: 'width:180px;padding:4px 8px;font-size:12px;background:rgb(255 255 255/.06);border:1px solid var(--line)' }); srch.onkeydown = e => { if (e.key === 'Enter') { const L = find(srch.value); if (L.length) focusOn(L); else status('bulunamadı: ' + srch.value); } }; top.append(srch);
     box.append(vid, host, top, hud, inf, stat, foot, lc); document.body.append(box);
     A.box = box; A.ui = { host, vid, hud, info: inf, stat, lc, chips }; A.open = true;
@@ -362,23 +386,28 @@
       scale: f => { M.src = 'el'; scaleRoot(f); },
       pan: (dx, dy) => { M.src = 'el'; panRoot(dx, dy); },
       hover: (x, y) => { if ((A.hv = (A.hv || 0) + 1) % 3) return; const P = pick(x, y); if (P?.id !== A.hover?.id) { A.hover = P; A.hoverT = NOW(); applyLayers(); if (P) status('👉 ' + P.tr); } else if (P) A.hoverT = NOW(); },
-      select: (x, y) => { const P = pick(x, y); select(P, true); if (P) status('seçildi: ' + P.tr); },
-      grab: (x, y) => { if (!A.partMode && A.explode < 0.15) return false; const P = pick(x, y); if (!P) return false; A.grabP = P; select(P); return true; },
-      drag: (dx, dy) => { const P = A.grabP; if (!P) return; const GR = A.multi?.has(P.id) ? A.parts.filter(Q => A.multi.has(Q.id)) : [P]; const v = 2 * Math.tan(20 * Math.PI / 180) * A.cam.position.z / A.root.scale.x, T = A.T; const w = new T.Vector3(dx * v * A.cam.aspect, -dy * v, 0).applyQuaternion(A.root.quaternion.clone().invert()); for (const Q of GR) Q.user.add(w); A.lastDrag = { w, t: PN(), GR }; },
-      release: () => { A.grabP = null; },
+      select: (x, y) => { if (A.dokunHook?.(x, y)) return; const P = pick(x, y); select(P, true); if (P) status('seçildi: ' + P.tr); },
+      grab: (x, y) => { if (A.eklemModu && !A.partMode) { const E = A.eklemTut?.(x, y); A.eklemde = !!E; return !!E; } if (!A.partMode && A.explode < 0.15) return false; const P = pick(x, y); if (!P) return false; A.grabP = P; select(P); return true; },
+      drag: (dx, dy) => { if (A.eklemde) { A.eklemCek?.(dx, dy); return; } const P = A.grabP; if (!P) return; const GR = A.multi?.has(P.id) ? A.parts.filter(Q => A.multi.has(Q.id)) : [P]; const v = 2 * Math.tan(20 * Math.PI / 180) * A.cam.position.z / A.root.scale.x, T = A.T; const w = new T.Vector3(dx * v * A.cam.aspect, -dy * v, 0).applyQuaternion(A.root.quaternion.clone().invert()); for (const Q of GR) Q.user.add(w); A.lastDrag = { w, t: PN(), GR }; },
+      release: () => { A.grabP = null; if (A.eklemde) { A.eklemde = false; A.eklemBirak?.(); } },
       reset: () => fit(),
+      kesit: d => { const v = clamp((A.clipY ?? 1) + d, 0.02, 1); setClip(v >= 0.995 ? null : v); status(v >= 0.995 ? 'kesit kapalı' : `✌ kesit: boyun %${Math.round(v * 100)} hizası`); },
+      katman: y => { const P = window.jarvisAnatomiPro; (y > 0 ? P?.soy : P?.geri)?.().then(t => status(String(t).split('.')[0])).catch(() => {}); },
+      patlat: d => { A.explodeTo = clamp(A.explodeTo + d, 0, 1); status(`ayırma %${Math.round(A.explodeTo * 100)}`); },
+      savur: y => { A.savur = { kalan: y * Math.PI / 2 }; status(y > 0 ? '✋ sağa çevrildi' : '✋ sola çevrildi'); },
+      odak: () => { if (A.iso) { A.iso = null; applyLayers(); status('👍 bütün yapılar geri geldi'); return; } const L = A.mark.size ? A.parts.filter(P => A.mark.has(P.id)) : A.sel ? [A.sel] : []; if (!L.length) { status('👍 önce bir yapı seç'); return; } A.iso = new Set(L.map(P => P.id)); applyLayers(); status(`👍 yalnız ${L.length > 1 ? L.length + ' yapı' : L[0].tr} gösteriliyor`); },
       status: s => { if (A.lastStatus !== s) status(s); },
     };
   }
   function bindPointer(cv) {
     const pts = new Map(); let down = null, pinch0 = null;
     const nx = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
-    cv.addEventListener('pointerdown', e => { cv.setPointerCapture?.(e.pointerId); pts.set(e.pointerId, nx(e)); M.src = e.pointerType === 'touch' ? 'dokunmatik' : 'fare'; if (pts.size === 1) down = { ...nx(e), t: PN(), moved: 0, shift: e.shiftKey, grab: (A.partMode || A.explode > 0.15) && !e.shiftKey ? A.ctl.target.grab(nx(e).x, nx(e).y) : false }; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x) }; } });
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture?.(e.pointerId); pts.set(e.pointerId, nx(e)); M.src = e.pointerType === 'touch' ? 'dokunmatik' : 'fare'; if (pts.size === 1) down = { ...nx(e), t: PN(), moved: 0, shift: e.shiftKey, grab: (A.partMode || A.eklemModu || A.explode > 0.15) && !e.shiftKey ? A.ctl.target.grab(nx(e).x, nx(e).y) : false }; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x) }; } });
     cv.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) { const p = nx(e); if ((A.hv = (A.hv || 0) + 1) % 4 === 0) { const P = pick(p.x, p.y); if (P?.id !== A.hover?.id) { A.hover = P; A.hoverT = NOW(); applyLayers(); } } return; } const p0 = pts.get(e.pointerId), p = nx(e); pts.set(e.pointerId, p);
       if (pts.size === 2 && pinch0) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x); if (pinch0.d > 0.01) scaleRoot(d / pinch0.d); rotateRoot(0, 0, -(ang - pinch0.ang)); pinch0 = { d, ang }; return; }
       if (!down) return; const dx = p.x - p0.x, dy = p.y - p0.y; down.moved += Math.hypot(dx, dy);
       if (down.grab) A.ctl.target.drag(dx, dy); else if (down.shift || e.buttons === 2) panRoot(dx, dy); else rotateRoot(dx, dy, 0); });
-    const up = e => { pts.delete(e.pointerId); if (down && pts.size === 0) { if (down.moved < 0.01 && PN() - down.t < 500) { const P = pick(down.x, down.y); select(P); if (P) status('seçildi: ' + P.tr); } if (down.grab) A.ctl.target.release(); down = null; } if (pts.size < 2) pinch0 = null; };
+    const up = e => { pts.delete(e.pointerId); if (down && pts.size === 0) { if (down.moved < 0.01 && PN() - down.t < 500) { if (A.dokunHook?.(down.x, down.y)) { if (down.grab) A.ctl.target.release(); down = null; pinch0 = null; return; } const P = pick(down.x, down.y); select(P); if (P) status('seçildi: ' + P.tr); } if (down.grab) A.ctl.target.release(); down = null; } if (pts.size < 2) pinch0 = null; };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('contextmenu', e => e.preventDefault());
     cv.addEventListener('wheel', e => { e.preventDefault(); M.src = 'fare'; scaleRoot(Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
     A.keyH = e => { if (!A.open || /input|textarea/i.test(document.activeElement?.tagName || '')) return; const k = e.key, s = 0.04; M.src = 'klavye'; if (k === 'ArrowLeft') rotateRoot(-s, 0, 0); else if (k === 'ArrowRight') rotateRoot(s, 0, 0); else if (k === 'ArrowUp') rotateRoot(0, -s, 0); else if (k === 'ArrowDown') rotateRoot(0, s, 0); else if (k === '+' || k === '=') scaleRoot(1.1); else if (k === '-') scaleRoot(1 / 1.1); else if (k === 'Escape') close(); else return; e.preventDefault(); };
@@ -391,7 +420,8 @@
     const t0 = PN(), dt = Math.min(200, t0 - (A.lastT || t0)); A.lastT = t0;
     if (Math.abs(A.explode - A.explodeTo) > 0.001) A.explode += (A.explodeTo - A.explode) * (1 - Math.exp(-dt / 110)); else A.explode = A.explodeTo;
     layout();
-    if (HT.on) handStep();
+    if (HT.on) handStep(); imlec();
+    if (A.savur) { const a = A.savur.kalan * (1 - Math.exp(-dt / 90)); A.root.quaternion.premultiply(new A.T.Quaternion().setFromAxisAngle(new A.T.Vector3(0, 1, 0), a)); A.savur.kalan -= a; if (Math.abs(A.savur.kalan) < 0.004) { A.root.quaternion.premultiply(new A.T.Quaternion().setFromAxisAngle(new A.T.Vector3(0, 1, 0), A.savur.kalan)); A.savur = null; } }
     for (const h of A.frameHooks || []) { try { h(dt, t0); } catch {} }
     if (A.hover && NOW() - (A.hoverT || 0) > 2500) { A.hover = null; applyLayers(); }
     if (A.renderOverride) { try { A.renderOverride(); } catch { A.r.render(A.scene, A.cam); } } else A.r.render(A.scene, A.cam);
@@ -420,9 +450,9 @@
     HT.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 } } }).catch(e => { throw Error(e.name === 'NotAllowedError' ? 'Kamera izni verilmedi.' : 'Kamera açılamadı: ' + e.message); });
     const v = HT.v = A.ui.vid; v.srcObject = HT.stream; v.muted = true; v.playsInline = true; await v.play(); HT.on = true; A.ui.lc.hidden = false; S.set('elAcildi', (S.get('elAcildi', 0) || 0) + 1);
     if (v.requestVideoFrameCallback) { const cb = (now, md) => { if (!HT.on) return; HT.capT = md?.captureTime || md?.expectedDisplayTime || now; v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); }
-    status('✋ el kontrolü açık — kıstır=döndür · iki el kıstır=büyüt/çevir · işaret 0,8 sn=seç · yumruk=taşı · iki el açık 1 sn=sıfırla');
+    status('✋ el kontrolü açık'); if (S.get('rehber', true)) rehber(true);
   }
-  function handOff() { HT.on = false; try { HT.stream?.getTracks().forEach(t => t.stop()); } catch {} HT.stream = null; if (A.ui) { A.ui.lc.hidden = true; if (!A.bg) { A.ui.vid.hidden = true; A.ui.vid.srcObject = null; } } A.ctl?.end(); }
+  function handOff() { HT.on = false; try { HT.stream?.getTracks().forEach(t => t.stop()); } catch {} HT.stream = null; if (A.ui) { A.ui.lc.hidden = true; if (!A.bg) { A.ui.vid.hidden = true; A.ui.vid.srcObject = null; } } A.ctl?.end(); if (A.ctl) A.ctl.cur = []; rehber(false); }
   async function toggleHands() { if (HT.on) { handOff(); status('el kontrolü kapalı'); return false; } await handOn(); return true; }
   async function toggleBg() { const v = A.ui.vid; if (!v.hidden) { v.hidden = true; A.bg = false; if (!HT.on) { try { v.srcObject?.getTracks().forEach(t => t.stop()); } catch {} v.srcObject = null; } return; } if (!v.srcObject) { v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } }); await v.play(); } v.hidden = false; A.bg = true; status('kamera arka planı açık (görüntü cihazdan çıkmaz)'); }
   function handStep() {
@@ -431,7 +461,8 @@
     else if (HT.lm && HT.v && HT.v.readyState >= 2 && HT.v.currentTime !== HT.lastVT) {
       HT.lastVT = HT.v.currentTime; const t0 = PN(); let r; try { r = HT.lm.detectForVideo(HT.v, t0); } catch { return; } M.iMs.push(PN() - t0); if (M.iMs.length > 120) M.iMs.shift();
       tCap = HT.capT && HT.capT <= t0 ? HT.capT : t0;
-      hands = (r.landmarks || []).map((lm, i) => ({ lm: lm.map(p => ({ x: 1 - p.x, y: p.y, z: p.z })), side: r.handedness?.[i]?.[0]?.categoryName || 'h' + i }));
+      hands = (r.landmarks || []).map((lm, i) => ({ lm: lm.map(p => ({ x: 1 - p.x, y: p.y, z: p.z })), side: r.handedness?.[i]?.[0]?.categoryName || 'h' + i, w: r.worldLandmarks?.[i]?.map(p => ({ x: -p.x, y: p.y, z: p.z })) }));
+      if (hands.length === 2 && hands[0].side === hands[1].side) hands[1].side += '2'; // aynı etiketli iki el süzgeçte karışmasın
       drawLm(r.landmarks || []);
     }
     if (!hands) return;
@@ -520,6 +551,7 @@
     if (/^(anatomi(yi)? kapat|prism(i)? kapat)$/.test(f)) { if (!ANATOPEN()) return 'Anatomi paneli zaten kapalı.'; close(); return 'Anatomi kapatıldı.'; }
     if (!ANATOPEN()) return null;
     if (/^(el (kontrolu|kontrolunu|takibi|takibini|hareketi|hareketleri)|eller)( ile| le)?( kontrol)?( ac| aktif et| baslat)?$|^(el|eller) (ac|aktif)$/.test(f) && !/kapat/.test(f)) return later(async () => { await handOn(); return '✋ Anatomide el kontrolü açık. Kıstır=döndür · iki el=büyüt/çevir · işaret 0,8 sn=seç · yumruk=taşı · iki el açık=sıfırla.'; }, '✋ El takibi açılıyor…');
+    if (/^el (hareketi |hareketleri )?rehber(i|ini)( ac| goster)?$|^el hareketleri(ni)? (goster|neler)$/.test(f)) { S.set('rehber', true); rehber(true); return '✋ El hareketleri rehberi ekranda.'; }
     if (/^el (kontrolunu|takibini|kontrolu|takibi) kapat$/.test(f)) { handOff(); return 'El kontrolü kapatıldı.'; }
     for (const [k, re] of Object.entries(LAYW)) {
       if ((m = f.match(new RegExp('^(sadece|yalniz|yalnizca) (' + re.source + ')( goster)?$')))) { for (const kk in A.L) A.L[kk].on = kk === k; A.L[k].op = Math.max(A.L[k].op, 0.6); applyLayers(); return `Yalnız ${LAYERS[k].toLowerCase()} gösteriliyor.`; }
@@ -557,10 +589,12 @@ Yapı: “patella göster” · “sağ kuadriseps göster” · “rotator man�
 Hareket: “sağa döndür” · “90 derece sola döndür” · “arkadan bak” · “büyüt/küçült” · “sıfırla”
 Ayırma: “ayır” · “ayır yüzde 50” · “parça modu” · “birleştir”
 Kesit: “kesit aç” · “kesit yukarı/aşağı” · “kesit yüzde 30” · “kesit kapat”
+Eklem: “eklem modu aç” · “sağ dizi 90 derece bük” · “sol kolu yana kaldır” · “kas gerilimini göster” · “modeli bana eşle” · “eklemleri sıfırla”
+Değerlendirme: “değerlendirme panelini aç” · “sağ diz fleksiyon 95 ölçüldü” · “ağrı haritası aç” · “altında ne var” · “özel testler” · “değerlendirme raporu”
 Klinik: “patoloji: aşil” · “patoloji: disk hernisi” · “işaretleri temizle”
 El: “el kontrolünü aç/kapat” · “el kalibrasyonu” · “yanlış algılama testi” · “anatomi ölçümleri” · “anatomi doğruluk raporu”
 Evrensel: “molekül göster: kafein” · “anatomiye dön” · “haritayı el hareketiyle kontrol et”
-EL HAREKETLERİ: kıstır+sürükle=döndür (bileği çevir=eksen döndür) · iki el kıstır=büyüt/çevir/kaydır · işaret parmağı 0,8 sn=seç · hızlı kıstır-bırak=seç · yumruk=taşı · iki el açık 1 sn=sıfırla · el kaybolursa model SABİT kalır.`;
+EL HAREKETLERİ: kıstır+sürükle=döndür (bileği çevir=eksen döndür) · iki el kıstır=büyüt/çevir/kaydır · işaret parmağı 0,8 sn=seç · hızlı kıstır-bırak=seç · yumruk=taşı · ✌ indir/kaldır=kesit · üç parmak=katman soy/geri · iki yumruk=ayır/birleştir · açık elle savur=90° çevir · 👍=yalnız seçileni göster · iki el açık 1 sn=sıfırla · el kaybolursa model SABİT kalır.`;
 
   const _lc = localCommand;
   localCommand = t0 => {
