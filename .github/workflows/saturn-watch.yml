@@ -484,4 +484,4 @@ jobs:
           python3 -m http.server 8000 >/dev/null 2>&1 &
           sleep 2
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install chromium >/dev/null 2>&1
-          node ag-olcum.cjs || true; node medya-olcum.cjs
+          node ag-olcum.cjs
