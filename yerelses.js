@@ -40,12 +40,14 @@
     });
     return loading;
   }
-  function cancel() { if (!cur) return; const c = cur; cur = null; c.cancelled = true; for (const s of c.srcs) { try { s.stop(); } catch {} } try { c.u?.onend?.({}); } catch {} }
+  /* 52.65.2: model inerken bekleyen cümle; bu arada “sus” dendiyse, yeni cümle geldiyse, CANLI açıldıysa ya da 12 sn geçtiyse SONRADAN okunmaz (iki ses üst üste biniyordu) */
+  let istek = 0; const canli = () => { try { return !!window.jarvisLive?.active?.(); } catch { return false; } };
+  function cancel() { istek++; if (!cur) return; const c = cur; cur = null; c.cancelled = true; for (const s of c.srcs) { try { s.stop(); } catch {} } try { c.u?.onend?.({}); } catch {} }
   /* bakım 2026-12-21: CI'da yakalandı (WebKit) — “bi dakika dur” beklemesindeyken bu motorun sıradaki cümleleri çalmaya devam ediyordu. Bekleme varken yeni konuşma başlamaz, sıradaki cümle çalınmaz. */
   const bekliyor = () => { try { const d = store.get('oc.duraklat', null); return !!d && Date.now() - (d.at || 0) < 6 * 3600e3; } catch { return false; } };
   async function speak(text, u = {}) {
     cancel(); if (bekliyor()) { try { u.onend?.({}); } catch {} return false; } const clean = normalize(text); if (!/\p{L}/u.test(clean)) { u.onend?.({}); return true; }
-    await load(); try { const as = navigator.audioSession; if (as && /^(auto|ambient|transient)/.test(as.type || 'auto')) as.type = 'playback'; /* iPhone sessiz anahtarında Web Audio susmasın */ } catch {} const ctx = actx(); try { if (ctx.state !== 'running') await ctx.resume(); } catch {}
+    const no = istek, ti = Date.now(); await load(); if (no !== istek || canli() || bekliyor() || Date.now() - ti > 12000) { try { u.onend?.({}); } catch {} return false; } try { const as = navigator.audioSession; if (as && /^(auto|ambient|transient)/.test(as.type || 'auto')) as.type = 'playback'; /* iPhone sessiz anahtarında Web Audio susmasın */ } catch {} const ctx = actx(); try { if (ctx.state !== 'running') await ctx.resume(); } catch {}
     const id = ++seq, c = { id, u, srcs: [], t: 0, started: false, cancelled: false };
     cur = c;
     return new Promise((res, rej) => {
@@ -54,7 +56,7 @@
       c.onMsg = data => {
         if (data.id !== id || c.cancelled) return;
         if (data.type === 'sentence') {
-          if (bekliyor()) { cancel(); return; }
+          if (bekliyor() || canli()) { cancel(); return; }
           const buf = ctx.createBuffer(1, data.audio.length, data.sampleRate); buf.getChannelData(0).set(data.audio);
           const s = ctx.createBufferSource(); s.buffer = buf; s.connect(ctx.destination);
           const at = Math.max(ctx.currentTime + 0.03, c.t); s.start(at); c.t = at + buf.duration; c.srcs.push(s); pending++;

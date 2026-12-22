@@ -111,7 +111,7 @@
     try { await toggle('uydu', true); out.push(`🛰 ${G.sat.length} uydu`); } catch (e) { out.push('⚠ uydular: ' + e.message); }
     try { await toggle('kamera', true); out.push(`📷 ${G.cam.filter(c => c.tur === 'acik').length} açık kamera, ${G.cam.filter(c => c.tur === 'guvenlik').length} güvenlik kamerası konumu`); } catch (e) { out.push('⚠ kameralar: ' + e.message); }
     const t = '👁 TANRININ GÖZÜ açık — ' + out.join(' · ') + '.\nKatmanlar: 〰 deprem · 🔥 afet · 🌧 radar · ✈ uçuş · 🛰 uydular · 📷 kameralar · 🌃 gece. Haritayı kaydırıp “kameraları yenile” diyebilirsin.\nGizlilik: kişi izleme/kimlik bulma yok; özel ve MOBESE görüntülerine erişilmez.';
-    info(t); try { if (typeof voiceSession !== 'undefined' && voiceSession.read) voiceSession.read(t.split('\n')[0].replace(/[👁〰🔥🛰📷]/gu, '')); } catch {}
+    info(t); try { window.jarvisDuyur(t.split('\n')[0].replace(/[👁〰🔥🛰📷]/gu, '')); } catch {}
     return t;
   }
 

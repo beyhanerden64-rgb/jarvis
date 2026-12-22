@@ -75,8 +75,8 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
     const u = new SpeechSynthesisUtterance('Uzun bir cevap okuyorum. '.repeat(30)); u.lang = 'tr-TR'; let bitti = false; u.onend = () => { bitti = true; };
     const ss = window.speechSynthesis; let fakeSpeak = false; if (true) { /* konuşma durumu taklit edilir (gerçek ses motoru CI’da güvenilir başlamıyor) */ fakeSpeak = true; Object.defineProperty(ss, 'speaking', { configurable: true, get: () => !window.__kes }); window.__kes = false; const oc = ss.cancel.bind(ss); ss.cancel = () => { window.__kes = true; oc(); }; } else ss.speak(u);
     const iz = window.__basIz = []; for (const [n, o] of [['kayıt', recorder], ['oturum', voiceSession]]) { if (o.__iz) continue; o.__iz = true; const f0 = o.start; o.start = function () { window.__basIz.push(n + ': ' + (new Error().stack || '').split('\n').slice(0, 6).map(x => x.trim().replace(/https?:\/\/[^/]+\//, '').slice(0, 60)).join(' < ')); return f0.apply(this, arguments); }; } const once = [recorder.active, voiceSession.active, voiceSession.phase];
-    const t0 = Date.now(); while (Date.now() - t0 < 4000 && !(recorder.active || voiceSession.active)) await new Promise(r => setTimeout(r, 100));
-    const r = { kesti: recorder.active || voiceSession.active, ses: ss.speaking, say: store.get('sohbet.sozKesme.say', 0), once, iz };
+    const t0 = Date.now(); const dinliyor = () => recorder.active || (voiceSession.active && !voiceSession.oneShot); /* oneShot = sesli okuma, dinleme değil */ while (Date.now() - t0 < 4000 && !dinliyor()) await new Promise(r => setTimeout(r, 100));
+    const r = { kesti: dinliyor(), ses: ss.speaking, say: store.get('sohbet.sozKesme.say', 0), once, iz };
     window.__kes = true; try { recorder.stop(); voiceSession.stop(''); } catch {} if (fakeSpeak) delete ss.speaking; return r; }, insanMi);
   const k1 = await kl(false); await p.waitForTimeout(600);
   ok('klasik: SATÜRN konuşurken yankı/insan olmayan ses → söz KESİLMEDİ', !k1.kesti, JSON.stringify(k1));

@@ -70,7 +70,7 @@
   const addFocus = m => { const L = focusLog(); L[today()] = (L[today()] || 0) + m; const keys = Object.keys(L).sort().slice(-60); store.set('focusLog', Object.fromEntries(keys.map(k => [k, L[k]]))); };
   const pill = el('button', { type: 'button', id: 'focusPill', hidden: true, style: 'position:fixed;right:12px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:50;border-radius:999px;padding:8px 12px;font:600 13px/1 system-ui;background:#1f2937;color:#fbbf24;border:1px solid #fbbf24', onclick: () => note(focusStatus()) });
   document.body.append(pill);
-  const ding = msg => { note(msg); try { navigator.vibrate?.([200, 100, 200]); } catch {} try { if (setting('speakOn') === '1') voiceSession.read(msg.replace(/[^\p{L}\p{N}\s,.!?']/gu, '')); } catch {} };
+  const ding = msg => { note(msg); try { navigator.vibrate?.([200, 100, 200]); } catch {} try { if (setting('speakOn') === '1') window.jarvisDuyur(msg.replace(/[^\p{L}\p{N}\s,.!?']/gu, '')); } catch {} };
   function focusTick() {
     if (!F.on) { pill.hidden = true; return; }
     const left = Math.max(0, F.until - Date.now());

@@ -95,7 +95,7 @@
     if (j.tur === 'hatirlat') {
       const what = j.cmd.replace(/^hatırlat(?:ma)?\s+/i, '').replace(/\s*(?:bana\s+)?(?:onu\s+)?hatırlat(?:ır mısın)?\s*$/i, '').replace(/(?:ı|i|u|ü|yı|yi|yu|yü|nı|ni)$/, '') || j.cmd;
       bubble('alarm', '⏰ Hatırlatma: ' + j.cmd.replace(/^hatırlat(?:ma)?\s+/i, '')); beep(); setTimeout(beep, 700);
-      if (setting('speakOn') === '1' && !answering && !quiet()) voiceSession.read('Beyhan, hatırlatma: ' + what);
+      if (setting('speakOn') === '1' && !quiet()) window.jarvisDuyur('Beyhan, hatırlatma: ' + what);
       return;
     }
     await waitIdle(); typedTurn(j.cmd, setting('speakOn') === '1' && !document.hidden && !quiet());

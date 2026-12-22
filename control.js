@@ -96,7 +96,7 @@
       for (const pl of places.filter(x => !x.done)) if (dist(here, pl) < (pl.r || 250)) {
         pl.done = true; store.set('placeRem', places);
         bubble('alarm', '📍 ' + pl.name + ': ' + pl.text); beep(); navigator.vibrate?.([200, 100, 200]);
-        if (opt('speakOn') === '1' && !answering) voiceSession.read('Konum hatırlatması: ' + pl.text);
+        if (opt('speakOn') === '1') window.jarvisDuyur('Konum hatırlatması: ' + pl.text);
         pushPhone('📍 ' + pl.text, { title: 'SATÜRN · ' + pl.name, tags: 'round_pushpin' }).catch(() => {});
       }
       if (!places.some(x => !x.done)) { navigator.geolocation.clearWatch(watchId); watchId = null; }

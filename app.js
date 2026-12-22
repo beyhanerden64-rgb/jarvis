@@ -297,7 +297,7 @@ function startTimer(ms, label) {
     bubble('alarm', '⏰ ' + label + ' doldu.');
     beep(); setTimeout(beep, 700); setTimeout(beep, 1400);
     try { if (window.Notification?.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification('SATÜRN', { body: label + ' doldu.', icon: 'icon-192.png' })); } catch {}
-    if (setting('speakOn') === '1' && !answering) voiceSession.read('Beyhan, ' + label + ' doldu.');
+    if (setting('speakOn') === '1') window.jarvisDuyur('Beyhan, ' + label + ' doldu.');
   }, ms);
   timers.push(tm); renderTimers();
 }
@@ -657,7 +657,7 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
     throw e;
   } finally { answering = false; controller = null; }
 }
-function stopAll() { controller?.abort(); answering = false; voiceSession.stop('Sustum.'); recorder.stop(); }
+function stopAll() { window.jarvisDuyur?.temizle(); controller?.abort(); answering = false; voiceSession.stop('Sustum.'); recorder.stop(); }
 
 /* long-term memory: summarise older turns */
 async function remember(q, a) {
@@ -720,6 +720,11 @@ const voiceSession = new JarvisVoice({
 });
 
 /* Recording fallback for browsers without speech recognition (needs server speech-to-text). */
+/* 52.65.2: NAZİK DUYURU — kendiliğinden gelen sesli bildirimler (zamanlayıcı, hatırlatma, üretim bitti…) okunmakta olan cevabı ya da dinlemeyi kesmez; sırası gelince okunur, 90 sn içinde sıra gelmezse yalnız ekranda kalır */
+window.jarvisDuyur = (() => { const Q = []; let z = null; const mesgul = () => { try { return voiceSession.active || recorder.active || player.speaking || answering || !!window.speechSynthesis?.speaking || !!window.jarvisLive?.active?.(); } catch { return false; } };
+  const bak = () => { while (Q.length && Date.now() - Q[0].t > 90000) Q.shift(); if (!Q.length) { clearInterval(z); z = null; return; } if (mesgul()) return; const d = Q.shift(); try { voiceSession.read(d.text); } catch {} };
+  const f = text => { if (!String(text || '').trim()) return; if (!mesgul() && !Q.length) { voiceSession.read(text); return; } if (Q.length < 5 && !Q.some(q => q.text === text)) Q.push({ text, t: Date.now() }); z ||= setInterval(bak, 500); };
+  f.temizle = () => { Q.length = 0; }; f.sira = () => Q.length; return f; })();
 const recorder = {
   // iPhone dahil her yerde çalışan kayıt: Ses Merkezi (AudioHub) ile PCM toplanır, konuşma bitince WAV → Gemini yazıya çevirir.
   active: false, cap: null, chunks: [], rate: 48000, timer: null,
@@ -973,7 +978,7 @@ function checkReminders() {
     bubble('alarm', '⏰ Hatırlatma: ' + i.text + ' · ' + dueText(i.due));
     beep();
     try { if (window.Notification?.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification('SATÜRN hatırlatma', { body: i.text, icon: 'icon-192.png', tag: i.id })); } catch {}
-    if (!voiceSession.active && !answering && Date.now() - new Date(i.due) < 3600000 && setting('speakOn') === '1') voiceSession.read('Beyhan, hatırlatma: ' + i.text + '.');
+    if (Date.now() - new Date(i.due) < 3600000 && setting('speakOn') === '1') window.jarvisDuyur('Beyhan, hatırlatma: ' + i.text + '.');
   }
   if (due.length) store.set('announced', [...announced].slice(-300));
   renderItems();
