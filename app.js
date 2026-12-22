@@ -593,6 +593,22 @@ async function streamOnce(body, onText) {
 }
 /** Answers with tools: the model may call ⟦ARAC|…⟧, the app runs them, feeds the results back and the model continues (max 4 rounds).
  * onDelta receives only the speakable part. Returns the clean reply. */
+/* 54.0.0: doğal söyleyiş ön işleme — “Hemen gonyometreyi aç!” → “gonyometreyi aç”; “?” korunur (soru anlamı taşır) */
+function onIsle(t) {
+  let s = String(t || ''), o;
+  do { o = s; s = s.replace(/^\s*(?:hemen|acilen|hadi|haydi|lütfen|lutfen|bir zahmet)[\s,]+(?=\S)/iu, ''); } while (s !== o);
+  s = s.replace(/[\s,]+(?:lütfen|lutfen|hemen|hadi)\s*([!.]*)$/iu, '$1').replace(/\s*[!.]+\s*$/u, '').trim();
+  return s || String(t || '');
+}
+/* 54.0.0: yazım hatası yedeği — yerel komut bulunamazsa çift harfleri teke indirip bir kez daha dener (“viddeodan” → “videodan”) */
+function ciftHarf(t) { return String(t || '').replace(/(\p{L})\1+/gu, '$1'); }
+/* 54.0.0: think() ve testler aynı yolu kullanır: ön işle → yerel komut → bulunamazsa çift harf yedeği */
+function yerelCoz(t) {
+  let text = t ? onIsle(t) : t, local = localCommand(text);
+  if (text && (!local || /^🤔/.test(String(local)))) { const d = ciftHarf(text); if (d !== text) { try { const l2 = localCommand(d); if (l2 && !/^🤔/.test(String(l2))) { local = l2; text = d; } } catch {} } }
+  return { text, local };
+}
+window.jarvisYerelCoz = yerelCoz; window.jarvisOnIsle = onIsle; window.jarvisCiftHarf = ciftHarf;
 async function think(text, { voiceTurn = false, onDelta = () => {}, image = null } = {}) {
   /* bakım 2026-12-17: adı komutun PARÇASI olan kayıtlı söyleyişler (“hey satürn aç”, “satürn deyince dinle”) hitap sanılıp silinmesin */
   const adliKomut = (() => { try { const f = (typeof fold === 'function' ? fold(text || '') : String(text || '').toLowerCase()).replace(/['’]/g, '').replace(/[?!.,]+/g, '').replace(/\s+/g, ' ').trim(); return /^(hey )?(saturn|jarvis)\b/.test(f) && (window.jarvisKomutlar?.KAT || []).some(([k]) => k === f); } catch { return false; } })();
@@ -600,7 +616,7 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
   window.jarvisCurText = text || '';
   const pre = turnPre; turnPre = null; let preData = '';
   window.__lastUserMsg = Date.now();
-  const local = localCommand(text);
+  let local; if (adliKomut) local = localCommand(text); else ({ text, local } = yerelCoz(text));
   if (!/\[KESİN EMİR:/.test(text || '')) bubble('me', text || '(görsel)', { image: image?.url }); /* iç yeniden deneme kullanıcı sözü gibi görünmesin */
   window.__sonYerel = local ? String(local) : null; /* bakım: cevap yerel komuttan mı — ret ağları yerel cevabı “ret” sanmasın */
   if (local) { const b = bubble('ai', local); if (pendingLinks.length) addLinks(b.el, pendingLinks.splice(0)); answerTools(b.el, local); window.jarvisArchive?.(text, local); return local; }
