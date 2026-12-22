@@ -624,7 +624,7 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
     store.set('pendingTask', { text, t: Date.now() });
     for (let step = 0; step < 7; step++) {
       const prefix = shown ? shown + '\n' : '';
-      const raw = await streamOnce({ system: instructions(voiceTurn), messages, tier: step ? 'default' : pickTier(text, voiceTurn, !!img), search: step === 0 && !img && webSearch.wanted(text), image: img ? { mediaType: img.type || img.mediaType, data: img.data } : undefined }, r => show(prefix + cleanAnswer(r)));
+      const raw = await streamOnce({ system: window.jarvisNet && !step && !img && !preData ? window.jarvisNet.sadelestir(instructions(voiceTurn), text) : instructions(voiceTurn), messages, tier: step ? 'default' : pickTier(text, voiceTurn, !!img), search: step === 0 && !img && webSearch.wanted(text), image: img ? { mediaType: img.type || img.mediaType, data: img.data } : undefined }, r => show(prefix + cleanAnswer(r)));
       full += raw + '\n';
       shown = (prefix + cleanAnswer(raw)).trim(); show(shown);
       const si = raw.indexOf('\u0000SRC:');
@@ -653,7 +653,9 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
     if (preData) preData = preData.split(/\n(?=\S)/).filter(b => !/Bulunan SATÜRN komutları|⟦ARAC|aramaya benzerlik|NOT: Bu yüzdeler/.test(b)).join('\n').trim(); /* 52.55: modele giden iç yönlendirme metni kullanıcıya “veri” diye gösterilmez */
     if (!shown && preData) { const t = (e.status === 429 ? '⚠ Yapay zekâ kotası şu an dolu; veriyi yorumsuz gösteriyorum:\n\n' : '⚠ Yapay zekâ yanıt vermedi; alınan veri:\n\n') + preData.replace(/^[a-z_]+(?:\|[^\n:]*)?: BAŞARILI — /gm, ''); out.body.textContent = t; answerTools(out.el, t); return t; }
     if (shown) { out.body.textContent = shown + '\n⚠ Cevap yarıda kesildi — tamamlanmadı (' + (e.status === 429 ? 'kota' : !navigator.onLine ? 'internet yok' : String(e.message || 'bağlantı').slice(0, 60)) + '). Tekrar sorarsan yedek sağlayıcıyla yeniden denerim.'; out.el.classList.add('yarim'); throw e; } /* 52.55: yarım cevap tamamlanmış gibi görünmez */
-    out.body.textContent = shown || (e.status === 429 ? 'Kullanım sınırına takıldım; biraz sonra tekrar dene.' : !navigator.onLine ? 'İnternet yok. Sayaç, not, hatırlatma gibi yerel komutlar çalışmaya devam ediyor.' : 'Yanıt alınamadı: ' + e.message);
+    /* 53.1: yapay zekâ cevap veremiyorsa soru boş kalmaz → internetten kaynaklı sonuç (yorumsuz) */
+    if (!img && text && navigator.onLine && window.jarvisNet?.soruMu(text)) { try { out.body.textContent = '🌐 Yapay zekâ şu an yanıt vermiyor; internetten bakıyorum…'; const r = await window.jarvisNet.cevapla(text, (e.status === 429 ? '🌐 Yapay zekâ kotası dolu; internetten bulduğum (yorumsuz):' : '🌐 Yapay zekâ yanıt vermedi; internetten bulduğum (yorumsuz):') + '\n\n'); if (r) { out.body.textContent = r.text; addLinks(out.el, r.links); answerTools(out.el, r.text); return r.text; } } catch {} }
+    out.body.textContent = shown || (e.status === 429 ? (window.jarvisNet?.kotaMetin() || 'Kullanım sınırına takıldım; biraz sonra tekrar dene.') : !navigator.onLine ? 'İnternet yok. Sayaç, not, hatırlatma gibi yerel komutlar çalışmaya devam ediyor.' : 'Yanıt alınamadı: ' + e.message);
     throw e;
   } finally { answering = false; controller = null; }
 }

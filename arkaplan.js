@@ -29,7 +29,7 @@
   function dongu(now) {
     raf = requestAnimationFrame(dongu);
     if (!SAHNE.test(oku())) { durdur(); return; } /* başka görünüm seçildi */
-    if (document.hidden || !prog) { kareT = 0; return; }
+    if (document.hidden || !prog || document.querySelector('.mw.max:not(.min)') || (innerWidth <= 760 && document.querySelector('.mw:not(.min)'))) { kareT = 0; return; }
     const ara = window.jarvisEco ? 100 : 32; if (azalt.matches && kare > 1 && now - son < 60000) return; if (now - son < ara) return;
     const dt = Math.min(0.1, (now - son) / 1000); son = now;
     const ph = (typeof phase === 'string' ? phase : 'idle'), T = (now - t0) / 1000 + 12, hedef = ph === 'speaking' ? 0.55 + 0.45 * Math.abs(Math.sin(T * 7.3) * Math.sin(T * 3.1)) : ph === 'thinking' ? 0.6 : ph === 'listening' ? 0.4 : 0;

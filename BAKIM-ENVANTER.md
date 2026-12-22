@@ -269,6 +269,8 @@ Not: 42 bin satırlık birinci taraf kod SATIR SATIR elle okunmadı; elle incele
 | anatomi-eklem.js | birinci taraf (yeni, 2026-12-22) | PRISM EKLEM MOTORU: kemikten hesaplanan eklem merkezleri, çift-kuaterniyon bükme, kas boyu değişimi (tahmin), uzuv tut-çek, kameradan iki taraflı duruş; taklitte doğrulandı (bg/anatomi-eklem-e2e.cjs), gerçek kamera/telefonda doğrulanmadı |
 | anatomi-deger.js | birinci taraf (yeni, 2026-12-22) | PRISM DEĞERLENDİRME: eklem açıklığı, kuvvet, ağrı haritası, özel testler, rapor; yalnız cihazda ve baş harfle kayıt; klinik doğrulaması yok |
 | gundelik.js | birinci taraf (yeni, 2026-12-22) | GÜNDELİK ZEKÂ: günlük dildeki hesap/geometri/istatistik/elektrik/mekanik/birim, anatomi-görev-takvim ekranı, tasarım-sunum-uygulama söyleyişleri, takvime ekleme, Google/site içi arama → modele gitmeden; taklitte doğrulandı (bg/gundelik-e2e.cjs), gerçek cihazda doğrulanmadı |
+| sayfa.html | birinci taraf (yeni, 2026-12-23) | web sayfası görünümü için kodsuz (script yok) boş belge | | |
+| internet.js | birinci taraf (yeni, 2026-12-23) | anahtarsız internet araması, kaynaklı cevap, kısa talimat; test: bg/internet-e2e.cjs | | |
 | rota.js | birinci taraf (yeni, 2026-12-22) | komut rota tablosu: örnek zorunlu, çakışma denetimi; test: bg/rota-e2e.cjs | | |
 | rotalar.js | birinci taraf (yeni, 2026-12-22) | günlük komut kayıtları; test: bg/rota-e2e.cjs | | |
 | arkaplan.js | birinci taraf (yeni, 2026-12-22) | arka plan yöneticisi, galeri, sesli komutlar; test: bg/rota-e2e.cjs | | |

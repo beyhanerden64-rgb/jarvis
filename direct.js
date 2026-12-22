@@ -345,7 +345,7 @@
       list: tier => { const F = orFree(); const pref = tier === 'complex' ? [/deepseek.*r1/, /qwen3.*(235|coder)/, /gpt-oss/, /llama-3\.3-70b/] : tier === 'quick' ? [/llama-3\.3-70b/, /mistral/, /qwen3-(8|14|30)b/, /gemma/] : [/llama-3\.3-70b/, /deepseek.*(chat|v3)/, /qwen3/, /gpt-oss/]; const out = []; pref.forEach(re => F.filter(m => re.test(m) && !out.includes(m)).slice(0, 2).forEach(m => out.push(m))); return out.length ? out.slice(0, 4) : F.slice(0, 3); } },
     /* 52.48 YEDEK BEYİN (anahtarsız, ücretsiz): Gemini kotası dolunca SATÜRN susmasın diye EN SON denenir. Pollinations (text.pollinations.ai,
        anonim ~15 sn’de 1 istek). Giden metinde TC/IBAN/kart/şifre gizlenir; görsel/arama/belge istekleri buraya hiç gitmez. Kapatmak: “yedek beyni kapat”. */
-    pollinations: { url: 'https://text.pollinations.ai', chat: 'https://text.pollinations.ai/openai', key: () => (setv('yedekBeyin') === '0' ? '' : 'anon'), noAuth: true, redact: true, sysMax: 6000, ad: 'Yedek beyin (Pollinations)',
+    pollinations: { url: 'https://text.pollinations.ai', chat: 'https://text.pollinations.ai/openai', key: () => '' /* 22.12.2026: servis artık doğrulama (Turnstile) istiyor, 403 veriyor → aşılmaz, listeden çıkarıldı; her kota dolumunda boşa bekletiyordu */, noAuth: true, redact: true, sysMax: 6000, ad: 'Yedek beyin (Pollinations)',
       list: () => ['openai-fast', 'openai'] },
   };
   function orFree() { try { const c = JSON.parse(localStorage.getItem('jarvisapp.orFree') || 'null'); if (c?.t && Date.now() - c.t < 86400000) return c.ids; } catch {} return ['meta-llama/llama-3.3-70b-instruct:free', 'deepseek/deepseek-r1:free', 'qwen/qwen3-235b-a22b:free']; }
@@ -430,6 +430,10 @@
       const r = await openai(p, body, signal);
       if (r?.ok) { window.jarvisLastProvider = p; window.jarvisLastRoute = order; return { r, kind: 'openai' }; }
       last = last || { r, kind: p };
+    }
+    if (body.search && !body._net && !signal?.aborted && window.jarvisNet) { /* Google araması yanıt vermedi → kendi aramamızı yapıp aramasız modele kaynaklarla sor */
+      let ctx = ''; try { const m = [...(body.messages || [])].reverse().find(x => x.role === 'user'), t = typeof m?.content === 'string' ? m.content : (m?.content || []).map(c => c.text || '').join(' '); ctx = await window.jarvisNet.baglam(t.slice(0, 200)); } catch {}
+      if (ctx) return multiChat({ ...body, search: false, _net: 1, _t0: 0, _retry: undefined, system: String(body.system || '') + ctx }, signal);
     }
     return last || { r: json(503, { error: { message: 'hiçbir model yanıt vermedi' } }), kind: 'gemini' };
   }
