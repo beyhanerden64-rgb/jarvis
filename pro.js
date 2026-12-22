@@ -23,7 +23,9 @@
   const DOWN = ['pazar', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi'];
   const UNIT = u => (/^(?:saniye|sn)/.test(u) ? 1000 : /^(?:dakika|dk)/.test(u) ? MIN : HOUR);
   const NUMRE = '(\\d+(?:[.,]\\d+)?|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on beş|on|yirmi|otuz|kırk beş|kırk|elli|altmış|yarım)';
-  const HM = "(?:saat\\s*)?(\\d{1,2})(?:[:.](\\d{2}))?(?:['’]?(?:de|da|te|ta))?";
+  const HM = "(?:saat\\s*)?(\\d{1,2})(?:[:.](\\d{2}))?(?:\\s?['’]?(?:de|da|te|ta)(?=\\s))?";
+  /* 52.66 · SAAT BELİRSİZLİĞİ: sabah/gece denmeden söylenen 1–6 öğleden sonradır (“saat 3’te toplantı” → 15:00). “05:00” gibi 0’la yazılan ya da uyanma/sahur/ezan işi olduğu gibi kalır. Kurulan saat cevapta yazılır. */
+  const ogle = window.jarvisOgle = (h, dk, t) => h >= 1 && h <= 6 && !new RegExp('(^|\\D)0' + h + '[:.]').test(t) && !/sabah|gece|sahur|uyan|alarm|namaz|ezan|imsak/i.test(t) ? h + 12 : h;
 
   /* ================= 1) ZAMANLANMIŞ / TEKRARLAYAN KOMUTLAR ================= */
   let jobs = store.get('jobs', []);
@@ -40,7 +42,7 @@
     }
     return from + DAY;
   }
-  const isReminder = c => /hatırlat|hatirlat/i.test(c);
+  const isReminder = c => /hatırlat|hatirlat/i.test(c) || /(^|\s)(iç|ye|uyu|dinlen|yürü|kalk|git|ilacını al|ilaç al|ilacı al|vitamin al)$/i.test(c); /* “her gün 9’da su iç” komut değil hatırlatmadır */
   const cleanCmd = c => c.replace(/^(?:bana\s+)?/i, '').replace(/\s+/g, ' ').trim();
   function describe(j) {
     const when = j.kind === 'once' ? dateTR(j.at) : j.kind === 'daily' ? `her gün ${j.hm}` : j.kind === 'weekly' ? `her ${DOWN[j.dow]} ${j.hm}` : `her ${j.every >= HOUR ? j.every / HOUR + ' saatte' : j.every / MIN + ' dakikada'} bir`;
@@ -61,15 +63,15 @@
       const ms = num(m[1]) * UNIT(m[2]); if (!ms) return null;
       return { kind: 'once', at: Date.now() + ms, cmd: cleanCmd(m[3]) };
     }
-    if ((m = t.match(new RegExp('^her\\s+gün\\s+' + HM + '\\s+(.{3,})$')))) return { kind: 'daily', hm: `${m[1].padStart(2, '0')}:${m[2] || '00'}`, cmd: cleanCmd(m[3]) };
-    if ((m = t.match(new RegExp('^her\\s+(pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar)\\s+' + HM + '\\s+(.{3,})$')))) return { kind: 'weekly', dow: DOW[m[1]], hm: `${m[2].padStart(2, '0')}:${m[3] || '00'}`, cmd: cleanCmd(m[4]) };
+    if ((m = t.match(new RegExp('^her\\s+gün\\s+' + HM + '\\s+(.{3,})$')))) return { kind: 'daily', hm: `${String(ogle(+m[1], m[2], t)).padStart(2, '0')}:${m[2] || '00'}`, cmd: cleanCmd(m[3]) };
+    if ((m = t.match(new RegExp('^her\\s+(pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar)\\s+' + HM + '\\s+(.{3,})$')))) return { kind: 'weekly', dow: DOW[m[1]], hm: `${String(ogle(+m[2], m[3], t)).padStart(2, '0')}:${m[3] || '00'}`, cmd: cleanCmd(m[4]) };
     if ((m = t.match(new RegExp('^her\\s+' + NUMRE + '?\\s*(dakika|dk|saat)(?:te|ta|de|da)?\\s+bir\\s+(.{3,})$')))) {
       const every = Math.max(15 * MIN, (num(m[1] || '1') || 1) * UNIT(m[2])); // kota için en az 15 dk
       return { kind: 'every', every, cmd: cleanCmd(m[3]) };
     }
     if ((m = t.match(new RegExp('^(yarın|bugün|bu akşam)?\\s*' + HM.replace('(?:saat\\s*)?', 'saat\\s*') + '\\s+(.{3,})$')))) {
       let h = Number(m[2]); const mi = Number(m[3] || 0); if (h > 23 || mi > 59) return null;
-      if (m[1] === 'bu akşam' && h < 12) h += 12;
+      if (m[1] === 'bu akşam' && h < 12) h += 12; else h = ogle(h, m[3], t);
       const L = local(Date.now()); let at = atLocal(L.getUTCFullYear(), L.getUTCMonth(), L.getUTCDate() + (m[1] === 'yarın' ? 1 : 0), h, mi);
       if (at <= Date.now()) at += DAY;
       return { kind: 'once', at, cmd: cleanCmd(m[4]) };
@@ -77,7 +79,7 @@
     // “yarın 9da …”, “bu akşam 23:30 …”, “pazartesi 10:00 …”: saat açıkça yazılmalı (9da / 9:00) ya da komut “hatırlat” içermeli —
     // böylece “yarın 2 hasta gelecek” gibi cümleler yanlışlıkla görev olmaz.
     const DAYW = '(yarın|bugün|bu akşam|bu sabah|bu gece|akşam|sabah|(?:önümüzdeki|gelecek)?\\s*(?:pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar))(?:\\s+günü)?';
-    if ((m = t.match(new RegExp('^' + DAYW + '\\s+(?:saat\\s*)?(\\d{1,2})(?:[:.](\\d{2}))?([\'’]?(?:de|da|te|ta))?\\s+(.{3,})$')))) {
+    if ((m = t.match(new RegExp('^' + DAYW + '\\s+(?:saat\\s*)?(\\d{1,2})(?:[:.](\\d{2}))?(\\s?[\'’]?(?:de|da|te|ta)(?=\\s))?\\s+(.{3,})$')))) {
       const [, dw, hs, ms, suf, rest] = m; if (!ms && !suf && !isReminder(rest)) return null;
       let h = Number(hs); const mi = Number(ms || 0); if (h > 23 || mi > 59) return null;
       if (/akşam/.test(dw) && h >= 1 && h < 12) h += 12; else if (/gece/.test(dw) && h >= 6 && h < 12) h += 12; /* gece 1–5 = sabaha karşı */

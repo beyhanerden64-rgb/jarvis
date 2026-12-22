@@ -163,7 +163,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     const sc = m.serverContent;
     if (sc) {
       if (sc.interrupted) { stopPlayback(); if (S.dropTurn) S.aiText = ''; flushAi(); if (S.turnJudged) { S.turnUser = ''; S.utt = null; } S.turnJudged = false; S.dropTurn = !!S.hush; setPhase('listening', S.hush ? 'Canlı · sustum — “Satürn” deyince dinlerim' : 'Canlı · dinliyorum'); }
-      if (sc.inputTranscription?.text) { if (S.aiText) flushAi(); S.userText += sc.inputTranscription.text; S.turnUser = (S.turnUser || '') + sc.inputTranscription.text; S.lastHeard = Date.now();
+      if (sc.inputTranscription?.text) { if (S.aiText) flushAi(); S.userText += sc.inputTranscription.text; S.turnUser = (S.turnUser || '') + sc.inputTranscription.text; S.lastHeard = Date.now(); try { window.jarvisAcil?.canli(S.turnUser); } catch {}
         const fu = FN(S.turnUser); if (LSTOP.test(fu) && !(/^(?:(?:saturn|jarvis) )?(dur|durdur)$/.test(fu) && window.jarvisMedya?.players?.())) { /* oynatıcı açıkken yalın “dur” = videoyu duraklat (medya komutu) */ hushOn(fu); S.userText = ''; } else if (S.hush && LNAME.test(fu)) { hushOff(); S.dropTurn = false; } }
       if (sc.outputTranscription?.text && !startTurnOut()) { /* yok sayılan tur: metin de gösterilmez */ } else if (sc.outputTranscription?.text) { if (S.userText) flushUser(); if (!(S.filmGuard && Date.now() - S.filmGuard < 8000)) S.aiText += sc.outputTranscription.text; }
       for (const p of sc.modelTurn?.parts || []) {

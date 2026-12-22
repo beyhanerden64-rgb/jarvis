@@ -168,9 +168,10 @@ html[data-theme=light] .krsK,:root.light .krsK{color:#0b2233;background:rgb(255 
   const TANIT = [['jarvisMedya', '🎬 YouTube’da video, müzik ve film fragmanı bulup ön ekranda oynatırım; “dur, devam, ileri sar” derim'], ['jarvisGok', '🌌 Canlı gökyüzü haritası'], ['jarvisKure', '🌍 3B dünya haritası, deprem ve uçuş takibi'],
     ['jarvisFinans', '📈 Piyasa ve kripto takibi (salt okunur)'], ['jarvisE28', '📷 Belge tarama, barkod okuma, sesli tercüman'], ['jarvisResearch', '🔎 İnternette araştırma, haber ve hava durumu'], ['localCommand', '🎮 İstediğin küçük oyunu ya da uygulamayı hemen yaparım (“yılan oyunu yap”)'], ['jarvisPencere', '✕ Her paneli “kapat” ile kapatırım']];
   const ACIK = [['🎬 Film', 'bu akşam izleyebileceğim 5 film öner, fragmanını açabileyim'], ['▶ YouTube', 'youtube aç'], ['🎵 Müzik', 'youtubeda istedigim sarkiyi ac'], ['🎮 Oyun', 'yılan oyunu yap'], ['🌌 Gökyüzü', 'gökyüzü haritası aç'], ['🌍 Dünya', 'dünya haritasını aç']];
-  let tanitildi = false;
+  let tanitildi = false, tanitSes = false;
+  try { new MutationObserver(ms => { if (tanitSes) for (const m of ms) for (const nd of m.addedNodes) if (nd.classList?.contains('me')) { tanitSes = false; try { window.speechSynthesis.cancel(); } catch {} return; } }).observe(document.getElementById('feed'), { childList: true }); } catch {} /* ilk komutla tanıtım sesi kesilir, cevabın üstüne binmez */
   function tanit() {
-    if (tanitildi || guest() || window.__lastUserMsg /* 52.64: Beyhan konuşmaya başladıysa tanıtım cevabın önüne geçmesin */ || store.get('set.acilisTanitim', '1') === '0') return; tanitildi = true;
+    if (tanitildi || guest() || window.__turAktif || document.activeElement?.id === 'prompt' && document.getElementById('prompt').value || window.__lastUserMsg /* 52.64: Beyhan konuşmaya başladıysa tanıtım cevabın önüne geçmesin */ || store.get('set.acilisTanitim', '1') === '0') return; tanitildi = true;
     try { if (sessionStorage.getItem('krsTanit')) return; sessionStorage.setItem('krsTanit', '1'); } catch {}
     const L = TANIT.filter(([g]) => typeof window[g] !== 'undefined' || (g === 'localCommand' && typeof localCommand === 'function')).map(x => x[1]);
     const metin = `Merhaba Beyhan Bey. Kısaca neler yapabilirim (klinik dışı):\n${L.map(x => '• ' + x).join('\n')}\n\n🎉 Bugün oyun, film ya da eğlence olarak ne yapmak istersin?`;
@@ -179,8 +180,8 @@ html[data-theme=light] .krsK,:root.light .krsK{color:#0b2233;background:rgb(255 
     try { (b?.el || b)?.append?.(sat); } catch {}
     try { (b?.el || b)?.classList?.add('krsTanitim'); } catch {}
     const soz = `Merhaba Beyhan Bey. Kısaca: YouTube’da video, müzik ve fragman açarım; gökyüzü ve dünya haritası, haber, hava, piyasa, belge tarama ve tercüme yaparım; istersen küçük bir oyun da yaparım. Bugün oyun, film ya da eğlence olarak ne yapmak istersin?`;
-    let okundu = false; const oku = () => { if (okundu) return; try { const u = new SpeechSynthesisUtterance(soz); u.lang = 'tr-TR'; u.onstart = () => { okundu = true; }; window.speechSynthesis?.speak(u); } catch {} };
-    oku(); const dok = () => { setTimeout(() => { if (!okundu && !window.speechSynthesis?.speaking) oku(); }, 50); }; document.addEventListener('pointerdown', dok, { once: true, capture: true });
+    let okundu = false; const oku = () => { if (okundu || window.__lastUserMsg || window.__turAktif) return; /* 52.66: konuşmaya başladıysan tanıtım okunmaz */ try { const u = new SpeechSynthesisUtterance(soz); u.lang = 'tr-TR'; u.onstart = () => { okundu = true; tanitSes = true; }; u.onend = u.onerror = () => { tanitSes = false; }; window.speechSynthesis?.speak(u); } catch {} };
+    oku(); const dok = ev => { if (ev?.target?.closest?.('#composer,#mic,button,a,input')) return; /* yazmaya/konuşmaya giden dokunuş tanıtımı başlatmasın */ setTimeout(() => { if (!okundu && !window.speechSynthesis?.speaking) oku(); }, 50); }; document.addEventListener('pointerdown', dok, { once: true, capture: true });
     window.jarvisKarsilama.tanitim = { metin, soz, okundu: () => okundu };
     /* bakım 2026-12-20 · HAZIR VE NAZIR: arka plan (sensörsüz) özellikleri bir kez kendiliğinden açılır — mevcut “tüm özellikleri aç” (jarvisTarama.activate) kullanılır.
      * Sürekli mikrofon/kamera kullananlar (alkışla uyanma, el hareketi, konuşmacı kilidi) kendiliğinden AÇILMAZ (pil + gizlilik); tek komutla açılır, mesajda yazar. */

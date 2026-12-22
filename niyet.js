@@ -99,10 +99,10 @@
       return `🧠 Kalıcı hafızaya kaydettim: “${bilgi}”. (“benim hakkımda ne biliyorsun” ile görebilirsin.)`;
     }
     /* ---- yerel hatırlatma (yapay zekâ kotası/internet olmadan da çalışır): “yarın 9'da toplantıyı hatırlat”, “hatırlat yarın 14:30 ilaç” ---- */
-    if (/hat[ıi]rlat/.test(l) && !/^hat[ıi]rlatma(lar)?(ım|[ıi]m[ıi]z|[ıi]|y[ıi])?(\s|$)/.test(l) && typeof saveItem === 'function') {
+    if (/hat[ıi]rlat/.test(l) && !/^her\s/.test(l) /* “her gün …” tek seferlik değil, tekrarlayan iş (pro.js) */ && !/^hat[ıi]rlatma(lar)?(ım|[ıi]m[ıi]z|[ıi]|y[ıi])?(\s|$)/.test(l) && typeof saveItem === 'function') {
       const mm = l.match(/(?:^|\s)(?:(bugün|yarın|öbür gün|ertesi gün)\s+)?(?:(sabah|akşam|gece|öğleden sonra|öğlen?)\s+)?(?:saat\s+)?(\d{1,2})(?:[:.](\d{2}))?(?:['’]?(?:y?[ae]|d[ae]|t[ae]))?(?=\s|$)/);
       if (mm && (mm[1] || mm[2] || mm[4] || /saat|['’]|[dt][ae]$/.test(mm[0]))) {
-        let h = +mm[3]; const mi = +(mm[4] || 0); if (/akşam|gece|öğleden/.test(mm[2] || '') && h < 12) h += 12;
+        let h = +mm[3]; const mi = +(mm[4] || 0); if (/akşam|gece|öğleden/.test(mm[2] || '') && h < 12) h += 12; else if (!mm[2]) h = window.jarvisOgle?.(h, mm[4], l) ?? h;
         if (h <= 23 && mi <= 59) {
           const now = new Date(), at = new Date(now); at.setHours(h, mi, 0, 0);
           if (/yarın|ertesi/.test(mm[1] || '')) at.setDate(at.getDate() + 1); else if (/öbür/.test(mm[1] || '')) at.setDate(at.getDate() + 2); else if (at <= now) at.setDate(at.getDate() + 1);

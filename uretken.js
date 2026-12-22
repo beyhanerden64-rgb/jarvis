@@ -133,13 +133,13 @@
     const mine = () => R.filter(r => fold(r.ad) === fold(name) && due(r) > 0);
     if (op === 'ekle') { const a = amtOf(tutar); if (!name || !(a > 0)) throw Error('Biçim: alacak|ekle|hasta adı|tutar|açıklama'); R.push({ id: 'r' + Date.now().toString(36), ad: name, tel: p?.tel || '', tutar: a, aciklama: String(aciklama).slice(0, 120), t: Date.now(), odenen: [] }); saveRecs(R); return `✓ Alacak kaydedildi: ${name} — ${tl(a)}${aciklama ? ' (' + aciklama + ')' : ''}. Toplam açık alacak: ${tl(R.reduce((x, r) => x + due(r), 0))}.`; }
     if (op === 'ode') {
-      let a = amtOf(tutar); const list = mine(); if (!list.length) return `${name || 'Bu kişi'} için açık alacak yok.`;
+      let a = amtOf(tutar); const list = mine(), kasaYaz = (x, n) => { const r = TOOLS.kasa?.run(['gelir', String(Math.round(x * 100) / 100).replace('.', ','), n]); if (!r) throw Error('Kasa aracı yok; ödeme yazılamadı.'); return r; };
+      if (!list.length) { if (!name || !(a > 0)) return `${name || 'Bu kişi'} için açık alacak yok.`; kasaYaz(a, 'Ödeme: ' + name); return `✓ ${name} ${tl(a)} ödedi; kasaya gelir yazıldı. (Açık alacağı yoktu.)`; } /* 52.66: borç yokken gelen para kayboluyordu */
       const total = list.reduce((x, r) => x + due(r), 0); if (!(a > 0)) a = total;
       let left = a; for (const r of list.sort((x, y) => x.t - y.t)) { const pay = Math.min(left, due(r)); if (pay > 0) { r.odenen.push({ amt: pay, t: Date.now() }); left -= pay; } }
-      saveRecs(R);
-      try { TOOLS.kasa?.run(['gelir', String(Math.round((a - left) * 100) / 100).replace('.', ','), 'Tahsilat: ' + name]); /* kasa noktayı binlik sayar → ondalık virgülle */ } catch {}
+      kasaYaz(a, 'Tahsilat: ' + name); /* ödenenin TAMAMI gelirdir (borçtan fazlası dahil); kasa yazılamazsa borç da düşülmez */ saveRecs(R);
       const rest = mine().reduce((x, r) => x + due(r), 0);
-      return `✓ ${name} ${tl(a - left)} ödedi (kasaya gelir yazıldı). ${rest > 0 ? 'Kalan borcu: ' + tl(rest) + '.' : 'Borcu kapandı. ✔'}`;
+      return `✓ ${name} ${tl(a)} ödedi (kasaya gelir yazıldı). ${left > 0 ? `Borcundan ${tl(left)} fazla ödedi. ` : ''}${rest > 0 ? 'Kalan borcu: ' + tl(rest) + '.' : 'Borcu kapandı. ✔'}`;
     }
     if (op === 'hatirlat') {
       const list = mine(); if (!list.length) return { text: `${name} için açık alacak yok.` };

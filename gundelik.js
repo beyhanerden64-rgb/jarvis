@@ -202,7 +202,7 @@
   function etkinlik(t) {
     const f = fold(t).replace(/['’]/g, ' ').replace(/\s+/g, ' ');
     const m = f.match(new RegExp(`^(?:takvime |takvimime )?(bugun|yarin|obur gun|(?:haftaya |bu |gelecek )?(?:${GUN.join('|')})(?: gunu)?|\\d{1,2} (?:${AY.join('|')}))(?: gunu)?(?: (sabah|ogleden sonra|ogle|aksam|gece))?(?: saat)? (\\d{1,2})(?:[:. ](\\d{2}))?(?: ?(?:da|de|ta|te|icin))? (.{2,80}?)(?: (?:takvime|takvimime|ajandaya))? (?:ekle|koy|yaz|olustur|planla|kaydet)$`)); if (!m) return null;
-    let [, g, dl, sa, dk, ad] = m; sa = +sa; dk = +(dk || 0); if (sa > 23 || dk > 59) return null; if (/aksam|gece|ogleden/.test(dl || '') && sa < 12) sa += 12;
+    let [, g, dl, sa, dk, ad] = m; sa = +sa; dk = +(dk || 0); if (sa > 23 || dk > 59) return null; if (/aksam|gece|ogleden/.test(dl || '') && sa < 12) sa += 12; else if (!dl) sa = window.jarvisOgle?.(sa, m[4], t) ?? sa; /* “cuma 5’te” → 17:00 */
     const d = new Date(); d.setSeconds(0, 0);
     if (g === 'yarin') d.setDate(d.getDate() + 1); else if (g === 'obur gun') d.setDate(d.getDate() + 2);
     else if (/^\d/.test(g)) { const [n, a] = g.split(' '); d.setMonth(AY.indexOf(a), +n); if (d.getDate() !== +n) return `⚠ ${g} diye bir tarih yok.`; if (d < new Date(new Date().setHours(0, 0, 0, 0))) d.setFullYear(d.getFullYear() + 1); }
@@ -238,5 +238,5 @@
     if (t && t.length <= 220) { try { const r = coz(t) || yonlendir(t, fold(t)); if (r) return r; } catch (e) { console.warn('gundelik', e); } }
     return _lc(t0);
   };
-  window.jarvisGundelik = { coz, norm, hesapMi: t => { try { return !!coz(String(t).replace(/^(?:satürn|saturn|jarvis)[,\s]+/iu, '')); } catch { return false; } }, etkinlik, ekran };
+  window.jarvisGundelik = { coz, norm, hesapMi: t => { try { return !!coz(String(t).replace(/^(?:satürn|saturn|jarvis)[,\s]+/iu, '')); } catch { return false; } }, etkinlik, ekran, panel, sekme };
 })();
