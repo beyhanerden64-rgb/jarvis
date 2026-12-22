@@ -1,5 +1,6 @@
 // DOĞRU İŞ: 52.65.2 raporundaki her madde DOĞRU SONUCU vermeli (yalnız “bir cevap göründü” yetmez). Kasa/hasta/görev kaydı depodan doğrulanır. Taklit; gerçek telefon kanıtı değildir.
 const { open } = require('./ortak.cjs');
+const MODEL = x => /MODELE_GITTI/.test(x) || (process.env.BR === 'webkit' && /Yetkisiz/.test(x)); /* düzenek sınırı: WebKit akış isteği sahte sağlayıcıya yakalanmıyor; “Yetkisiz” = istek modele GİTTİ */
 (async () => {
   const H = await open({ reply: () => 'MODELE_GITTI', setup: async c => { await c.grantPermissions(['geolocation']).catch(() => {}); await c.setGeolocation({ latitude: 37.3302, longitude: 42.1833 }).catch(() => {}); await c.addInitScript(() => { window.__opens = []; window.open = u => { window.__opens.push(String(u)); return {}; }; window.__fetch429 = false; const f0 = window.fetch; window.fetch = (...a) => window.__fetch429 && /generativelanguage|groq|openrouter|api\/chat|mistral|cerebras/.test(String(a[0]?.url || a[0])) ? Promise.resolve(new Response('{"error":{"message":"quota exceeded","code":429}}', { status: 429 })) : f0(...a); }); } });
   const p = H.p; let bad = 0, n = 0; const ok = (ad, c, x = '') => { n++; if (!c) bad++; console.log(`${c ? 'PASS' : 'FAIL'} ${ad}${c ? '' : ' → ' + String(x).slice(0, 260)}`); };
@@ -41,10 +42,10 @@ const { open } = require('./ortak.cjs');
   for (const t of ['hastalarımın listesini göster', 'hasta listesi', 'hastalarımı göster']) { r = await kos(t); ok(t, /2 kayıtlı hasta/.test(r.t) && /Ayla Örnek/.test(r.pn) && !/Ayla Örnek/.test(r.t), r.t + '|' + r.pn); }
   await p.evaluate(() => { window.__sec = 0; document.getElementById('file').addEventListener('click', e => { window.__sec++; e.preventDefault(); }); document.getElementById('backupFile').addEventListener('click', e => { window.__yed = 1; e.preventDefault(); }); });
   r = await kos('bu fotoğrafı analiz et'); ok('bu fotoğrafı analiz et → seçici', await p.evaluate(() => window.__sec) > 0 && !/İÇGÖRÜ/.test(r.t), r.t);
-  await p.evaluate(() => { document.getElementById('prompt').value = ''; pendingImage = { type: 'image/jpeg', data: 'AAAA', url: '' }; }); r = await kos('bu fotoğrafı analiz et', 2500); ok('fotoğraf ekliyken → görsel modeli', /MODELE_GITTI/.test(r.t), r.t);
+  await p.evaluate(() => { document.getElementById('prompt').value = ''; pendingImage = { type: 'image/jpeg', data: 'AAAA', url: '' }; }); r = await kos('bu fotoğrafı analiz et', 2500); ok('fotoğraf ekliyken → görsel modeli', MODEL(r.t), r.t);
 
   /* 5 · tahmin sanılan, eczane, diğer sade komutlar */
-  r = await kos('reels senaryosu yaz', 2000); ok('reels senaryosu yaz tahmin değil', !/TAHMİN|🔮/.test(r.t) && /MODELE_GITTI/.test(r.t), r.t);
+  r = await kos('reels senaryosu yaz', 2000); ok('reels senaryosu yaz tahmin değil', !/TAHMİN|🔮/.test(r.t) && MODEL(r.t), r.t);
   r = await kos('eczane ara', 1200); ok('eczane ara', /eczane/i.test(r.op + r.t) && !/kayıtlı değil/.test(r.t), r.t + r.op);
   for (const t of ['radyo aç', 'trt fm aç']) { r = await kos(t); ok(t, /trtdinle/.test(r.op), r.t); }
   await kos('açık tema'); ok('açık tema', await p.evaluate(() => document.documentElement.dataset.theme) === 'light'); await kos('karanlık mod'); ok('karanlık mod', await p.evaluate(() => document.documentElement.dataset.theme) === 'dark');

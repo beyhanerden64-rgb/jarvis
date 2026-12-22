@@ -13,7 +13,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   let s = await say('domates ne zaman ekilir hangi toprak lazım');
   ok('tarım sorusu → yapay zekâ isteğinde TARIM kuralları + bölge (Cizre / Güneydoğu) var', /TARIM \/ BİTKİ UZMANI/.test(s.b) && /Güneydoğu Anadolu/.test(s.b) && /Ekim\/dikim zamanı AY olarak/.test(s.b), s.b.slice(0, 300));
   s = await say('parol ile ibuprofen birlikte alınır mı'); ok('ilaç sorusu → yetişkin prospektüs dozu dahil eczacılık kuralı istekte', /ECZACILIK/.test(s.b) && /standart doz aralığı/.test(s.b), s.b.slice(0, 200));
-  s = await say('biri bayıldı nefes almıyor ne yapayım'); ok('acil soru → hemen adım adım + 112 hatırlatması istekte', /HEMEN uygulanacak numaralı adımları/.test(s.b) && /112/.test(s.b), s.b.slice(0, 200));
+  s = await say('kalp masajı nasıl yapılır'); ok('ilk yardım bilgi sorusu → adım adım + 112 hatırlatması istekte', /HEMEN uygulanacak numaralı adımları/.test(s.b) && /112/.test(s.b), s.b.slice(0, 200));
+  { /* 52.66: gerçek acil durum artık modele GİTMEZ (kota/internet beklemez) → yerel adımlar + 112 düğmesi */ s = await say('biri bayıldı nefes almıyor ne yapayım'); const a = await H.p.evaluate(() => { const m = [...document.querySelectorAll('#feed .msg.ai')].at(-1); return { t: m.innerText, tel: !!m.querySelector('a[href="tel:112"]') }; }); ok('gerçek acil → modele gitmeden kalp masajı adımları + 112 düğmesi', !s.b && a.tel && /100–120/.test(a.t), s.b.slice(0, 80) + a.t.slice(0, 200)); }
   s = await say('bugün çok yorgunum'); ok('sohbet cümlesine alan kuralı EKLENMEDİ', s.b && !/ALAN UZMANLIĞI/.test(s.b), s.b.slice(0, 200));
   s = await say('küfürlü konuş', 1000); let ay = await p.evaluate(() => (store.get('ruh.ayar', null) || {}).kufur);
   ok('“küfürlü konuş” → kişilik ayarında küfür 100, onay cevabı geldi', ay === 100 && /küfürlü ve sert konuşurum/.test(s.r), JSON.stringify({ ay, r: s.r.slice(0, 120) }));
