@@ -721,10 +721,10 @@ const voiceSession = new JarvisVoice({
 
 /* Recording fallback for browsers without speech recognition (needs server speech-to-text). */
 /* 52.65.2: NAZİK DUYURU — kendiliğinden gelen sesli bildirimler (zamanlayıcı, hatırlatma, üretim bitti…) okunmakta olan cevabı ya da dinlemeyi kesmez; sırası gelince okunur, 90 sn içinde sıra gelmezse yalnız ekranda kalır */
-window.jarvisDuyur = (() => { const Q = []; let z = null; const mesgul = () => { try { return voiceSession.active || recorder.active || player.speaking || answering || !!window.speechSynthesis?.speaking || !!window.jarvisLive?.active?.(); } catch { return false; } };
+window.jarvisDuyur = (() => { const Q = []; let z = null; const neden = () => { try { return voiceSession.active ? 'oturum' : recorder.active ? 'kayıt' : player.speaking ? 'oynatıcı' : answering ? 'cevap' : window.jarvisLive?.active?.() ? 'canlı' : ''; } catch { return ''; } }, mesgul = () => !!neden(); /* tarayıcının speechSynthesis.speaking bayrağına bakılmaz: sessiz kilit açma konuşmalarında takılı kalabiliyor; cevaplar zaten oturum/oynatıcı üzerinden okunur */
   const bak = () => { while (Q.length && Date.now() - Q[0].t > 90000) Q.shift(); if (!Q.length) { clearInterval(z); z = null; return; } if (mesgul()) return; const d = Q.shift(); try { voiceSession.read(d.text); } catch {} };
   const f = text => { if (!String(text || '').trim()) return; if (!mesgul() && !Q.length) { voiceSession.read(text); return; } if (Q.length < 5 && !Q.some(q => q.text === text)) Q.push({ text, t: Date.now() }); z ||= setInterval(bak, 500); };
-  f.temizle = () => { Q.length = 0; }; f.sira = () => Q.length; return f; })();
+  f.temizle = () => { Q.length = 0; }; f.sira = () => Q.length; f.neden = neden; return f; })();
 const recorder = {
   // iPhone dahil her yerde çalışan kayıt: Ses Merkezi (AudioHub) ile PCM toplanır, konuşma bitince WAV → Gemini yazıya çevirir.
   active: false, cap: null, chunks: [], rate: 48000, timer: null,
