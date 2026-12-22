@@ -64,7 +64,7 @@
     listen = mix(listen, ph === 'listening' || ph === 'starting' ? 1 : 0, 0.08);
 
     const [cx, cy] = centre();
-    if (bgMode() === 'ultron') { if (!uClr) { g.clearRect(0, 0, W, H); hg.clearRect(0, 0, W, H); uClr = true; } return; } /* 52.8: ULTRON 3B küresi (ultron3d.js) kendi WebGL tuvalinde çizer */
+    if (bgMode() === 'ultron' || bgMode().startsWith('sahne:')) { if (!uClr) { g.clearRect(0, 0, W, H); hg.clearRect(0, 0, W, H); uClr = true; } return; } /* 52.8: ULTRON 3B küresi (ultron3d.js) kendi WebGL tuvalinde çizer */
     uClr = false;
     if (bgMode() === 'ikili') { drawBinary(ph, cx, cy); if (!sadeOn()) drawHud(ph, cx, cy); return; }
     const band = H * (small ? 0.2 : 0.26);              // vertical spread of the beams

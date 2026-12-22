@@ -434,7 +434,7 @@ jobs:
           sleep 3
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps ${{ matrix.br }} >/dev/null 2>&1
           # kos.cjs: çıkış kodu ≠ 0, çökme, zaman aşımı ya da tek bir FAIL satırı → iş KIRMIZI
-          L="kayit-denetimi.cjs sohbet-e2e.cjs cekirdek-e2e.cjs komut-iz-e2e.cjs niyet-baglam-e2e.cjs radyoloji-e2e.cjs pencere-e2e.cjs yerel-komut-e2e.cjs uzman-e2e.cjs site-e2e.cjs anatomi-pro-e2e.cjs kesin-e2e.cjs dogal-500.cjs guvenlik-e2e.cjs gundelik-e2e.cjs dogru-is-e2e.cjs gecikme-e2e.cjs anatomi-eklem-e2e.cjs ses-cakisma-e2e.cjs"
+          L="kayit-denetimi.cjs sohbet-e2e.cjs cekirdek-e2e.cjs komut-iz-e2e.cjs niyet-baglam-e2e.cjs radyoloji-e2e.cjs pencere-e2e.cjs yerel-komut-e2e.cjs uzman-e2e.cjs site-e2e.cjs anatomi-pro-e2e.cjs kesin-e2e.cjs dogal-500.cjs guvenlik-e2e.cjs gundelik-e2e.cjs dogru-is-e2e.cjs rota-e2e.cjs gecikme-e2e.cjs anatomi-eklem-e2e.cjs ses-cakisma-e2e.cjs"
           [ "$BR" = chromium ] && L="$L ses-bakim-e2e.cjs"   # mikrofon senaryoları yapay mikrofon ister (yalnız Chromium)
           [ -f kasitli-hata.cjs ] && L="$L kasitli-hata.cjs"  # yalnız CI kanıt dalında bulunur
           node kos.cjs $L
