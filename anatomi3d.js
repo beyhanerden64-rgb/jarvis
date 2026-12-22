@@ -185,14 +185,14 @@
     filt(key, lm, t) { const F = this.F[key] ||= lm.map(() => [new OneEuro(), new OneEuro(), new OneEuro()]); return lm.map((p, i) => ({ x: F[i][0].filter(p.x, t), y: F[i][1].filter(p.y, t), z: F[i][2].filter(p.z || 0, t) })); }
     act(k) { this.m.acts[k] = (this.m.acts[k] || 0) + 1; }
     esle(hands, t) { // en yakın bilek eşlemesi; aynı kişinin iki eli ayrı kimlik alır
-      const iz = Object.entries(this.H).filter(([, H]) => t - H.seen < 500 && H.w), C = []; hands.forEach((h, i) => { for (const [k, H] of iz) { const d = Math.hypot(h.lm[0].x - H.w.x, h.lm[0].y - H.w.y); if (d < 0.3) C.push([d + (h.side && H.side && h.side !== H.side ? 0.03 : 0), i, k]); } }); C.sort((a, b) => a[0] - b[0]);
+      const iz = Object.entries(this.H).filter(([, H]) => t - H.seen < (this.omur || 500) && H.w), C = []; hands.forEach((h, i) => { for (const [k, H] of iz) { const d = Math.hypot(h.lm[0].x - H.w.x, h.lm[0].y - H.w.y); if (d < 0.3) C.push([d + (h.side && H.side && h.side !== H.side ? 0.03 : 0), i, k]); } }); C.sort((a, b) => a[0] - b[0]);
       const K = {}, dolu = new Set(); for (const [, i, k] of C) if (!(i in K) && !dolu.has(k)) { K[i] = k; dolu.add(k); } hands.forEach((h, i) => { K[i] ||= 'e' + ++this.no; }); return K; }
     update(hands, t = PN(), asp = 4 / 3) {
-      this.m.frames++; const T = this.target;
+      this.m.frames++; const T = this.target; const ara = this.sonT ? t - this.sonT : 33; this.sonT = t; this.omur = Math.max(500, Math.min(2500, ara * 3)); // 52.65.1: yavaş cihazda (<2 kare/sn) iki kare arası “el kayboldu” sayılmasın
       // Jest kırpma: kadraj kenarındaki (%4) eller yok sayılır — yarım görünen el yanlış jest üretir
       hands = (hands || []).filter(h => { const w = h.lm[0]; return w.x > 0.04 && w.x < 0.96 && w.y > 0.04 && w.y < 0.99; }).slice(0, 2);
-      if (!hands.length) { this.cur = []; if (this.mode !== 'bos' && t - this.lastSeen > 220) { this.m.lost++; this.end(); T.status?.('takip yok — model sabit'); } for (const k in this.H) if (t - this.H[k].seen > 500) { delete this.H[k]; delete this.F[k]; } return this.mode; }
-      this.lastSeen = t; for (const k in this.H) if (t - this.H[k].seen > 500) { delete this.H[k]; delete this.F[k]; }
+      if (!hands.length) { this.cur = []; if (this.mode !== 'bos' && t - this.lastSeen > Math.max(220, Math.min(900, ara * 1.5))) { this.m.lost++; this.end(); T.status?.('takip yok — model sabit'); } for (const k in this.H) if (t - this.H[k].seen > this.omur) { delete this.H[k]; delete this.F[k]; } return this.mode; }
+      this.lastSeen = t; for (const k in this.H) if (t - this.H[k].seen > this.omur) { delete this.H[k]; delete this.F[k]; }
       const K = this.esle(hands, t);
       const cur = this.cur = hands.map((h, i) => {
         const key = K[i], lm = this.filt(key, h.lm, t), f2 = features(lm, asp), H = this.H[key] ||= { g: 'none', cand: 'none', n: 0, seen: t, t0: t, tc: t, iz: [] };

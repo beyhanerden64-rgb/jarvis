@@ -245,8 +245,6 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with:
-          sparse-checkout: bg
       - name: PRISM anatomi — gerçek tarayıcı, gerçek el modeli, MediaPipe test fotoğrafları, gerçek PubChem (yayındaki SATÜRN)
         shell: bash
         env:
@@ -254,6 +252,8 @@ jobs:
           DEV: ${{ matrix.dev }}
         run: |
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps ${{ matrix.br }} >/dev/null 2>&1
+          # yayın dalında canlı site, diğer dallarda DALIN KENDİSİ denenir (önceden her dalda canlı deneniyordu → yanlış güven)
+          if [ "$GITHUB_REF_NAME" != "jarvis-gemini" ]; then (cd .. && (python3 -m http.server 8000 >/dev/null 2>&1 || python -m http.server 8000 >/dev/null 2>&1) &) ; sleep 4; export SATURN_URL=http://localhost:8000/; fi; echo "denenen: ${SATURN_URL:-canli}"
           node anatomi-e2e.cjs
       - name: Ekran görüntüleri
         if: always()
