@@ -230,7 +230,7 @@
     return URL0 + encodeURIComponent(JSON.stringify(cfg));
   }
   /* yalnız “pano” isteği: varlık sınıfı + (fiyat | göster/yansıt/aç/ekran) ya da tek başına “borsa / piyasalar / piyasa panosu” */
-  const SINIF = '(borsa|borsalar|hisse|hisseler|piyasa|piyasalar|kripto|kriptolar|coinler|doviz|kurlar|emtia)'; /* altın ve tek “bist” mevcut TL/gram yanıtında kalır */
+  const SINIF = '((?:kripto|borsa|doviz|emtia|hisse) piyasa(?:si|sini)|borsa(?:yi|lar|lari)?|hisse(?:ler|leri)?|piyasa(?:yi|lar|lari)?|kripto(?:lar|lari)?|coinler(?:i)?|doviz(?:i)?|kurlar(?:i)?|emtia(?:lar|lari)?)'; /* 54.5: belirtme hâli (“piyasaları göster”, “kripto piyasasını göster”) görsel aramaya düşüyordu */ /* altın ve tek “bist” mevcut TL/gram yanıtında kalır */
   const RE = new RegExp(`^(?:${SINIF}(?: fiyatlari(?:ni)?| fiyatlar| kurlari(?:ni)?| ekrani| panosu)?(?: (?:goster|yansit|ac|getir|ekrana getir|ekrana yansit|on ekrana getir|on ekranda goster|izle))?|(?:canli )?${SINIF} (?:fiyatlari(?:ni)?|fiyatlar|ekrani|panosu)(?: .*)?|piyasa panosu(?: .*)?)$`);
   function istek(t) {
     let f = fold(t).replace(/^(saturn|jarvis)\s+/, '').replace(/^(bana|bize|hemen|lutfen)\s+/, '').replace(/\s+(lutfen|hemen)$/, '').trim();

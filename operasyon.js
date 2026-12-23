@@ -122,7 +122,7 @@
   function duzelt(t0) {
     const KAT = window.jarvisKomutlar?.KAT; if (!KAT?.length) return null;
     let q = asc(t0); for (let k = 0; k < 3; k++) q = q.replace(DOLGU, '').trim(); if (q.length < 6 || q.split(' ').length > 7) return null;
-    const max = q.length <= 10 ? 1 : q.length <= 24 ? 2 : 3; let best = null, bd = 99, ikinci = 99;
+    const max = q.length <= 24 ? 1 : 2; /* 54.5: 2 düzeltmeye izin anlamı değiştiriyordu (“bugün ne yapsam” → “bugün ne yaptım”) */ let best = null, bd = 99, ikinci = 99;
     for (const [k] of KAT) { if (Math.abs(k.length - q.length) > max) continue; const d = dl(q, k, max); if (d < bd) { ikinci = bd; bd = d; best = k; } else if (d < ikinci && k !== best) ikinci = d; }
     if (!best || bd > max || ikinci === bd || best === q) return best === q ? { k: best, d: 0 } : null;
     return { k: best, d: bd, riskli: RISKY.test(best) };

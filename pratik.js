@@ -116,6 +116,9 @@
   /* ================= 5) PRATİK HESAPLAR ================= */
   function calc(t) {
     const f = fold(t); let m;
+    /* 54.5: oran önce söylenince (“yüzde 18 kdv hesapla 1500”, “1500 tl'ye yüzde 18 kdv”) 18 tutar sanılıyordu */
+    if ((m = f.match(/^(?:kdv\s+)?(?:yuzde|%)\s*(\d{1,2})\s*kdv\s*(?:ekle|hesapla|dahil|ile)?\s*(\d[\d.,]*)\s*(?:tl)?(?:\s*(?:ekle|hesapla|icin))?$/))) { const a = num(m[2]), r = +m[1]; return `🧾 ${tl(a)} + %${r} KDV (${tl(a * r / 100)}) = ${tl(a * (1 + r / 100))}`; }
+    if ((m = f.match(/^(\d[\d.,]*)\s*(?:tl)?\s*['’]?(?:ye|ya|e|a|nin|in|un|nun)?\s*(?:yuzde|%)\s*(\d{1,2})\s*kdv\s*(?:ekle|hesapla|dahil)?$/))) { const a = num(m[1]), r = +m[2]; return `🧾 ${tl(a)} + %${r} KDV (${tl(a * r / 100)}) = ${tl(a * (1 + r / 100))}`; }
     if ((m = f.match(/^(\d[\d.,]*)\s*(?:tl)?\s*(?:\+|e|a|ye|ya)?\s*kdv\s*(?:ekle|dahil)?\s*%?\s*(\d{1,2})?(?:\s*kdv)?$/)) || (m = f.match(/^kdv\s*(?:ekle)?\s*(\d[\d.,]*)\s*(?:tl)?\s*%?\s*(\d{1,2})?$/))) { const a = num(m[1]), r = +(m[2] || 20); return `🧾 ${tl(a)} + %${r} KDV (${tl(a * r / 100)}) = ${tl(a * (1 + r / 100))}`; }
     if ((m = f.match(/^(\d[\d.,]*)\s*(?:tl)?\s*kdv(?:den| haric| haric hali)?\s*(?:cikar|haric|ayir)\s*%?\s*(\d{1,2})?$/)) || (m = f.match(/^kdv\s*haric\s*(\d[\d.,]*)\s*(?:tl)?\s*%?\s*(\d{1,2})?$/))) { const a = num(m[1]), r = +(m[2] || 20), net = a / (1 + r / 100); return `🧾 KDV dahil ${tl(a)} → KDV hariç ${tl(Math.round(net * 100) / 100)} + %${r} KDV ${tl(Math.round((a - net) * 100) / 100)}`; }
     if ((m = f.match(/^(\d[\d.,]*)\s*(?:tl)?(?:'?[nd][ie]?n?)?\s*%\s*(\d{1,2}(?:[.,]\d+)?)\s*indirim(?:li)?(?: hali)?$/))) { const a = num(m[1]), r = num(m[2]); return `🏷 ${tl(a)} − %${r} = ${tl(Math.round(a * (1 - r / 100) * 100) / 100)} (indirim ${tl(Math.round(a * r) / 100)})`; }

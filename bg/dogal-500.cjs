@@ -1,5 +1,6 @@
 // 500 DOĞAL TÜRKÇE KOMUT SINAMASI (MASTER §15) — komut kaydında taklitte geçen komutlardan modüllere yayılmış 125 komut × 4 söyleyiş:
 // hitaplı (“Satürn, …”), nezaketli (“… lütfen”), yazım hatalı (bir harf çift), büyük harf + noktalama (“Hemen …!”).
+// 54.5: söyleyişler kullanıcının gerçek yolundan (yerelCoz: ön işleme + yazım düzeltme + yerel komut) geçer.
 // Geçme ölçütü: söyleyiş, temel cümleyle AYNI yerel işleyiciye ulaşır (cevabın başı aynı) — yapay zekâya düşmez. Taklit ortam; gerçek cihaz kanıtı değildir.
 const fs = require('fs'), path = require('path');
 const { open } = require('./ortak.cjs');
@@ -21,7 +22,7 @@ const VAR = [['hitap', ph => 'Satürn, ' + ph], ['nezaket', ph => ph + ' lütfen
       const fo = x => String(x).toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c]));
       const out = [];
       for (const ph of grup) { let b0; try { b0 = localCommand(ph); } catch (e) { b0 = null; } await new Promise(r => setTimeout(r, 30));
-        for (const [ad, f] of V) { const v = f(ph); let r; try { r = localCommand(v); } catch (e) { r = null; } out.push({ ph, ad, v, ok: !!r && !!b0 && (bas(r) === bas(b0) || bas(r).slice(0, 2) === bas(b0).slice(0, 2) || (String(r).startsWith('↪') && fo(String(r)).includes(fo(ph)))), b0: bas(b0), r: bas(r) }); await new Promise(r => setTimeout(r, 20)); } }
+        for (const [ad, f] of V) { const v = f(ph); let r; try { r = window.jarvisYerelCoz ? window.jarvisYerelCoz(v).local : localCommand(v); } catch (e) { r = null; } /* 54.5: kullanıcının gerçek yolu (think → yerelCoz) ölçülür */ out.push({ ph, ad, v, ok: !!r && !!b0 && (bas(r) === bas(b0) || bas(r).slice(0, 2) === bas(b0).slice(0, 2) || (String(r).startsWith('↪') && fo(String(r)).includes(fo(ph)))), b0: bas(b0), r: bas(r) }); await new Promise(r => setTimeout(r, 20)); } }
       return out;
     }, { grup, VARS: VAR.map(([a, f]) => [a, f.toString()]) });
     for (const x of R) { sonuc[x.ad][1]++; if (x.ok) sonuc[x.ad][0]++; else kotu.push(x); }

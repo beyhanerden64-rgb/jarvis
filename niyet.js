@@ -66,8 +66,9 @@
       const descRaw = desc ? l.slice(l.length - desc.length) : '';
       return T(`kasa|${kind}|${amt.replace(/\./g, '').replace(',', '.')}|${descRaw.replace(/^(ekle|yaz|gir|kaydet)\s+/, '') || (kind === 'gelir' ? 'seans' : 'gider')}`, '💰 Kasaya yazılıyor…');
     }
+    if (/^(?:yeni\s+)?hasta\s+(?:ekle|kaydet|kaydı oluştur|oluştur)$|^yeni hasta(?:\s+(?:ekle|kaydet|kaydı|kaydı aç|oluştur|aç))?$/.test(l)) return '🩺 Hastanın adını da söyle: “yeni hasta: Ayşe Yılmaz” ya da “hasta ekle Mehmet Demir”.'; /* 54.5: adsız istek “Ekle” adında hasta açıyordu */
     if ((m = l.match(/^(?:yeni\s+)?hasta\s+(?:ekle|kaydet|kaydı aç|kaydı oluştur|kaydı)[:,\s]+(.{3,60})$/)) || (m = l.match(/^yeni hasta[:,\s]+(.{3,60})$/))) return T(`hasta_ekle|${m[1].split(/\s+/).map(cap).join(' ')}`, '🩺 Hasta kaydediliyor…');
-    if ((m = f.match(/^(bugunku|yarinki|bugun|yarin)?\s*(randevularim|randevular|hastalarim|hastalar|gelecek hastalar)(?: neler| kimler)?$/)) || (m = f.match(/^(bugun|yarin) (kimler gelecek|kim gelecek|hangi hastalar var|randevum var mi)$/))) return T(`randevular|${/yarin/.test(m[1] || '') ? 'yarın' : 'bugün'}`, '📋 Randevular getiriliyor…');
+    if ((m = f.match(/^(bugunku|yarinki|bugun|yarin)?\s*(randevularim|randevular|hastalarim|hastalar|gelecek hastalar|hasta listesi|hasta listem|hasta kayitlari|hasta kayitlarim|hasta kaydi|hasta kaydi ac|hasta kayitlarini ac|hastalari goster|hastalarimi goster|randevularimi goster)(?: neler| kimler| ne| ne var| nedir| neler var| kimler var)?$/)) || (m = f.match(/^(bugun|yarin) (kimler gelecek|kim gelecek|hangi hastalar var|randevum var mi)$/))) return T(`randevular|${/yarin/.test(m[1] || '') ? 'yarın' : 'bugün'}`, '📋 Randevular getiriliyor…');
     if ((m = f.match(/^(?:(bugun|yarin|bu hafta)\s+)?(?:takvimimde ne var|takvimim|takvimimi goster|takvimde ne var|takvimimde neler var)$/))) return T(`takvim_oku|${m[1] === 'yarin' ? 'yarın' : m[1] === 'bu hafta' ? 'hafta' : 'bugün'}`, '📅 Takvim okunuyor…');
     if (/^yarin ne var$/.test(f) && window.__base) return T('randevular|yarın', '📋 Yarına bakılıyor…');
 
@@ -169,7 +170,7 @@
   function intent2(l, f) {
     let m;
     /* hatırlatma / sayaç */
-    if (/^(hatirlatmalarim|hatirlatmalarimi goster|hatirlatmalar|alarm kurduklarimi goster|kurdugum alarmlari goster|alarmlarimi goster|kurdugum hatirlatmalar|sayaclarim|zamanlayicilarim|alarmlarim|kurulu alarmlar|kurdugum alarmlar)$/.test(f)) {
+    if (/^(hatirlatmalarim|hatirlatmalarimi goster|hatirlatmalar|hatirlaticilarim|hatirlaticilarimi goster|hatirlaticilar|hatirlatmalari goster|hatirlatmalarimi ac|hatirlaticilarimi ac|alarm kurduklarimi goster|kurdugum alarmlari goster|alarmlarimi goster|kurdugum hatirlatmalar|sayaclarim|zamanlayicilarim|alarmlarim|kurulu alarmlar|kurdugum alarmlar)$/.test(f)) {
       const now = Date.now(), A = (typeof timers !== 'undefined' ? timers : []).map(t => `⏱ ${t.label} — ${Math.max(1, Math.round((t.end - now) / 60000))} dk kaldı`);
       const B = (typeof items !== 'undefined' ? items : []).filter(i => !i.done && i.due && new Date(i.due).getTime() > now - 3600e3).sort((a, b) => String(a.due).localeCompare(String(b.due))).slice(0, 12).map(i => `🔔 ${String(i.due).replace('T', ' ').slice(0, 16)} — ${short(i.text || i.title, 90)}`);
       return A.length || B.length ? '⏰ KURULU HATIRLATMA/SAYAÇLAR\n' + [...A, ...B].join('\n') : '⏰ Kurulu hatırlatma ya da sayaç yok.';
