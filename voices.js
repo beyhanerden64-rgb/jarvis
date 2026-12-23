@@ -17,7 +17,7 @@
   voiceField.after(
     field('ttsVoice', 'Doğal ses karakteri', vSel),
     field('ttsStyle', 'Konuşma üslubu', sel('ttsStyle', STYLES)),
-    field('ttsEngine', 'Doğal ses motoru', sel('ttsEngine', [['gemini', 'Gemini (ücretsiz, aynı anahtar)'], ['eleven', 'ElevenLabs (anahtar gerekir)']])));
+    field('ttsEngine', 'Doğal ses motoru', sel('ttsEngine', [['gemini', 'Gemini (ücretsiz, aynı anahtar)'], ['eleven', 'ElevenLabs (anahtar gerekir)'], ['voicestudio', 'VoiceStudio (bilgisayarda, ücretsiz)']])), field('vsVoice', 'VoiceStudio sesi (profil adı; boşsa varsayılan)', (() => { const i = document.createElement('input'); i.id = 'vsVoice'; i.placeholder = 'ör. Satürn'; i.value = store.get('set.vsVoice', ''); i.onchange = () => store.set('set.vsVoice', i.value.trim()); return i; })()));
   for (const id of ['ttsVoice', 'ttsStyle', 'ttsEngine']) {
     const n = $(id), v = store.get('set.' + id, null);
     if (v !== null && [...n.options].some(o => o.value === v)) n.value = v;

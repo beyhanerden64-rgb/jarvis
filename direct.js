@@ -111,6 +111,14 @@
     if (!r.ok) { const quota = r.status === 401 || r.status === 429 || r.status === 402; return json(quota ? 429 : 503, { error: quota ? 'ElevenLabs kotası doldu veya anahtar geçersiz.' : 'Doğal ses alınamadı.', code: quota ? 'speech_quota_exceeded' : 'speech_failed', retryAfter: quota ? 3600 : 60 }); }
     return new Response(await r.blob(), { headers: { 'Content-Type': 'audio/mpeg', 'X-Jarvis-Speech': 'ElevenLabs' } });
   }
+  /* 54.4.0 YEREL DOĞAL SES: bilgisayardaki VoiceStudio (OpenAI biçimi POST /v1/audio/speech). Ses: ayarlardaki profil adı/kimliği (boşsa motorun varsayılanı). */
+  async function vstudio(text, signal) {
+    const base = String(setv('vsUrl') || 'http://localhost:3900/v1').replace(/\/+$/, '');
+    let r; try { r = await fetch(base + '/audio/speech', { method: 'POST', signal, headers: { 'Content-Type': 'application/json', Accept: 'audio/mpeg' }, body: JSON.stringify({ model: setv('vsModel') || 'tts-1', voice: setv('vsVoice') || 'alloy', input: String(text).slice(0, 3000), response_format: 'mp3' }) }); }
+    catch { return json(503, { error: 'VoiceStudio’ya ulaşılamadı (bilgisayarda açık mı?).', code: 'speech_failed' }); }
+    if (!r.ok) return json(503, { error: 'VoiceStudio ses üretemedi (' + r.status + ').', code: 'speech_failed' });
+    return new Response(await r.blob(), { headers: { 'Content-Type': r.headers.get('content-type') || 'audio/mpeg', 'X-Jarvis-Speech': 'VoiceStudio' } });
+  }
   // Natural voice with the user's own free Gemini key (Gemini TTS). Newer models take voiceConfig.voice + speech_metadata.style;
   // older preview models take prebuiltVoiceConfig.voiceName. The model that works is remembered.
   const TTS_MODELS = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts']; // 3.1/2.5 TTS 17 Kasım 2026'da kapandı
@@ -228,13 +236,14 @@
     if (short && r.ok && window.caches) { try { const c = await caches.open(TTS_CACHE); await c.put(key, r.clone()); const ks = await c.keys(); for (const k of ks.slice(0, Math.max(0, ks.length - 300))) await c.delete(k); } catch {} }
     return r;
   }
-  const engine = () => (setv('ttsEngine') === 'eleven' && setv('elevenKey') ? 'eleven' : provider() === 'gemini' ? 'gemini' : setv('elevenKey') ? 'eleven' : null);
+  const engine = () => (setv('ttsEngine') === 'voicestudio' ? 'voicestudio' : setv('ttsEngine') === 'eleven' && setv('elevenKey') ? 'eleven' : provider() === 'gemini' ? 'gemini' : setv('elevenKey') ? 'eleven' : null);
   const speechRoute = options => {
     const e = engine();
     if (options.method !== 'POST') return Promise.resolve(json(200, { configured: !!e, naturalReady: !!e, retryAfter: 0, engine: e }));
     const body = JSON.parse(options.body || '{}');
     if (e === 'gemini') return cachedTts(String(body.text || '').slice(0, 3000), body.voice, options.signal);
     if (e === 'eleven') return eleven(body.text, options.signal);
+    if (e === 'voicestudio') return vstudio(body.text, options.signal).then(r => r.ok || provider() !== 'gemini' ? r : cachedTts(String(body.text || '').slice(0, 3000), body.voice, options.signal)); /* VoiceStudio kapalıysa Gemini sesine düş */
     return Promise.resolve(json(503, { error: 'Doğal ses ayarlı değil.', code: 'speech_not_configured' }));
   };
   function geminiBody(body) {
@@ -347,6 +356,10 @@
       list: tier => tier === 'complex' ? ['openai/gpt-oss-120b', 'qwen/qwen3-32b', 'llama-3.3-70b-versatile'] : tier === 'quick' ? ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-20b'] : ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'qwen/qwen3-32b'] },
     openrouter: { url: 'https://openrouter.ai/api/v1', key: () => xKey('orKey'), sysMax: 30000, ad: 'OpenRouter',
       list: tier => { const F = orFree(); const pref = tier === 'complex' ? [/deepseek.*r1/, /qwen3.*(235|coder)/, /gpt-oss/, /llama-3\.3-70b/] : tier === 'quick' ? [/llama-3\.3-70b/, /mistral/, /qwen3-(8|14|30)b/, /gemma/] : [/llama-3\.3-70b/, /deepseek.*(chat|v3)/, /qwen3/, /gpt-oss/]; const out = []; pref.forEach(re => F.filter(m => re.test(m) && !out.includes(m)).slice(0, 2).forEach(m => out.push(m))); return out.length ? out.slice(0, 4) : F.slice(0, 3); } },
+    /* 54.4.0 YEREL BEYİN: bilgisayardaki FreeLLMAPI (ücretsiz sağlayıcıları tek OpenAI uyumlu adreste toplar, biri dolunca diğerine geçer).
+       Yalnız ortak anahtarı girilen cihazda (Ayarlar → Çoklu model) devreye girer; telefonda anahtar yoksa hiç denenmez. Anahtar yalnız localhost'a gider (bagisiklik.js). */
+    freellm: { get url() { return String(xKey('freellmUrl') || 'http://localhost:3001/v1').replace(/\/+$/, ''); }, key: () => xKey('freellmKey'), sysMax: 30000, ad: 'FreeLLMAPI (bilgisayar)',
+      list: tier => [tier === 'complex' ? 'auto:smart' : tier === 'quick' ? 'auto:fast' : 'auto'] },
     /* 52.48 YEDEK BEYİN (anahtarsız, ücretsiz): Gemini kotası dolunca SATÜRN susmasın diye EN SON denenir. Pollinations (text.pollinations.ai,
        anonim ~15 sn’de 1 istek). Giden metinde TC/IBAN/kart/şifre gizlenir; görsel/arama/belge istekleri buraya hiç gitmez. Kapatmak: “yedek beyni kapat”. */
     pollinations: { url: 'https://text.pollinations.ai', chat: 'https://text.pollinations.ai/openai', key: () => '' /* 22.12.2026: servis artık doğrulama (Turnstile) istiyor, 403 veriyor → aşılmaz, listeden çıkarıldı; her kota dolumunda boşa bekletiyordu */, noAuth: true, redact: true, sysMax: 6000, ad: 'Yedek beyin (Pollinations)',
@@ -362,7 +375,7 @@
     const avail = ['gemini', ...Object.keys(PROV).filter(p => PROV[p].key())];
     if (setv('modelRouter') === 'gemini' || hasMedia(body) || body.search || avail.length === 1) return ['gemini'];
     const tier = ['quick', 'default', 'complex'].includes(body.tier) ? body.tier : 'default';
-    let order = tier === 'quick' ? ['groq', 'gemini', 'openrouter'] : tier === 'complex' ? ['gemini', 'openrouter', 'groq'] : ['gemini', 'groq', 'openrouter'];
+    let order = tier === 'quick' ? ['groq', 'gemini', 'freellm', 'openrouter'] : tier === 'complex' ? ['gemini', 'freellm', 'openrouter', 'groq'] : ['gemini', 'freellm', 'groq', 'openrouter']; /* 54.4.0: yerel FreeLLMAPI Gemini'nin hemen arkasında */
     order = [...order, 'pollinations'].filter(p => avail.includes(p)); /* yedek beyin hep EN SONDA */
     order = [...order.filter(p => !unhealthy(p)), ...order.filter(p => unhealthy(p))]; // son 10 dk sürekli hata verenler sona
     if (body.prov && order.includes(body.prov)) order = [body.prov, ...order.filter(p => p !== body.prov)];
