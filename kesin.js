@@ -263,7 +263,7 @@
     const M = window.jarvisMedya; if (!M?.openWin) return null;
     const w = M.openWin({ type: 'web', title: '📈 Piyasa Panosu (canlı)' }); M.liveLoad(w, panoUrl(ilk)); M.maximize?.(w, true);
     try { bistKutu(w); } catch {}
-    return `📈 Piyasa panosu ön ekranda: üstte Borsa İstanbul (Satürn verisi, ~15 dk gecikmeli), altta ${Object.keys(SEK).filter(k => k !== 'borsa').map(k => SEK[k][0]).join(', ')} (TradingView, kripto ve döviz anlık). Tek bir fiyat için “dolar kaç”, analiz için “piyasa özeti” de.`;
+    return `📈 Piyasa panosu ön ekranda: ${SEK[ilk][0]} önde; üstte Borsa İstanbul (Satürn verisi, ~15 dk gecikmeli), altta ${Object.keys(SEK).filter(k => k !== 'borsa').map(k => SEK[k][0]).join(', ')} (TradingView, kripto ve döviz anlık). Tek bir fiyat için “dolar kaç”, analiz için “piyasa özeti” de.`;
   }
   const _lc = localCommand;
   localCommand = t0 => { try { const k = typeof t0 === 'string' && t0.length < 90 ? istek(t0) : null; if (k) { const r = ac(k); if (r) return r; } } catch {} return _lc(t0); };
