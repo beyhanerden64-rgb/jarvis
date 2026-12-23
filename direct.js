@@ -271,6 +271,10 @@
         let thinking = null;
         if (deep && /gemini-3|flash-latest|pro-latest/.test(model) && !/lite/.test(model)) thinking = { thinkingLevel: 'high' };
         else if (deep && /gemini-2\.5-(pro|flash)(?!-lite)/.test(model)) thinking = { thinkingBudget: Number(setv('thinkBudget')) || 8192 };
+        /* 54.3.0 HIZ: düşünme düzeyi verilmezse Gemini 3 “high” (derin) düşünür → olağan sohbette ilk kelime saniyelerce gecikiyordu.
+         * Derin istenmeyen her istekte düşük düşünme: Gemini 3 → low, 2.5 Flash → 0 bütçe. Model reddederse (400) aşağıdaki yol düşünmesiz tekrar dener. */
+        else if (!deep && /gemini-3|gemini-4|flash-latest/.test(model)) thinking = { thinkingLevel: 'low' };
+        else if (!deep && /gemini-2\.5-flash(?!-lite)/.test(model)) thinking = { thinkingBudget: 0 };
         if (thinking) gb.generationConfig.thinkingConfig = thinking;
         r = await fetch(GEMINI + model + ':streamGenerateContent?alt=sse', { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getKey() }, body: JSON.stringify(gb) });
         if (thinking && r.status === 400) { delete gb.generationConfig.thinkingConfig; thinking = null; r = await fetch(GEMINI + model + ':streamGenerateContent?alt=sse', { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getKey() }, body: JSON.stringify(gb) }); }
