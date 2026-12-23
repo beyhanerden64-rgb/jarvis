@@ -7,7 +7,7 @@ const CIFT = [ // [kullanıcının dediği, temel komut]
   ['Hemen Tasarımı denetle!', 'tasarımı denetle'], ['Hemen Bagimlilik denetimi!', 'bagimlilik denetimi'], ['Hemen Kendini kontrol et!', 'kendini kontrol et'],
   ['Hemen Zaman cizelgesi bugun!', 'zaman cizelgesi bugun'], ['uygulama üret lütfen', 'uygulama üret'],
   ['gonnyometreyi aç', 'gonyometreyi aç'], ['terrcüman ekranı', 'tercüman ekranı'], ['belge küütphanesi', 'belge kütüphanesi'],
-  ['anket sonnuçları', 'anket sonuçları'], ['zaman cizzelgesi bugun', 'zaman cizelgesi bugun'],
+  ['anket sonnuçları', 'anket sonuçları'], ['viddeodan yuruyus analizi', 'videodan yuruyus analizi'], ['viddeodan yürüyüş analizi', 'videodan yuruyus analizi'], ['zaman cizzelgesi bugun', 'zaman cizelgesi bugun'],
 ];
 (async () => {
   const H = await open({ reply: () => 'YZ-CEVABI' }); const p = H.p;

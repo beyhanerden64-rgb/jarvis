@@ -600,12 +600,18 @@ function onIsle(t) {
   s = s.replace(/[\s,]+(?:lütfen|lutfen|hemen|hadi)\s*([!.]*)$/iu, '$1').replace(/\s*[!.]+\s*$/u, '').trim();
   return s || String(t || '');
 }
-/* 54.0.0: yazım hatası yedeği — yerel komut bulunamazsa çift harfleri teke indirip bir kez daha dener (“viddeodan” → “videodan”) */
-function ciftHarf(t) { return String(t || '').replace(/(\p{L})\1+/gu, '$1'); }
-/* 54.0.0: think() ve testler aynı yolu kullanır: ön işle → yerel komut → bulunamazsa çift harf yedeği */
+/* 54.1.0: yazım hatası düzeltme — yalnız komut sözlüğünde OLMAYAN çift harfli kelime, teke indirilince sözlükte varsa düzeltilir
+ * (“viddeodan” → “videodan”). Kök neden: bilinmeyen ilk kelime bir katmanda atılıp “yürüyüş analizi” canlı kameraya gidiyordu. */
+const katFold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşüâîû]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' }[c]));
+let katSoz = null;
+function ciftHarf(t) {
+  if (!katSoz) { const K = window.jarvisKomutlar?.KAT; if (!K?.length) return String(t || ''); katSoz = new Set(K.flatMap(([k]) => katFold(k).split(/\s+/))); }
+  return String(t || '').replace(/\p{L}+/gu, w => { if (!/(\p{L})\1/u.test(w) || katSoz.has(katFold(w))) return w; const d = w.replace(/(\p{L})\1+/gu, '$1'); return katSoz.has(katFold(d)) ? d : w; });
+}
+/* think() ve testler aynı yolu kullanır: ön işle → yazım düzelt → yerel komut */
 function yerelCoz(t) {
-  let text = t ? onIsle(t) : t, local = localCommand(text);
-  if (text && (!local || /^🤔/.test(String(local)))) { const d = ciftHarf(text); if (d !== text) { try { const l2 = localCommand(d); if (l2 && !/^🤔/.test(String(l2))) { local = l2; text = d; } } catch {} } }
+  let text = t ? ciftHarf(onIsle(t)) : t, local = localCommand(text);
+  if (text && (!local || /^🤔/.test(String(local)))) { const d = String(text).replace(/(\p{L})\1+/gu, '$1'); if (d !== text) { try { const l2 = localCommand(d); if (l2 && !/^🤔/.test(String(l2))) { local = l2; text = d; } } catch {} } } /* yedek: hiç eşleşme yoksa tüm çift harfleri teke indirip bir kez dene */
   return { text, local };
 }
 window.jarvisYerelCoz = yerelCoz; window.jarvisOnIsle = onIsle; window.jarvisCiftHarf = ciftHarf;
