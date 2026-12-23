@@ -224,7 +224,8 @@
   const KAT = { borsa: /borsa|bist|hisse/, kripto: /kripto|coin|bitcoin/, emtia: /altin|emtia|gumus|petrol/, doviz: /doviz|kur(lar)?\b|dolar|euro/, dunya: /dunya|abd|nasdaq|amerika/ };
   const URL0 = 'https://s.tradingview.com/embed-widget/market-overview/?locale=tr#';
   function panoUrl(ilk) {
-    const sira = [ilk, 'borsa', 'kripto', 'emtia', 'doviz', 'dunya'].filter((k, i, a) => k && a.indexOf(k) === i);
+    /* 54.9: TradingView'ın ücretsiz widget'ı Borsa İstanbul verisi vermez (widget-docs “Available markets” listesinde BIST yok) → BIST sekmesi boş kalıyordu; BIST, Satürn'ün kendi verisiyle panonun üstünde */
+    const sira = [ilk, 'kripto', 'emtia', 'doviz', 'dunya'].filter((k, i, a) => k && k !== 'borsa' && a.indexOf(k) === i);
     const cfg = { colorTheme: 'dark', dateRange: '1D', showChart: true, locale: 'tr', isTransparent: true, showSymbolLogo: true, width: '100%', height: '100%',
       tabs: sira.map(k => ({ title: SEK[k][0], symbols: SEK[k][1].map(([s, d]) => ({ s, d })) })) };
     return URL0 + encodeURIComponent(JSON.stringify(cfg));
@@ -239,10 +240,30 @@
     if (!RE.test(f)) return null;
     return Object.keys(KAT).find(k => KAT[k].test(f)) || 'borsa';
   }
+  /* Borsa İstanbul tablosu: markets.js (TradingView sorgusu → Yahoo → arama yedeği) ile doldurulur, 60 sn'de bir yenilenir, pencere kapanınca durur */
+  function bistKutu(w) {
+    const f = w.body.querySelector('iframe'); if (!f) return;
+    const k = document.createElement('div'); k.className = 'bist-kutu'; k.style.cssText = 'flex:0 0 auto;max-height:42%;overflow:auto;padding:6px 10px;font:14px/1.4 system-ui,sans-serif;color:#e8eef5;background:rgba(10,16,28,.85)';
+    k.textContent = 'Borsa İstanbul yükleniyor…';
+    const kap = document.createElement('div'); kap.style.cssText = 'display:flex;flex-direction:column;width:100%;height:100%'; f.style.flex = '1 1 auto'; f.style.minHeight = '0';
+    w.body.replaceChildren(kap); kap.append(k, f);
+    const S = SEK.borsa[1].map(([s, d]) => [s.replace('BIST:', '') + '.IS', d]);
+    const ciz = async () => { if (!document.body.contains(k)) return clearInterval(z); let L = []; try { L = await window.jarvisMarkets.equities(S.map(x => x[0])); } catch {}
+      if (!L.length) { k.textContent = '⚠ Borsa İstanbul verisi şu an alınamadı (internet ya da kaynak kapalı).'; return; }
+      const t = document.createElement('table'); t.style.cssText = 'width:100%;border-collapse:collapse';
+      const cap = document.createElement('caption'); cap.textContent = '🇹🇷 Borsa İstanbul (gecikmeli)'; cap.style.cssText = 'text-align:left;font-weight:600;padding-bottom:4px'; t.append(cap);
+      for (const [sym, ad] of S) { const v = L.find(x => x.sym === sym); if (!v) continue; const tr = t.insertRow(); const ch = +v.ch || 0;
+        tr.insertCell().textContent = ad + ' (' + sym.replace('.IS', '') + ')';
+        const c2 = tr.insertCell(); c2.textContent = (+v.price).toLocaleString('tr-TR', { maximumFractionDigits: 2 }); c2.style.textAlign = 'right';
+        const c3 = tr.insertCell(); c3.textContent = (ch > 0 ? '▲ +' : ch < 0 ? '▼ ' : '') + ch.toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + '%'; c3.style.cssText = 'text-align:right;color:' + (ch > 0 ? '#3ddc84' : ch < 0 ? '#ff6b6b' : 'inherit'); }
+      k.replaceChildren(t); };
+    const z = setInterval(ciz, 60000); ciz();
+  }
   function ac(ilk) {
     const M = window.jarvisMedya; if (!M?.openWin) return null;
     const w = M.openWin({ type: 'web', title: '📈 Piyasa Panosu (canlı)' }); M.liveLoad(w, panoUrl(ilk)); M.maximize?.(w, true);
-    return `📈 Piyasa panosu ön ekranda: ${SEK[ilk][0]} önde; diğer sekmeler ${Object.keys(SEK).filter(k => k !== ilk).map(k => SEK[k][0]).join(', ')}. Fiyatlar TradingView'dan canlı (BIST gecikmeli olabilir). Tek bir fiyat için “dolar kaç”, analiz için “piyasa özeti” de.`;
+    try { bistKutu(w); } catch {}
+    return `📈 Piyasa panosu ön ekranda: üstte Borsa İstanbul (Satürn verisi, ~15 dk gecikmeli), altta ${Object.keys(SEK).filter(k => k !== 'borsa').map(k => SEK[k][0]).join(', ')} (TradingView, kripto ve döviz anlık). Tek bir fiyat için “dolar kaç”, analiz için “piyasa özeti” de.`;
   }
   const _lc = localCommand;
   localCommand = t0 => { try { const k = typeof t0 === 'string' && t0.length < 90 ? istek(t0) : null; if (k) { const r = ac(k); if (r) return r; } } catch {} return _lc(t0); };

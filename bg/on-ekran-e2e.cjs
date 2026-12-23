@@ -13,6 +13,13 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   { const r = await say('film öner'); ok('“film öner” → öneri listesi kalır', /FİLM ÖNERİLERİM/.test(r.v), r.v); }
   for (const q of ['satürn bana borsa fiyatlarını yansıt', 'borsa fiyatlarını göster', 'borsa', 'piyasa panosu', 'kripto fiyatlarını göster', 'hisse fiyatları', 'döviz kurlarını göster']) { const r = await say(q);
     ok(`“${q}” → ön ekranda piyasa panosu`, r.pencere > 0 && /tradingview/.test(r.kaynak) && !/görsellerini/.test(r.v), JSON.stringify(r)); }
+  /* 54.9 (Context7 + TradingView belgeleri): ücretsiz widget BIST verisi VERMİYOR → BIST tablosu Satürn'ün kendi kaynağından (markets.js) */
+  { const r = await p.evaluate(async () => { window.jarvisMarkets.equities = async L => L.map((s, i) => ({ sym: s, name: s.replace('.IS', ''), price: 100 + i, ch: i % 2 ? -1.5 : 2.25 }));
+      document.querySelectorAll('.mw').forEach(w => w.remove()); window.jarvisYerelCoz('borsa fiyatlarını göster'); await new Promise(z => setTimeout(z, 1200));
+      const w = document.querySelector('.mw'); const k = w?.querySelector('.bist-kutu'); const src = w?.querySelector('iframe')?.src || '';
+      return { satir: k ? k.querySelectorAll('tr').length : 0, metin: k?.textContent.slice(0, 120) || '', bistSekme: /BIST%3A|BIST:/.test(decodeURIComponent(src)) }; });
+    ok('Borsa İstanbul tablosu ön ekranda (Satürn verisiyle)', r.satir >= 5 && /XU100|BIST 100/.test(r.metin), JSON.stringify(r));
+    ok('TradingView içinde boş BIST sekmesi yok', !r.bistSekme, JSON.stringify(r)); }
   ok('sayfa hatası yok', !H.errs.length, H.errs.join(' | '));
   await H.b?.close?.(); process.exit(F ? 1 : 0);
 })().catch(e => { console.log('FAIL çöktü → ' + e.message); process.exit(1); });
