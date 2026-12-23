@@ -1,4 +1,4 @@
-// CI (54.4.0): bilgisayardaki ücretsiz yerel servisler — FreeLLMAPI (yedek beyin, localhost:3001/v1) ve VoiceStudio (doğal ses, localhost:3900/v1).
+// CI (54.4.0): bilgisayardaki ücretsiz yerel servisler — FreeLLMAPI (yedek beyin, localhost:31415/v1) ve VoiceStudio (doğal ses, localhost:3900/v1).
 //  1) Gemini kota/hata verdiğinde, FreeLLMAPI anahtarı girilmişse cevap FreeLLMAPI'den gelir (Authorization: Bearer <anahtar>, model auto…).
 //  2) Ses motoru “voicestudio” seçiliyse /api/speech → localhost:3900/v1/audio/speech (OpenAI biçimi) ve ses döner.
 //  3) Anahtar girilmemiş cihazda (ör. telefon) FreeLLMAPI'ye hiç istek gitmez. SAHTE servisler (route).
@@ -11,7 +11,7 @@ const sse = t => `data: ${JSON.stringify({ choices: [{ delta: { content: t } }] 
     const H = await open({ reply: () => 'GEMINI', extra: anahtarli ? { 'set.freellmKey': 'fla-test-123', 'set.ttsEngine': 'voicestudio' } : {},
       setup: async ctx => {
         await ctx.route('https://generativelanguage.googleapis.com/**', r => r.request().url().includes('models?') ? r.fulfill({ status: 200, contentType: 'application/json', body: '{"models":[]}' }) : r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":{"code":429,"message":"quota"}}' }));
-        await ctx.route('http://localhost:3001/**', r => { fl.push({ url: r.request().url(), auth: r.request().headers().authorization, body: r.request().postDataJSON?.() }); return r.fulfill({ status: 200, contentType: 'text/event-stream', headers: { 'access-control-allow-origin': '*' }, body: sse('YEREL-CEVAP') }); });
+        await ctx.route('http://localhost:31415/**', r => { fl.push({ url: r.request().url(), auth: r.request().headers().authorization, body: r.request().postDataJSON?.() }); return r.fulfill({ status: 200, contentType: 'text/event-stream', headers: { 'access-control-allow-origin': '*' }, body: sse('YEREL-CEVAP') }); });
         await ctx.route('http://localhost:3900/**', r => { vs.push({ url: r.request().url(), body: r.request().postDataJSON?.() }); return r.fulfill({ status: 200, contentType: 'audio/mpeg', headers: { 'access-control-allow-origin': '*' }, body: Buffer.from([0xff, 0xf3, 0x44, 0xc4, 0, 0, 0, 0]) }); });
       } });
     const p = H.p; await p.waitForTimeout(1500);

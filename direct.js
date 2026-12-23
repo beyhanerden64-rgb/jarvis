@@ -357,8 +357,8 @@
     openrouter: { url: 'https://openrouter.ai/api/v1', key: () => xKey('orKey'), sysMax: 30000, ad: 'OpenRouter',
       list: tier => { const F = orFree(); const pref = tier === 'complex' ? [/deepseek.*r1/, /qwen3.*(235|coder)/, /gpt-oss/, /llama-3\.3-70b/] : tier === 'quick' ? [/llama-3\.3-70b/, /mistral/, /qwen3-(8|14|30)b/, /gemma/] : [/llama-3\.3-70b/, /deepseek.*(chat|v3)/, /qwen3/, /gpt-oss/]; const out = []; pref.forEach(re => F.filter(m => re.test(m) && !out.includes(m)).slice(0, 2).forEach(m => out.push(m))); return out.length ? out.slice(0, 4) : F.slice(0, 3); } },
     /* 54.4.0 YEREL BEYİN: bilgisayardaki FreeLLMAPI (ücretsiz sağlayıcıları tek OpenAI uyumlu adreste toplar, biri dolunca diğerine geçer).
-       Yalnız ortak anahtarı girilen cihazda (Ayarlar → Çoklu model) devreye girer; telefonda anahtar yoksa hiç denenmez. Anahtar yalnız localhost'a gider (bagisiklik.js). */
-    freellm: { get url() { return String(xKey('freellmUrl') || 'http://localhost:3001/v1').replace(/\/+$/, ''); }, key: () => xKey('freellmKey'), sysMax: 30000, ad: 'FreeLLMAPI (bilgisayar)',
+       Masaüstü uygulamasının portu 31415. Yalnız ortak anahtarı girilen cihazda (Ayarlar → Çoklu model) devreye girer; telefonda anahtar yoksa hiç denenmez. Anahtar yalnız localhost'a gider (bagisiklik.js). */
+    freellm: { get url() { return String(xKey('freellmUrl') || 'http://localhost:31415/v1').replace(/\/+$/, ''); }, key: () => xKey('freellmKey'), sysMax: 30000, ad: 'FreeLLMAPI (bilgisayar)',
       list: tier => [tier === 'complex' ? 'auto:smart' : tier === 'quick' ? 'auto:fast' : 'auto'] },
     /* 52.48 YEDEK BEYİN (anahtarsız, ücretsiz): Gemini kotası dolunca SATÜRN susmasın diye EN SON denenir. Pollinations (text.pollinations.ai,
        anonim ~15 sn’de 1 istek). Giden metinde TC/IBAN/kart/şifre gizlenir; görsel/arama/belge istekleri buraya hiç gitmez. Kapatmak: “yedek beyni kapat”. */
