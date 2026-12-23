@@ -365,10 +365,10 @@ try { const b = document.querySelector('.brand small'); if (b) b.textContent = '
     } },
     birim: { d: 'birim|değer|kaynak birim|hedef birim — uzunluk, ağırlık, sıcaklık, hacim, hız, enerji (ör. birim|70|kg|lb)', run: ([v, a, b]) => convert(Number(String(v).replace(',', '.')), a, b) }
   });
-  const U = { m: 1, km: 1000, cm: 0.01, mm: 0.001, inç: 0.0254, inch: 0.0254, in: 0.0254, ft: 0.3048, feet: 0.3048, mil: 1609.344, mile: 1609.344, yd: 0.9144,
+  const U = { m: 1, km: 1000, cm: 0.01, mm: 0.001, inç: 0.0254, inc: 0.0254, inch: 0.0254, in: 0.0254, ft: 0.3048, feet: 0.3048, mil: 1609.344, mile: 1609.344, yd: 0.9144,
     kg: 1, g: 0.001, mg: 1e-6, ton: 1000, lb: 0.45359237, pound: 0.45359237, oz: 0.0283495,
     l: 1, litre: 1, ml: 0.001, galon: 3.78541, gal: 3.78541, cup: 0.236588, 'kmh': 1, 'km/s': 1, 'km/sa': 1, mph: 1.609344, 'm/s': 3.6, kcal: 1, kj: 0.239006, cal: 0.001 };
-  const G = [['m', 'km', 'cm', 'mm', 'inç', 'inch', 'in', 'ft', 'feet', 'mil', 'mile', 'yd'], ['kg', 'g', 'mg', 'ton', 'lb', 'pound', 'oz'], ['l', 'litre', 'ml', 'galon', 'gal', 'cup'], ['kmh', 'km/s', 'km/sa', 'mph', 'm/s'], ['kcal', 'kj', 'cal']];
+  const G = [['m', 'km', 'cm', 'mm', 'inç', 'inc', 'inch', 'in', 'ft', 'feet', 'mil', 'mile', 'yd'], ['kg', 'g', 'mg', 'ton', 'lb', 'pound', 'oz'], ['l', 'litre', 'ml', 'galon', 'gal', 'cup'], ['kmh', 'km/s', 'km/sa', 'mph', 'm/s'], ['kcal', 'kj', 'cal']];
   function convert(v, a, b) {
     a = fold(a).replace('°', ''); b = fold(b).replace('°', '');
     if (!Number.isFinite(v)) throw Error('Değer sayı olmalı');

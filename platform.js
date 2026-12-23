@@ -128,7 +128,7 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
     return null;
   }
   function appOf(q) { const k = fold(String(q).trim()).replace(/['’]/g, ''), cands = [k, stripSuffix(k), k.replace(/(yu|yi|yı|u|i|ı|ü)$/, '')]; for (const c of cands) if (c in APPS) return { ad: c, url: APPS[c] }; return null; }
-  function openUrl(url, title) { pendingLinks.push({ url, title }); let w = null; if (!plat().ios && /^https:/.test(url)) { try { w = window.open(url, '_blank', 'noopener'); } catch {} } const L = S.get('acilan', []); L.push({ t: Date.now(), url }); S.set('acilan', L.slice(-30)); return !!w; }
+  function openUrl(url, title) { pendingLinks.push({ url, title }); let w = null; if (!plat().ios && /^https:/.test(url)) { try { w = ((w_) => { if (w_) { try { w_.opener = null; } catch {} } return w_; })(window.open(url, '_blank')); } catch {} } const L = S.get('acilan', []); L.push({ t: Date.now(), url }); S.set('acilan', L.slice(-30)); return !!w; }
 
   /* ================= 11: TELEFON ARAMA ================= */
   function contacts() { const R = S.get('rehber', []); const P = (typeof patients !== 'undefined' && Array.isArray(patients) ? patients : []).filter(p => p.tel).map(p => ({ ad: p.ad || p.name, tel: p.tel, kaynak: 'hasta' })); return [...R.map(r => ({ ...r, kaynak: 'rehber' })), ...P]; }
@@ -168,7 +168,7 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
     const first = short((b.querySelector('span:not(.who)') || b).textContent.split('\n')[0].replace(/^[^\p{L}\d]+/u, ''), 90);
     const L = S.get('bitti', []);
     if (document.hidden) { try { Promise.resolve(window.jarvisPushPhone?.(`✓ Tamamlandı: ${first}`, { title: 'SATÜRN', user: true })).catch(() => {}); } catch {} L.push({ t: Date.now(), is: p.label, yol: 'yazılı (telefon)' }); }
-    else if (speakOK() && !(typeof answering !== 'undefined' && answering) && !['speaking'].includes(voiceSession?.phase) && store.get('platform.sesliBildirim', '1') === '1') { try { voiceSession.read('Tamamlandı. ' + first); } catch {} L.push({ t: Date.now(), is: p.label, yol: 'sesli' }); }
+    else if (speakOK() && !(typeof answering !== 'undefined' && answering) && !voiceSession?.active && (voiceSession?.phase || 'idle') === 'idle' && !/^…|^\.\.\./.test(first) && store.get('platform.sesliBildirim', '1') === '1') { try { window.jarvisDuyur ? window.jarvisDuyur('Tamamlandı. ' + first) : voiceSession.read('Tamamlandı. ' + first); } catch {} /* 55.1: yeni sesli turun cevabını öldürüyordu */ L.push({ t: Date.now(), is: p.label, yol: 'sesli' }); }
     else L.push({ t: Date.now(), is: p.label, yol: 'ekranda' });
     S.set('bitti', L.slice(-30));
   }

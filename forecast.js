@@ -195,7 +195,7 @@ YALNIZ JSON:
     try {
       const r = await forecast(subj, horizon(text)); if (!r?.j) throw Error('tahmin motoru şu an cevap üretemedi (yapay zekâ kotası/bağlantı)'); show(r);
       const say = `${r.j.ozet || ''} ${r.j.senaryolar.map(x => `${x.ad} senaryo yüzde ${x.olasilik}${x.aralik ? ', ' + x.aralik : ''}`).join('. ')}.`.trim();
-      if (o.voiceTurn || (setting('speakOn') === '1' && store.get('set.readTyped', true))) { try { voiceSession.read(say); } catch {} }
+      if (o.voiceTurn || (setting('speakOn') === '1' && store.get('set.readTyped', true))) { try { if (voiceSession.active && o.onDelta) o.onDelta(say); else voiceSession.read(say); } catch {} } /* 55.1: açık oturumu read() durdurup sohbet döngüsünü bitiriyordu */
       remember?.(text, say);
       return say;
     } catch (e) { setPhase('idle', 'Hazır.'); note('Tahmin yapılamadı: ' + e.message); return ''; }

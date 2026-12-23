@@ -53,6 +53,7 @@
       const st = _rs(...a); if (!st?.push) return st; const _push = st.push.bind(st); let bas = '', gecti = false;
       st.push = d => { if (gecti) return _push(d); bas += d; if (bas.length < 40 && !/[.!?\n]/.test(bas.slice(12))) return; gecti = true; const t = ayikla(bas); bas = ''; return t ? _push(t) : undefined; };
       const _fin = st.finish?.bind(st); if (_fin) st.finish = (...b) => { if (!gecti && bas) { gecti = true; const t = ayikla(bas); bas = ''; if (t) _push(t); } return _fin(...b); };
+      try { const g = Object.getOwnPropertyDescriptor(st, 'received')?.get; Object.defineProperty(st, 'received', { configurable: true, get: () => gecti || !!bas || !!g?.call(st) }); } catch {} /* 55.1: tamponda bekleyen kısa cevap “alınmadı” sanılıp ikinci kez ekleniyordu (“Evet.Evet.”) */
       return st;
     };
   } catch {}

@@ -69,13 +69,13 @@ ${lessons() ? 'ÖNCEKİ DERSLER (bunlara uy):\n' + lessons() : ''}`;
     if (done && !card.final) { card.final = true; answerTools(card.el, M.result || view()); }
     $('feed').scrollTop = $('feed').scrollHeight;
   }
-  async function mission(goal, { max = maxSteps() } = {}) {
+  async function mission(goal, { max = maxSteps(), ctx: mctx = {} } = {}) {
     goal = String(goal || '').trim();
     if (goal.length < 4) throw Error('Hedefi yaz.');
     if (guest()) throw Error('Misafir modunda kapalı.');
     if (running) throw Error('Bir ULTRON görevi zaten çalışıyor (önce “ultron dur”).');
     voiced = !!arguments[1]?.voice || (typeof phase === 'string' && /listening|speaking/.test(phase));
-    M = { id: Date.now().toString(36), goal, max: Math.min(20, max), steps: [], plan: [], status: 'run', start: Date.now(), result: '', verified: 0 };
+    M = { id: Date.now().toString(36), goal, max: Math.min(20, max), steps: [], plan: [], status: 'run', start: Date.now(), result: '', verified: 0, ctx: mctx && typeof mctx === 'object' ? { ...mctx } : {} };
     card = null; save(); return loop();
   }
   async function loop() {
@@ -101,7 +101,7 @@ ${lessons() ? 'ÖNCEKİ DERSLER (bunlara uy):\n' + lessons() : ''}`;
         if (M.steps.length === 0 && M.plan.length) voice(`Görevi aldım. ${M.plan.length} adımlık plan: ${M.plan.slice(0, 3).join(', ')}.`);
         M.steps.push(step); delete M.fix; save(); draw();
         if (calls.length && !stopFlag) {
-          const r = await window.jarvisRunTools(calls, { voiceTurn: false, say: t => note('ULTRON: ' + t) });
+          const r = await window.jarvisRunTools(calls, { ...(M.ctx || {}), voiceTurn: false, say: t => note('ULTRON: ' + t) });
           step.result = r.text; save(); draw();
           continue;
         }

@@ -28,7 +28,7 @@
     return out.join(' ');
   }
   /* ondalık/binlik: 1.250.000 → 1250000 · 3,5 → 3.5 · “5, 8” listesi korunur */
-  const rakam = s => s.replace(/(?<![\d.,])\d{1,3}(?:\.\d{3})+(?![\d.])/g, x => x.replace(/\./g, '')).replace(/(\d),(\d)/g, '$1.$2');
+  const rakam = s => s.replace(/(?<![\d.,])\d{1,3}(?:\.\d{3})+(?![\d.])/g, x => x.replace(/\./g, '')).replace(/(?<![\d,])(\d+),(\d+)(?!,\d)/g, '$1.$2'); /* 55.1: “1,2,3,4 ortalaması” 1.2 ve 3.4 oluyordu */
   const EK = /(\d)\s*['’]\s*(?:nin|nun|in|un|ini|unu|sini|sunu|si|su|yi|yu|ye|ya|i|u|e|a|er|ser|ar|lik|luk|li|lu)(?= |$)/g;
   function norm(t) {
     let s = fold(t).replace(/[“”"]/g, '').replace(/[?!]+$/, '').replace(/\.$/, '').replace(/²/g, '^2').replace(/³/g, '^3').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
@@ -213,7 +213,7 @@
     const p = x => String(x).padStart(2, '0'), due = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; saveItem({ kind: 'task', text: oz, due });
     return `📅 Eklendi: ${oz} — ${trh(d)}. (SATÜRN takvimi; “takvimi ekranda göster” ile görürsün.)`;
   }
-  const sekme = (u, ad) => { let ok = false; try { ok = !!window.open(u, '_blank', 'noopener'); } catch {} try { pendingLinks.push({ url: u, title: ad }); } catch {} return ok ? 'açıldı' : 'hazır — dokun'; };
+  const sekme = (u, ad) => { let ok = false; try { ok = !!((w_) => { if (w_) { try { w_.opener = null; } catch {} } return w_; })(window.open(u, '_blank')); } catch {} try { pendingLinks.push({ url: u, title: ad }); } catch {} return ok ? 'açıldı' : 'hazır — dokun'; };
   function yonlendir(t, f) {
     let m;
     if ((m = t.match(/^(?:google|gugıl|internet|web)(?:['’]?\s?(?:da|de|ta|te))\s+(.{2,120}?)(?:['’](?:yı|yi|yu|yü|ı|i|u|ü))?\s+(?:ara|arat|arama yap)$/i)) || (m = t.match(/^(.{2,120}?)\s+(?:google|internet)(?:['’]?\s?(?:da|de|ta|te))\s+(?:ara|arat)$/i))) return `🔎 Google’da “${m[1]}” ${sekme('https://www.google.com/search?hl=tr&q=' + encodeURIComponent(m[1]), '🔎 ' + m[1])}.`;

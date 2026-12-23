@@ -210,12 +210,12 @@ YALNIZ JSON: {"gorunum":"3-4 cümle piyasa görünümü (risk iştahı, makro, �
       bar.append(el('button', { type: 'button', onclick: () => review().then(show) }, '📊 Önceki önerilerim'));
       n.el.append(bar);
       const say = `${P.S.map((x, i) => `${i + 1}. ${String(x.sembol).replace(/\s.*$/, '')}, yüzde ${Math.round(+x.olasilik || 0)}`).join('; ')}.`;
-      if (o.voiceTurn || (setting('speakOn') === '1' && store.get('set.readTyped', true))) { try { voiceSession.read('Seçimlerim: ' + say); } catch {} }
+      if (o.voiceTurn || (setting('speakOn') === '1' && store.get('set.readTyped', true))) { try { if (voiceSession.active && o.onDelta) o.onDelta('Seçimlerim: ' + say); else voiceSession.read('Seçimlerim: ' + say); } catch {} } /* 55.1 */
       try { remember?.(text, 'Seçimler: ' + say); } catch {}
       logOp('serbest analiz', [A.kind, String(A.n)], 'başarılı');
       return 'Seçimlerim: ' + say;
     } catch (e) { wait.body.textContent = '📈 Analiz yapılamadı: ' + e.message; return ''; }
-    finally { setPhase?.('idle', 'Hazır.'); }
+    finally { if (!voiceSession.active) setPhase?.('idle', 'Hazır.'); } /* 55.1: konuşurken arayüz “Hazır” görünmesin */
   }
   async function runForecast(text, o = {}) {
     const wait = bubble('ai', '🔮 Tahmin hazırlanıyor: Bitcoin, Ethereum, altın, dolar, BIST, Nasdaq…');
@@ -223,10 +223,10 @@ YALNIZ JSON: {"gorunum":"3-4 cümle piyasa görünümü (risk iştahı, makro, �
       setPhase?.('thinking', 'Tahmin…');
       const A = await analyst(text, 'tahmin'), t = forecastText(A) || ('🔮 ' + String(A.raw || 'Tahmin üretilemedi.').replace(/```json|```/g, '').trim());
       wait.el.remove(); show(t, A.sources.slice(0, 6).map(s => ({ title: s.title || s.url, url: s.url })));
-      if (o.voiceTurn) { try { voiceSession.read(t.replace(/[🔮⚠️•↗↘→]/g, '').slice(0, 600)); } catch {} }
+      if (o.voiceTurn) { try { const sz = t.replace(/[🔮⚠️•↗↘→]/g, '').slice(0, 600); if (voiceSession.active && o.onDelta) o.onDelta(sz); else voiceSession.read(sz); } catch {} } /* 55.1 */
       return t;
     } catch (e) { wait.body.textContent = '🔮 Tahmin yapılamadı: ' + e.message; return ''; }
-    finally { setPhase?.('idle', 'Hazır.'); }
+    finally { if (!voiceSession.active) setPhase?.('idle', 'Hazır.'); } /* 55.1: konuşurken arayüz “Hazır” görünmesin */
   }
   const _think = think;
   think = async (text0, o = {}) => {

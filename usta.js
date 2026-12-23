@@ -266,7 +266,7 @@ ${fv.s}${sv.s}${rows}${tb}</svg>`;
   TOOL_GROUPS.push([/şablon|sablon|hazır tasarım|hazir tasarim|makine|cihaz|aparat|mekanizma|teknik çizim|teknik cizim|ürün tasar|urun tasar|mobilya|düzenek|duzenek|kalite kontrol/i, /^(sablon_tasarim|urun_tasarla|tasarim_kontrol|tasarim_yap|gorsel_olustur)$/]);
   const _tp = toolsPrompt;
   toolsPrompt = () => _tp() + '\nTASARIM USTASI: makine/cihaz/aparat/mobilya/mekanizma tasarımı → urun_tasarla (teknik çizim + parça listesi). Hızlı ve kusursuz sosyal medya kartı → sablon_tasarim. Serbest yaratıcı tasarım → tasarim_yap (otomatik kalite kontrolünden geçer).';
-  const PRODUCT = /(makine|makina|cihaz|alet|aparat|mekanizma|düzenek|duzenek|mobilya|masa|sehpa|tezgah|tezgâh|raf|dolap|sedye|yatak|bariyer|paralel bar|merdiven|rampa|robot|motor|kalıp|kalip|parça|parca|ekipman|egzersiz aleti|bisiklet|pedal|kasnak|makara|platform|stand|tutucu|bağlantı elemanı|kızak|kizak)/i;
+  const PRODUCT = /(?<!\p{L})(?!masaj)(makine|makina|cihaz|alet|aparat|mekanizma|düzenek|duzenek|mobilya|masa|sehpa|tezgah|tezgâh|raf|dolap|sedye|yatak|bariyer|paralel bar|merdiven|rampa|robot|motor|kalıp|kalip|parça|parca|ekipman|egzersiz aleti|bisiklet|pedal|kasnak|makara|platform|stand|tutucu|bağlantı elemanı|kızak|kizak)/iu; /* 55.1: “masaj kampanyası” teknik çizim sanılıyordu */
   const _lc = localCommand;
   localCommand = t0 => {
     if (window.jarvisUltra?.guest?.()) return _lc(t0);

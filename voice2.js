@@ -16,9 +16,10 @@
     t = t.replace(/https?:\/\/\S+/g, 'bağlantı').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').replace(/\u{FE0F}/gu, '').replace(/[*_#`>|~•▸⟶→←✓✗◆◈■]+/g, ' ');
     t = t.replace(/%\s?(\d[\d.,]*)/g, 'yüzde $1').replace(/(\d[\d.,]*)\s?%/g, 'yüzde $1');
     t = t.replace(/(\d[\d.,]*)\s?(?:₺|TL)\b/g, '$1 lira').replace(/₺\s?(\d[\d.,]*)/g, '$1 lira').replace(/\$\s?(\d[\d.,]*)/g, '$1 dolar').replace(/(\d[\d.,]*)\s?\$/g, '$1 dolar').replace(/€\s?(\d[\d.,]*)/g, '$1 euro').replace(/(\d[\d.,]*)\s?€/g, '$1 euro');
-    t = t.replace(/(\d)\s?°C\b/g, '$1 derece').replace(/(\d)\s?[x×]\s?(\d)/g, '$1 kere $2').replace(/(\d)\s?[–-]\s?(\d)/g, '$1 ile $2 arası ');
+    t = t.replace(/(\d)\s?°C\b/g, '$1 derece').replace(/(\d)\s?[x×]\s?(\d)/g, '$1 kere $2').replace(/(?<![\d.\-/])(\d{1,3})\s?[–-]\s?(\d{1,3})(?![\d.\-/])/g, '$1 ile $2 arası '); /* 55.1: telefon/tarih “ile … arası” okunuyordu */
+    t = t.replace(/(saat\s*)(\d{1,2})\.(\d{2})(?!\d)/gi, '$1$2:$3').replace(/(?<![\d.,])(\d{1,2})\.([0-5]\d)(['’]?(?:de|da|te|ta)(?!\p{L}))/gu, '$1:$2$3'); /* saat 14.30 ondalık değil */
     t = t.replace(/\b(\d{1,3})\.(\d{1,2})\b(?!\.\d)/g, (m, a, b) => (a.length <= 2 ? a + ',' + b : m)); // 6.1 → 6,1 (binlik ayırıcıya dokunma)
-    t = t.replace(/(\d)\s?(km\/s|kcal|bpm|km|cm|mm|kg|mg|ml|lt|dk|sn|sa|m|g)\b/g, (m, d, u) => d + ' ' + UNIT[u]);
+    t = t.replace(/(\d)\s?(km\/s|kcal|bpm|km|cm|mm|kg|mg|ml|lt|dk|sn|sa|m|g)(?![\p{L}\d])/gu, /* 55.1: ASCII \b “3 gün”ü “3 gramün” yapıyordu */ (m, d, u) => d + ' ' + UNIT[u]);
     for (const [re, v] of ABBR) t = t.replace(re, v);
     t = t.replace(/\s*\n+\s*/g, '. ').replace(/\(([^)]{0,80})\)/g, ', $1,').replace(/\s{2,}/g, ' ').replace(/\s+([,.!?])/g, '$1').replace(/([.!?]){2,}/g, '$1');
     return t.trim();

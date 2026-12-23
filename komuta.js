@@ -14,7 +14,7 @@
   const O = () => window.jarvisOmega, M = () => window.jarvisMedya;
   const J = async (sys, user, o = {}) => O().jsonOf(await O().llm(sys, user, { alt: true, ...o })) || {};
   const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) { const b = bubble('ai', typeof t === 'string' ? t : t.text); if (t.links?.length) addLinks(b.el, t.links); if (t.buttons?.length) b.el.append(el('div', { class: 'tool' }, ...t.buttons.map(([l, fn2]) => el('button', { type: 'button', class: 'btn', onclick: e => { e.target.closest('.tool').remove(); fn2(); } }, l)))); try { answerTools(b.el, typeof t === 'string' ? t : t.text); } catch {} } } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
-  const RISKY = /gönder|gonder|mesaj|whatsapp|telegram|e-?posta|sil|temizle|öde|ode|para|satın|satin|havale|yayınla|yayinla|paylaş|paylas|kapat|yeniden başlat|format|şifre|sifre|kur\b|yükle|yukle|yetki|otonomi/i;
+  const RISKY = /gönder|gonder|mesaj|whatsapp|telegram|e-?posta|sil|temizle|öde|ode|para|satın|satin|havale|yayınla|yayinla|paylaş|paylas|kapat|yeniden başlat|format|şifre|sifre|kur\b|yükle|yukle|yetki|otonomi|kaldır|kaldir|boşalt|bosalt|iptal|sıfırla|sifirla/i; /* 55.1 */
   const NOW = () => Date.now();
 
   /* ================= BAĞLAM: “bu / şu” ================= */
@@ -118,7 +118,7 @@
     else if (/hareket/.test(c)) kosul = { tip: 'hareket' };
     let eylem = act; if (kosul?.tip === 'mesaj') { const mm = eylem.match(/^i[çc]inde\s+(\S+)\s+ge[çc]erse\s*,?\s*(.+)$/i); if (mm) { kosul.kelime = fold(mm[1]); eylem = mm[2]; } }
     if (!kosul || !eylem) return null;
-    return { id: Math.random().toString(36).slice(2, 8), metin: short(t, 140), kosul, eylem: short(eylem, 200), onayli: RISKY.test(eylem), acik: true, t: NOW(), son: null, n: 0 };
+    return { id: Math.random().toString(36).slice(2, 8), metin: short(t, 140), kosul, eylem: short(eylem, 200), onayli: RISKY.test(eylem) || RISKY.test(String(eylem).toLocaleLowerCase('tr-TR')), acik: true, t: NOW(), son: null, n: 0 };
   }
   let lastState = {}, batt = null;
   try { navigator.getBattery?.().then(b => { batt = b; }).catch(() => {}); } catch {}

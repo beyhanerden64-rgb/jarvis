@@ -145,7 +145,7 @@ Uzunluk en fazla 650 kelime. Son satır: "${DISCLAIMER}"`,
       el('button', { type: 'button', onclick: () => { window.jarvisResearch2?.follow(r.question); } }, 'Konuyu takibe al'));
     n.el.append(bar);
     setPhase('idle', `Araştırma tamam · ${r.sources.length} kaynak · ${Math.round(r.ms / 1000)} sn`);
-    if (voice && setting('speakOn') === '1') { const k = (r.report.match(/KISA CEVAP:?\s*([\s\S]*?)(?:\n[A-ZÇĞİÖŞÜ' ]{6,}:|$)/) || [])[1]; if (k) voiceSession.read(k.trim() + ' Ayrıntılı rapor ve kaynaklar ekranda.'); }
+    if (voice && setting('speakOn') === '1') { const k = (r.report.match(/KISA CEVAP:?\s*([\s\S]*?)(?:\n[A-ZÇĞİÖŞÜ' ]{6,}:|$)/) || [])[1]; if (k) { const sz = k.trim() + ' Ayrıntılı rapor ve kaynaklar ekranda.'; if (voiceSession.active && window.jarvisDuyur) window.jarvisDuyur(sz); else voiceSession.read(sz); } } /* 55.1: açık oturumu kesmeden sıraya al */
   }
   function vancouver(src) {
     return src.map((x, i) => `${i + 1}. ${x.authors?.length ? x.authors.join(', ') + (x.more ? ', et al' : '') + '. ' : ''}${x.title}${/[.?!]$/.test(x.title || '') ? '' : '.'} ${x.journal ? x.journal + '. ' : ''}${x.year ? x.year + '. ' : ''}${x.doi ? 'doi:' + x.doi + '. ' : ''}${/^PMID/.test(x.id || '') ? x.id.replace(':', ': ') + '.' : x.id ? x.id + '.' : ''} ${x.url || ''}`.trim()).join('\n');

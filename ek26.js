@@ -97,9 +97,9 @@
     { n: 'Almanca', c: 'de', talk: 'Sprechen', hint: 'Almanca' },
     { n: 'Fransızca', c: 'fr', talk: 'Parlez', hint: 'Fransızca' }
   ];
-  const langOf = n => { const f = fold(n || '').replace(/kurmanc[iî]/, 'kurtce').trim(); if (!f) return LANGS[0]; return LANGS.find(l => fold(l.n) === f) || LANGS.find(l => fold(l.n).includes(f.slice(0, 5))) || (/^(ku|kurt)/.test(f) ? LANGS[0] : LANGS[0]); };
+  const langOf = n => { const f = fold(n || '').replace(/kurmanc[iî]/, 'kurtce').trim(); if (!f) return LANGS[0]; return LANGS.find(l => fold(l.n) === f) || LANGS.find(l => fold(l.n).includes(f.slice(0, 5))) || (/^(ku|kurt)/.test(f) ? LANGS[0] : null); }; /* 55.1: bilinmeyen dil Kürtçeye çevriliyordu */
   const TR = { n: 'Türkçe', c: 'tr', hint: 'Türkçe' };
-  const T = { lang: langOf(store.get('set.tercLang', '') || store.get('set.transLang', '')), rec: null, busy: false, log: [], flip: store.get('set.tercFlip', '1') === '1', view: null };
+  const T = { lang: langOf(store.get('set.tercLang', '') || store.get('set.transLang', '')) || LANGS[0], rec: null, busy: false, log: [], flip: store.get('set.tercFlip', '1') === '1', view: null };
 
   async function translate({ text = '', audio = null, from, to }) {
     const ask = `Sen bir fizyoterapi kliniğinde SÖZLÜ TERCÜMANSIN. ${audio ? `Ekli ses kaydında konuşan kişi ${from.hint} konuşuyor (bazen başka dil karışabilir).` : `Metin ${from.hint}.`}
@@ -135,7 +135,7 @@ YALNIZ JSON: {"duyulan":"...","ceviri":"..."}. Anlaşılır konuşma yoksa ikisi
       el('div', { class: 'bar' }, el('b', {}, '🌐 TERCÜMAN'), langSel, flipBtn, copyBtn, el('button', { type: 'button', onclick: closeTranslator }, '✕ Kapat')), them, me);
     T.view = { v, themBig, themSmall, meBig, meSmall, lvl1, lvl2, btnThem, btnMe, logBox, last: { them: '', me: '' } };
     const paintLang = () => { btnThem.textContent = '🎤 ' + L().talk; themBig.lang = L().c; themBig.dir = /^(ar|fa)$/.test(L().c) ? 'rtl' : 'auto'; themBig.textContent = `${L().n} · ${L().talk}`; };
-    langSel.onchange = () => { T.lang = langOf(langSel.value); store.set('set.tercLang', T.lang.n); paintLang(); };
+    langSel.onchange = () => { T.lang = langOf(langSel.value) || LANGS[0]; store.set('set.tercLang', T.lang.n); paintLang(); };
     flipBtn.onclick = () => { T.flip = !T.flip; store.set('set.tercFlip', T.flip ? '1' : '0'); them.classList.toggle('flip', T.flip); };
     copyBtn.onclick = () => { const t = T.log.map(x => `${x.who === 'me' ? 'Ben' : 'Hasta'}: ${x.heard}\n→ ${x.out}`).join('\n\n'); navigator.clipboard?.writeText(t).then(() => note('Konuşma kopyalandı.'), () => note('Kopyalanamadı.')); };
     btnThem.onclick = () => record('them'); btnMe.onclick = () => record('me');
@@ -492,8 +492,8 @@ YALNIZ JSON: {"duyulan":"...","ceviri":"..."}. Anlaşılır konuşma yoksa ikisi
 
   /* ================= araçlar + komutlar ================= */
   Object.assign(TOOLS, {
-    tercuman_ekrani: { d: 'tercuman_ekrani|dil (Kürtçe/Arapça/İngilizce/Farsça/Zazaca/Rusça…) — iki düğmeli sesli tercüman ekranını açar (CANLI mod gerekmez)', run: ([l]) => { if (l) { T.lang = langOf(l); store.set('set.tercLang', T.lang.n); } openTranslator(); return `Tercüman ekranı açıldı: Türkçe ↔ ${T.lang.n}.`; } },
-    cevir_konus: { d: 'cevir_konus|dil|metin — metni o dile çevirip sesli okur ve büyük gösterir', run: async ([l, t]) => { const L = langOf(l); const r = await translate({ text: t || '', from: TR, to: L }); if (!r.out) throw Error('Çeviri boş'); sayIn(r.out, L.c); return `${L.n}: ${r.out}`; } },
+    tercuman_ekrani: { d: 'tercuman_ekrani|dil (Kürtçe/Arapça/İngilizce/Farsça/Zazaca/Rusça…) — iki düğmeli sesli tercüman ekranını açar (CANLI mod gerekmez)', run: ([l]) => { if (l) { const L0 = langOf(l); if (!L0) throw Error(`“${l}” dili desteklenmiyor — desteklenenler: ${LANGS.map(x => x.n).join(', ')}`); T.lang = L0; store.set('set.tercLang', T.lang.n); } openTranslator(); return `Tercüman ekranı açıldı: Türkçe ↔ ${T.lang.n}.`; } },
+    cevir_konus: { d: 'cevir_konus|dil|metin — metni o dile çevirip sesli okur ve büyük gösterir', run: async ([l, t]) => { const L = langOf(l); if (!L) throw Error(`“${l}” dili desteklenmiyor — desteklenenler: ${LANGS.map(x => x.n).join(', ')}`); const r = await translate({ text: t || '', from: TR, to: L }); if (!r.out) throw Error('Çeviri boş'); sayIn(r.out, L.c); return `${L.n}: ${r.out}`; } },
     belge_tara: { d: 'belge_tara — çok sayfalı belge tarayıcıyı açar (fotoğraf → kırpma/netleştirme → tek PDF)', run: () => { openScanner(); return 'Belge tarayıcı açıldı.'; } },
     gun_sonu_ozeti: { d: 'gun_sonu_ozeti — günün özeti (seans, kasa, görev, yarın, fatura, piyasa)', run: () => eod(false, false) },
     internetsiz_kuyruk: { d: 'internetsiz_kuyruk — internet yokken sıraya alınan istekler', run: () => (Q.list.length ? Q.list.map((x, i) => `${i + 1}. ${short(x.text, 80)}`).join('\n') : 'Sırada bekleyen istek yok.') }

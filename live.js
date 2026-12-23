@@ -94,7 +94,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   /** bu turun cevabı seslendirilsin mi? */
   /* 52.13 KONUŞMA BİTTİ Mİ (smart-turn fikri, kod kopyalanmadı): cümle “ve / ama / çünkü / yani / şey …” gibi yarım kalmış bir bağlaçla bitiyorsa
    * Beyhan düşünmek için durmuştur → bu turun cevabı SESLENDİRİLMEZ, söz devam edince bütün cümleye cevap verilir (en çok 2 kez üst üste bekler). */
-  const HALF = /( ve| ama| fakat| ancak| cunku| yani| sey| mesela| ile| veya| ya da| hem| eger| ayrica| bir de| diye| hani| ondan| sonra da| ki)$/;
+  const HALF = /( ve| ama| fakat| ancak| cunku| ile| veya| ya da| hem| eger| ayrica| bir de| ondan| sonra da)$/; /* 55.1: “bilmem ki / ne yapayım yani / vardı ya hani / şey / mesela / diye” Türkçede tam cümle — cevapsız kalıyordu */
   const drop = why => { const L = S.drops || (S.drops = []); L.push({ t: Date.now(), why }); if (L.length > 12) L.shift(); };
   function judgeTurn() {
     const t = ((S.carry ? S.carry + ' ' : '') + (S.turnUser || '')).trim(), f = FN(t), named = LNAME.test(f);
@@ -157,7 +157,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
 
   async function onMessage(ev) {
     let m; try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : await ev.data.text()); } catch { return; }
-    if (m.setupComplete) { S.ready = S.everReady = true; S.readyAt = Date.now(); S.okModel = S.model; store.set('liveModel', S.model); const wasUp = S.everReady; S.everReady = true; S.outageT = 0; S.backoff = 0;
+    if (m.setupComplete) { const wasUp = !!S.everReady; /* 55.1: atamadan ÖNCE okunmalı (ilk bağlantıda “geri geldi” diyordu) */ S.ready = S.everReady = true; S.readyAt = Date.now(); S.okModel = S.model; store.set('liveModel', S.model); S.everReady = true; S.outageT = 0; S.backoff = 0;
       if (wasUp) { setPhase('listening', 'Canlı · bağlantı geri geldi — dinliyorum'); note('🔌 Canlı bağlantı geri geldi; kaldığımız yerden devam.'); return; }
       setPhase('listening', 'Canlı · dinliyorum — konuşabilirsin'); note('Canlı mod açık (' + S.model.replace(/^gemini-/, '') + ' · ' + (opt('liveVoice') || 'Puck') + '). Doğal konuş; istediğinde sözümü kesebilirsin. Kapatmak için CANLI düğmesi ya da “canlı modu kapat”.'); return; }
     const sc = m.serverContent;
@@ -180,7 +180,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
         let result = '';
         const kc = String(fc.args?.komut || ''), kt = kc.replace(/^komut\s*\|\s*/i, '');
         if (S.filmGuard && Date.now() - S.filmGuard < 20000 && (/^komut\s*\|/i.test(kc) && (filmReq(kt) || directReq(kt)) || directReq(S.lastUser || '') && /youtube|video|medya|film|muzik|müzik|^pc\||kapat|on_ekran|ac\|/i.test(kc))) { responses.push({ id: fc.id, name: fc.name, response: { result: 'Bu istek SATÜRN tarafından zaten doğrudan yapıldı; tekrar çalıştırma, kısaca onayla.' } }); continue; }
-        try { const r = await window.jarvisRunTools([kc], { say: false }); result = r?.text || 'tamam'; } catch (e) { result = 'HATA: ' + e.message; }
+        try { const is = window.jarvisRunTools([kc], { say: false }); const riskli = /onay|sil|gonder|gönder|odeme|ödeme|whatsapp|telegram|eposta|paylas|paylaş|kasa|pc|ev\|/i.test(kc); /* riskli işte bekleme sınırı yok: zaman aşımı sonrası onaylanırsa model “başarısız” sanıp tekrarlayabilirdi */ const r = riskli ? await is : await Promise.race([is, new Promise((_, j) => setTimeout(() => j(Error('ZAMAN AŞIMI — araç 45 sn içinde bitmedi; arka planda sürüyor olabilir, TEKRAR ÇAĞIRMA, Beyhan’a söyle')), 45000))]); result = r?.text || 'tamam'; } catch (e) { result = 'HATA: ' + e.message; } /* 55.1: takılan araç canlı modeli sonsuza dek bekletiyordu */
         responses.push({ id: fc.id, name: fc.name, response: { result: short(result, 4000) } });
         logOp('canlı araç', [fc.args?.komut || ''], /BAŞARISIZ|HATA/.test(result) ? 'başarısız' : 'başarılı', short(result, 200));
       }

@@ -6,7 +6,7 @@
  * Uygulamanın geri kalanı hiçbir değişiklik görmez (localStorage.getItem/setItem şeffaf çalışır).
  * Kripto ya da IndexedDB yoksa eski davranışa (şifresiz, yalnız bu cihazda) döner ve bunu dürüstçe raporlar. */
 (() => {
-  const RE = /^jarvisapp\.(?:key|set\.(?:ghToken|syncPass|elevenKey|haToken|pcToken|igToken|tgToken|tgBot|groqKey|orKey|freellmKey|vsKey|waToken))$/;
+  const RE = /^jarvisapp\.(?:key|set\.(?:ghToken|syncPass|elevenKey|haToken|pcToken|igToken|tgToken|tgBot|groqKey|orKey|freellmKey|vsKey|waToken)|yetenek\.haToken)$/; /* 55.1: Home Assistant anahtarı da şifreli (bridgeKey bilerek dışarıda: erken okunursa yenisi üretilip PC eşleşmesi bozulur; yedeğe zaten girmiyor) */
   const P = 'enc1:';
   const SP = Storage.prototype, gI = SP.getItem, sI = SP.setItem, rI = SP.removeItem;
   const mem = new Map(), st = { mode: 'hazırlanıyor', n: 0, fail: [], migrated: 0, t: 0 };

@@ -62,7 +62,7 @@
   const BLOCK = /^(pc|pc_ajan|ekran_tikla|mini|ev|kasa|alacak|makbuz|seans_ekle|seans_notu|hasta_ekle|program_kaydet|envanter|portfoy|izle|whatsapp_gonder|instagram_yanitla|telegram_gonder|eposta|paylas|telefona_bildir|otomasyon|beceri|yedekten_don|seri_planla|bekleme_listesi|piyasa_alarm|urun_tasarla|anket_kaydet|olcum_kaydet|sure_takibi|ilac_hatirlatici|nakit_akisi|entegrasyon|entegrasyon_ekle|ultron_gorev|geri_al)$/;
   const _rt = window.jarvisRunTools;
   window.jarvisRunTools = async (calls, ctx) => {
-    if (!autoRun) return _rt(calls, ctx);
+    if (!(ctx && ctx.zihinAuto)) return _rt(calls, ctx); /* 55.1: bayrak artık genel değil, yalnız otonom görevin KENDİ çağrılarında (kullanıcının komutu görev sürerken engelleniyordu) */
     const ok = [], out = [];
     for (const c of calls || []) { const n = fold(String(c).split('|')[0].trim()); if (BLOCK.test(n) || (typeof WRITE_TOOLS !== 'undefined' && WRITE_TOOLS.has(n))) out.push(`${n}: ENGELLENDİ — kendi inisiyatifimle başlattığım görevde değişiklik/gönderim yapamam; bunu Beyhan’a TASLAK/ÖNERİ olarak yaz.`); else ok.push(c); }
     const r = ok.length ? await _rt(ok, ctx) : { text: '' };
@@ -82,7 +82,7 @@
     log('karar', `Görevi başlattım: ${m.ad}`, why);
     const brief = `[SATÜRN’ÜN KENDİ İNİSİYATİFİ — ${m.ad}] ${goalOf(m)}\n\nKURALLAR: Bu görevi Beyhan istemeden, onun yararına kendin başlattın. Hiçbir mesaj GÖNDERME, para/kasa kaydı yapma, kayıt silme veya değiştirme, bilgisayar/ev komutu verme; bu tür adımlar gerekiyorsa sonuçta Beyhan’a öneri/taslak olarak yaz. Raporu kısa, somut ve uygulanabilir tut.${goals().length ? '\nBeyhan’ın amaçları: ' + goals().map(g => g.text).join('; ') : ''}`;
     autoRun = !manual; let res = '';
-    try { res = await U.mission(brief, { max: 10 }); } finally { autoRun = false; }
+    try { res = await U.mission(brief, { max: 10, ctx: manual ? {} : { zihinAuto: true } }); } finally { autoRun = false; }
     const pend = S.get('pending', []); pend.push({ id: m.id, t: Date.now() }); S.set('pending', pend);
     const b = bubble('ai', `🧭 Bunu kendi kararımla yaptım: ${m.ad}\nNeden: ${why}\nİşine yaradı mı? Tepkine göre neyi ne sıklıkla yapacağımı öğreniyorum.`);
     const done = () => { S.set('pending', S.get('pending', []).filter(p => p.id !== m.id)); b.el.querySelectorAll('button').forEach(x => x.disabled = true); };

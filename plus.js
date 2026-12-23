@@ -38,9 +38,11 @@ function renderOps() {
 let confirmResolver = null;
 window.jarvisConfirmAnswer = text => {
   if (!confirmResolver) return false;
-  const t = fold(text);
-  if (/^(evet|onay|onayla|tamam|yap|olur|kabul)/.test(t)) { confirmResolver(true); return true; }
-  if (/^(hayir|iptal|vazgec|yapma|dur|reddet)/.test(t)) { confirmResolver(false); return true; }
+  const t = fold(text).replace(/[^\p{L}\d\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  /* 55.1: noktalama temizlenir; soru (“olur mu?”) cevap değildir; HAYIR sözcüğü cümlenin herhangi bir yerinde geçerse HAYIR */
+  if (/\s(mi|mu|mı|mü)$/.test(t)) return false;
+  if (/^(hayir|iptal|vazgec|reddet|olmaz|dur|durdur)(\s|$)|(^|\s)(yapma|yapmayin|etme|onaylama|onaylamiyorum|kabul etme|kabul etmiyorum|istemiyorum|sakin)(\s|$)/.test(t)) { confirmResolver(false); return true; }
+  if (/^(evet|onay|onayla|onayliyorum|tamam|yap|olur|kabul|kabul ediyorum)(\s|$)/.test(t)) { confirmResolver(true); return true; }
   return false;
 };
 let confirmQueue = Promise.resolve();

@@ -20,6 +20,8 @@ const D = [
   ['Trabzonspor için haberler', null, /Çin/], ['Yüksel hakkında haberler', null, /afet|deprem/i],
   ['Ayşe 500 ödedi', /Ayşe 500 TL ödedi/], ['kira 1500tl ödedim', /1\.500 TL/], ["İstanbul'dan Ankara'ya kaç saat sürer", /Rota/], // 55.0 inceleme gerilemeleri
   ["her sabah 8'de hava nasıl söyle", /Zamanlan/], ["yarın 10'da aboneliği iptal etmeyi hatırlat", /Hatırlatma kuruldu/],
+  ['1,2,3,4 ortalaması', /Ortalama = 2,5/], ['sağlık raporu', /Sağlık günlüğü/], ['masaj kampanyası tasarla', null, /teknik|ölçülü çizim|CAD/i], // 55.1
+  ["her pazartesi 9'da eski kayıtları sil", /Zamanlan|Tamam/], // 55.1 inceleme: tekrarlayan “… sil” işi kurulabilmeli
   ['mobil uygulama nedir', null, /üretiyorum|uygulama.*hazırla/i], ['uçak bileti alma yol haritası çıkar', null, /uçuş|✈/i],
 ];
 (async () => {

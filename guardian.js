@@ -266,7 +266,7 @@
   toolsPrompt = () => { const l = store.get('grdLast', null); const dead = (l?.res || []).filter(r => !r.ok).map(r => r.name); return _tp() + '\nSİSTEM TARAMASI TELEFONDA yapılır, bilgisayar GEREKMEZ: “tam sistem taraması / sistemi tara / kendini kontrol et” → hemen sistem_tarama aracını çalıştır; ASLA “bilgisayarda yapılmalı” deme, bilgisayar aracına yönlendirme.\nBEKÇİ: “sistemi tara / çalışıyor mu / neden çalışmıyor” → sistem_tarama.' + (dead.length ? ` Son taramada çalışmayan kaynaklar: ${dead.join(', ')} — bunlara dayanan işlerde Beyhan’a kısaca söyle, alternatif yol kullan.` : ''); };
   // “tam sistem taraması yap”, “sistemini tara”, “kendini kontrol et”, “bütün sistemleri test et”… — bilgisayar GEREKMEZ, telefonda çalışır
   const isScan = t => t.length <= 80 && !/(bilgisayar|pc|laptop|virüs|antivir|disk|windows|mac)/i.test(t) && (
-    /^(sağlık raporu|bekçi raporu|sistem raporu)$/i.test(t) ||
+    /^(bekçi raporu|sistem raporu)$/i.test(t) || /* 55.1: “sağlık raporu” sağlık günlüğünündür */
     /(^|[^\p{L}])(sistem|sistemi|sistemini|sistemleri|sistemlerini|kendini|kendi kendini|tüm sistem|bütün sistem|veri kaynaklarını|kaynakları)(?![\p{L}])[^.?!]{0,30}(^|[^\p{L}])(tara|taraması|taramasını|taramayı|kontrol et|kontrol|test et|denetle|denetimi|incele)/iu.test(t) ||
     /(^|[^\p{L}])(tam|full|genel|komple|detaylı)\s+(sistem\s+)?(tarama|taraması|kontrol|kontrolü|denetim|denetimi)(?![\p{L}])/iu.test(t));
   const _lc = localCommand;

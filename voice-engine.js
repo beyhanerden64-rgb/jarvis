@@ -113,7 +113,7 @@ class JarvisVoice {
     this.active = true;
     this.generation++;
     this.state('thinking', 'Yanıt akışı bekleniyor…');
-    this.guard(45000, 'Yanıt akışı zamanında gelmedi.');
+    this.guard(90000, 'Yanıt akışı zamanında gelmedi.'); /* 55.1: araç/arama ön adımları 45 sn'yi aşınca cevap ölü akışa düşüyordu */
     return this.stream(this.generation);
   }
   interrupt() {
@@ -164,6 +164,11 @@ class JarvisVoice {
     // Shared by a final result and by an end-of-speech that only produced interim text (iOS Safari often
     // ends the session without ever marking the last result final; dropping it would lose the sentence).
     const submit = text => {
+      if (this.yankiMi(text)) { /* 55.1: SATÜRN kendi son cümlesini duyup ona cevap veriyordu */
+        submitted = true; r.onend = r.onerror = r.onstart = null; try { r.abort(); } catch {} this.recognition = null;
+        this.timers.set(() => { if (this.active && generation === this.generation && !this.recognition) this.listen(); }, 350);
+        return;
+      }
       submitted = true;
       this.quiet = 0;
       this.responseStartedAt = Date.now();
@@ -192,15 +197,18 @@ class JarvisVoice {
         .then(reply => {
           if (!this.active || generation !== this.generation) return;
           if (!reply) {
-            this.stop('Yanıt alınamadı. Tekrar başlatabilirsin.');
+            if (stream.received) { stream.finish(); return; } /* 55.1: kısmi cevap okunur, döngü sürer */
+            this.dinleVeyaDur('Yanıt alınamadı. Tekrar başlatabilirsin.');
             return;
           }
+          this.bosTur = 0;
           if (stream.received) stream.finish();
           else this.speak(reply, generation);
         })
         .catch(() => {
+          if (this.active && generation === this.generation && stream.received) { stream.finish(); return; }
           if (this.active && generation === this.generation)
-            this.stop('Yanıt alınamadı. Bağlantıyı kontrol edip tekrar başlat.');
+            this.dinleVeyaDur('Yanıt alınamadı. Bağlantıyı kontrol edip tekrar başlat.');
         });
     };
     r.onerror = e => {
@@ -253,6 +261,35 @@ class JarvisVoice {
   }
   // In a continuing conversation a short silence must not end the session: reopen the recognizer a few
   // times (bounded) before giving up. Single-shot sessions keep the old behaviour.
+  /* 55.1: sürekli sohbette DİNLERKEN gelen duyuru (süre doldu, araştırma özeti) oturumu bitirmeden okunur, sonra dinlemeye dönülür */
+  announce(text) {
+    if (!this.active || this.phase !== 'listening' || !String(text || '').trim()) return false;
+    const r = this.recognition;
+    if (r) { r.onend = r.onresult = r.onerror = r.onstart = r.onspeechend = null; try { r.abort(); } catch {} this.recognition = null; }
+    this.clearTimer();
+    const st = this.stream(this.generation);
+    st.push(String(text)); st.finish();
+    return true;
+  }
+  sozKaydet(t) { this.sonSoz = (String(this.sonSoz || '') + ' ' + String(t || '')).slice(-400); this.sonSozAt = Date.now(); }
+  static katla(s) { return String(s || '').toLocaleLowerCase('tr-TR').replace(/[^\p{L}\d\s]/gu, ' ').replace(/\s+/g, ' ').trim(); }
+  /* son 8 sn içinde söylenen metnin parçası, en az 2 kelime ise yankıdır (kullanıcının kısa “evet/dur” cevapları etkilenmez) */
+  /* kelime sınırıyla: duyulan söz son cümlelerden birinin içinde ARDIŞIK kelimeler olarak geçmeli VE o cümlenin %70'ini (ya da ≥4 kelime) kapsamalı */
+  yankiMi(text) {
+    if (!this.sonSoz || Date.now() - (this.sonSozAt || 0) > 8000) return false;
+    const H = JarvisVoice.katla(text).split(' ').filter(Boolean); if (H.length < 2) return false;
+    for (const cum of String(this.sonSoz).split(/[.!?…\n]+/)) {
+      const S = JarvisVoice.katla(cum).split(' ').filter(Boolean); if (S.length < H.length) continue;
+      for (let i = 0; i + H.length <= S.length; i++) if (H.every((w, k) => S[i + k] === w) && (H.length >= 4 || H.length / S.length >= 0.7)) return true;
+    }
+    return false;
+  }
+  /* 55.1: sürekli sohbette boş/başarısız tek tur oturumu bitirmez — sınırlı sayıda yeniden dinler */
+  dinleVeyaDur(msg) {
+    if (this.active && this.loop() && !this.oneShot && (this.bosTur = (this.bosTur || 0) + 1) <= 3) { this.clearTimer(); this.listen(); return; }
+    this.bosTur = 0;
+    this.stop(msg);
+  }
   relisten(r, generation) {
     if (this.oneShot || !this.loop() || this.phase !== 'listening') return false;
     if ((this.quiet = (this.quiet || 0) + 1) > 3) {
@@ -276,7 +313,26 @@ class JarvisVoice {
       speaking = false,
       ended = false,
       received = false,
-      emitted = 0;
+      emitted = 0,
+      inCode = false,
+      fenceTail = '';
+    const kodAyikla = d => {
+      let s = fenceTail + d, out = '';
+      fenceTail = '';
+      while (s.length) {
+        const i = s.indexOf('```');
+        if (i < 0) {
+          const keep = (s.match(/`{1,2}$/) || [''])[0];
+          if (!inCode) out += s.slice(0, s.length - keep.length);
+          fenceTail = keep;
+          break;
+        }
+        if (!inCode) { out += s.slice(0, i) + '\nKod örneği ekranda.\n'; inCode = true; }
+        else inCode = false;
+        s = s.slice(i + 3);
+      }
+      return out;
+    };
     const live = () => owner.active && generation === owner.generation;
     function pump() {
       if (!live() || speaking) return;
@@ -299,6 +355,7 @@ class JarvisVoice {
       speaking = true;
       owner.state('speaking', 'Konuşuyorum. Araya girmek için “Sözümü dinle”ye dokun.');
       const u = new owner.Utterance(queue.shift());
+      owner.sozKaydet(u.text);
       u.onstart = () => {
         if (live()) {
           owner.markAudible();
@@ -316,13 +373,20 @@ class JarvisVoice {
         if (settled || !live()) return;
         settled = true;
         speaking = false;
+        owner.okumaHata = 0;
+        owner.sonSozAt = Date.now(); /* yankı penceresi sesin BİTTİĞİ andan başlar */
         owner.clearTimer();
         pump();
       };
       u.onerror = () => {
         if (!settled && live()) {
           settled = true;
-          owner.stop('Sesli okuma durdu. Yanıt konuşma kaydında.');
+          /* 55.1: tek parçanın okuma hatası tüm sohbeti bitirmesin — sonraki parçaya geç (art arda 3 hatada dur) */
+          if ((owner.okumaHata = (owner.okumaHata || 0) + 1) >= 3) { owner.okumaHata = 0; owner.stop('Sesli okuma durdu. Yanıt konuşma kaydında.'); return; }
+          speaking = false;
+          owner.clearTimer();
+          globalThis.jarvisAvatarSpeech?.(false);
+          pump();
         }
       };
       owner.guard(owner.synth?.natural ? 75000 : 45000, 'Sesli okuma takıldı.');
@@ -340,6 +404,8 @@ class JarvisVoice {
       push(delta) {
         if (!live() || ended || typeof delta !== 'string' || !delta) return;
         received = true;
+        delta = kodAyikla(delta); /* 55.1: akışta gelen kod bloğu satır satır okunuyordu */
+        if (!delta) return;
         buffer += delta;
         let match;
         while ((match = JarvisVoice.take(buffer, !!owner.synth?.natural && emitted > 0))) {
@@ -353,6 +419,8 @@ class JarvisVoice {
       finish() {
         if (!live()) return;
         ended = true;
+        if (!inCode && fenceTail) buffer += fenceTail;
+        fenceTail = '';
         queue.push(...JarvisVoice.chunks(buffer, JarvisVoice.limit(owner.synth)));
         buffer = '';
         if (speaking) owner.synth.prepare?.(queue[0]);
@@ -381,7 +449,11 @@ class JarvisVoice {
     let m;
     while ((m = re.exec(buffer))) {
       const end = m.index + m[0].length;
-      if (m[0] !== '\n' && JarvisVoice.abbreviation(buffer.slice(0, m.index))) continue;
+      if (m[0] !== '\n' && JarvisVoice.abbreviation(buffer.slice(0, m.index))) {
+        /* 55.1: “Bugün ayın 24. Yarın…” — sayıdan sonra BÜYÜK harf geliyorsa cümle bitmiştir (ilk ses gecikiyordu) */
+        const w = (buffer.slice(0, m.index).match(/(\S+)$/) || [''])[0], nx = buffer.slice(end).match(/^\s+(\S)/);
+        if (!(/^\d{1,2}$/.test(w) && nx && /[A-ZÇĞİÖŞÜ]/.test(nx[1]))) continue;
+      }
       if (end < min) continue;
       const after = buffer.slice(end).match(/^\s*/)[0].length;
       const piece = buffer.slice(0, end + after);
@@ -476,6 +548,7 @@ class JarvisVoice {
     let index = 0;
     const next = () => {
       if (!this.active || generation !== this.generation) return;
+      if (index > 0) this.sonSozAt = Date.now(); /* 55.1: yankı penceresi sesin bittiği andan başlar (speak yolu) */
       if (index >= chunks.length) {
         if (this.loop() && !this.oneShot) this.listen();
         else {
@@ -488,6 +561,7 @@ class JarvisVoice {
       }
       this.state('speaking', 'Konuşuyorum. Araya girmek için “Sözümü dinle”ye dokun.');
       const utterance = new this.Utterance(chunks[index++]);
+      this.sozKaydet(utterance.text);
       utterance.onstart = () => {
         if (this.active && generation === this.generation) {
           this.markAudible();
@@ -505,6 +579,7 @@ class JarvisVoice {
         if (settled) return;
         settled = true;
         if (this.active && generation === this.generation) {
+          this.okumaHata = 0;
           this.clearTimer();
           next();
         }
@@ -512,8 +587,10 @@ class JarvisVoice {
       utterance.onerror = () => {
         if (settled) return;
         settled = true;
-        if (this.active && generation === this.generation)
-          this.stop('Sesli yanıt okunamadı. Yanıtı konuşma kaydında görebilirsin.');
+        if (!(this.active && generation === this.generation)) return;
+        if ((this.okumaHata = (this.okumaHata || 0) + 1) >= 3) { this.okumaHata = 0; this.stop('Sesli yanıt okunamadı. Yanıtı konuşma kaydında görebilirsin.'); return; } /* 55.1 */
+        this.clearTimer();
+        next();
       };
       this.guard(this.synth?.natural ? 75000 : 45000, 'Sesli okuma takıldı. Yanıt konuşma kaydında duruyor.');
       try {
@@ -995,7 +1072,7 @@ class JarvisSpeechPlayer {
           send(next);
         } else done(e || Error('Cihaz sesi kullanılamadı.'));
       };
-      this.watch = this.timers.setTimeout(() => done(Error('Cihaz sesi başlamadı.')), 5000);
+      this.watch = this.timers.setTimeout(() => done(Error('Cihaz sesi başlamadı.')), globalThis.jarvisYerelSes && !globalThis.jarvisYerelSes.ready ? 25000 : 5000); /* 55.1: kota yedeğinde yerel ses modeli soğukken ilk cevap düşüyordu */
       this.watch?.unref?.();
       try {
         if (!this.synth?.speak) throw Error('Sesli okuma desteklenmiyor.');
@@ -1231,8 +1308,9 @@ class JarvisLiveDictation {
       .split(/\s+/)
       .at(-1)
       ?.replace(/[^\p{L}]/gu, '');
-    const open =
-      /^(?:ve|veya|ya|yada|ama|fakat|ancak|çünkü|yani|şey|ee+|ıı+|hmm+|mesela|ki|ile|eğer|sonra|için|gibi|da|de|bir|hem|ne|bu|şu|o)$/.test(
+    /* 55.1: “Bu ne?”, “Kim o?”, “Ben de.” tam cümledir — yalnız bağlaç/dolgu ile biten söz açık sayılır; soru işareti varsa bekleme */
+    const open = !/[?]\s*$/.test(String(text)) &&
+      /^(?:ve|veya|ya|yada|ama|fakat|ancak|çünkü|yani|şey|ee+|ıı+|hmm+|mesela|ile|eğer|hem)$/.test(
         last || ''
       );
     return open ? Math.min(pause * 1.8, pause + 1400) : pause;

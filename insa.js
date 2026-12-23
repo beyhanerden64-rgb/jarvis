@@ -93,7 +93,7 @@
     if (/tup|boru|halka/.test(f) && n.length >= 3) return { ad: 'tup', parcalar: [{ tip: 'tüp', r: n[0] / 2, ic_r: n[1] / 2, yukseklik: n[2] }] };
     if (/koni/.test(f) && n.length >= 2) return { ad: 'koni', parcalar: [{ tip: 'koni', r: n[0], r2: n.length >= 3 ? n[1] : 0, yukseklik: n.at(-1) }] };
     if (/silindir/.test(f) && n.length >= 2) return { ad: 'silindir', parcalar: [{ tip: 'silindir', r: n[0], yukseklik: n[1] }] };
-    if (/kure|top/.test(f) && n.length >= 1) return { ad: 'kure', parcalar: [{ tip: 'küre', r: n[0] }] };
+    if (/(?<!\p{L})(kure|top)(?!l[aıuü])/u.test(f) && n.length >= 1) /* 55.1: “laptop” değil, “topu/küreyi” evet, “toplantı” hayır */ return { ad: 'kure', parcalar: [{ tip: 'küre', r: n[0] }] };
     if (/rampa|kama|egim/.test(f) && n.length >= 3) return { ad: 'rampa', parcalar: [{ tip: 'rampa', en: n[0], boy: n[1], ...(/derece|°/.test(f) ? { aci: n[2] } : { yukseklik: n[2] }) }] };
     return null;
   }

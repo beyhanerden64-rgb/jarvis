@@ -532,7 +532,7 @@ function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setM
     try {
       const R = await run({ kinds: kindsOf(text0) }); show(R);
       const say = sayOf(R);
-      if (o.voiceTurn || (setting('speakOn') === '1' && store.get('set.readTyped', true))) { try { voiceSession.read(say); } catch {} }
+      if (o.voiceTurn || (setting('speakOn') === '1' && store.get('set.readTyped', true))) { try { if (voiceSession.active && o.onDelta) o.onDelta(say); else voiceSession.read(say); } catch {} } /* 55.1: açık oturumu read() durdurup sohbet döngüsünü bitiriyordu */
       remember?.(text0, say);
       return say;
     } catch (e) { setPhase('idle', 'Hazır.'); note('Seçim yapılamadı: ' + e.message); return ''; }
