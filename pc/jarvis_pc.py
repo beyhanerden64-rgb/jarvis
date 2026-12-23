@@ -9,7 +9,7 @@ import urllib.parse
 import base64, ctypes, datetime, hashlib, hmac, json, os, platform, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = '9.6.1'
+VERSION = '9.7.0'
 PORT = 8765
 ORIGINS = {'https://beyhanerden64-rgb.github.io', 'http://localhost:8080', 'http://127.0.0.1:8080'}
 HOME = os.path.expanduser('~')
@@ -38,7 +38,7 @@ APPS = {  # izin listesi: sesli ad → komut
 PROC = {'notepad': 'notepad.exe', 'chrome': 'chrome.exe', 'msedge': 'msedge.exe', 'winword': 'WINWORD.EXE', 'excel': 'EXCEL.EXE',
         'powerpnt': 'POWERPNT.EXE', 'mspaint': 'mspaint.exe', 'code': 'Code.exe', 'spotify:': 'Spotify.exe', 'whatsapp:': 'WhatsApp.exe',
         'calc': 'CalculatorApp.exe', 'firefox': 'firefox.exe', 'tg:': 'Telegram.exe', 'obs64': 'obs64.exe', 'taskmgr': 'Taskmgr.exe'}
-RISKY = {'mcp_cagir', 'klasor_duzenle', 'klasor_geri_al', 'kendini_guncelle', 'nobet_onay', 'servis', 'kapat', 'powershell', 'temizlik_sil', 'tarama', 'yaz', 'yedekle', 'dosya_olustur', 'word_olustur', 'excel_olustur', 'donustur', 'tikla', 'kur', 'yazdir', 'surec_kapat', 'guc', 'dosya_tasi', 'dosya_kopyala', 'dosya_sil', 'dosya_kaydet'}
+RISKY = {'mcp_cagir', 'gev_kur', 'klasor_duzenle', 'klasor_geri_al', 'kendini_guncelle', 'nobet_onay', 'servis', 'kapat', 'powershell', 'temizlik_sil', 'tarama', 'yaz', 'yedekle', 'dosya_olustur', 'word_olustur', 'excel_olustur', 'donustur', 'tikla', 'kur', 'yazdir', 'surec_kapat', 'guc', 'dosya_tasi', 'dosya_kopyala', 'dosya_sil', 'dosya_kaydet'}
 TEXT_EXT = ('.txt', '.md', '.csv', '.json', '.log', '.py', '.js', '.html', '.css', '.ini', '.xml', '.yaml', '.yml')
 
 
@@ -642,6 +642,98 @@ def mcp_call(srv, tl, raw, onay):
         raise RuntimeError(str(e))
 
 
+# ---- God's Eye View (bilawalsidhu/gods-eye-view, MIT): canlı 3B dünya (uçak, gemi, uydu, deprem, hava) — bu bilgisayarda ÜCRETSİZ çalışır ----
+GEV_URL = 'http://localhost:4173'
+GEV_REPO = 'https://github.com/bilawalsidhu/gods-eye-view.git'
+
+
+def gev_dir():
+    return load_cfg().get('gevDir') or os.path.join(HOME, 'gods-eye-view')
+
+
+def gev_up(t=2.0):
+    try:
+        urllib.request.urlopen(GEV_URL + '/', timeout=t).read(64)
+        return True
+    except Exception:
+        return False
+
+
+def _gev_mcp_kaydet(d):
+    c = load_cfg(); ms = c.get('mcpServers') if isinstance(c.get('mcpServers'), dict) else {}
+    ms['gods-eye-view'] = {'command': shutil.which('node') or 'node', 'args': [os.path.join(d, 'server', 'mcp', 'stdio.js'), '--api-base', GEV_URL]}
+    c['mcpServers'] = ms; c['gevDir'] = d; save_cfg(c)
+
+
+def gev_durum():
+    d = gev_dir(); kurulu = os.path.isfile(os.path.join(d, 'package.json')); acik = gev_up()
+    nv = ''
+    try:
+        nv = subprocess.run(['node', '-v'], capture_output=True, text=True, timeout=10, creationflags=NO_WINDOW if WIN else 0).stdout.strip()
+    except Exception:
+        pass
+    return {'text': f"God's Eye View: {'kurulu' if kurulu else 'kurulu değil'} ({d}) · {'ÇALIŞIYOR ' + GEV_URL if acik else 'çalışmıyor'} · Node {nv or 'yok'}",
+            'data': {'kurulu': kurulu, 'acik': acik, 'url': GEV_URL, 'node': nv, 'klasor': d}}
+
+
+def gev_kur():
+    d = gev_dir(); git, npm = shutil.which('git'), shutil.which('npm')
+    if not git or not npm:
+        raise RuntimeError('Kurulum için bu bilgisayarda Git ve Node.js 24 gerekli (ücretsiz): git-scm.com ve nodejs.org → “24 LTS”. Kurduktan sonra yardımcıyı yeniden başlat.')
+    nv = subprocess.run(['node', '-v'], capture_output=True, text=True, timeout=10, creationflags=NO_WINDOW if WIN else 0).stdout.strip()
+    if not nv.startswith('v24.'):
+        raise RuntimeError(f"God's Eye View Node.js 24 ister, bu bilgisayarda {nv or 'Node yok'}. nodejs.org → Node 24 LTS kur, sonra tekrar “god's eye kur” de.")
+    log = []
+    if not os.path.isfile(os.path.join(d, 'package.json')):
+        r = subprocess.run([git, 'clone', '--depth', '1', GEV_REPO, d], capture_output=True, text=True, timeout=900, creationflags=NO_WINDOW if WIN else 0)
+        if r.returncode:
+            raise RuntimeError('İndirme başarısız: ' + (r.stderr or r.stdout)[-400:])
+        log.append('indirildi')
+    else:
+        r = subprocess.run([git, '-C', d, 'pull', '--ff-only'], capture_output=True, text=True, timeout=300, creationflags=NO_WINDOW if WIN else 0); log.append('güncellendi' if not r.returncode else 'güncelleme atlandı')
+    r = subprocess.run([npm, 'ci'], cwd=d, capture_output=True, text=True, timeout=1800, shell=WIN, creationflags=NO_WINDOW if WIN else 0)
+    if r.returncode:
+        raise RuntimeError('Paket kurulumu başarısız: ' + (r.stderr or r.stdout)[-400:])
+    log.append('paketler kuruldu'); _gev_mcp_kaydet(d); log.append('Satürn’e MCP olarak bağlandı')
+    return {'text': "God's Eye View kuruldu: " + ', '.join(log) + '. “god\'s eye aç” de.'}
+
+
+def gev_baslat():
+    if gev_up():
+        return {'text': "God's Eye View zaten çalışıyor: " + GEV_URL, 'data': {'url': GEV_URL}}
+    d = gev_dir()
+    if not os.path.isfile(os.path.join(d, 'package.json')):
+        raise RuntimeError("God's Eye View bu bilgisayarda kurulu değil — “god's eye kur” de.")
+    npm = shutil.which('npm') or 'npm'
+    subprocess.Popen([npm, 'run', 'dev'], cwd=d, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, shell=WIN,
+                     creationflags=(NO_WINDOW | 0x00000200) if WIN else 0)  # pencere yok + yeni süreç grubu (yardımcı kapanınca da çalışır)
+    for _ in range(90):
+        if gev_up(1.0):
+            if 'gods-eye-view' not in (load_cfg().get('mcpServers') or {}):
+                _gev_mcp_kaydet(d)
+            return {'text': "God's Eye View başlatıldı: " + GEV_URL, 'data': {'url': GEV_URL}}
+        time.sleep(1)
+    raise RuntimeError("God's Eye View 90 sn içinde açılmadı — klasörde “npm run doctor” çalıştırıp hatayı gör.")
+
+
+def gev_sor(tl, raw):
+    """Yalnız SALT OKUNUR God's Eye View sorguları (uçak, gemi, uydu, deprem, hava…) onaysız; değiştiren araçlar mcp_cagir + onay ister."""
+    S = mcp_servers()
+    if 'gods-eye-view' not in S:
+        if os.path.isfile(os.path.join(gev_dir(), 'package.json')):
+            _gev_mcp_kaydet(gev_dir()); S = mcp_servers()
+        else:
+            raise RuntimeError("God's Eye View kurulu değil — “god's eye kur” de.")
+    if not gev_up():
+        gev_baslat()
+    tools = {t.get('name'): t for t in S['gods-eye-view'].list_tools()}
+    if tl not in tools:
+        raise ValueError(f"“{tl}” diye bir God's Eye View aracı yok. Var olanlar: {', '.join(sorted(tools))}")
+    if ((tools[tl].get('annotations') or {}).get('readOnlyHint')) is not True:
+        raise PermissionError('Bu araç bilgi okumaz, değişiklik yapar — mcp_cagir ile onaylı çalıştır.')
+    return mcp_call('gods-eye-view', tl, raw, True)
+
+
 import atexit as _atexit
 _atexit.register(lambda: [s.stop() for s in MCP.values()])
 
@@ -654,6 +746,14 @@ def tool(name, args, onay):
         raise PermissionError('Bu işlem için uygulamada onay gerekiyor.')
     if name == 'mcp_liste':
         return mcp_list()
+    if name == 'gev_durum':
+        return gev_durum()
+    if name == 'gev_baslat':
+        return gev_baslat()
+    if name == 'gev_kur':
+        return gev_kur()
+    if name == 'gev_sor':
+        return gev_sor(a0, '|'.join(a[1:]) if len(a) > 1 else '{}')
     if name == 'mcp_cagir':
         return mcp_call(a0, a[1] if len(a) > 1 else '', '|'.join(a[2:]) if len(a) > 2 else '{}', onay)
     if name == 'durum':
