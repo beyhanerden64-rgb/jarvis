@@ -362,6 +362,15 @@ function skillForm(sk) {
 }
 /* Kısayol düğmeleri veriyi modele bırakmaz: araçları önce kendisi çalıştırır, model yalnız gerçek veriyi yorumlar.
  * (Hafif model araç çağırmayı unutunca “bilmiyorum” ya da uydurma fiyat veriyordu.) Görsel eki bu turlara karışmaz. */
+/* 54.7: arka plan yapay zekâ işleri (merak, evrim, fikir, haber yedeği) yalnız kullanıcı 3 dk sessizken — kota ve hız kullanıcının cevabına kalsın */
+window.__acilis = Date.now();
+window.jarvisBosta = (ms = 180000) => { try {
+  if (Date.now() - Math.max(window.__lastUserMsg || 0, window.__acilis || 0) <= ms) return false;
+  if ((typeof answering !== 'undefined' && answering) || window.speechSynthesis?.speaking) return false;
+  if (typeof player !== 'undefined' && player?.speaking) return false; /* doğal ses (Gemini/Piper) okurken */
+  if (typeof voiceSession !== 'undefined' && ['speaking', 'listening', 'thinking'].includes(voiceSession?.phase)) return false;
+  if (window.jarvisLive?.active?.()) return false; /* Gemini Live konuşması */
+  return true; } catch { return true; } };
 let turnPre = null, turnNoImage = false;
 async function skillTurn(text, pre, voiceTurn = false) { turnPre = pre?.length ? pre : null; turnNoImage = true; try { return await typedTurn(text, voiceTurn); } finally { turnPre = null; turnNoImage = false; } }
 window.jarvisSkillTurn = skillTurn;

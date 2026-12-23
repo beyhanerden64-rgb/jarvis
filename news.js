@@ -62,6 +62,7 @@
     return items;
   }
   async function viaSearch(key) { // GDELT'e ulaşılamazsa: Gemini Google araması
+    if (arkaTur && !(window.jarvisBosta?.() ?? true)) return [];
     const t = await window.jarvisResearch.ask('Sen bir haber ajansı editörüsün. Google aramasıyla SON 12 SAATİN en önemli haberlerini bul. Tarafsız ol. YALNIZ JSON dizi: [{"baslik":"Türkçe başlık","kaynak":"site adı","url":"https://…","saat":"ISO zaman veya boş"}] en çok 8 öğe. Uydurma; bulamazsan boş dizi.', 'Konu: ' + CATS[key].ad + ' — ' + CATS[key].q.replace(/[()"]/g, ''), 'quick', true);
     let arr = []; try { arr = JSON.parse((t.match(/\[[\s\S]*\]/) || ['[]'])[0]); } catch {}
     return arr.filter(x => x?.baslik && /^https?:\/\//.test(x.url || '')).map(x => ({ title: x.baslik, tr: x.baslik, url: x.url, domain: x.kaynak || new URL(x.url).hostname, domains: [x.kaynak || ''], src: 1, t: Date.parse(x.saat) || Date.now(), lang: 'tr', web: true, breaking: false }));
@@ -252,7 +253,9 @@
     if (opt('ntfyOn') === '1' && document.hidden) window.jarvisPushPhone?.(hits.slice(0, 3).map(i => i.tr || i.title).join(' · '), { title: 'SATÜRN son dakika', tags: 'newspaper' }).catch(() => {});
   }
   let first = true;
-  async function liveTick() {
+  let arkaTur = false; /* 54.7: son dakika turu sırasında yapay zekâ yedeği (viaSearch) yalnız kullanıcı boştayken — GDELT kotasız, o hep çalışır */
+  async function liveTick() { arkaTur = true; try { return await liveTick0(); } finally { arkaTur = false; } }
+  async function liveTick0() {
     if (document.hidden || opt('newsLive') === '0' || !navigator.onLine || window.jarvisUltra?.guest?.()) return;
     if (first) { first = false; store.set('newsSeen', [...new Set([...store.get('newsSeen', []), ...(store.get('newsBreaking', null)?.items || []).map(i => i.url)])]); }
     await breaking({ translate: false }).catch(() => {}); // arka plan: çeviri yok (kota); yalnız bildirilecekler çevrilir

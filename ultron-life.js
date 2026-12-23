@@ -114,7 +114,7 @@ KURALLAR: Mevcut becerileri tekrarlama. Güvenlik kurallarını, onay mekanizmas
   }
   // boşta ve çevrimiçiyken, açılıştan 2 dk sonra günlük evrim
   setTimeout(function tryEvo() {
-    if ((typeof answering !== 'undefined' && answering) || U()?.running?.() || document.hidden) return setTimeout(tryEvo, 120000);
+    if ((typeof answering !== 'undefined' && answering) || U()?.running?.() || document.hidden || !(window.jarvisBosta?.() ?? true)) return setTimeout(tryEvo, 120000);
     evolve().catch(() => {});
   }, 120000);
 

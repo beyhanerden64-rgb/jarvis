@@ -35,6 +35,9 @@ const D = [ // [söylenen, beklenen (RegExp) | null = yerel komut çalışmamal�
       const all = await new Promise(r => { const q = indexedDB.open('saturn-yedek', 1); q.onsuccess = () => { const g = q.result.transaction('g').objectStore('g').getAll(); g.onsuccess = () => r(JSON.stringify(g.result)); }; });
       await think('Hemen bir filim aç!'); const me = [...document.querySelectorAll('.msg.me')].pop()?.textContent || '';
       return { sizdi: /FLK-GIZLI|VSK-GIZLI/.test(all), me }; });
+    const yat = await H.p.evaluate(() => { const f = window.jarvisE29.isPicksAsk; return { hayir: ['bugün kendimi biraz yorgun hissediyorum, ne önerirsin?', 'telefon önerir misin', 'iyi bir fonksiyon öner', 'kötü hissettim ne önerirsin', 'bugün iyi hissetmiyorum ne önerirsin'].filter(f), evet: ['bana 3 hisse öner', 'hangi kripto alayım', 'altın almalı mıyım', 'borsada ne alsam', 'bitcoin alsam mı', 'dogecoin alsam mı', 'fonlarda ne alsam'].filter(x => !f(x)) }; });
+    ok('“hissediyorum / telefon / fonksiyon” yatırım analistine gitmez', !yat.hayir.length, yat.hayir.join(' | '));
+    ok('gerçek yatırım istekleri yine analiste gider', !yat.evet.length, yat.evet.join(' | '));
     ok('günlük yedeğe FreeLLMAPI / VoiceStudio anahtarı girmez', !y.sizdi, 'yedekte anahtar var');
     ok('balonda kullanıcının kendi sözü kalır (düzeltilmiş metin değil)', /Hemen bir filim aç!/.test(y.me), y.me);
     await H.b.close(); }

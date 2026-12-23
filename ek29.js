@@ -102,7 +102,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); else if (hiddenAt && Date.now() - hiddenAt > 3 * 3600000) setTimeout(() => { if (canGreet()) greet().catch(() => {}); }, 1500); });
 
   /* ================= 2) SERBEST ANALİST ================= */
-  const ASSET = /(token|coin|kripto|altcoin|hisse|borsa|bist|nasdaq|s&p|abd borsa|altın|gümüş|döviz|emtia|fon|yatırım|piyasa|portföy)/i;
+  const ASSET = /(?<!\p{L})(?:token|kripto|altcoin|hisse(?![dt])|borsa|bist|nasdaq|s&p|abd borsa|altın|gümüş|döviz|emtia|fon(?:u|a|da|dan|um|un|lar\p{L}*)?(?!\p{L})|yatırım|piyasa|portföy|btc|ethereum)|\p{L}*coin/iu; /* 54.7: kelime başı şart — “hissediyorum/hissettim”, “telefon”, “fonksiyon” yatırım sorusu sanılıyordu; “bitcoin, dogecoin” bileşik adlar ayrıca */
   const WANT = /(öner|tavsiye|seç(?!im sicil)|ne alay[ıi]m|ne alsam|neye yatırım|nereye yatırım|yatırım yapay[ıi]m|yatırım yapsam|hangi(?:\s+\S+){0,3}\s+(?:al|alay[ıi]m|alsam|alınır|almalı|yükselir|yükselecek)|portföy (?:öner|kur|oluştur|yap)|aday|m[ıiuü] alay[ıi]m|alsam m[ıi]|almal[ıi] m[ıi]y[ıi]m|girilir mi|girsem mi)/i;
   const NOT = /(hasta|seans|randevu|egzersiz|sicil|nasıl gitti|nicel|haftada|haftal[ıi]k|haftan[ıi]n|(?:haftanın|haftalık|bu haftaki|bu haftanın)\s+(?:\S+\s+){0,2}(?:seçim|token|coin|kripto|hisse|aday|öneri|sinyal))/i;
   const NUMW = { bir: 1, iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10 };

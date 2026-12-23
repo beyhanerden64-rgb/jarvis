@@ -81,7 +81,7 @@
   const merakToday = () => merakList().find(m => m.gun === today()) || null;
   let busy = false;
   async function explore(force = false) {
-    if (busy || guest() || (!force && (store.get('set.merakOn', '1') === '0' || merakToday() || navigator.onLine === false || document.hidden || answering))) return merakToday();
+    if (busy || guest() || (!force && (store.get('set.merakOn', '1') === '0' || merakToday() || navigator.onLine === false || document.hidden || answering || !(window.jarvisBosta?.() ?? true)))) return merakToday();
     if (!window.jarvisWebResearch?.askWeb) return null;
     busy = true;
     try {

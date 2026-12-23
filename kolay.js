@@ -67,7 +67,7 @@
     try { const b = bubble('ai', '💡 ' + c.ne); const box = el('div', { class: 'tool' }); if (c.cmd) box.append(el('button', { type: 'button', class: 'btn', onclick: e => { e.target.parentElement.remove(); typedTurn(c.cmd, false); } }, 'Evet, yap')); if (c.draft) box.append(el('button', { type: 'button', class: 'btn', onclick: e => { e.target.parentElement.remove(); const p = document.getElementById('prompt'); p.value = c.draft; p.focus(); } }, 'Taslağı geri getir')); box.append(el('button', { type: 'button', class: 'btn ghost', onclick: e => e.target.parentElement.remove() }, 'Gerek yok')); b.el.append(box); } catch {}
     return c;
   }
-  function tick(force = false) { if (guest() || S.get('proaktif', '1') === '0') return null; const s = silence(); if (!force && (s.quiet || document.hidden || Date.now() - (window.__lastUserMsg || 0) < 3 * 60000 || Date.now() - S.get('sonKart', 0) < 45 * 60000)) return null; const c = anticipate()[0]; if (!c) return null; S.set('sonKart', Date.now()); return showCard(c); }
+  function tick(force = false) { if (guest() || S.get('proaktif', '1') === '0') return null; const s = silence(); if (!force && (s.quiet || document.hidden || !(window.jarvisBosta?.() ?? true) || Date.now() - S.get('sonKart', 0) < 45 * 60000)) return null; const c = anticipate()[0]; if (!c) return null; S.set('sonKart', Date.now()); return showCard(c); }
   setInterval(() => { try { tick(false); } catch {} }, 10 * 60000);
 
   /* ================= 5: AKILLI HATIRLAMA ================= */
