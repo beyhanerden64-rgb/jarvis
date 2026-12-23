@@ -231,7 +231,9 @@
   }
   /* yalnız “pano” isteği: varlık sınıfı + (fiyat | göster/yansıt/aç/ekran) ya da tek başına “borsa / piyasalar / piyasa panosu” */
   const SINIF = '((?:kripto|borsa|doviz|emtia|hisse) piyasa(?:si|sini)|borsa(?:yi|lar|lari)?|hisse(?:ler|leri)?|piyasa(?:yi|lar|lari)?|kripto(?:lar|lari)?|coinler(?:i)?|doviz(?:i)?|kurlar(?:i)?|emtia(?:lar|lari)?)'; /* 54.5: belirtme hâli (“piyasaları göster”, “kripto piyasasını göster”) görsel aramaya düşüyordu */ /* altın ve tek “bist” mevcut TL/gram yanıtında kalır */
-  const RE = new RegExp(`^(?:${SINIF}(?: fiyatlari(?:ni)?| fiyatlar| kurlari(?:ni)?| ekrani| panosu)?(?: (?:goster|yansit|ac|getir|ekrana getir|ekrana yansit|on ekrana getir|on ekranda goster|izle))?|(?:canli )?${SINIF} (?:fiyatlari(?:ni)?|fiyatlar|ekrani|panosu)(?: .*)?|piyasa panosu(?: .*)?)$`);
+  const FIIL = '(?: (?:goster|yansit|ac|getir|ekrana getir|ekrana yansit|on ekrana getir|on ekranda goster|izle))';
+  /* 54.6: ek ya da fiil şart (yalnız “hisse” açmasın); kuyruk serbest değil (“borsa fiyatları neden düştü” sorusu yapay zekâya) */
+  const RE = new RegExp(`^(?:(?:canli )?${SINIF}(?:(?: fiyatlari(?:ni)?| fiyatlar| kurlari(?:ni)?| ekrani| panosu)${FIIL}?|${FIIL})|piyasa panosu${FIIL}?|borsa|borsalar|piyasa|piyasalar|kripto|kriptolar|kurlar)$`); /* tek kelime “borsa” panoyu açar; “hisse” tek başına açmaz */
   function istek(t) {
     let f = fold(t).replace(/^(saturn|jarvis)\s+/, '').replace(/^(bana|bize|hemen|lutfen)\s+/, '').replace(/\s+(lutfen|hemen)$/, '').trim();
     if (!RE.test(f)) return null;

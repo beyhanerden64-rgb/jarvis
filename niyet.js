@@ -68,7 +68,7 @@
     }
     if (/^(?:yeni\s+)?hasta\s+(?:ekle|kaydet|kaydı oluştur|oluştur)$|^yeni hasta(?:\s+(?:ekle|kaydet|kaydı|kaydı aç|oluştur|aç))?$/.test(l)) return '🩺 Hastanın adını da söyle: “yeni hasta: Ayşe Yılmaz” ya da “hasta ekle Mehmet Demir”.'; /* 54.5: adsız istek “Ekle” adında hasta açıyordu */
     if ((m = l.match(/^(?:yeni\s+)?hasta\s+(?:ekle|kaydet|kaydı aç|kaydı oluştur|kaydı)[:,\s]+(.{3,60})$/)) || (m = l.match(/^yeni hasta[:,\s]+(.{3,60})$/))) return T(`hasta_ekle|${m[1].split(/\s+/).map(cap).join(' ')}`, '🩺 Hasta kaydediliyor…');
-    if ((m = f.match(/^(bugunku|yarinki|bugun|yarin)?\s*(randevularim|randevular|hastalarim|hastalar|gelecek hastalar|hasta listesi|hasta listem|hasta kayitlari|hasta kayitlarim|hasta kaydi|hasta kaydi ac|hasta kayitlarini ac|hastalari goster|hastalarimi goster|randevularimi goster)(?: neler| kimler| ne| ne var| nedir| neler var| kimler var)?$/)) || (m = f.match(/^(bugun|yarin) (kimler gelecek|kim gelecek|hangi hastalar var|randevum var mi)$/))) return T(`randevular|${/yarin/.test(m[1] || '') ? 'yarın' : 'bugün'}`, '📋 Randevular getiriliyor…');
+    if ((m = f.match(/^(bugunku|yarinki|bugun|yarin)?\s*(randevularim|randevular|hastalarim|hastalar|gelecek hastalar|randevularimi goster)(?: neler| kimler| ne| ne var| nedir| neler var| kimler var)?$/)) || (m = f.match(/^(bugun|yarin) (kimler gelecek|kim gelecek|hangi hastalar var|randevum var mi)$/))) return T(`randevular|${/yarin/.test(m[1] || '') ? 'yarın' : 'bugün'}`, '📋 Randevular getiriliyor…');
     if ((m = f.match(/^(?:(bugun|yarin|bu hafta)\s+)?(?:takvimimde ne var|takvimim|takvimimi goster|takvimde ne var|takvimimde neler var)$/))) return T(`takvim_oku|${m[1] === 'yarin' ? 'yarın' : m[1] === 'bu hafta' ? 'hafta' : 'bugün'}`, '📅 Takvim okunuyor…');
     if (/^yarin ne var$/.test(f) && window.__base) return T('randevular|yarın', '📋 Yarına bakılıyor…');
 
@@ -116,8 +116,8 @@
       }
     }
     if ((m = f.match(/^alarm (kur|ayarla|koy)\s+(.{1,40})$/))) return localCommand(m[2] + ' alarm ' + m[1]); /* “alarm kur 7:30” sırası da çalışsın */
-    if ((m = f.match(/^(?:(yarin|bu aksam|bu sabah)\s+)?(?:(sabah|aksam|gece|ogleden sonra)\s+)?(?:saat\s+)?(\d{1,2})(?:[:. ](\d{2}))?(?:y?[ae]|d[ae]|t[ae])?\s+alarm (?:kur|ayarla|koy)$/))) {
-      let h = +m[3]; const mi = +(m[4] || 0); if ((/aksam|gece|ogleden/.test((m[1] || '') + (m[2] || ''))) && h < 12) h += 12; if (h > 23 || mi > 59) return null;
+    if ((m = f.match(/^(?:(yarin|bu aksam|bu sabah)\s+)?(?:(sabah|aksam|gece|ogleden sonra)\s+)?(?:saat\s+)?(\d{1,2})(?:[:. ](\d{2}))?(?:y?[ae]|d[ae]|t[ae])?(?:\s+icin)?\s+alarm (?:kur|ayarla|koy)$/))) {
+      let h = +m[3]; const mi = +(m[4] || 0); const gb = (m[1] || '') + (m[2] || ''); if (/gece/.test(gb)) { if (h === 12) h = 0; else if (h >= 6 && h < 12) h += 12; } else if (/aksam|ogleden/.test(gb) && h < 12) h += 12; /* 54.6: gece 12 = 00:00, gece 2 = 02:00 (14:00 değil) */ if (h > 23 || mi > 59) return null;
       const now = new Date(), at = new Date(now); at.setHours(h, mi, 0, 0); if (m[1] === 'yarin' || at <= now) at.setDate(at.getDate() + 1);
       const hm = `${pad(h)}:${pad(mi)}`;
       try { startTimer(at - now, `${hm} alarmı`); } catch {}

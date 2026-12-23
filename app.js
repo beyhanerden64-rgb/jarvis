@@ -610,13 +610,12 @@ function ciftHarf(t) {
 }
 /* 54.5 — GÜNDELİK SÖYLEYİŞ EŞLEMESİ: 150 günlük komutla ölçüldü; bunlar ya yapay zekâya düşüyor ya yanlış modüle gidiyordu
  * (“haberleri göster” → görsel arama, “beni 7de uyandır” → YZ). Var olan, çalışan komuta çevrilir; yeni özellik değildir. */
-const ESLE = [
-  [/^(?:son |guncel |bugunku )?haber(?:ler|leri)(?: (?:goster|ac|oku|getir|neler|ne var))?$/, () => 'haberler'],
-  [/^(?:beni |bana )?(yarin )?(sabah |aksam |gece |ogleden sonra )?(?:saat )?(\d{1,2})(?:[:.](\d{2}))?(?:'?(?:de|da|te|ta|ye|ya|e|a))?(?: icin)?(?: beni)? (uyandir|uyandirir misin|alarm kur|alarm ayarla|alarm)$/,
-    m => `${m[1] ? 'yarın ' : ''}saat ${(+m[3] < 12 && /aksam|ogleden/.test(m[2] || '')) ? +m[3] + 12 : +m[3]}:${m[4] || '00'} ${/uyandir/.test(m[5]) ? 'uyanmayı' : 'alarmı'} hatırlat`],
-  [/^(yarin )?(sabah |aksam |gece )?(?:saat )?(\d{1,2})(?:[:.](\d{2}))?(?:'?(?:ye|ya|e|a))? (?:icin )?alarm (?:kur|ayarla|koy)$/,
-    m => `${m[1] ? 'yarın ' : ''}saat ${(+m[3] < 12 && /aksam/.test(m[2] || '')) ? +m[3] + 12 : +m[3]}:${m[4] || '00'} alarmı hatırlat`],
-  [/^(\d[\d.,]*) (dolar|euro|avro|sterlin)(?:i|yu|u)? (?:tl ?ye |tlye |liraya |turk lirasina |tl )?(?:cevir|donustur|kac tl eder|ne eder|kac lira eder)$/, m => `${m[1]} ${m[2] === 'avro' ? 'euro' : m[2]} kaç tl`],
+const ESLE = [ // [kalıp, çeviri, önce?] — önce:true yalnız başka katmanın YANLIŞ yakaladığı söyleyişler; geri kalanı hiçbir komut eşleşmezse
+  [/^(?:son |guncel |bugunku )?haber(?:ler|leri)(?: (?:goster|ac|oku|getir|neler|ne var))?$/, () => 'haberler', true],
+  /* 54.6: alarm/uyandır var olan GERÇEK alarm komutuna çevrilir (hatırlatmaya değil); gün bölümü korunur, saat hesabı o komutta */
+  [/^(?:beni |bana )?(yarin )?(sabah |aksam |gece |ogleden sonra )?(?:saat )?(\d{1,2})(?:[:.](\d{2}))?(?:de|da|te|ta|ye|ya|e|a)?(?: icin)?(?: beni)? (?:uyandir|uyandirir misin|alarm kur|alarm ayarla|alarm koy)$/,
+    m => `${m[1] || ''}${m[2] || ''}saat ${m[3]}:${m[4] || '00'} alarm kur`],
+  [/^(\d[\d.,]*) (dolar|euro|avro|sterlin)(?:i|yu|u)? (?:tl ?ye |liraya |turk lirasina |tl )?(?:cevir|donustur|kac tl eder|ne eder|kac lira eder)$/, m => `${m[1]} ${m[2] === 'avro' ? 'euro' : m[2]} kaç tl`],
   [/^bist(?: 100)? (?:ne durumda|nasil|bugun|kac|ne alemde)$/, () => 'borsa nasıl'],
   [/^meditasyon(?: yap| yapalim| baslat| ac)?$/, () => 'nefes egzersizi'],
   [/^(yagmur|dalga|deniz|orman|somine|kus|ruzgar|selale|doga) sesi(?: ac| cal| koy| baslat)?$/, (m, t) => t.replace(/\s+(aç|çal|koy|başlat)$/i, '') + ' çal'],
@@ -625,14 +624,16 @@ const ESLE = [
   [/^(?:e[ -]?posta|mail|email) (?:yaz|olustur|hazirla)$/, () => 'mail at'],
   [/^(?:ekrani buyut|ekrani kapla|buyuk ekran)$/, () => 'tam ekran'],
   [/^(?:gunes sistemi(?:ni)?|gezegenler(?:i)?)(?: ac| goster)?$/, () => 'güneş sistemi göster'],
-  [/^[a-z]{3,15} anatomisi$/, (m, t) => t + ' göster'],
+  [/^hasta (?:kaydi|kayitlari|kayitlarim|kayitlarimi)(?: ac| goster| getir)?$/, () => 'hasta listesi'],
   [/^egzersiz programi(?: hazirla| yap| olustur| ver)?$/, () => ({ soz: '🏋 Hangi bölge için? Örnek: “bel ağrısı egzersizleri”, “boyun egzersizi göster”, “diz egzersiz programı”.' })],
 ];
-function esle(t) {
-  const f = katFold(t).replace(/[!?.,]+/g, ' ').replace(/\s+/g, ' ').trim();
-  for (const [re, fn] of ESLE) { const m = f.match(re); if (m) return fn(m, String(t).trim().replace(/[!?.,]+$/, '')); }
+function esle(t, once) {
+  const f = katFold(t).replace(/['’]/g, '').replace(/(\d)\.(?=\d)/g, '$1§').replace(/[!?.,]+/g, ' ').replace(/§/g, '.').replace(/\s+/g, ' ').trim(); /* rakam arası nokta (7.30, 1.500) korunur */
+  for (const [re, fn, pre] of ESLE) { if (!!pre !== !!once) continue; const m = f.match(re); if (m) return fn(m, String(t).trim().replace(/[!?.,]+$/, '')); }
   return null;
 }
+/* 54.6 — OLUMSUZ EMİR: “alarmı silme”, “kamerayı açma” → yapılmaz (önce tersini, sonra “Sayaç yok” diyordu) */
+const OLUMSUZ = /(?:^|\s)(sil|ac|kapat|gonder|ara|cal|baslat|durdur|kaydet|yayinla|paylas|indir|kur|ekle|oynat|goster|degistir|sifirla|temizle|kaldir|iptal et)(?:ma|me)$/;
 /* 54.5 — TEK HARF YAZIM HATASI: eksik / fazla / yer değiştirmiş / yanlış harf (“taarımı”, “önmli”, “kıas”, “valrıklarım”).
  * Yalnız hiçbir komut eşleşmediğinde; kelime kayıtlı komut sözlüğünde yoksa ve sözlükte TEK aday varsa düzeltilir. Soru cümlelerine dokunmaz. */
 let katSay = null;
@@ -651,22 +652,24 @@ function birFark(a, b) {
   return m < n ? a.slice(i) === b.slice(i + 1) : a.slice(i + 1) === b.slice(i);
 }
 function harfDuzelt(t) {
-  if (!katSoz) return t;
+  if (!katSoz || /\?/.test(t) || String(t).trim().split(/\s+/).length > 6) return t; /* 54.6: serbest sohbet cümlesini komuta çevirmesin */
   if (!katSay) { katSay = new Map(EK_SOZ.map(w => [w, 3])); for (const [k] of window.jarvisKomutlar.KAT) for (const w of katFold(k).split(/\s+/)) katSay.set(w, (katSay.get(w) || 0) + 1); }
   return String(t).replace(/\p{L}{4,}/gu, w => { const f = katFold(w); if (katSoz.has(f)) return w;
-    const A = []; for (const c of katSoz) { if (Math.abs(c.length - f.length) > 1 || c.length < 4) continue; if (birFark(f, c) && !((f.length === c.length + 1 && f.startsWith(c) && /[aeiou]$/.test(f)) || (c.length === f.length + 1 && c.startsWith(f) && /[aeiou]$/.test(c))) /* sondaki ek ünlüsü yazım hatası değil (“notlarımı”) */ && (c.length !== f.length || f.length >= 6 || [...f].sort().join() === [...c].sort().join())) A.push([c, katSay.get(c) || 1]); }
+    const A = []; for (const c of katSoz) { if (Math.abs(c.length - f.length) > 1 || c.length < 4) continue; if (birFark(f, c) && !c.startsWith(f) && !f.startsWith(c) /* yalnız sonu farklı = ek ya da başka fiil (“notlarımı”, “oyna”/“oynat”), yazım hatası değil */ && (c.length !== f.length || f.length >= 6 || [...f].sort().join() === [...c].sort().join())) A.push([c, katSay.get(c) || 1]); }
     if (!A.length) return w; A.sort((x, y) => y[1] - x[1]); return A.length === 1 || A[0][1] >= 2 * A[1][1] ? uygula(w, f, A[0][0]) : w; }); /* birden çok aday: komutlarda çok daha sık geçen kazanır, yoksa dokunma */
 }
 /* think() ve testler aynı yolu kullanır: ön işle → yazım düzelt → yerel komut */
 function yerelCoz(t) {
   let text = t ? ciftHarf(onIsle(t)) : t;
-  if (text) { const e = esle(text); if (e && typeof e === 'object') return { text, local: e.soz }; if (e) text = e; }
+  if (text && OLUMSUZ.test(katFold(text).replace(/[!?.,]+/g, '').trim())) return { text, local: '👍 Tamam, yapmıyorum.' };
+  if (text) { const e = esle(text, true); if (e) text = e; }
   let local = localCommand(text);
+  if (text && (!local || /^🤔/.test(String(local)))) { const e = esle(text); if (e && typeof e === 'object') return { text, local: e.soz }; if (e) { const l2 = localCommand(e); if (l2 && !/^🤔/.test(String(l2))) { local = l2; text = e; } } }
   if (text && (!local || /^🤔/.test(String(local)))) { const d = String(text).replace(/\p{L}+/gu, w => (katSoz && katSoz.has(katFold(w))) ? w : w.replace(/(\p{L})\1+/gu, '$1')); /* 54.5: bilinen kelimeye dokunma (“hakkında” → “hakında” olunca bilgi isteği site aramasına düşüyordu) */ if (d !== text) { try { const l2 = localCommand(d); if (l2 && !/^🤔/.test(String(l2))) { local = l2; text = d; } } catch {} } } /* yedek: hiç eşleşme yoksa tüm çift harfleri teke indirip bir kez dene */
   if (text && (!local || /^🤔/.test(String(local)))) { const d = harfDuzelt(text); if (d !== text) { try { const l2 = localCommand(d); if (l2 && !/^🤔/.test(String(l2))) { local = l2; text = d; } } catch {} } }
   return { text, local };
 }
-window.jarvisYerelCoz = yerelCoz; window.jarvisEsle = esle; window.jarvisHarfDuzelt = harfDuzelt; window.jarvisOnIsle = onIsle; window.jarvisCiftHarf = ciftHarf;
+window.jarvisYerelCoz = yerelCoz; window.jarvisHarfDuzelt = harfDuzelt; window.jarvisOnIsle = onIsle; window.jarvisCiftHarf = ciftHarf;
 async function think(text, { voiceTurn = false, onDelta = () => {}, image = null } = {}) {
   /* bakım 2026-12-17: adı komutun PARÇASI olan kayıtlı söyleyişler (“hey satürn aç”, “satürn deyince dinle”) hitap sanılıp silinmesin */
   const adliKomut = (() => { try { const f = (typeof fold === 'function' ? fold(text || '') : String(text || '').toLowerCase()).replace(/['’]/g, '').replace(/[?!.,]+/g, '').replace(/\s+/g, ' ').trim(); return /^(hey )?(saturn|jarvis)\b/.test(f) && (window.jarvisKomutlar?.KAT || []).some(([k]) => k === f); } catch { return false; } })();
@@ -674,7 +677,7 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
   window.jarvisCurText = text || '';
   const pre = turnPre; turnPre = null; let preData = '';
   window.__lastUserMsg = Date.now();
-  let local; if (adliKomut) local = localCommand(text); else ({ text, local } = yerelCoz(text));
+  let local; if (adliKomut) local = localCommand(text); else ({ local } = yerelCoz(text)); /* 54.6: balon ve yapay zekâ kullanıcının kendi sözünü alır; düzeltilmiş metin yalnız yerel komut için */
   if (!/\[KESİN EMİR:/.test(text || '')) bubble('me', text || '(görsel)', { image: image?.url }); /* iç yeniden deneme kullanıcı sözü gibi görünmesin */
   window.__sonYerel = local ? String(local) : null; /* bakım: cevap yerel komuttan mı — ret ağları yerel cevabı “ret” sanmasın */
   if (local) { const b = bubble('ai', local); if (pendingLinks.length) addLinks(b.el, pendingLinks.splice(0)); answerTools(b.el, local); window.jarvisArchive?.(text, local); return local; }

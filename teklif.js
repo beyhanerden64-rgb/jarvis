@@ -138,8 +138,8 @@
   }
 
   /* ---------- cevabı yakala ---------- */
-  const EVET = /^(evet|uygun|olur|tamam|yap|ac|goster|lutfen|tabii|tabi|kabul|isterim|hadi|peki|okey|ok|aynen|getir|bak)\b/;
-  const HAYIR = /^(hayir|yok|istemem|istemiyorum|sonra|simdi degil|gerek yok|bosver|vazgec|iptal|gec)\b/;
+  const EVET = /^(evet|uygun|olur|tamam|yap|ac|goster|lutfen|tabii|tabi|kabul|isterim|hadi|peki|okey|ok|aynen|getir|bak)(?=\s|$)/; /* 54.6: “tabii’den mehmed filmini aç” — kesme işareti \b sayılınca “tabii” EVET sanılıp önceki öneri çalışıyordu */
+  const HAYIR = /^(hayir|yok|istemem|istemiyorum|sonra|simdi degil|gerek yok|bosver|vazgec|iptal|gec)(?=\s|$)/;
   const SUS = /^(bunu onerme|bu turu onerme|bir daha onerme|bunu bir daha sorma)$/;
   const cevap = text => {
     if (!aktif || NOW() - aktif.t0 > 70000) return null;

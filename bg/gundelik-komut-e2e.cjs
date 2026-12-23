@@ -7,11 +7,17 @@ const D = [ // [söylenen, beklenen (RegExp) | null = yerel komut çalışmamal�
   ['taarımı denetle', /^🔎/], ['önmli günler', /önemli gün/i], ['calı modu aç', /Canlı moda/, /kapat/i], ['canli modu aç', null, /kapat/i],
   ['valrıklarım ne kadar', /Varlık/], ['hava nsıl', /Hava/], ['notlarımı göstr', /not/i], ['müzk aç', /▶|🎵/],
   ['bugün ne yapsam', null, /yaptım/], ['canlı modu kapat', /kapat|kapalı/i],
-  ['haberleri göster', /Haber/, /görsellerini/], ['beni sabah 7de uyandır', /07:00/], ['yarın sabah 7 için alarm kur', /07:00/], ['akşam 8e alarm kur', /20:00/],
+  ['haberleri göster', /Haber/, /görsellerini/], ['beni sabah 7de uyandır', /07:00 için alarm/], ['yarın sabah 7 için alarm kur', /07:00 için alarm/], ['akşam 8e alarm kur', /20:00 için alarm/],
+  // 54.6 (inceleme bulguları): gerçek alarm kurulmalı (hatırlatma değil), gece saatleri doğru, noktalı dakika / tutar
+  ['gece 11de beni uyandır', /23:00 için alarm/], ['gece 12de uyandır', /00:00 için alarm/], ['gece 2de alarm kur', /02:00 için alarm/], ['saat 7.30da beni uyandır', /07:30 için alarm/],
+  ['1.500 doları tl ye çevir', /💱/], ["100 doları TL'ye çevir", /💱/],
+  ['oyun oyna', null, /Parça/], ['borsa fiyatları neden düştü', null], ['kripto fiyatları düşecek mi', null], ['piyasa panosu nedir', null], ['hisse', null, /Piyasa panosu/],
+  ['bunun anatomisi', null, /bunun anatomisi/], ['yüzde 18 kdv dahil 1180', /1\.000.*180|180.*1\.000/], ['hasta kayıtlarımı göster', /hasta/i, /Randevular/],
+  ['alarmı silme', /yapmıyorum/, /iptal|sildim/i], ['kamerayı açma', /yapmıyorum/], ['bu akşam ne yapsam', null],
   ['100 doları tl ye çevir', /💱/], ['bist 100 ne durumda', /Borsa/], ['meditasyon başlat', /Nefes/], ['yağmur sesi aç', /🎵/],
   ['hataları bul', /sistemlerin/], ['e posta yaz', /E-posta/], ['egzersiz programı hazırla', /Hangi bölge/],
   ['piyasaları göster', /Piyasa panosu/], ['kripto piyasasını göster', /Kripto önde/], ['borsayı göster', /Piyasa panosu/],
-  ['hasta kaydı aç', /Randevular/], ['yeni hasta ekle', /adını/, /kaydediliyor/], ['bugün randevularım ne', /Randevular/], ['hatırlatıcılarımı göster', /hatırlatma/i],
+  ['hasta kaydı aç', /hasta/i, /Randevular/], ['yeni hasta ekle', /adını/, /kaydediliyor/], ['bugün randevularım ne', /Randevular/], ['hatırlatıcılarımı göster', /hatırlatma/i],
   ['yüzde 18 kdv hesapla 1500', /1\.770/], ['1500 tl ye yüzde 18 kdv', /1\.770/], ['1500 kdv 18', /1\.770/],
 ];
 (async () => {
@@ -23,5 +29,14 @@ const D = [ // [söylenen, beklenen (RegExp) | null = yerel komut çalışmamal�
     if (H.errs.length) ok('sayfa hatası yok', false, H.errs.join(' | '));
     await H.b.close();
   }
+  { const H = await open({ reply: () => 'YZ-CEVABI' });
+    const y = await H.p.evaluate(async () => { for (const [k, v] of [['freellmKey', 'FLK-GIZLI-1'], ['vsKey', 'VSK-GIZLI-2']]) localStorage.setItem('jarvisapp.set.' + k, JSON.stringify(v));
+      await window.jarvisZeki.dailyBackup(true);
+      const all = await new Promise(r => { const q = indexedDB.open('saturn-yedek', 1); q.onsuccess = () => { const g = q.result.transaction('g').objectStore('g').getAll(); g.onsuccess = () => r(JSON.stringify(g.result)); }; });
+      await think('Hemen bir filim aç!'); const me = [...document.querySelectorAll('.msg.me')].pop()?.textContent || '';
+      return { sizdi: /FLK-GIZLI|VSK-GIZLI/.test(all), me }; });
+    ok('günlük yedeğe FreeLLMAPI / VoiceStudio anahtarı girmez', !y.sizdi, 'yedekte anahtar var');
+    ok('balonda kullanıcının kendi sözü kalır (düzeltilmiş metin değil)', /Hemen bir filim aç!/.test(y.me), y.me);
+    await H.b.close(); }
   process.exit(F ? 1 : 0);
 })().catch(e => { console.log('FAIL çöktü → ' + e.message); process.exit(1); });
