@@ -114,7 +114,7 @@
   /* 54.4.0 YEREL DOĞAL SES: bilgisayardaki VoiceStudio (OpenAI biçimi POST /v1/audio/speech). Ses: ayarlardaki profil adı/kimliği (boşsa motorun varsayılanı). */
   async function vstudio(text, signal) {
     const base = String(setv('vsUrl') || 'http://localhost:3900/v1').replace(/\/+$/, '');
-    let r; try { r = await fetch(base + '/audio/speech', { method: 'POST', signal, headers: { 'Content-Type': 'application/json', Accept: 'audio/mpeg' }, body: JSON.stringify({ model: setv('vsModel') || 'tts-1', voice: setv('vsVoice') || 'alloy', input: String(text).slice(0, 3000), response_format: 'mp3' }) }); }
+    let r; try { r = await fetch(base + '/audio/speech', { method: 'POST', signal, headers: { 'Content-Type': 'application/json', Accept: 'audio/mpeg', ...(setv('vsKey') ? { Authorization: 'Bearer ' + setv('vsKey') } : {}) }, body: JSON.stringify({ model: setv('vsModel') || 'tts-1', voice: setv('vsVoice') || 'alloy', input: String(text).slice(0, 3000), response_format: 'mp3' }) }); }
     catch { return json(503, { error: 'VoiceStudio’ya ulaşılamadı (bilgisayarda açık mı?).', code: 'speech_failed' }); }
     if (!r.ok) return json(503, { error: 'VoiceStudio ses üretemedi (' + r.status + ').', code: 'speech_failed' });
     return new Response(await r.blob(), { headers: { 'Content-Type': r.headers.get('content-type') || 'audio/mpeg', 'X-Jarvis-Speech': 'VoiceStudio' } });

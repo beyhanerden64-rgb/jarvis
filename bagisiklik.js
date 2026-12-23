@@ -19,7 +19,7 @@
 
   /* ---------------- 112: ağ izleme + anahtar sızdırma kalkanı ---------------- */
   const SECRET_HOSTS = {
-    key: [/generativelanguage\.googleapis\.com$/], ghToken: [/^(api|uploads)\.github\.com$/], groqKey: [/^api\.groq\.com$/], freellmKey: [/^(localhost|127\.0\.0\.1|\[::1\])$/], orKey: [/(^|\.)openrouter\.ai$/],
+    key: [/generativelanguage\.googleapis\.com$/], ghToken: [/^(api|uploads)\.github\.com$/], groqKey: [/^api\.groq\.com$/], freellmKey: [/^(localhost|127\.0\.0\.1|\[::1\])$/], vsKey: [/^(localhost|127\.0\.0\.1|\[::1\])$/], orKey: [/(^|\.)openrouter\.ai$/],
     elevenKey: [/^api\.elevenlabs\.io$/], tgToken: [/^api\.telegram\.org$/], tgBot: [/^api\.telegram\.org$/], waToken: [/^graph\.facebook\.com$/], igToken: [/^graph\.(instagram|facebook)\.com$/],
     pcToken: [/^(127\.0\.0\.1|localhost)(:\d+)?$/, /^api\.github\.com$/], haToken: [], syncPass: []
   };

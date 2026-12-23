@@ -6,7 +6,7 @@
  * Uygulamanın geri kalanı hiçbir değişiklik görmez (localStorage.getItem/setItem şeffaf çalışır).
  * Kripto ya da IndexedDB yoksa eski davranışa (şifresiz, yalnız bu cihazda) döner ve bunu dürüstçe raporlar. */
 (() => {
-  const RE = /^jarvisapp\.(?:key|set\.(?:ghToken|syncPass|elevenKey|haToken|pcToken|igToken|tgToken|tgBot|groqKey|orKey|freellmKey|waToken))$/;
+  const RE = /^jarvisapp\.(?:key|set\.(?:ghToken|syncPass|elevenKey|haToken|pcToken|igToken|tgToken|tgBot|groqKey|orKey|freellmKey|vsKey|waToken))$/;
   const P = 'enc1:';
   const SP = Storage.prototype, gI = SP.getItem, sI = SP.setItem, rI = SP.removeItem;
   const mem = new Map(), st = { mode: 'hazırlanıyor', n: 0, fail: [], migrated: 0, t: 0 };
