@@ -128,6 +128,8 @@
   ];
   const KS = { get: (k, d) => store.get('kesin.' + k, null) ?? d, set: (k, v) => store.set('kesin.' + k, v) };
   const turBul = f => TUR.find(x => x[1].test(f));
+  /* 54.2.0: rastgele tür — adı katlanmış verilir; “Yeşilçam” ham hâliyle kendi kalıbına (/yesilcam/) uymuyor, tür bulunamayıp liste dönüyordu */
+  const rastTur = () => TUR[Math.floor(Math.random() * TUR.length)][0].toLocaleLowerCase('tr-TR').replace(/ş/g, 's').replace(/ç/g, 'c');
   function turFilm(f, eylem) {
     const T = turBul(f) || null, site = KS.get('filmSitem', null);
     if (eylem === 'oner' || !T) { const L = T ? [...T[2].slice(0, 3).map(x => x + ' ▶'), ...T[3].slice(0, 4)] : ['Metropolis (1927) ▶', 'The Kid (1921) ▶', 'Hababam Sınıfı ▶', 'Night of the Living Dead (1968) ▶', 'Interstellar', 'Esaretin Bedeli', 'Inception']; KS.set('liste', L.map(x => x.replace(/ ▶$/, '')));
@@ -147,10 +149,11 @@
         if ((m = f.match(/^film sitem\s*:?\s*([a-z0-9.-]+\.[a-z]{2,})$/))) { KS.set('filmSitem', m[1].replace(/^www\./, '')); return `🎬 Kaydettim: film siten → ${m[1]}. Artık “bilim kurgu filmi aç” gibi isteklerde telifli filmleri orada açarım.`; }
         if (/^film sitemi? (sil|unut|kaldir)$/.test(f)) { KS.set('filmSitem', null); return '🎬 Film sitesi kaydı silindi.'; }
         if ((m = f.match(/^(\d{1,2})(?:['’]?(?:i|ı|u|ü|yi|yı|yu|yü|nci|ncı|ncu|ncü|inci|ıncı|uncu|üncü))?(?:si(?:ni)?|ni)? ?(ac|oynat|izlet|baslat)$|^(birinci|ikinci|ucuncu|dorduncu|besinci|altinci|yedinci)(?:si(?:ni)?)? ?(ac|oynat|izlet)$/))) { const L = KS.get('liste', []); const n = m[1] ? +m[1] : ['birinci', 'ikinci', 'ucuncu', 'dorduncu', 'besinci', 'altinci', 'yedinci'].indexOf(m[3]) + 1; if (L.length && L[n - 1]) { const ad = L[n - 1], site = KS.get('filmSitem', null), serbest = TUR.some(x => x[2].includes(ad)); return _lc(serbest || !site ? `${ad.replace(/\s*\(\d{4}\)$/, '')} filmini aç` : `${ad} filmini ${site}’dan aç`); } }
-        if (/^(bir )?(film|filim) (ac|izle|izlet|oynat|koy|baslat)$|^film izlemek istiyorum$|^(bana )?(bir )?film oner$|^ne izlesem$|^(bu aksam|bugun) ne izlesem$/.test(f)) return turFilm(f, 'oner');
+        if (/^(bir )?(film|filim) (ac|izle|izlet|oynat|koy|baslat)$/.test(f)) return turFilm(rastTur(), 'ac'); /* 54.2.0: “film aç” ön ekranda gerçekten bir film açar (öneri listesi “film öner”de) */
+        if (/^film izlemek istiyorum$|^(bana )?(bir )?film oner$|^ne izlesem$|^(bu aksam|bugun) ne izlesem$/.test(f)) return turFilm(f, 'oner');
         const T = turBul(f);
         if (T && /\bfilm/.test(f) && f.length < 100) { if (/\b(oner|tavsiye|liste|ne izlesem|neler var)\b/.test(f)) return turFilm(f, 'oner'); if (/\b(ac|oynat|izlet|izle|bul|ara|getir|goster|koy|baslat)\b/.test(f)) { const ozel = f.replace(T[1], ' ').replace(/\b(su|bir|bana|guzel|iyi|filmini|filmi|film|ara|bul|on ekranda|ekranda|oynat|ac|izlet|izle|getir|goster|koy|baslat|turunde|turu|bi)\b/g, ' ').replace(/\s+/g, ' ').trim(); if (!ozel) return turFilm(f, 'ac'); } }
-        if (/^rastgele (bir )?film (ac|oynat)$/.test(f)) return turFilm(TUR[Math.floor(Math.random() * TUR.length)][0], 'ac');
+        if (/^rastgele (bir )?film (ac|oynat)$/.test(f)) return turFilm(rastTur(), 'ac');
       }
       if (/^(hesap makinesi(ni)?|hesap makinasi(ni)?) (ac|getir|goster)$/.test(f)) return hesapMakinesi();
       { const r6 = yerel6(t.replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,\s]+/i, ''), f); if (r6) return r6; }
@@ -204,4 +207,42 @@
     return r;
   };
   window.jarvisKesin = { matNorm, hesapMakinesi, RED };
+})();
+
+/* 54.2.0 — PİYASA PANOSU: “borsa fiyatlarını göster/yansıt”, “borsa”, “kripto fiyatları”… ÖN EKRANDA canlı pano açar (ücretsiz TradingView
+ * piyasa panosu; BIST, dünya endeksleri, kripto, altın/emtia, döviz sekmeli). Önceden fiyatlar yalnız sohbet yazısıydı, “… göster” görsel aramaya düşüyordu.
+ * Tek tek soru (“bitcoin fiyatı”, “dolar kaç”) ve analiz komutları (“piyasa özeti”) eski yolunda kalır. */
+(() => {
+  const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/[!.?,]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const SEK = {
+    borsa: ['Borsa İstanbul', [['BIST:XU100', 'BIST 100'], ['BIST:THYAO', 'THY'], ['BIST:ASELS', 'Aselsan'], ['BIST:GARAN', 'Garanti'], ['BIST:BIMAS', 'BİM'], ['BIST:TUPRS', 'Tüpraş'], ['BIST:KCHOL', 'Koç']]],
+    dunya: ['Dünya', [['FOREXCOM:SPXUSD', 'S&P 500'], ['FOREXCOM:NSXUSD', 'Nasdaq 100'], ['FOREXCOM:DJI', 'Dow Jones'], ['XETR:DAX', 'DAX'], ['NASDAQ:AAPL', 'Apple'], ['NASDAQ:NVDA', 'Nvidia']]],
+    kripto: ['Kripto', [['BINANCE:BTCUSDT', 'Bitcoin'], ['BINANCE:ETHUSDT', 'Ethereum'], ['BINANCE:SOLUSDT', 'Solana'], ['BINANCE:BNBUSDT', 'BNB'], ['BINANCE:XRPUSDT', 'XRP']]],
+    emtia: ['Altın & Emtia', [['OANDA:XAUUSD', 'Altın (ons)'], ['OANDA:XAGUSD', 'Gümüş'], ['TVC:UKOIL', 'Brent petrol']]],
+    doviz: ['Döviz', [['FX_IDC:USDTRY', 'Dolar/TL'], ['FX_IDC:EURTRY', 'Euro/TL'], ['FX_IDC:GBPTRY', 'Sterlin/TL'], ['FX:EURUSD', 'EUR/USD']]],
+  };
+  const KAT = { borsa: /borsa|bist|hisse/, kripto: /kripto|coin|bitcoin/, emtia: /altin|emtia|gumus|petrol/, doviz: /doviz|kur(lar)?\b|dolar|euro/, dunya: /dunya|abd|nasdaq|amerika/ };
+  const URL0 = 'https://s.tradingview.com/embed-widget/market-overview/?locale=tr#';
+  function panoUrl(ilk) {
+    const sira = [ilk, 'borsa', 'kripto', 'emtia', 'doviz', 'dunya'].filter((k, i, a) => k && a.indexOf(k) === i);
+    const cfg = { colorTheme: 'dark', dateRange: '1D', showChart: true, locale: 'tr', isTransparent: true, showSymbolLogo: true, width: '100%', height: '100%',
+      tabs: sira.map(k => ({ title: SEK[k][0], symbols: SEK[k][1].map(([s, d]) => ({ s, d })) })) };
+    return URL0 + encodeURIComponent(JSON.stringify(cfg));
+  }
+  /* yalnız “pano” isteği: varlık sınıfı + (fiyat | göster/yansıt/aç/ekran) ya da tek başına “borsa / piyasalar / piyasa panosu” */
+  const SINIF = '(borsa|borsalar|hisse|hisseler|piyasa|piyasalar|kripto|kriptolar|coinler|doviz|kurlar|emtia)'; /* altın ve tek “bist” mevcut TL/gram yanıtında kalır */
+  const RE = new RegExp(`^(?:${SINIF}(?: fiyatlari(?:ni)?| fiyatlar| kurlari(?:ni)?| ekrani| panosu)?(?: (?:goster|yansit|ac|getir|ekrana getir|ekrana yansit|on ekrana getir|on ekranda goster|izle))?|(?:canli )?${SINIF} (?:fiyatlari(?:ni)?|fiyatlar|ekrani|panosu)(?: .*)?|piyasa panosu(?: .*)?)$`);
+  function istek(t) {
+    let f = fold(t).replace(/^(saturn|jarvis)\s+/, '').replace(/^(bana|bize|hemen|lutfen)\s+/, '').replace(/\s+(lutfen|hemen)$/, '').trim();
+    if (!RE.test(f)) return null;
+    return Object.keys(KAT).find(k => KAT[k].test(f)) || 'borsa';
+  }
+  function ac(ilk) {
+    const M = window.jarvisMedya; if (!M?.openWin) return null;
+    const w = M.openWin({ type: 'web', title: '📈 Piyasa Panosu (canlı)' }); M.liveLoad(w, panoUrl(ilk)); M.maximize?.(w, true);
+    return `📈 Piyasa panosu ön ekranda: ${SEK[ilk][0]} önde; diğer sekmeler ${Object.keys(SEK).filter(k => k !== ilk).map(k => SEK[k][0]).join(', ')}. Fiyatlar TradingView'dan canlı (BIST gecikmeli olabilir). Tek bir fiyat için “dolar kaç”, analiz için “piyasa özeti” de.`;
+  }
+  const _lc = localCommand;
+  localCommand = t0 => { try { const k = typeof t0 === 'string' && t0.length < 90 ? istek(t0) : null; if (k) { const r = ac(k); if (r) return r; } } catch {} return _lc(t0); };
+  window.jarvisPiyasaPanosu = { istek, panoUrl, ac };
 })();

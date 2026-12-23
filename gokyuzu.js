@@ -93,6 +93,7 @@
     let t = when.getTime(); const draw = () => {
       const d = new Date(t), N = cv.width = cv.height = Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1)), g = cv.getContext('2d'), R = N / 2 - 4, cx = N / 2, cy = N / 2;
       const proj = (ra, dec) => { const h = altaz(ra, dec, d); if (h.alt < -1) return null; const r = R * Math.tan((90 - h.alt) * D2R / 2) / Math.tan(45 * D2R); return [cx - r * sind(h.az), cy - r * cosd(h.az), h]; };
+      if (N < 16) return; /* 54.2.0: tuval henüz boyutsuz (gizli/yerleşmemiş) → yarıçap eksi olur, arc() hata atar; çizimi atla */
       g.clearRect(0, 0, N, N); g.strokeStyle = 'rgba(87,211,255,.25)'; for (const a of [30, 60]) { const r = R * Math.tan((90 - a) * D2R / 2); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); }
       g.fillStyle = 'rgba(155,233,255,.8)'; g.font = `${14 * N / 800 + 6}px sans-serif`; g.textAlign = 'center'; [['K', 0], ['D', 90], ['G', 180], ['B', 270]].forEach(([s, az]) => g.fillText(s, cx - (R - 14) * sind(az), cy - (R - 14) * cosd(az) + 5));
       g.strokeStyle = 'rgba(120,170,255,.28)'; g.lineWidth = 1; for (const L of C.cizgi) { g.beginPath(); let pen = false; for (const [ra, dec] of L) { const p = proj(ra, dec); if (!p) { pen = false; continue; } pen ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); pen = true; } g.stroke(); }
