@@ -88,7 +88,7 @@ Uydurma araç adı yazma. Silme/gönderme/para işleri sistem tarafından Beyhan
     const sig = W.map(n => n.id).join(','); if (g.kart === sig) return; g.kart = sig; persist(g);
     const b = show(`✋ “${short(g.hedef, 70)}” — dışa dönük ya da geri alınamaz ${W.length} adım için TEK onayın gerekiyor (iç kayıtları zaten kendim yapıyorum):\n${W.map(n => `• ${n.ad}: ${short(fill(n.arac, g), 110)}`).join('\n')}\nDiğer kollar beklemeden ilerliyor.`);
     const decide = async yes => { if (yes && lock.on() && W.some(n => TOOLS[keyOf(n.arac).replace(/^pc:.*/, 'pc')]?.risky || keyOf(n.arac).startsWith('pc:')) && !(await lock.reauth())) { note('Kimlik doğrulanmadı.'); return; }
-      g.onayli = [...new Set([...(g.onayli || []), ...W.map(n => keyOf(n.arac))])];
+      if (yes) g.onayli = [...new Set([...(g.onayli || []), ...W.map(n => keyOf(n.arac))])]; /* 55.0: reddetmek aracı onaylı yapıyordu */
       W.forEach(n => { n.karar = yes ? 'evet' : 'hayir'; if (yes) { n.durum = 'bekliyor'; n.not = 'toplu onaylandı'; } else { n.durum = 'iptal'; n.hata = 'Beyhan onaylamadı'; n.not = 'onaylanmadı — bu yol kapalı'; blockDown(g, n.id); } });
       log(g, yes ? `✅ toplu onay: ${W.length} adım` : `⊘ onay verilmedi: ${W.length} adım`); delete g.kart; persist(g); setTimeout(() => tick().catch(() => {}), 10); };
     try { b.el.append(el('div', { class: 'tool' }, el('button', { type: 'button', class: 'yes', onclick: e => { e.target.parentElement.remove(); decide(true); } }, `✅ ${W.length} adımı onayla`), el('button', { type: 'button', class: 'btn ghost', onclick: e => { e.target.parentElement.remove(); decide(false); } }, '⊘ Bunlar olmadan devam'))); } catch {}

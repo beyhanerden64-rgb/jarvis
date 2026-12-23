@@ -17,20 +17,22 @@
   const KEYS = ['ledger', 'receivables', 'patients', 'items'];
   const MUT = /^(kasa|alacak|seans_ekle|seans_notu|hasta_ekle|program_kaydet|paket|makbuz|envanter|portfoy|gorev|hatirlat|not_ekle|ilac_hatirlatici|onemli_gun|hedef|seri_planla)$/;
   const stack = [];
-  function snap(label) { const s = { label, t: Date.now(), v: {} }; for (const k of KEYS) s.v[k] = localStorage.getItem('jarvisapp.' + k); stack.push(s); if (stack.length > 8) stack.shift(); }
+  function snap(label) { const s = { label, t: Date.now(), v: {} }; for (const k of KEYS) s.v[k] = localStorage.getItem('jarvisapp.' + k); stack.push(s); if (stack.length > 8) stack.shift(); /* 55.0: dışarıdan (hızlı not, seans serisi, görev) çağrılan snap'ler de “sonra” görüntüsünü alır */ setTimeout(() => { if (!s.after) { s.after = {}; for (const k of KEYS) s.after[k] = localStorage.getItem('jarvisapp.' + k); } }, 0); return s; }
   function undo() {
     const s = stack.pop(); if (!s) return 'Geri alınacak yakın bir kayıt işlemi yok (yalnız bu oturumdaki son 8 işlem geri alınabilir).';
-    for (const k of KEYS) { if (s.v[k] == null) localStorage.removeItem('jarvisapp.' + k); else localStorage.setItem('jarvisapp.' + k, s.v[k]); }
+    /* 55.0: yalnız o işlemin değiştirdiği ve SONRADAN dokunulmamış kayıtlar geri döner (önce tüm hasta/görev/kasa listesi eski hâline dönüyor, sonradan eklenenler siliniyordu) */
+    const atla = []; for (const k of KEYS) { const cur = localStorage.getItem('jarvisapp.' + k); if (s.after && s.after[k] === s.v[k]) continue; if (s.after && cur !== s.after[k]) { atla.push(k); continue; } if (s.v[k] == null) localStorage.removeItem('jarvisapp.' + k); else localStorage.setItem('jarvisapp.' + k, s.v[k]); }
+    if (s.after && KEYS.every(k => s.after[k] === s.v[k] || atla.includes(k))) { const n = KEYS.filter(k => s.after[k] !== s.v[k]).length; if (!n || atla.length === n) return `“${s.label}” işleminde geri alınacak değişiklik kalmadı${atla.length ? ` (sonradan değişen ${atla.join(', ')} kaydına dokunmadım)` : ''}.`; }
     patients.splice(0, patients.length, ...store.get('patients', []));
     items = store.get('items', []);
     try { renderItems(); renderPatients(); scheduleSync(); } catch {}
-    return `↩ Geri alındı: ${s.label} (${new Date(s.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}).${stack.length ? ` ${stack.length} işlem daha geri alınabilir.` : ''}`;
+    return `↩ Geri alındı: ${s.label} (${new Date(s.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}).${stack.length ? ` ${stack.length} işlem daha geri alınabilir.` : ''}${atla.length ? ` (Sonradan değişen ${atla.join(', ')} kaydına dokunmadım.)` : ''}`;
   }
   const _rt = window.jarvisRunTools;
   window.jarvisRunTools = async (calls, ctx) => {
     const muts = (calls || []).map(c => String(c).split('|')).filter(a => MUT.test(a[0]) || (typeof WRITE_TOOLS !== 'undefined' && WRITE_TOOLS.has(a[0]) && a[0] !== 'pc' && a[0] !== 'ev'));
-    if (muts.length) snap(muts.map(a => a.slice(0, 3).join(' ')).join(', ').slice(0, 90));
-    return _rt(calls, ctx);
+    const s = muts.length ? snap(muts.map(a => a.slice(0, 3).join(' ')).join(', ').slice(0, 90)) : null;
+    try { return await _rt(calls, ctx); } finally { if (s) { s.after = {}; for (const k of KEYS) s.after[k] = localStorage.getItem('jarvisapp.' + k); } }
   };
 
   /* ================= 3) İYİLEŞME SÜRESİ TAHMİNİ ================= */
@@ -71,7 +73,7 @@
   }
 
   /* ================= 5) OTOMATİK GÜNLÜK YEDEK (IndexedDB) ================= */
-  const SECRET = /^jarvisapp\.(?:key|set\.(?:ghToken|syncPass|elevenKey|haToken|pcToken|igToken|tgToken|tgBot|groqKey|orKey|freellmKey|vsKey))$/ /* 54.6: yerel anahtarlar yedeğe girmez */, SKIP = /^jarvisapp\.(?:askCache|emb|bozuk\.)/;
+  const SECRET = /^jarvisapp\.(?:key|set\.(?:ghToken|syncPass|elevenKey|haToken|pcToken|igToken|tgToken|tgBot|groqKey|orKey|freellmKey|vsKey|waToken)|yetenek\.haToken|bridgeKey|lockPin|lockCred|ntfyTopic)$/ /* 54.6: yerel anahtarlar yedeğe girmez */, SKIP = /^jarvisapp\.(?:askCache|emb|bozuk\.)/;
   const db = () => new Promise((res, rej) => { const r = indexedDB.open('saturn-yedek', 1); r.onupgradeneeded = () => r.result.createObjectStore('g', { keyPath: 'day' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('g', mode), s = t.objectStore('g'), out = fn(s); t.oncomplete = () => { res(out?.result ?? out); d.close(); }; t.onerror = () => { rej(t.error); d.close(); }; }); };
   async function dailyBackup(force) {

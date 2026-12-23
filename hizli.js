@@ -16,7 +16,7 @@
   const tl = v => Math.round(v).toLocaleString('tr-TR') + ' TL';
   const nm = p => (typeof aiName === 'function' ? aiName(p) : p.ad);
   const runTool = async (line, show = true) => { const r = await window.jarvisRunTools([line], { voiceTurn: false, say: () => {} }); const t = r.text.replace(/^[a-z_]+(?:\|[^\n:]*)?: (?:BAŞARILI|BAŞARISIZ) — /gm, ''); if (show) bubble('ai', t); return t; };
-  const amount = s => { const m = String(s).match(/(\d{1,3}(?:[.\s]\d{3})+|\d+)(?:[,.](\d{1,2}))?\s*(bin|k)?/i); if (!m) return NaN; let v = Number(m[1].replace(/[.\s]/g, '') + (m[2] ? '.' + m[2] : '')); if (m[3]) v *= 1000; return v; };
+  const amount = s => { const m = String(s).match(/(\d{1,3}(?:[.\s]\d{3})+|\d+)(?:[,.](\d{1,2}))?\s*(?:(bin|k)(?![a-zçğıöşü]))?/i); /* 55.0: “1500 kartla” → 1.500.000 oluyordu */ if (!m) return NaN; let v = Number(m[1].replace(/[.\s]/g, '') + (m[2] ? '.' + m[2] : '')); if (m[3]) v *= 1000; return v; };
 
   /* ================= 1) KOMUT PALETİ ================= */
   const style = document.createElement('style');
@@ -94,7 +94,7 @@
     let m;
     if (p && /(seans|tedavi)\s*(yapildi|yaptik|bitti|tamam|geldi)|geldi\s*seans/.test(f)) { const v = (f.match(/agri(?:si)?\s*(\d{1,2})/) || f.match(/vas\s*(\d{1,2})/) || [])[1]; const not = t.replace(/^.*?(yapıldı|yaptık|bitti|tamam|geldi)\s*/i, '').replace(/ağrı(sı)?\s*\d{1,2}/i, '').replace(/^[\s,;.:-]+/, '').trim(); setTimeout(() => runTool(`seans_ekle|${p.ad}|${v ?? ''}|${not || 'hızlı kayıt'}`).catch(e => note(e.message)), 5); return `⚡ ${nm(p)} seansı kaydediliyor${v ? ' (ağrı ' + v + ')' : ''}…`; }
     // gider
-    if (!p && a > 0 && (m = f.match(/^(.{2,40}?)\s+(?:icin\s+)?[\d.,]+\s*(?:bin|k)?\s*(?:tl|lira)?\s*(odedim|harcadim|verdim|aldim|odendi)$/))) { setTimeout(() => runTool(`kasa|gider|${String(a).replace('.', ',')}|${m[1]}`).catch(e => note(e.message)), 5); return `⚡ Gider kaydediliyor: ${m[1]} ${tl(a)}…`; }
+    if (!p && a > 0 && (m = f.match(/^(.{2,40}?)\s+(?:icin\s+)?[\d.,]+\s*(?:bin|k)?\s*(?:tl|lira)?\s*(odedim|harcadim|verdim|aldim|odendi)$/)) && !(/aldim$/.test(f) && /gelir|maas|ucret|kazanc|tahsil/.test(f))) { setTimeout(() => runTool(`kasa|gider|${String(a).replace('.', ',')}|${m[1]}`).catch(e => note(e.message)), 5); return `⚡ Gider kaydediliyor: ${m[1]} ${tl(a)}…`; }
     // hasta notu
     if (p && (m = t.match(/^\S+(?:\s+\S+)?\s+(?:hakkında|için)?\s*not[:\s]+(.{4,})$/i))) { window.jarvisZeki?.snap('not: ' + p.ad); p.notlar = [...(p.notlar || []), { t: Date.now(), not: m[1] }].slice(-50); if (typeof savePatients === 'function') savePatients(); return `📝 ${nm(p)} dosyasına not eklendi.`; }
     return null;

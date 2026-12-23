@@ -642,7 +642,7 @@ function esle(t, once) {
   return null;
 }
 /* 54.6 — OLUMSUZ EMİR: “alarmı silme”, “kamerayı açma” → yapılmaz (önce tersini, sonra “Sayaç yok” diyordu) */
-const OLUMSUZ = /(?:^|\s)(sil|ac|kapat|gonder|ara|cal|baslat|durdur|kaydet|yayinla|paylas|indir|kur|ekle|oynat|goster|degistir|sifirla|temizle|kaldir|iptal et)(?:ma|me)$/;
+const OLUMSUZ = /\p{L}*(?:y?[ıiuü]|n[ıiuü])\s+(sil|ac|kapat|gonder|ara|cal|baslat|durdur|kaydet|yayinla|paylas|indir|kur|ekle|oynat|goster|degistir|sifirla|temizle|kaldir|iptal et)(?:ma|me)$/u; /* 55.0: nesne belirtme hâlinde olmalı (“alarmı silme”); “görsel arama”, “video indirme” isim tamlamasıdır */
 /* 54.5 — TEK HARF YAZIM HATASI: eksik / fazla / yer değiştirmiş / yanlış harf (“taarımı”, “önmli”, “kıas”, “valrıklarım”).
  * Yalnız hiçbir komut eşleşmediğinde; kelime kayıtlı komut sözlüğünde yoksa ve sözlükte TEK aday varsa düzeltilir. Soru cümlelerine dokunmaz. */
 let katSay = null;

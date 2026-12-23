@@ -373,6 +373,7 @@
     if (has(/paralellestir|es zamanli yurut|paralel yurut/)) { const t = target(colon); return later(() => parallel(need(t, 'bu işi paralelleştir')), '⚡ Alt görevler eş zamanlı yürütülüyor…'); }
     if (has(/kontrol paneli|interaktif panel|canli panel/)) { if (colon) return run('ekran yap: ' + colon + ' — canlı, dokunulabilir kontrol paneli'); return dashboard(); }
     const ruleLike = /\s(acilirsa|acilinca|kapanirsa|kapaninca|koparsa|kopunca|gelirse|gelince|duserse|dusunce|takilirsa|takilinca|algilanirsa|algilaninca)\s/.test(' ' + f + ' ') && !!parseRule(raw);
+    if (/(?:^|\s)(ne olur|ne yapmali\w*|ne yapayim|ne giyeyim|neden|nasil|mi|mu)(?:\s|$)/.test(f) && /^(eger|sayet)\s/.test(f)) return _lc(t0); /* 55.0: “eğer … ne olur?” soru, kural değil */
     if (ruleLike || has(/^(olay kurali|sensor kurali|kural)\s*:/) || /^(eger|sayet)\s/.test(f) || has(/sensorlere bagla|olay tabanli calistir|kosul gerceklestiginde/)) {
       if (/\b(dolar|euro|altin|bitcoin|btc|bist|kur|borsa|ons|gumus)\b/.test(f) && /^(eger|sayet)/.test(f)) return _lc(t0);
       const r = parseRule(/^(olay kurali|sensor kurali|kural)\s*:/.test(f) ? colon : raw); if (!r) return /sensor/.test(f) ? (setTimeout(async () => { try { const x = await window.jarvisEgemen.senseNow(); bubble('ai', `📡 Bağlanabilir algılayıcılar: ${x.Rg.filter(y => y.aktif).map(y => y.ad).join(', ')}\nKural biçimi: “sensör kuralı: eğer pil %20’nin altına düşerse tasarruf moduna geç”, “kapı sensörü açılırsa telefona bildir”.`); } catch {} }, 10), '📡 Sensörler okunuyor…') : rulesText();

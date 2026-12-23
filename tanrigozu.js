@@ -53,7 +53,7 @@
   const _lc = localCommand;
   localCommand = t0 => {
     const t = String(t0 || '').trim().replace(/^(hey\s+)?(satürn|saturn|jarvis)[,\s]+/i, '').replace(/[.!]+$/, '');
-    if (KW.test(t)) {
+    if (KW.test(t) && !/haber|anlat|nedir|nasıl|ne demek/i.test(t)) { /* 55.0: “canlı dünya haberlerini anlat” 3B haritayı açıyordu */
       let m;
       if ((m = t.match(/adres(?:i|ini)?\s*(?:yap|ayarla|olarak)?\s*[:=]?\s*(https?:\/\/[^\s]+)/i))) { try { localStorage.setItem(KEY, m[1].replace(/\/+$/, '')); } catch {} return `🌍 God's Eye View adresi kaydedildi: ${base()}`; }
       if (/\b(kur|yükle|indir|güncelle)(?:\s|$|ar m[ıi]s[ıi]n)/i.test(t)) return later(async () => { if (!(await pcVar())) return "🌍 Kurulum bilgisayar yardımcısıyla yapılır (yardımcı 9.7.0+, “yardımcıyı güncelle” de). Elle: git clone https://github.com/bilawalsidhu/gods-eye-view → npm ci → npm run dev."; return '🌍 ' + (await pc('gev_kur', [], true)).text; }, "🌍 God's Eye View bilgisayarına kuruluyor (indirme + paketler birkaç dakika sürer)…");

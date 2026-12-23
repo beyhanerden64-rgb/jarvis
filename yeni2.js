@@ -272,7 +272,7 @@
     let m;
     if (/^(gonyometre|aci olc|eklem acisi olc)/.test(f)) return goniometer(t.replace(/^\S+\s*(ölç|olc)?\s*/i, '').trim());
     if ((m = f.match(/^(?:postur|durus) analizi\s*(on|yan)?\s*(.*)$/))) return posture(m[2], m[1]);
-    if ((m = f.match(/^(?:(\d)\.?\s*yatak\s+)?(tens|sicak paket|soguk paket|ultrason|vakum|enterferans|lazer|traksiyon|parafin)\s*(\d{1,3})?\s*(?:dk|dakika)?\s*(?:baslat|kur)?(?:\s+(.+))?$/))) return tStart(m[2].replace('sicak', 'sıcak').replace('soguk', 'soğuk'), m[3], [m[1] ? m[1] + '. yatak' : '', m[4] || ''].filter(Boolean).join(' '));
+    if ((m = f.match(/^(?:(\d)\.?\s*yatak\s+)?(tens|sicak paket|soguk paket|ultrason|vakum|enterferans|lazer|traksiyon|parafin)\s*(\d{1,3})?\s*(?:dk|dakika)?\s*(?:baslat|kur)?(?:\s+(.+))?$/)) && (m[3] || /baslat|kur/.test(f)) && !/nedir|ne ise|ne işe|kac derece|nasil|\s(mi|mu)$/.test(f)) return tStart(m[2].replace('sicak', 'sıcak').replace('soguk', 'soğuk'), m[3], [m[1] ? m[1] + '. yatak' : '', m[4] || ''].filter(Boolean).join(' '));
     if (/^(zamanlayicilar|cihaz zamanlayicilari|cihazlar)$/.test(f)) return tList();
     if ((m = t.match(/^sesli (?:koç|koc)\s*(.*)$/i))) return coach(m[1].trim() || 'bel');
     if ((m = t.match(/^(.{3,40}?)\s+(?:için|icin)\s+(?:epikriz|tedavi sonu raporu)$/i)) || (m = t.match(/^(?:epikriz|tedavi sonu raporu)\s+(.{3,40})$/i))) { try { return epicrisis(m[1].trim()); } catch (e) { return e.message; } }

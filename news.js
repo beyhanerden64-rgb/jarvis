@@ -35,7 +35,7 @@
   };
   // GDELT istek sınırı: 5 sn'de bir → sıraya al
   let gq = Promise.resolve(), lastG = 0;
-  const gdelt = (q, span = '12h') => (gq = gq.then(async () => { const w = (window.__gdeltGap ?? 5200) - (Date.now() - lastG); if (w > 0) await new Promise(r => setTimeout(r, w)); lastG = Date.now(); return getJ(`${GD}&timespan=${span}&query=${encodeURIComponent(q)}`); }).catch(e => { throw e; }));
+  const gdelt = (q, span = '12h') => { const p = gq.then(async () => { const w = (window.__gdeltGap ?? 5200) - (Date.now() - lastG); if (w > 0) await new Promise(r => setTimeout(r, w)); lastG = Date.now(); return getJ(`${GD}&timespan=${span}&query=${encodeURIComponent(q)}`); }); gq = p.catch(() => {}); return p; }; /* 55.0: bir hata kuyruğu sayfa yenilenene kadar kilitliyordu */
   const pdate = s => { const m = String(s || '').match(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : Date.now(); };
   const toks = s => new Set(fold(s).replace(/[^a-z0-9çğıöşü ]/g, ' ').split(/\s+/).filter(w => w.length > 3));
   const sim = (a, b) => { let i = 0; for (const x of a) if (b.has(x)) i++; return i / Math.max(1, Math.min(a.size, b.size)); };
@@ -266,7 +266,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (store.get('newsBreaking', null)?.t || 0) > 5 * 60000) liveTick(); });
 
   /* ---------- araçlar + komutlar ---------- */
-  const KEYMAP = [[/son dakika|gündem|haber(ler)?$|dünya gündemi|neler oluyor/i, 'son'], [/merkez bankas|fed\b|ecb|faiz kararı|tcmb/i, 'merkez'], [/ekonomi/i, 'ekonomi'], [/finans|para|borsa haber|piyasa haber/i, 'finans'], [/sağlık|salgın/i, 'saglik'], [/siyaset|politika|dünya/i, 'siyaset'], [/hükümet karar|resmi gazete|kararname|yaptırım/i, 'karar'], [/afet|deprem|sel\b|yangın|kasırga|tsunami|doğal/i, 'afet'], [/abd|amerika|washington|beyaz saray/i, 'abd'], [/avrupa|ab\b|brüksel/i, 'avrupa'], [/çin|pekin/i, 'cin'], [/rusya|kremlin|moskova/i, 'rusya'], [/türkiye/i, 'turkiye']];
+  const KEYMAP = [[/son dakika|gündem|haber(ler)?$|dünya gündemi|neler oluyor/i, 'son'], [/merkez bankas|fed\b|ecb|faiz kararı|tcmb/i, 'merkez'], [/ekonomi/i, 'ekonomi'], [/finans|para|borsa haber|piyasa haber/i, 'finans'], [/sağlık|salgın/i, 'saglik'], [/siyaset|politika|dünya/i, 'siyaset'], [/hükümet karar|resmi gazete|kararname|yaptırım/i, 'karar'], [/afet|deprem|(?<!\p{L})sel(?:de|den|i|in|e)?(?!\p{L})|yangın|kasırga|tsunami|doğal/iu, 'afet'], [/abd|amerika|washington|beyaz saray/i, 'abd'], [/avrupa|ab\b|brüksel/i, 'avrupa'], [/(?<!\p{L})çin(?:de|den|e|li)?(?!\p{L})|pekin/iu, 'cin'] /* 55.0: “Trabzonspor için”, “Yüksel” Çin / afet sanılıyordu */, [/rusya|kremlin|moskova/i, 'rusya'], [/türkiye/i, 'turkiye']];
   const keyOf = s => KEYMAP.find(([re]) => re.test(s))?.[1] || null;
   Object.assign(TOOLS, {
     haber: { d: 'haber|son veya ekonomi/finans/merkez/saglik/siyaset/karar/afet/abd/avrupa/cin/rusya/turkiye — anlık haber akışı (binlerce kaynak, kümelenmiş, kaynak sayılı, Türkçe)', run: async ([k]) => { const key = CATS[fold(k || '')] ? fold(k) : keyOf(k || '') || 'son'; const items = key === 'son' ? await breaking() : await translate(await fetchCat(key)); return fmt(items || [], 10) + '\n(Tarafsız aktar; kaynak sayısını belirt; doğrulanmamışı iddia olarak söyle.)'; } },

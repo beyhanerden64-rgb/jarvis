@@ -111,7 +111,7 @@
   Object.assign(TOOLS, {
     tahmin: { d: 'tahmin|olay|olasılık 0-100|hedef tarih YYYY-MM-DD — ZOİ motoruna ölçülebilir tahmin kaydeder', run: ([t, p, d]) => { const v = Number(String(p).replace('%', '')) / 100; if (!t || !(v >= 0 && v <= 1)) throw Error('Olay ve 0-100 arası olasılık gerekli'); preds.push({ id: uid('z'), t: Date.now(), text: t, p: v, due: d || '' }); savePreds(); return `Tahmin kaydedildi: %${Math.round(v * 100)} · ${t}`; } },
     tahmin_durum: { d: 'tahmin_durum — ZOİ tahmin isabeti (Brier skoru, kalibrasyon) ve açık tahminler', run: () => { const s = zoiStats(); return `Toplam ${s.n}, çözülen ${s.resolved}, Brier ${isNaN(s.brier) ? '-' : s.brier.toFixed(3)}. Açık: ` + s.open.map(p => `%${Math.round(p.p * 100)} ${p.text} (${p.due || 'tarihsiz'})`).join('; '); } },
-    tahmin_sonuc: { d: 'tahmin_sonuc|tahmin metninden bir parça|evet/hayır — tahminin sonucunu işler', run: ([q, r]) => { const p = preds.find(x => x.outcome == null && fold(x.text).includes(fold(q))); if (!p) throw Error('Açık tahmin bulunamadı'); p.outcome = /^(evet|e|true|1|gerçekleşti)/i.test(fold(r)); p.resolvedT = Date.now(); savePreds(); return 'Sonuç işlendi. ' + TOOLS.tahmin_durum.run([]); } }
+    tahmin_sonuc: { d: 'tahmin_sonuc|tahmin metninden bir parça|evet/hayır — tahminin sonucunu işler', run: ([q, r]) => { const p = preds.find(x => x.outcome == null && fold(x.text).includes(fold(q))); if (!p) throw Error('Açık tahmin bulunamadı'); p.outcome = /^(evet|e|true|1|gerceklesti|gerçekleşti|oldu|tuttu)(\s|$)/i.test(fold(r).trim()); p.resolvedT = Date.now(); savePreds(); return 'Sonuç işlendi. ' + TOOLS.tahmin_durum.run([]); } }
   });
 
   /* ================= 5) klinik: randevular, eksik programlar, kasa, envanter ================= */
@@ -296,7 +296,7 @@
     el('h3', {}, 'ERİŞİMLERİ İPTAL ET'),
     el('div', { class: 'row' },
       el('button', { type: 'button', class: 'btn', onclick: async () => { try { await pcCall('kaldir', [], false); store.set('pcPaired', ''); note('Bilgisayar ile telefon köprüsü eşleşmesi kaldırıldı.'); } catch (e) { note('Kaldırılamadı: ' + e.message); } } }, 'Bilgisayar eşleşmesini kaldır'),
-      el('button', { type: 'button', class: 'btn', onclick: () => { if (!confirm('Bu cihazdaki tüm anahtarlar (Gemini, GitHub, ElevenLabs, Home Assistant, yardımcı kodu) silinsin mi?')) return; for (const k of ['ghToken', 'syncPass', 'elevenKey', 'haToken', 'pcToken']) store.set('set.' + k, ''); store.set('key', ''); location.reload(); } }, 'Bu cihazdaki tüm anahtarları sil')));
+      el('button', { type: 'button', class: 'btn', onclick: () => { if (!confirm('Bu cihazdaki tüm anahtarlar (Gemini, GitHub, ElevenLabs, Home Assistant, yardımcı kodu) silinsin mi?')) return; for (const k of ['ghToken', 'syncPass', 'elevenKey', 'haToken', 'pcToken', 'igToken', 'tgToken', 'tgBot', 'groqKey', 'orKey', 'freellmKey', 'vsKey', 'waToken']) store.set('set.' + k, ''); try { localStorage.removeItem('jarvisapp.yetenek.haToken'); } catch {} /* 55.0: tüm anahtarlar */ store.set('key', ''); location.reload(); } }, 'Bu cihazdaki tüm anahtarları sil')));
   $('p-settings').append(el('h3', {}, 'BÜTÇE VE SAKLAMA'),
     field('budget', 'Günlük yapay zekâ istek sınırı', sel('budget', [['0', 'Sınırsız (ücretsiz kota sınırı geçerli)'], ['100', '100 istek'], ['250', '250 istek'], ['500', '500 istek']])),
     field('keepDays', 'Konuşma geçmişi ve işlem kaydı saklama', sel('keepDays', [['0', 'Süresiz'], ['30', '30 gün'], ['90', '90 gün'], ['365', '1 yıl']])),

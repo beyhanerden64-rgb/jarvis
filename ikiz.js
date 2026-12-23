@@ -25,11 +25,11 @@
   const jsonLLM = async (sys, user, o = {}) => O().jsonOf(await O().llm(sys, user, { alt: true, ...o })) || {};
 
   /* ================= 1: DİJİTAL İKİZ ================= */
-  const NEVER = /gönder|gonder|mesaj|whatsapp|telegram|e-?posta|sil|temizle|öde|ode|para|satın|satin|havale|yayınla|yayinla|paylaş|kur\b|kurulsun|yükle|yetki|otonomi|kapat|yeniden başlat|format|şifre|anahtar|uygula|install|ikiz/i;
+  const NEVER = /gönder|gonder|mesaj|whatsapp|telegram|e-?posta|sil|temizle|öde|ode|para|satın|satin|havale|yayınla|yayinla|paylaş|kur\b|kurulsun|yükle|yetki|otonomi|kapat|yeniden başlat|format|şifre|anahtar|uygula|install|ikiz|kaldır|kaldir|boşalt|bosalt|iptal|sıfırla|sifirla|geri al|dönülsün|donulsun|yedek|güncelle|guncelle/i; /* 55.0: geri yükleme / boşaltma soruları asla kendiliğinden onaylanmaz */
   const catOf = q => { const f = fold(String(q || '')).replace(/[“”"'«»]/g, ' ').replace(/\d+([.,]\d+)?/g, '#').replace(/\s+/g, ' ').trim(); const m = f.match(/^([a-zçğıöşü#]+(?: [a-zçğıöşü#]+){0,1})/); return m ? m[1] : f.slice(0, 30); };
   const DEC = () => S.get('karar', {});
   function learn(q, yes) { const c = catOf(q), D = DEC(); const x = D[c] ||= { n: 0, evet: 0, ornek: '' }; x.n++; if (yes) x.evet++; x.ornek = short(q, 80); x.t = Date.now(); S.set('karar', D); return c; }
-  function delegable(q) { const c = catOf(q), x = DEC()[c], A = S.get('yetki', []); if (NEVER.test(q) || !A.includes(c) || !x || x.n < 5 || x.evet / x.n < 0.9) return null; return c; }
+  function delegable(q) { const c = catOf(q), x = DEC()[c], A = S.get('yetki', []); if (NEVER.test(q) || NEVER.test(String(q).toLocaleLowerCase('tr-TR')) || !A.includes(c) || !x || x.n < 5 || x.evet / x.n < 0.9) return null; return c; }
   if (typeof confirmAction === 'function') { const _ca = confirmAction; confirmAction = async (q, say) => { if (!guest()) { const c = delegable(q); if (c) { const L = S.get('devir', []); L.push({ t: Date.now(), q: short(q, 100), c }); S.set('devir', L.slice(-80)); try { logOp('dijital ikiz', [short(q, 80)], 'başarılı', 'senin yerine onaylandı (öğrenilmiş tercih)'); } catch {} return true; } } const r = await _ca(q, say); try { if (!guest()) learn(q, !!r); } catch {} return r; }; }
   function twinText() {
     const D = Object.entries(DEC()).sort((a, b) => b[1].n - a[1].n), A = S.get('yetki', []), L = S.get('devir', []);

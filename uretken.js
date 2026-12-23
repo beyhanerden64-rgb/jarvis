@@ -327,7 +327,7 @@
     if (/^(alışkanlıklarım|alışkanlıklar|serilerim)$/i.test(t)) return habit('liste');
     if ((m = t.match(/^(.{2,40}?) (?:yaptım|tamamladım|içtim|okudum|yürüdüm)$/i)) && habits().some(h => fold(h.name).includes(fold(m[1])) || fold(m[1]).includes(fold(h.name)))) return habit('yap', m[1]);
     if ((m = t.match(/^(.{2,40}?)(?:'(?:n|nin|nın|nun|nün|in|ın|un|ün))? (\d[\d.,]*) ?(?:tl|lira|₺) borcu (?:var|kaldı)(?: (.{0,60}))?$/i))) return alacak('ekle', m[1], m[2], m[3] || '');
-    if ((m = t.match(/^(.{2,40}?) (\d[\d.,]*) ?(?:tl|lira|₺)? ?ödedi$/i))) return alacak('ode', m[1], m[2]);
+    if ((m = t.match(/^(.{2,40}?) (\d[\d.,]*) ?(?:tl|lira|₺)? ?ödedi$/i)) && !(/(?:y?[ae]|n[ae])$/i.test(m[1].trim().split(/\s+/).pop()) && !(recs().some(r => fold(r.ad || '') === fold(m[1].trim())) || pat(m[1].trim())) && /(?<!\p{L})(?:kira|fatura|elektrik|su|doğalgaz|dogalgaz|market|aidat|banka|vergi|sigorta|okul|kredi)\p{L}*$/iu.test(m[1].trim()))) return alacak('ode', m[1], m[2]); /* 55.0: “kiraya 5000 ödedi” gider; “Ayşe 500 ödedi” yine tahsilat (yalnız tanınmayan isim + gider kelimesi elenir) */
     if ((m = t.match(/^(.{2,40}?) (?:borcunu|hepsini) ödedi$/i))) return alacak('ode', m[1], '');
     if (/^(alacaklar|alacaklarım|borçlular|kim borçlu)$/i.test(t)) return alacak('liste');
     if ((m = t.match(/^(.{2,40}?)(?:'?(?:a|e|ya|ye))? (?:ödeme|borç) hatırlat$/i))) return out(alacak('hatirlat', m[1]));

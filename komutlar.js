@@ -18,7 +18,7 @@
   const LEAD = /^(?:(?:hey|hay|ey)\s+)?(?:jarvis|satürn|saturn|satürnüm|satürn'?cüğüm)\b[\s,:;!.–-]*/i;
   const LEAD2 = /^(?:lütfen|lutfen|bana|bi|bir|hadi|haydi|şimdi|simdi|acaba)\s+/i;
   const TAIL = /\s+(?:lütfen|lutfen|hemen|şimdi|simdi|artık|artik|bakalım|bakalim|bi|bir)$/i;
-  const Q = /\s+(?:m[ıiuü]s[ıiuü]n(?:\s+lütfen)?|m[ıiuü]|eder\s+m[ıiuü]s[ıiuü]n|yapar\s+m[ıiuü]s[ıiuü]n|olur\s+mu)$/i;
+  const Q = /\s+(?:m[ıiuü]s[ıiuü]n(?:\s+lütfen)?|eder\s+m[ıiuü]s[ıiuü]n|yapar\s+m[ıiuü]s[ıiuü]n|olur\s+mu)$/i;
   const VERB = /\s+(?:aç|ac|göster|goster|başlat|baslat|çalıştır|calistir|getir|söyle|soyle|ver|oku|yap)(?:[ıiuü]r)?(?:\s*m[ıiuü]s[ıiuü]n)?$/i;
   const ACC = w => w.replace(/(?<=[a-zçğıöşü]{3})'?(?:n[ıiuü]|y[ıiuü]|[ıiuü])$/i, '');
   function variants(text) {

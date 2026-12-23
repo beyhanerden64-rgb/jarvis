@@ -980,7 +980,7 @@ Not: kendi kaynak kodumu değiştirmem; onarım çalışma anında yapılır (ö
     optimize_et: { d: 'optimize_et — eski sohbet balonlarını ekrandan kaldırır, büyüyen yeniden üretilebilir önbellekleri temizler (kayıtlar korunur)', run: () => { const o = optimize('elle'); return o.length ? '⚡ ' + o.join(' · ') : '⚡ Temizlenecek bir şey yok — ' + leakIndirect(); } },
     performans_analizi: { d: 'performans_analizi — araç gecikmeleri, hata oranları, arayüz donması, bellek sızıntısı, depolama; darboğaz önerileri', run: () => perfReport() },
     performans_raporu: { d: 'performans_raporu — Satürn’ün ölçülen başarı, doğruluk, güven ve tahmin sicili', run: () => perfSummary() },
-    acil_durdur: { d: 'acil_durdur|kaldir (boş: durdur) — tüm otonom döngüleri tek komutla durdurur / geri açar', risky: true, run: ([a = '']) => /kaldir|ac|devam/.test(fold(a)) ? unstop() : estop() },
+    acil_durdur: { d: 'acil_durdur|kaldir (boş: durdur) — tüm otonom döngüleri tek komutla durdurur / geri açar', risky: true, run: ([a = '']) => /(?:^|\s)(kaldir|kapat|geri ac|devam(?: et)?|ac)\s*$/.test(fold(a)) ? unstop() : estop() } /* 55.0: “acil” içindeki “ac” durdurmayı KALDIRIYORDU */,
     denetim_kaydi: { d: 'denetim_kaydi — son 25 işlemin denetlenebilir kaydı', run: () => auditText() },
     ruya_raporu: { d: 'ruya_raporu — rüya motorunun 10 işlevi kayıtlı kanıtla', run: () => dreamReport() },
     ruya_gunlugu: { d: 'ruya_gunlugu|simdi (boş: günlük) — rüya motorunun içgörü, hipotez ve doğrulama günlüğü', run: ([a = '']) => /simdi|baslat/.test(fold(a)) ? dream(true) : dreamText() },

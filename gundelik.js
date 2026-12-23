@@ -102,7 +102,7 @@
     let m;
     if (/\b(kiris|kiriste|kirisin|kirisinde|konsol|ankastre)/.test(s)) {
       const L = al(s, 'metre|m|metrelik'); let F = al(s, 'newton|n'); const kF = al(s, 'kilonewton|kn'), kg = al(s, 'kg|kilo|kiloluk'), t = al(s, 'ton|tonluk'); if (F == null) F = kF != null ? kF * 1000 : kg != null ? kg * 9.80665 : t != null ? t * 9806.65 : null;
-      if ((L == null || F == null) && /(^|\s)[plei]\s*=/i.test(t0 ?? '')) return null; /* “P=1000 L=2 E=…” → mühendislik modülü */
+      if ((L == null || F == null) && /(^|\s)[plei]\s*=/i.test(s) /* 55.0: t0 bu kapsamda tanımsızdı → ReferenceError, komut sessizce düşüyordu */) return null; /* “P=1000 L=2 E=…” → mühendislik modülü */
       if (L == null || F == null) return `📐 Kiriş hesabı için açıklık ve yük gerekli. Örnek: “5 metre çelik kiriş 1000 newton kesit 10x20 cm sehim”.`;
       const kon = /konsol|ankastre/.test(s), M = kon ? F * L : F * L / 4, k = s.match(/(\d+(?:\.\d+)?) ?(?:x|\*|e) ?(\d+(?:\.\d+)?) ?(cm|mm)/), ml = Object.keys(MAL).find(x => s.includes(x));
       let r = `📐 ${kon ? 'Konsol kiriş (ucunda tekil yük)' : 'Basit kiriş (ortada tekil yük)'} · L=${nf(L)} m · P=${nf(F, 1)} N\n• En büyük moment = ${kon ? 'P·L' : 'P·L/4'} = ${nf(M, 2)} N·m\n• Mesnet tepkisi = ${nf(kon ? F : F / 2, 2)} N`;

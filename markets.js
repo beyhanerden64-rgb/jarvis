@@ -206,7 +206,7 @@
   let alarms = store.get('mktAlarms', []);
   const saveA = () => { store.set('mktAlarms', alarms); renderPanel(); };
   function addAlarm(sym, op, val, note2 = '') {
-    val = Number(String(val).replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); if (!sym || !(val > 0) || !/^[<>]$/.test(op)) throw Error('Örnek: “BTC 100000 üstüne çıkarsa haber ver” ya da piyasa_alarm|ekle|gram altın|<|3000');
+    val = String(val).trim(); val = Number(/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(val) ? val.replace(/\./g, '').replace(',', '.') : val.replace(',', '.')); /* 55.0: “0.125” 125 oluyordu; binlik nokta yalnız tam biçimde */ if (!sym || !(val > 0) || !/^[<>]$/.test(op)) throw Error('Örnek: “BTC 100000 üstüne çıkarsa haber ver” ya da piyasa_alarm|ekle|gram altın|<|3000');
     alarms.push({ id: uid('ma'), sym: String(sym).trim(), op, val, note: note2, created: Date.now() }); saveA();
     return `Alarm kuruldu: ${sym} ${op === '>' ? 'üstüne çıkınca' : 'altına inince'} ${nf(val)}. Uygulama açıkken 5 dakikada bir bakarım; tetiklenince telefonuna da bildiririm.`;
   }

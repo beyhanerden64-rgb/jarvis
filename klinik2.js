@@ -18,7 +18,7 @@
   const waNum = tel => { let d = String(tel || '').replace(/\D/g, ''); if (!d) return ''; if (d.startsWith('0')) d = '9' + d; else if (d.length === 10 && d.startsWith('5')) d = '90' + d; return d; };
   const wa = (tel, text) => { const n = waNum(tel); return `https://wa.me/${n}?text=${encodeURIComponent(text)}`; };
   const clinic = () => opt('clinicName') || 'FİZYOVİTA Fizik Tedavi ve Rehabilitasyon Merkezi';
-  const scrub = (text, p) => { let t = String(text || ''); if (p) for (const w of p.ad.split(/\s+/).filter(x => x.length > 1)) t = t.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), 'HASTA'); return t; };
+  const scrub = (text, p) => { let t = String(text || ''); if (p) for (const w of p.ad.split(/\s+/).filter(x => x.length > 1)) { const e = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); const lo = w.toLocaleLowerCase('tr-TR'), up = w.toLocaleUpperCase('tr-TR'); const alt = [...new Set([w, lo, up, lo[0].toLocaleUpperCase('tr-TR') + lo.slice(1)])].map(e).join('|'); t = t.replace(new RegExp(`(?<!\\p{L})(?:${alt})(?=['’]|(?:n?[ıiuü]n|y?[ıiuü]|y?[ae]|[dt][ae]n?|l[ae]r\\p{L}*|c[ıiuü]ğ\\p{L}*)?(?!\\p{L}))`, 'gu'), 'HASTA'); } return t; }; /* 55.0: kelime sınırı + Türkçe büyük/küçük harf (“onur”→“oHASTA” bozulması, “ışıl” sızması) */
   const needP = q => { const p = findPatient(String(q || '')); if (!p) throw Error('Hasta bulunamadı: ' + q); return p; };
   const once = (key, fn) => { const k = 'k2.' + key, d = dayStr(); if (store.get(k, '') === d) return false; store.set(k, d); fn(); return true; };
   const push = (msg, title) => { if (opt('ntfyOn') === '1') window.jarvisPushPhone?.(msg, { title: title || 'SATÜRN', tags: 'hospital' }).catch(() => {}); };

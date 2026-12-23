@@ -304,7 +304,7 @@
     if (/^(toplanti kaydi|toplantiyi kaydet|gorusmeyi kaydet|kaydi baslat|ses kaydi baslat)/.test(f)) return meeting(/hasta/.test(f) ? 'hasta görüşmesi' : 'toplantı');
     if (/^(belge tara|tarayici|pdf tara|belgeyi tara|tarama yap)$/.test(f)) return scanner();
     if ((m = f.match(/^belge (?:cevir|tercume)\s*(.*)$/))) return translator(m[1]);
-    if ((m = t.match(/^(.{2,30}?)['’]?(?:den|dan|ten|tan)\s+(.{2,30}?)['’]?(?:e|a|ye|ya)\s*(?:ne kadar|kaç km|kac km|kaç saat|kac saat|yol|rota|gidiş|mesafe)(?:\s+.*)?$/i))) return later(() => route(m[1], m[2], /dönüş|donus/i.test(t)), '🚗 Rotayı hesaplıyorum…');
+    if ((m = t.match(/^(.{2,30}?)['’]?(?:den|dan|ten|tan)\s+(.{2,30}?)['’]?(?:e|a|ye|ya)\s*(?:ne kadar|kaç km|kac km|kaç saat|kac saat|yol|rota|gidiş|mesafe)(?:\s+.*)?$/i)) && !/^(bun|şun|on|bura|şura|ora|dolar|euro|avro|sterlin|altın|altin|tl|lira|şimdi|simdi|bugün|yarın)$/i.test(m[1].trim()) && !/vakt|zaman|süre|sure/i.test(m[1] + ' ' + m[2])) return later(() => route(m[1], m[2], /dönüş|donus/i.test(t)), '🚗 Rotayı hesaplıyorum…');
     if (/^(nakit akisi|nakit akisim|nakit projeksiyonu)$/.test(f)) return cashflow();
     if (/^(vergi takvimi|vergi tarihleri|beyanname tarihleri|vergi son gunleri)$/.test(f)) return taxTool([]);
     if (/^vergi takvimini gorevlere ekle$/.test(f)) return taxTool(['ekle']);

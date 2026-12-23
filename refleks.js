@@ -115,7 +115,7 @@
   const packText = () => { const P = PACK(), ready = P.filter(p => p.n >= 2); return `📦 ZEKÂ SIKIŞTIRMA — çevrimdışı bilgi paketi: ${ready.length} hazır cevap (${P.length} aday) · ${nf(JSON.stringify(P).length / 1024, 1)} KB\n${ready.slice(0, 8).map(p => `• “${p.q}” (${p.n} kez soruldu)`).join('\n') || '• Henüz yok — aynı soru 2 kez sorulunca paketlenir'}\nGüncel bilgi (fiyat, hava, haber, saat) paketlenmez. Hesaplamalar zaten çevrimdışı: kendi araçların (oz_), formüller, istatistik.`; };
 
   /* ================= 6: DİJİTAL TELEPORTASYON ================= */
-  const SECRET = /(^|\.)(key|groqKey|orKey|pcToken|tgToken|waToken|haToken|ntfyTopic|syncPass|pin|lockPin)$|apiKey\.|token|secret|şifre|sifre|parola|kasa\.anahtar/i;
+  const SECRET = /(^|\.)(key|bridgeKey|lockCred|groqKey|orKey|pcToken|tgToken|tgBot|waToken|haToken|ntfyTopic|syncPass|pin|lockPin|freellmKey|vsKey|elevenKey|ghToken|igToken)$|apiKey\.|token|secret|şifre|sifre|parola|kasa\.anahtar/i; /* 55.0: tüm anahtarlar */
   async function kdf(pass, salt) { const b = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']); return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' }, b, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); }
   const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u))), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   async function teleportPack(pass) {

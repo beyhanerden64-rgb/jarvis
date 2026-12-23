@@ -198,7 +198,7 @@
     const mc = O()?.moduleCommand?.(t); if (mc) return later(async () => `🧩 ${mc.modul}: ` + await TOOLS[mc.arac].run([mc.girdi]), '🧩 …');
     if (/^(uretim testi|uretken zeka testi|arac gelistirme testi)$/.test(f)) return later(async () => (await prodTest()).text, '🛠 Üretken zekâ sınanıyor…');
     if ((m = t.match(/^(?:3b|3d|üç boyutlu|uc boyutlu)\s*(?:model|modelle|modeli|tasarla|model tasarla|çiz)\s*[:,]?\s*(.{3,})$/i))) return later(() => model3d(m[1]), '🧊 3B model hazırlanıyor…');
-    if ((m = t.match(/^(?:mobil uygulama|telefon uygulaması|telefon uygulamasi|android uygulama)\s*(?:yap|üret|uret|oluştur|olustur|paketi?)?\s*[:,]?\s*(.*)$/i))) return later(() => mobileApp(m[1]), '📱 Mobil uygulama paketi hazırlanıyor…');
+    if ((m = t.match(/^(?:mobil uygulama|telefon uygulaması|telefon uygulamasi|android uygulama)\s*(?:yap|üret|uret|oluştur|olustur|paketi?)?\s*[:,]?\s*(.*)$/i)) && !/(?:^|\s)(nedir|ne demek|nasıl|nasil|ne işe|mi|mı|mu)(?:\s|\?|$)/i.test(t)) /* 55.0: “mobil uygulama nedir” uygulama üretimi başlatıyordu */ return later(() => mobileApp(m[1]), '📱 Mobil uygulama paketi hazırlanıyor…');
     if ((m = t.match(/^(?:yeni modül|yeni modul|modül üret|modul uret|modül yap|modul yap)\s*[:,]\s*(.{8,})$/i))) return later(async () => (await O().moduleGen(m[1])).text, '🧩 Modül tasarlanıyor; her araç korumalı ortamda sınanacak…');
     if (/^(modulu kur|modulu yukle)$/.test(f)) return later(() => O().moduleInstall(), '🧩');
     if ((m = f.match(/^(?:modulu kaldir|modulu sil)\s+(\S+)$/))) { try { return O().moduleRemove(m[1]); } catch (e) { return e.message; } }

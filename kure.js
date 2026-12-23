@@ -226,7 +226,7 @@
       if (/^(ucuslar|ucuslari goster|ustumdeki ucaklar|yakindaki ucaklar|ucus haritasi)$/.test(f)) return later(async () => { await toggle('ucus'); return `✈ ${K.data.ucus.length} uçak haritada (250 deniz mili) · ${SRC['adsb.lol uçuşlar'].yol}.`; }, '✈ Uçuş verisi çekiliyor…');
       if (/^(uydu goruntusu|uydudan goster|uydu haritasi|uydu)$/.test(f)) { panel(); setBase('s2'); return '🛰 Uydu altlığı: Sentinel-2 bulutsuz mozaik (2023 — ARŞİV, canlı değil). “🗺 Altlık”a tekrar dokun: NASA günlük uydu (~1 gün gecikmeli).'; }
       if (/^(3b dunya|3d dunya|3b kure|uc boyutlu dunya)$/.test(f)) return later(async () => { panel(); return (await globe3d()).replace(/<[^>]+>/g, ''); }, '🌐 3B küre yükleniyor (MapLibre GL)…');
-      if (/\bharita/.test(f) && !/^haritada goster\s*:/.test(f) && !/kapat|gizle|kaldir|katman/.test(f)) { /* “yakınlarda deprem olmuş mu, haritada göster” bir yer adı değil, katman isteği */
+      if (/\bharita/.test(f) && !/yol haritasi/.test(f) && !/^haritada goster\s*:/.test(f) && !/kapat|gizle|kaldir|katman/.test(f)) { /* “yakınlarda deprem olmuş mu, haritada göster” bir yer adı değil, katman isteği */
         const L = /deprem|sarsinti/.test(f) ? 'deprem radarı' : /afet|yangin|sel\b|firtina|kasirga|volkan/.test(f) ? 'afetler' : /yagis|yagmur|radar/.test(f) ? 'yağış radarı' : /ucus|ucak/.test(f) ? 'uçuşlar' : null;
         if (L && fold(L) !== f) return localCommand(L);
       }

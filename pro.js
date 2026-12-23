@@ -56,6 +56,7 @@
     return j;
   }
   function parseJob(text) {
+    if (/\?\s*$/.test(text) || /(?:^|\s)(m[ıiuü]|m[ıiuü]s[ıiuü]n|var m[ıi]|ne|neler|kim|kimler|nedir|nasıl)$/i.test(String(text).trim())) return null; /* 55.0: “saat 15:00 boş mu” soru, iş değil */
     const t = text.toLocaleLowerCase('tr-TR').replace(/^\s*(?:hey\s+)?(?:jarvis|satürn|saturn)[,\s]+/, '').replace(/[.!?]+$/, '').trim();
     let m;
     if ((m = t.match(new RegExp('^' + NUMRE + '\\s*(saniye|sn|dakika|dk|saat)\\s+sonra\\s+(.{3,})$')))) {
