@@ -1,4 +1,4 @@
-// CI (55.1.0): KONUŞMA HATTI — onay cevabı, kısa cevabın iki kez okunması, eski turun yeni turu öldürmesi, yarıda kopan cevap,
+// CI (55.1.1): KONUŞMA HATTI — onay cevabı, kısa cevabın iki kez okunması, eski turun yeni turu öldürmesi, yarıda kopan cevap,
 // kod bloğunun okunması, cihaz sesinde Türkçe bozulma. SAHTE hoparlör + SAHTE Gemini (ortak.cjs). Gerçek cihaz testi değildir.
 const { open } = require('./ortak.cjs');
 let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' → ' + String(x).slice(0, 300))); };

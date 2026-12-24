@@ -1,4 +1,4 @@
-// CI (55.1.0): kalan bulgular — yeni sekme başarı tespiti, okuma modu bağlantı kaçışı. SAHTE Gemini.
+// CI (55.1.1): kalan bulgular — yeni sekme başarı tespiti, okuma modu bağlantı kaçışı. SAHTE Gemini.
 const fs = require('fs'), path = require('path');
 const { open } = require('./ortak.cjs');
 let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' → ' + String(x).slice(0, 260))); };

@@ -94,6 +94,14 @@
   document.head.append(css);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
+  /* 55.1.1: kart yazı çubuğunun HEMEN ÜSTÜNDE durur. Eskiden sabit 86px alttaydı; çubuğun yeri/boyu değişince kutuyu örtüp tıklamayı engelliyordu. Çubuk gizliyse (sade ekran) CSS'teki yer geçerli. */
+  function yerlestir() {
+    const k = document.getElementById('teklif'), c = document.getElementById('composer')?.getBoundingClientRect(); if (!k) return;
+    k.style.bottom = c && c.height ? Math.max(0, Math.min(innerHeight - c.top + 10, innerHeight - k.offsetHeight - 8)) + 'px' : '';
+  }
+  addEventListener('resize', yerlestir);
+  try { new ResizeObserver(yerlestir).observe(document.getElementById('composer')); } catch {}
+
   function kapatKart() { const k = document.getElementById('teklif'); if (k) { k.classList.add('son'); setTimeout(() => k.remove(), 420); } }
   function bitir(sonuc) {
     const t = aktif; if (!t) return; aktif = null; clearTimeout(t.timer); kapatKart();
@@ -116,7 +124,7 @@
     const k = document.createElement('div'); k.id = 'teklif'; k.setAttribute('role', 'alertdialog'); k.setAttribute('aria-label', 'SATÜRN önerisi');
     k.innerHTML = `<div class="tk-ust"><i></i>Satürn soruyor</div><p>${esc(o.soru)}</p><div class="tk-b"><button type="button" class="ev">${esc(o.evet || 'Uygun')}</button><button type="button" class="hy">Şimdi değil</button><button type="button" class="sus" title="Bu tür öneriyi bir daha yapma">Önerme</button></div>`;
     k.querySelector('.ev').onclick = () => bitir('evet'); k.querySelector('.hy').onclick = () => bitir('hayir'); k.querySelector('.sus').onclick = () => { bitir('sus'); note('Tamam, bu tür öneriyi bir daha yapmayacağım (“önerileri aç” ile sıfırlanır).'); };
-    document.getElementById('teklif')?.remove(); document.body.append(k);
+    document.getElementById('teklif')?.remove(); document.body.append(k); yerlestir();
     t.timer = setTimeout(() => bitir('yok'), 60000);
     /* sesli sor + cevabı dinle */
     try {
