@@ -39,7 +39,9 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     const speech = { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } };
     const tools = [{ functionDeclarations: [{ name: 'jarvis_arac', description: 'SATÜRN aracını çalıştırır ve sonucu döndürür (hatırlatma, takvim, hava, hesap, hasta kayıtları, kasa, bilgisayar kontrolü vb.). SATÜRN’ün hazır komutları (ön ekranda YouTube/site açma, kaldır/kapat, müzik çal, paneller, merkezler) için: "komut|YouTube ön ekranda aç" — yapmadan yaptım deme.', parameters: { type: 'OBJECT', properties: { komut: { type: 'STRING', description: 'Araç adı ve argümanlar | ile ayrılmış, ör. "hava|Cizre"' } }, required: ['komut'] }, ...(/^gemini-3\.8/.test(model) ? { behavior: 'BLOCKING' } : {}) }] }]; /* 3.8: araç sonucu gelmeden konuşmasın */
     const sys = { parts: [{ text: liveInstructions() }] };
-    if (shape === 0) return { setup: { model: 'models/' + model, generationConfig: { responseModalities: ['AUDIO'], speechConfig: speech }, systemInstruction: sys, tools, inputAudioTranscription: {}, outputAudioTranscription: {} } };
+    /* 55.2 (Context7 · ai.google.dev live-api/session-management): sıkıştırma olmadan sesli oturum 15 dk, kameralı 2 dk; bağlantı ~10 dk'da
+       sunucu tarafından yenilenir. slidingWindow sınırı kaldırır; sessionResumption ile yeniden bağlanınca KONUŞMA BAĞLAMI korunur (tutamaç 2 saat geçerli). */
+    if (shape === 0) return { setup: { model: 'models/' + model, generationConfig: { responseModalities: ['AUDIO'], speechConfig: speech }, systemInstruction: sys, tools, inputAudioTranscription: {}, outputAudioTranscription: {}, contextWindowCompression: { slidingWindow: {} }, sessionResumption: S?.resumeHandle ? { handle: S.resumeHandle } : {} } };
     if (shape === 1) return { setup: { model: 'models/' + model, generationConfig: { responseModalities: ['AUDIO'], speechConfig: speech }, systemInstruction: sys } };
     return { setup: { model: 'models/' + model, responseModalities: ['AUDIO'], speechConfig: speech, systemInstruction: sys, inputAudioTranscription: {}, outputAudioTranscription: {} } };
   };
@@ -158,7 +160,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   async function onMessage(ev) {
     let m; try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : await ev.data.text()); } catch { return; }
     if (m.setupComplete) { const wasUp = !!S.everReady; /* 55.1: atamadan ÖNCE okunmalı (ilk bağlantıda “geri geldi” diyordu) */ S.ready = S.everReady = true; S.readyAt = Date.now(); S.okModel = S.model; store.set('liveModel', S.model); S.everReady = true; S.outageT = 0; S.backoff = 0;
-      if (wasUp) { setPhase('listening', 'Canlı · bağlantı geri geldi — dinliyorum'); note('🔌 Canlı bağlantı geri geldi; kaldığımız yerden devam.'); return; }
+      if (wasUp) { setPhase('listening', 'Canlı · bağlantı geri geldi — dinliyorum'); if (!S.sentHandle || Date.now() - (S.goAwayAt || 0) > 60000) note(S.sentHandle ? '🔌 Canlı bağlantı geri geldi; kaldığımız yerden devam.' : '🔌 Canlı bağlantı geri geldi (yeni oturum — az önceki konuşmanın ayrıntısını hatırlamayabilirim).'); return; } /* 55.2: süre yenilemesinde sessiz geçiş, gerçek kopmada doğru bilgi */
       setPhase('listening', 'Canlı · dinliyorum — konuşabilirsin'); note('Canlı mod açık (' + S.model.replace(/^gemini-/, '') + ' · ' + (opt('liveVoice') || 'Puck') + '). Doğal konuş; istediğinde sözümü kesebilirsin. Kapatmak için CANLI düğmesi ya da “canlı modu kapat”.'); return; }
     const sc = m.serverContent;
     if (sc) {
@@ -186,7 +188,8 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       }
       try { S.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } })); } catch {}
     }
-    if (m.goAway) note('Canlı oturum süresi doluyor; birazdan yeniden bağlanacağım.');
+    if (m.sessionResumptionUpdate) { const u = m.sessionResumptionUpdate; if (u.resumable && u.newHandle) { S.resumeHandle = u.newHandle; S.resumeAt = Date.now(); } } /* 55.2: tutamaçsız güncelleme eskisini silmez */
+    if (m.goAway) { if (!S.resumeHandle) note('Canlı oturum süresi doluyor; birazdan yeniden bağlanacağım.'); S.goAwayAt = Date.now(); }
   }
 
   /* 52.9 KÖK NEDEN DÜZELTMESİ: ağ birkaç saniye kopunca (asansör, Wi-Fi→mobil geçişi) yeniden bağlanma denemeleri ANINDA başarısız olup
@@ -211,19 +214,20 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       return stop('CANLI mod açılamadı: ' + why.join('; ') + '. ' + (why.some(w => /kota/.test(w)) ? 'Google’ın ücretsiz kotası yenilenince (TSİ 11:00) tekrar dene.' : why.some(w => /anahtar/.test(w)) ? 'Gemini anahtarının Live API iznini aistudio.google.com’da kontrol et.' : 'Ayarlar → “Ses ve CANLI testi” ile ayrıntı alabilirsin.'), why.some(w => /kota/.test(w)) ? 'kota' : 'ariza');
     }
     if (shape >= SHAPES) return connect(mi + 1, 0);
-    S.model = order[mi]; S.shape = shape; S.ready = false;
+    S.model = order[mi]; S.shape = shape; S.ready = false; S.sentHandle = '';
     if (!S.everReady) setPhase('thinking', `Canlı bağlantı kuruluyor… (${mi * SHAPES + shape + 1}/${order.length * SHAPES})`);
     let ws;
     try { ws = new WebSocket(WS + encodeURIComponent(getKey())); } catch (e) { S.attempts.push({ model: S.model, shape, code: 'ws', reason: e.message }); return connect(mi + 1, 0); }
     S.ws = ws;
     const next = rec => { if (!S || S.ws !== ws || S.ready) return; S.ws = null; clearTimeout(S.dog); S.attempts.push({ model: S.model, shape, ...rec }); try { ws.close(); } catch {}
+      if (S.sentHandle && (/^(1007|1008)$/.test(String(rec.code)) || /handle|resum/i.test(rec.reason || ''))) { S.resumeHandle = null; S.sentHandle = ''; return connect(mi, shape); } /* 55.2: sunucu tutamacı AÇIKÇA reddetti → aynı biçimle tutamaçsız yeni oturum. Zaman aşımı/ağ kopması ret değildir: tutamaç 2 saat geçerli, korunur */
       const why = explain(rec);
       if (/kota|anahtar/.test(why)) return connect(order.length, 0);
       if (S.everReady) return recover(mi, shape); // 52.9: daha önce çalışan oturum → model/biçim aynı, ağ geri gelene dek geri çekilerek dene           // tüm modellerde aynı olur: boşa deneme
       if (/model bu anahtarda yok|bağlantı kurulamadı/.test(why)) return connect(mi + 1, 0); // bu model yok → sonraki model
       return connect(mi, shape + 1); };
     S.dog = setTimeout(() => next({ code: 'timeout', reason: 'setupComplete gelmedi' }), 9000);
-    ws.onopen = () => { try { ws.send(JSON.stringify(setupMsg(S.model, shape))); } catch {} };
+    ws.onopen = () => { try { const sm = setupMsg(S.model, shape); S.sentHandle = sm.setup?.sessionResumption?.handle || ''; ws.send(JSON.stringify(sm)); } catch {} };
     ws.onmessage = ev => { if (S && S.ws === ws) { if (!S.ready) clearTimeout(S.dog); onMessage(ev); } };
     ws.onclose = e => {
       if (!S || S.ws !== ws) return;

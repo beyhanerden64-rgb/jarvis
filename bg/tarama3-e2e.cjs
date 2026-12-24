@@ -6,6 +6,9 @@ const K0 = path.join(__dirname, '..');
 // window.open(u, '_blank', 'noopener') standarda göre HER ZAMAN null döner → uygulama açılan sekmeyi “açılamadı” sanıyordu
 const noop = fs.readdirSync(K0).filter(f => f.endsWith('.js')).flatMap(f => fs.readFileSync(path.join(K0, f), 'utf8').split('\n').map((l, i) => /window\.open\([^)]*['"][^'"]*noopener/.test(l) && /(ok\s*=\s*!!|w\s*=\s*)window\.open/.test(l) ? `${f}:${i + 1}` : '').filter(Boolean));
 ok('başarısı ölçülen yeni sekme açılışlarında “noopener” yok (sonuç hep null olur)', !noop.length, noop.join(', '));
+// PDF.js (Context7 · pdfjs-dist DocumentInitParameters): gömülü olmayan yazı tipleri ve CMap'li PDF'ler için cMapUrl + standardFontDataUrl verilmeli
+{ const md = fs.readFileSync(path.join(K0, 'medya.js'), 'utf8'); const g = (md.match(/getDocument\(\{[^}]*\}/) || [''])[0];
+  ok('PDF okuyucu CMap ve standart yazı tipi konumlarını veriyor (bozuk harf yok)', /cMapUrl/.test(g) && /cMapPacked:\s*true/.test(g) && /standardFontDataUrl/.test(g), g.slice(0, 200)); }
 (async () => {
   const H = await open({ reply: q => (/HEDEF:/.test(q) ? JSON.stringify({ dusunce: 'deneme', plan: ['bir'], araclar: ['hesap|2+2'], bitti: false }) : 'YZ-CEVABI') });
   const R = await H.p.evaluate(async () => {

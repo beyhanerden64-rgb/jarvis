@@ -51,7 +51,13 @@ const lastOf = r => { try { return JSON.parse(r.request().postData() || '{}').co
       // duyuru (süre doldu / araştırma özeti) sürekli sohbette dinlerken okunmalı ve dinleme sürmeli
       await bek(300); window.__spoken.length = 0; const n1 = window.__recs.length; window.jarvisDuyur('Süre doldu deneme'); await bek(2500);
       o.duyuru = { soz: window.__spoken.join(' | '), aktif: voiceSession.active, yeniTanima: window.__recs.length > n1 };
+      // MDN: “aborted” (tarayıcı/iPhone dinlemeyi kesti) ve tek “network” hatası geçicidir — sürekli sohbet sürmeli
+      o.tanHata = [];
+      for (const er of ['aborted', 'network']) { await bek(300); const r = [...window.__recs].reverse().find(x => x.on); const n = window.__recs.length; if (r) { r.on = false; r.onerror?.({ error: er }); r.onend?.({}); } await bek(er === 'network' ? 2000 : 900); o.tanHata.push([er, !!r, voiceSession.active, window.__recs.length > n]); }
       voiceSession.stop(); continuous = false; } catch (e) { o.dongu = o.dongu || { hata: e.message }; o.duyuru = { hata: e.message }; }
+    // MDN: seçili ses cihazda yoksa (voice-unavailable) parça varsayılan sesle yeniden okunmalı, atlanmamalı
+    try { const sp = speechSynthesis.speak.bind(speechSynthesis); let ilk = true; speechSynthesis.speak = u => { if (ilk) { ilk = false; setTimeout(() => u.onerror?.({ error: 'voice-unavailable' }), 10); return; } sp(u); };
+      window.__spoken.length = 0; const st = voiceSession.readStream(); st.push('Sesim değişti ama okuyorum.'); st.finish(); await bek(2000); speechSynthesis.speak = sp; o.sesYok = window.__spoken.join(' | '); } catch (e) { o.sesYok = 'HATA ' + e.message; }
     return o;
   });
   ok('yankı: kendi son cümlesi soru sayılmaz, “evet” ve yeni soru sayılır', JSON.stringify(R.yanki) === '[true,false,false,false,false,false,true]', JSON.stringify(R.yanki));
@@ -59,6 +65,8 @@ const lastOf = r => { try { return JSON.parse(r.request().postData() || '{}').co
   ok('yerel ses: “sıfır virgül sıfır beş”, “yüzde elli”, “eksi beş”', /sıfır virgül sıfır beş/.test(R.yerel) && /yüzde/.test(R.yerel) && /eksi beş/.test(R.yerel), R.yerel);
   ok('“Bugün ayın 24.” akışta cümle sonu sayılır', R.take === 'Bugün ayın 24. ', JSON.stringify(R.take));
   ok('sürekli sohbette duyuru okunur ve dinleme sürer', /Süre doldu deneme/.test(R.duyuru?.soz) && R.duyuru.aktif && R.duyuru.yeniTanima, JSON.stringify(R.duyuru));
+  ok('tanıma “aborted / network” hatası sürekli sohbeti bitirmez', (R.tanHata || []).length === 2 && R.tanHata.every(([, r, a, y]) => r && a && y), JSON.stringify(R.tanHata));
+  ok('seçili ses yoksa parça varsayılan sesle yeniden okunur', /Sesim değişti/.test(R.sesYok), R.sesYok || '(okunmadı)');
   ok('sürekli sohbette anlamsız tek tur dinlemeyi bitirmez', R.dongu.aktif && R.dongu.yeniTanima, JSON.stringify(R.dongu));
   ok('onay: “yapma / onaylama / kabul etme” = HAYIR, “evet / yap” = EVET', R.onay.every(([, g, b]) => g === b), JSON.stringify(R.onay));
   ok('kısa cevap (“Evet.”) bir kez okunur', (R.kisa.match(/Evet/g) || []).length === 1, R.kisa);

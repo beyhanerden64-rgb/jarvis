@@ -58,6 +58,7 @@ class JarvisVoice {
   }
   start() {
     if (this.active) return;
+    this.sesYedek = false; this.bosTur = 0; /* 55.2: geçici “ses yok” hatası ve boş tur sayacı oturumdan oturuma taşınmasın */
     if (!this.Recognition || !this.synth || !this.Utterance) {
       this.state('error', 'Bu tarayıcı sesli konuşmayı desteklemiyor.');
       return;
@@ -222,6 +223,17 @@ class JarvisVoice {
         'no-speech': 'Ses algılanmadı. Hazır olduğunda yeniden başlat.',
         'language-not-supported': 'Türkçe konuşma tanıma bu ortamda desteklenmiyor.'
       };
+      /* 55.2 (Context7 · MDN SpeechRecognitionErrorEvent): “aborted” tarayıcının dinlemeyi kendiliğinden kesmesidir (iPhone'da başka ses
+         çalınca, sekme arka plana düşünce), “network” tek seferlik bağlantı hatası olabilir — ikisi de geçici: söylenen yarım cümle varsa
+         gönderilir, yoksa sürekli sohbette sınırlı sayıda yeniden dinlenir (dinleVeyaDur). Kalıcı hatalar (izin, mikrofon yok) eskisi gibi durdurur. */
+      if (e.error === 'aborted' || e.error === 'network') {
+        r.onend = r.onresult = r.onerror = r.onstart = r.onspeechend = null;
+        this.recognition = null;
+        if (lastInterim.split(/\s+/).filter(Boolean).length >= 2) { submit(lastInterim); return; }
+        const go = () => { if (this.active && generation === this.generation && !this.recognition) this.dinleVeyaDur(messages[e.error] || 'Ses tanıma durdu. Yeniden başlatabilirsin.'); };
+        if (e.error === 'network') this.timers.set(go, 1200); else go();
+        return;
+      }
       this.stop(messages[e.error] || 'Ses tanıma durdu. Yeniden başlatabilirsin.');
       if (e.error === 'not-allowed') this.onMicrophoneError('access-denied');
     };
@@ -364,7 +376,7 @@ class JarvisVoice {
       };
       u.onboundary = () => globalThis.jarvisAvatarBoundary?.();
       u.lang = globalThis.jarvisSpeakLang?.(u.text) || 'tr-TR';
-      try { u.voice = u.lang === 'tr-TR' ? owner.voice() : globalThis.jarvisVoiceFor?.(u.lang) || null; } catch { /* keep the default voice */ }
+      try { u.voice = owner.sesYedek ? null : u.lang === 'tr-TR' ? owner.voice() : globalThis.jarvisVoiceFor?.(u.lang) || null; } catch { /* keep the default voice */ }
       u.rate = owner.rate();
       u.pitch = globalThis.jarvisPitch?.() || 1;
       let settled = false;
@@ -378,7 +390,11 @@ class JarvisVoice {
         owner.clearTimer();
         pump();
       };
-      u.onerror = () => {
+      u.onerror = ev => {
+        if (!settled && live() && /^(voice|language)-unavailable$/.test(ev?.error || '') && !owner.sesYedek) {
+          /* 55.2 (MDN SpeechSynthesisErrorEvent): seçili ses/dil cihazda yok → bu oturumda varsayılan sesle aynı parçayı yeniden oku */
+          settled = true; owner.sesYedek = true; speaking = false; owner.clearTimer(); queue.unshift(u.text); pump(); return;
+        }
         if (!settled && live()) {
           settled = true;
           /* 55.1: tek parçanın okuma hatası tüm sohbeti bitirmesin — sonraki parçaya geç (art arda 3 hatada dur) */
@@ -570,7 +586,7 @@ class JarvisVoice {
       };
       utterance.onboundary = () => globalThis.jarvisAvatarBoundary?.();
       utterance.lang = globalThis.jarvisSpeakLang?.(utterance.text) || 'tr-TR';
-      try { utterance.voice = utterance.lang === 'tr-TR' ? this.voice() : globalThis.jarvisVoiceFor?.(utterance.lang) || null; } catch { /* keep the default voice */ }
+      try { utterance.voice = this.sesYedek ? null : utterance.lang === 'tr-TR' ? this.voice() : globalThis.jarvisVoiceFor?.(utterance.lang) || null; } catch { /* keep the default voice */ }
       utterance.rate = this.rate();
       utterance.pitch = globalThis.jarvisPitch?.() || 1;
       let settled = false;
@@ -584,10 +600,11 @@ class JarvisVoice {
           next();
         }
       };
-      utterance.onerror = () => {
+      utterance.onerror = ev => {
         if (settled) return;
         settled = true;
         if (!(this.active && generation === this.generation)) return;
+        if (/^(voice|language)-unavailable$/.test(ev?.error || '') && !this.sesYedek) { this.sesYedek = true; index--; this.clearTimer(); next(); return; } /* 55.2: varsayılan sesle aynı parçayı yeniden oku */
         if ((this.okumaHata = (this.okumaHata || 0) + 1) >= 3) { this.okumaHata = 0; this.stop('Sesli yanıt okunamadı. Yanıtı konuşma kaydında görebilirsin.'); return; } /* 55.1 */
         this.clearTimer();
         next();
