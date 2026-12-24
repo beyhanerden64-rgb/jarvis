@@ -35,7 +35,7 @@
     return null;
   }
   /* Kapı /api/chat düzeyinde (yapay zekâ isteklerinin ortak yolu; direct.js Gemini/Groq/OpenRouter'a buradan gider). */
-  const _api = api;
+  const _api = api; let apiIci = 0; /* api kapısından geçen istek bu sayaçla işaretlenir; içeride yapılan Gemini çağrısı ikinci kez sayılmaz */
   api = async (path, options = {}) => {
     if (!String(path).includes('/api/chat') || (options.method || 'GET') !== 'POST') return _api(path, options);
     let x = st();
@@ -47,10 +47,27 @@
       if (w) { x.ertelenen++; S.set('durum', x); return new Response(JSON.stringify({ error: 'Arka plan işi ertelendi (SATÜRN bütçe sırası: ' + w + ')' }), { status: 503, headers: { 'Content-Type': 'application/json', 'X-Saturn-Butce': '1' } }); }
       x.n++; x.son = Date.now(); x.gecen++; S.set('durum', x);
     }
-    const r = await _api(path, options);
+    apiIci++; let r; try { r = await _api(path, options); } finally { apiIci--; }
     if (r.status === 429) last429 = Date.now();
     return r;
   };
+  /* 53.1.2: ek26/ek27/ek28 Gemini’ye api() geçmeden doğrudan istek atıyordu → gün sonu özeti, kuyruk ve podcast kotayı kendiliğinden yiyordu.
+     Aynı kapı Gemini uç noktasına giden her POST’ta da uygulanır. */
+  /* Kapı, sonradan yüklenen modüllerin (sesagi.js vb.) sarmalayıcılarının DIŞINA kurulur; yoksa onlar Gemini’yi bu kapıyı görmeden gönderir. */
+  const kapiKur = () => { if (window.__butceFetch) return; window.__butceFetch = 1; const _fetch = window.fetch;
+  window.fetch = async function (input, init = {}) {
+    const u = String(typeof input === 'string' ? input : input?.url || '');
+    if (apiIci > 0 || !/generativelanguage\.googleapis\.com/.test(u) || String(init.method || 'GET').toUpperCase() !== 'POST') return _fetch.call(this, input, init);
+    if (foreground()) { const x = st(); x.onPlan++; S.set('durum', x); }
+    else {
+      const end = Date.now() + 60e3; let w = why();
+      while (w && Date.now() < end && !init.signal?.aborted) { await new Promise(r => setTimeout(r, 5000)); if (foreground()) { w = 'senin isteğin öncelikli'; break; } w = why(); }
+      if (w) { const x = st(); x.ertelenen++; S.set('durum', x); return new Response(JSON.stringify({ error: { message: 'Arka plan işi ertelendi (SATÜRN bütçe sırası: ' + w + ')' } }), { status: 503, headers: { 'Content-Type': 'application/json', 'X-Saturn-Butce': '1' } }); }
+      const x = st(); x.n++; x.son = Date.now(); x.gecen++; S.set('durum', x);
+    }
+    const r = await _fetch.call(this, input, init); if (r.status === 429) last429 = Date.now(); return r;
+  }; };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', () => setTimeout(kapiKur, 0)); else setTimeout(kapiKur, 0);
   const text = () => { const x = st(), c = CFG(), w = why(); return `🔋 ARKA PLAN YAPAY ZEKÂ BÜTÇESİ (bugün)\n• Senin isteklerin: ${x.onPlan} çağrı (sınırsız, her zaman önce)\n• Kendiliğinden işler: ${x.gecen}/${c.gunluk} çalıştı · ${x.ertelenen} ertelendi\n• Şu an arka plan: ${c.kapali ? 'KAPALI' : w ? 'bekliyor — ' + w : 'serbest'}\nKurallar: açılışın ilk 3 dk arka plan yok; en çok 6 dk'da bir; kota hatasından sonra 10 dk ara.\n“arka plan yapay zekâsını kapat/aç” · “arka plan sınırı 20”`; };
   const _lc2 = localCommand;
   localCommand = t0 => {
