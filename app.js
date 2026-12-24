@@ -840,7 +840,7 @@ const recorder = {
     const floor = { min: Infinity, blocks: [], noise: 0.004, ticks: 0 };
     let heard = false, voiced = 0, last = Date.now(), lastFrameAt = Date.now();
     const begun = Date.now(); this.heardAt = 0; window.jarvisVAD?.reset?.();
-    this.cap = AudioHub.capture(stream, (f, rate) => {
+    const al = (f, rate) => {
       if (!this.active) return;
       this.rate = rate; lastFrameAt = Date.now();
       this.chunks.push(f);
@@ -869,12 +869,17 @@ const recorder = {
         const keep = Math.ceil(1.5 * rate / f.length); if (this.chunks.length > keep * 2) this.chunks.splice(0, this.chunks.length - keep);
         if (Date.now() - begun > (continuous ? 120000 : 12000)) { this.stop(); setPhase('idle', continuous ? 'Bir süredir konuşma yok; dinlemeyi bıraktım. Konuşmak için ekrana dokun.' : 'Ses algılanmadı. Konuşmak için tekrar dokun.'); }
       }
-    });
+    };
+    this.cap = AudioHub.capture(stream, al); let onarim = 0;
     setPhase('listening', 'Dinliyorum… Sözün bitince gönderirim.');
     // ses gelmiyorsa (iPhone'da ses sistemi askıda) sessizce beklemek yerine söyle ve düzelt
     clearInterval(this.timer);
     this.timer = setInterval(() => {
       if (!this.active) return clearInterval(this.timer);
+      if (Date.now() - lastFrameAt > 2000 && onarim < 2) { /* 55.3.2: iPhone ses sistemini kesince (“interrupted”: arama, Siri, başka ses) uyandırma yetmiyor → yeni ses bağlamıyla kaydı kendisi yeniden kurar */
+        onarim++; lastFrameAt = Date.now(); this.cap?.stop(); this.cap = null; AudioHub.yenile();
+        (async () => { try { const s = await AudioHub.mic(); if (this.active && !this.cap) this.cap = AudioHub.capture(s, al); } catch {} })(); return;
+      }
       if (Date.now() - lastFrameAt > 2500) { AudioHub.ctx?.resume?.().catch(() => {}); if (!this.warned) { this.warned = true; note('Mikrofondan ses gelmiyor. Mikrofon düğmesine bir kez daha dokun.'); } this.stop(); setPhase('idle', 'Mikrofona tekrar dokun.'); }
     }, 800);
   },

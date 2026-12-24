@@ -21,6 +21,7 @@
         }
       } catch (e) { this.lastError = e.message; }
     },
+    yenile() { const c = this.ctx; this.ctx = null; this.primedAt = 0; try { c?.close?.().catch(() => {}); } catch {} if (this.stream?.getAudioTracks().some(t => t.muted || t.readyState !== 'live')) { try { this.stream.getTracks().forEach(t => t.stop()); } catch {} this.stream = null; } this.prime(); },
     /* 55.3: izin verilmiş olsa da getUserMedia hiç dönmeyebiliyor (Windows Chrome'da ölçüldü) → “Mikrofon açılıyor…”da sonsuza dek kilitlenmesin.
      * İzin sorusu ekrandayken kullanıcıya 60 sn tanınır. İstek ÖNCE yapılır (iPhone dokunuş kuralı), izin durumu sonra sorulur. Geç gelen akış kapatılır. */
     iste(c) {
