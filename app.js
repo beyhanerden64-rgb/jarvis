@@ -794,13 +794,20 @@ window.jarvisListenLang = () => setting('listenLang') || 'tr-TR';
 window.jarvisSpeakLang = text => (/[\u0600-\u06FF]/.test(text || '') ? 'ar-SA' : setting('persona') === 'tercuman' && setting('transLang') === 'İngilizce' && !/[çğıöşüÇĞİÖŞÜ]/.test(text || '') && /\b(the|and|you|your|please|pain|exercise|is|are)\b/i.test(text || '') ? 'en-US' : 'tr-TR');
 window.jarvisVoiceFor = lang => (window.speechSynthesis?.getVoices() || []).filter(v => v.lang?.toLowerCase().startsWith(lang.slice(0, 2))).sort((a, b) => JarvisSpeechPlayer.voiceScore(b) - JarvisSpeechPlayer.voiceScore(a))[0] || null;
 let continuous = store.get('set.continuous', false);
+let tanimaKapali = 0; /* 55.3.1: tarayıcı tanıması bozuk çıkınca 10 dk doğrudan ses kaydı kullanılır */
 const voiceSession = new JarvisVoice({
   Recognition, synth: player, Utterance: window.SpeechSynthesisUtterance,
   loop: () => continuous,
   voice: bestVoice,
   rate: () => Number(setting('rate')),
   onTranscript: (text, final) => { $('partial').textContent = final ? '' : text; },
-  onMicrophoneError: neden => neden === 'acilmadi' ? (server.stt ? (note('🎙 Tarayıcının ses tanıması açılmadı; ses kaydıyla dinliyorum — konuşabilirsin.'), recorder.start()) : note('🎙 Tarayıcının ses tanıması açılmıyor. Fazla SATÜRN sekmelerini kapat, düzelmezse Chrome’u kapatıp aç. Yazarak sorabilirsin.')) : note('Mikrofon izni verilmedi. Tarayıcı veya telefon ayarlarından bu siteye mikrofon izni ver.' + (server.stt ? ' Sorun sürerse Ayar → Mikrofon yöntemi → Ses kaydı seç.' : '')),
+  onMicrophoneError: async neden => {
+    const kayit = () => { tanimaKapali = Date.now() + 600000; if (!server.stt) { note('🎙 Tarayıcının ses tanıması açılmıyor. Fazla SATÜRN sekmelerini kapat, düzelmezse tarayıcıyı kapatıp aç. Yazarak sorabilirsin.'); return; } note('🎙 Tarayıcının ses tanıması açılmadı; ses kaydıyla dinliyorum — konuşabilirsin.'); if (!recorder.active) recorder.start(); };
+    if (neden === 'acilmadi') return kayit();
+    let izin = ''; try { izin = (await navigator.permissions.query({ name: 'microphone' })).state; } catch {}
+    if (izin === 'granted') return kayit(); /* 55.3.1: mikrofon izni var, reddedilen yalnız tarayıcının tanıma hizmeti */
+    note('Mikrofon izni verilmedi. Tarayıcı veya telefon ayarlarından bu siteye mikrofon izni ver.' + (server.stt ? ' Sorun sürerse Ayar → Mikrofon yöntemi → Ses kaydı seç.' : ''));
+  },
   onState: (p, msg) => { micOn = voiceSession.active && ['starting', 'listening'].includes(p); setPhase(p === 'idle' ? 'idle' : p, msg); },
   onText: async (text, onDelta) => {
     if (JarvisHandsFree.hallucination(text)) return null;
@@ -960,7 +967,7 @@ const wake = {
     };
     const t0 = Date.now(); let got = false, basladi = false; r.onstart = () => { basladi = true; this.acilmadi = 0; if (phase === 'idle' && this.rec === r) setPhase('idle', 'Dinliyorum. “Satürn” diye seslen.'); }; /* 55.3: yazı yalnız GERÇEKTEN dinlerken */ const _res = r.onresult; r.onresult = e => { got = true; this.fails = 0; _res(e); };
     r.onend = () => { if (this.rec === r) this.rec = null; if (!basladi && (this.acilmadi = (this.acilmadi || 0) + 1) >= 2 && phase === 'idle') setPhase('idle', '🔇 Şu an seni duymuyorum: tarayıcı ses tanımayı açmıyor. Mikrofona dokun ya da yaz.'); if (!got && Date.now() - t0 < 5000) { this.fails = Math.min((this.fails || 0) + 1, 5); this.nextAt = Date.now() + Math.min(20000, 1000 * 2 ** this.fails); } else this.fails = 0; };
-    try { r.start(); this.rec = r; }
+    try { r.start(); this.rec = r; setTimeout(async () => { if (basladi || this.rec !== r) return; try { if ((await navigator.permissions.query({ name: 'microphone' })).state !== 'granted') return; } catch { return; } if (!basladi && this.rec === r) { const e = r.onend; this.stop(); this.rec = r; e?.(); } }, 6000); /* 55.3.1: hiç yanıt vermeyen uyandırma dinleyicisi asılı kalmasın */ }
     catch { this.rec = null; }
   },
   stop() {
@@ -1003,7 +1010,7 @@ $('mic').onclick = () => {
   window.jarvisUnlock();
   wake.stop();
   if (recorder.active) { recorder.finish(); return; }
-  if (!Recognition || setting('micMode') === 'record') { recorder.start(); return; }
+  if (!Recognition || setting('micMode') === 'record' || (server.stt && Date.now() < tanimaKapali)) { recorder.start(); return; }
   if (voiceSession.active) {
     // Barge-in: stop talking and listen to the user right away (0.39 interrupt).
     if (['speaking', 'thinking'].includes(voiceSession.phase)) { controller?.abort(); voiceSession.interrupt(); return; }

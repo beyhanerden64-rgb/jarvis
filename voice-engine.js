@@ -141,6 +141,25 @@ class JarvisVoice {
       lastInterim = '',
       heard = false,
       basladi = false;
+    const birak = () => { r.onend = r.onresult = r.onerror = r.onstart = r.onspeechend = null; try { r.abort(); } catch {} if (this.recognition === r) this.recognition = null; };
+    const acilamadi = () => {
+      birak();
+      if ((this.acilmadi = (this.acilmadi || 0) + 1) <= 3) {
+        this.clearTimer();
+        this.timers.set(() => { if (this.active && generation === this.generation && !this.recognition) this.listen(); }, 400 * this.acilmadi);
+        return;
+      }
+      this.acilmadi = 0;
+      this.stop('Tarayıcının ses tanıması açılmıyor.');
+      this.onMicrophoneError('acilmadi');
+    };
+    /* 55.3.1: start() sonrası NE başlangıç NE hata gelmeyebiliyor (iPhone) → izin verilmişse 5 sn sonra ses kaydına geç; izin sorusu ekrandaysa bekle */
+    this.timers.set(() => {
+      Promise.resolve().then(() => globalThis.navigator?.permissions?.query({ name: 'microphone' })).then(p => {
+        if (basladi || p?.state !== 'granted' || !this.active || generation !== this.generation || this.recognition !== r) return;
+        birak(); this.acilmadi = 0; this.stop('Tarayıcının ses tanıması yanıt vermiyor.'); this.onMicrophoneError('acilmadi');
+      }).catch(() => {});
+    }, 5000)?.unref?.();
     r.onstart = () => {
       basladi = true; this.acilmadi = 0;
       if (this.active && generation === this.generation) {
@@ -228,6 +247,7 @@ class JarvisVoice {
       /* 55.2 (Context7 · MDN SpeechRecognitionErrorEvent): “aborted” tarayıcının dinlemeyi kendiliğinden kesmesidir (iPhone'da başka ses
          çalınca, sekme arka plana düşünce), “network” tek seferlik bağlantı hatası olabilir — ikisi de geçici: söylenen yarım cümle varsa
          gönderilir, yoksa sürekli sohbette sınırlı sayıda yeniden dinlenir (dinleVeyaDur). Kalıcı hatalar (izin, mikrofon yok) eskisi gibi durdurur. */
+      if (e.error === 'aborted' && !basladi && !heard) { acilamadi(); return; } /* 55.3.1: başlamadan kesildi */
       if (e.error === 'aborted' || e.error === 'network') {
         r.onend = r.onresult = r.onerror = r.onstart = r.onspeechend = null;
         this.recognition = null;
@@ -238,6 +258,7 @@ class JarvisVoice {
       }
       this.stop(messages[e.error] || 'Ses tanıma durdu. Yeniden başlatabilirsin.');
       if (e.error === 'not-allowed') this.onMicrophoneError('access-denied');
+      else if (/^(service-not-allowed|language-not-supported|audio-capture)$/.test(e.error)) this.onMicrophoneError('acilmadi'); /* 55.3.1: iPhone ana ekran uygulamasında sık → ses kaydı */
     };
     r.onspeechend = () => {
       if (this.active && generation === this.generation && !submitted) {
@@ -253,18 +274,7 @@ class JarvisVoice {
         return;
       }
       /* 55.3: tanıma HİÇ BAŞLAMADAN kapandıysa (hata da vermez) sessizce vazgeçme: 3 kez yeniden dene, olmazsa ses kaydı yoluna geçir */
-      if (!basladi && !heard) {
-        this.recognition = null;
-        if ((this.acilmadi = (this.acilmadi || 0) + 1) <= 3) {
-          this.clearTimer();
-          this.timers.set(() => { if (this.active && generation === this.generation && !this.recognition) this.listen(); }, 400 * this.acilmadi);
-          return;
-        }
-        this.acilmadi = 0;
-        this.stop('Tarayıcının ses tanıması açılmıyor.');
-        this.onMicrophoneError('acilmadi');
-        return;
-      }
+      if (!basladi && !heard) { acilamadi(); return; }
       if (!heard && this.relisten(r, generation)) return;
       this.stop('Dinleme sona erdi. Yeniden başlatabilirsin.');
     };

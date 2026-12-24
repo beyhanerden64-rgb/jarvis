@@ -72,7 +72,7 @@
     if (!k) setTimeout(() => { liveBroken = ''; }, 10 * 60e3); /* geçici kopma: 10 dk sonra CANLI yeniden denenir */
     if (e.detail?.oturumdaydi) setTimeout(() => { try { if (!window.jarvisLive.active() && !(typeof recorder !== 'undefined' && recorder.active) && !(typeof voiceSession !== 'undefined' && voiceSession.active)) $('mic')?.click(); } catch {} }, 500); /* açılışta düşerse watch() zaten klasiğe geçirir */
   });
-  const useLive = () => opt('talkMode') !== 'klasik' && !liveBroken && !liveKota() && hasKey() && !!window.jarvisLive && !!$('liveBtn') && !(typeof recorder !== 'undefined' && recorder.active) && !(typeof voiceSession !== 'undefined' && voiceSession.active);
+  const useLive = () => opt('talkMode') !== 'klasik' && (!liveBroken || (liveBroken === 'kota' && !liveKota())) && !liveKota() && hasKey() && !!window.jarvisLive && !!$('liveBtn') && !(typeof recorder !== 'undefined' && recorder.active) && !(typeof voiceSession !== 'undefined' && voiceSession.active);
   document.addEventListener('click', e => {
     if (!e.target?.closest?.('#mic') || !useLive()) return;
     e.stopImmediatePropagation(); e.preventDefault();
@@ -89,7 +89,7 @@
       if (act && Date.now() - t0 < 20000) return; // hâlâ bağlanıyor
       clearInterval(watching);
       if (!act && userClosing) return; // kullanıcı kendisi kapattı
-      liveBroken = 'açılamadı';
+      liveBroken = 'açılamadı'; setTimeout(() => { if (liveBroken === 'açılamadı') liveBroken = ''; }, 10 * 60e3); /* 55.3.1: bir kez açılamadı diye sayfa yenilenene kadar kapalı kalmasın */
       try { if (act) window.jarvisLive.stop(); } catch {}
       note('CANLI ses şu an açılamadı; klasik dinlemeye geçtim — konuşabilirsin. (Nedenini görmek için: Ayarlar → “Ses ve CANLI testi”.)');
       logOp('akıcı ses', ['CANLI → klasik'], 'başarısız', 'canlı bağlantı kurulamadı');

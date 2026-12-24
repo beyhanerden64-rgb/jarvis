@@ -295,7 +295,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     document.body.classList.add('live-on'); $('liveBtn')?.setAttribute('aria-pressed', 'true');
     setPhase('thinking', 'Canlı bağlantı kuruluyor…');
     connect(); // bağlantı mikrofon izniyle paralel kurulur (daha hızlı)
-    try { await withTimeout(startMic(), 15000, 'mikrofon'); } catch (e) { stop(/mikrofon/.test(e.message) ? 'Mikrofon açılamadı (izin penceresi cevaplanmadı).' : 'Mikrofon izni verilmedi. iPhone: Ayarlar → Safari → Mikrofon → İzin Ver.'); return; }
+    try { await withTimeout(startMic(), 15000, 'mikrofon'); } catch (e) { stop(/cevap vermedi|bulunamadı/.test(e.message) ? e.message : /mikrofon/.test(e.message) ? 'Mikrofon açılamadı (izin penceresi cevaplanmadı).' : 'Mikrofon izni verilmedi. iPhone: Ayarlar → Safari → Mikrofon → İzin Ver.'); return; }
     // bağlandıktan sonra 4 sn içinde mikrofondan ses gelmezse sessizce beklemek yerine söyle
     setTimeout(() => { if (S?.ready && !S.lastFrame) { AudioHub.ctx?.resume?.().catch(() => {}); note('Mikrofondan ses gelmiyor; CANLI düğmesine bir kez dokun.'); } }, 6000);
   }

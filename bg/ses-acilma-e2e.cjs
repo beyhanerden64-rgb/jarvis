@@ -4,7 +4,7 @@ const { open } = require('./ortak.cjs');
 let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' · ' + String(typeof x === 'string' ? x : JSON.stringify(x)).slice(0, 300))); };
 const hazirla = (p, { olu, gum }) => p.evaluate(({ olu, gum }) => {
   const P = window.SpeechRecognition.prototype, s0 = P.start; window.__kalan = olu; window.__dene = 0;
-  P.start = function () { window.__dene++; if (window.__kalan > 0) { window.__kalan--; setTimeout(() => this.onend?.({}), 60); return; } return s0.apply(this, arguments); }; /* başlamadan ölen tanıma */
+  P.start = function () { window.__dene++; if (window.__hata) { const h = window.__hata; setTimeout(() => { this.onerror?.({ error: h }); this.onend?.({}); }, 60); return; } if (window.__sessiz) return; if (window.__kalan > 0) { window.__kalan--; setTimeout(() => this.onend?.({}), 60); return; } return s0.apply(this, arguments); }; /* başlamadan ölen tanıma */
   const iz = navigator.permissions.query.bind(navigator.permissions); navigator.permissions.query = q => q?.name === 'microphone' ? Promise.resolve({ state: 'granted' }) : iz(q);
   window.__gum = 0; window.__durdu = 0;
   navigator.mediaDevices.getUserMedia = () => { window.__gum++; if (gum === 'asili') return new Promise(z => { window.__gec = () => { const c = new AudioContext(), d = c.createMediaStreamDestination().stream; d.getTracks().forEach(t => { const st = t.stop.bind(t); t.stop = () => { window.__durdu++; st(); }; }); z(d); }; }); const c = new AudioContext(); return Promise.resolve(c.createMediaStreamDestination().stream); };
@@ -25,5 +25,14 @@ const durum = p => p.evaluate(() => ({ faz: phase, yazi: document.body.innerText
     const once = await durum(p), ileti = t => p.evaluate(t => { const c = new BroadcastChannel('saturn-dinleme'); c.postMessage({ t, id: 'baska' }); setTimeout(() => c.close(), 200); }, t);
     await ileti('claim'); await p.waitForTimeout(600); const d = await durum(p); ok('başka sekme dinlemeyi alınca bu sekme mikrofonu tamamen bırakır', once.ses && !d.ses && !d.kayit, { once, d });
     await ileti('birak'); await p.waitForTimeout(300); ok('dinleyen sekme kapanınca görünen sekme dinlemeyi geri alır', await p.evaluate(async () => (await jarvisKurtarma.facts()).dinleyen === true)); await b.close(); }
+  for (const [ad, h] of [['iPhone konuşma hizmetini reddedince (service-not-allowed) ses kaydına geçer', 'service-not-allowed'], ['tanıma başlamadan kesilirse (aborted) yeniden dener, olmazsa ses kaydına geçer', 'aborted'], ['izin verilmişken “not-allowed” gelirse ses kaydına geçer', 'not-allowed']]) {
+    const { b, p } = await open({ extra: { 'set.autoListen': '0', 'set.micMode': 'auto', 'set.continuous': false } }); await p.waitForTimeout(4500); await hazirla(p, { olu: 0, gum: 'iyi' }); await p.evaluate(h => { window.__hata = h; voiceSession.start(); }, h);
+    await p.waitForTimeout(6000); let d = await durum(p); ok(ad, d.kayit && !d.ses, d);
+    if (h === 'service-not-allowed') { await p.evaluate(() => { recorder.stop(); window.__dene = 0; $('mic').onclick(); }); await p.waitForTimeout(600); d = await durum(p); ok('sonraki dokunuşta bozuk tanıma yeniden denenmez, doğrudan kayıt açılır', d.kayit && d.dene === 0, d); } await b.close(); }
+  { const { b, p } = await open({ extra: { 'set.autoListen': '0', 'set.micMode': 'auto' } }); await p.waitForTimeout(4500); await hazirla(p, { olu: 0, gum: 'iyi' }); await p.evaluate(() => { window.__sessiz = true; voiceSession.start(); });
+    await p.waitForTimeout(8000); const d = await durum(p); ok('tanıma hiç yanıt vermezse (start/end/hata yok) ses kaydına geçer', d.kayit && !d.ses, d); await b.close(); }
+  { const { b, p, ctx } = await open({ extra: { 'set.autoListen': '0' } }); await p.waitForTimeout(4500);
+    const r = await p.evaluate(async () => { const f0 = window.fetch; window.fetch = (u, o) => /generateContent/i.test(String(u?.url || u)) ? new Promise((_, no) => o?.signal?.addEventListener('abort', () => no(new DOMException('x', 'AbortError')))) : f0(u, o); const t = performance.now(); const s = await Promise.race([api('/api/stt', { method: 'POST', body: JSON.stringify({ mimeType: 'audio/wav', data: btoa('RIFF' + 'x'.repeat(4000)) }) }).then(r => r.status, e => 'hata ' + e.message), new Promise(z => setTimeout(() => z('TAKILDI'), 40000))]); return { s, ms: Math.round(performance.now() - t) }; });
+    ok('yazıya çevirme yanıt vermezse en geç 30 sn’de bırakır', r.s !== 'TAKILDI' && r.ms < 32000, r); await b.close(); }
   process.exit(F ? 1 : 0);
 })().catch(e => { console.log('ÇÖKTÜ', e.message); process.exit(1); });

@@ -203,18 +203,19 @@
       } catch (e) { if (options.signal?.aborted) throw e; }
     }
     const req = { contents: [{ role: 'user', parts: [{ inlineData: { mimeType: mime, data } }, { text: `Bu ses kaydındaki konuşmayı ${lang} olarak kelimesi kelimesine yazıya dök. Yalnızca söylenen metni yaz; yorum, açıklama, tırnak ekleme. Konuşma yoksa veya anlaşılmıyorsa tek kelime yaz: BOŞ` }] }], generationConfig: { temperature: 0, maxOutputTokens: 400 } };
-    let last = null;
+    let last = null; const sttBas = performance.now();
     for (const model of routed(alive(['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-latest', 'gemini-3.8-flash', 'gemini-3.5-flash']), 'quick')) {
-      const t0 = performance.now();
+      const t0 = performance.now(), kalan = 28000 - (t0 - sttBas); if (kalan < 1500) break; /* 55.3.1: yazıya çevirme sonsuza dek beklemesin (model başına 12 sn, toplam 28 sn) */
+      const ac = new AbortController(), kes = () => ac.abort(), zt = setTimeout(kes, Math.min(12000, kalan)); options.signal?.addEventListener('abort', kes, { once: true });
       try {
-        const r = await fetch(GEMINI + model + ':generateContent', { method: 'POST', signal: options.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getKey() }, body: JSON.stringify(req) });
+        const r = await fetch(GEMINI + model + ':generateContent', { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getKey() }, body: JSON.stringify(req) });
         report(model, r.status, performance.now() - t0);
         if (!r.ok) { last = r.status; continue; }
         const d = await r.json();
         const text = (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim().replace(/^["“]|["”]$/g, '');
         if (!text || /^BOŞ\.?$/i.test(text)) return json(200, { text: '', error: 'Konuşma anlaşılamadı, tekrar söyler misin?' });
         return json(200, { text, model });
-      } catch (e) { if (options.signal?.aborted) throw e; last = e.message; }
+      } catch (e) { if (options.signal?.aborted) throw e; last = ac.signal.aborted ? 'zaman aşımı' : e.message; } finally { clearTimeout(zt); options.signal?.removeEventListener('abort', kes); }
     }
     return json(503, { error: 'Ses yazıya çevrilemedi (' + last + ').' });
   }
