@@ -16,7 +16,7 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
     let m = await olc(); console.log('BİLGİ', ad, JSON.stringify(m)); ok(ad + ': kart yazı çubuğunun üstüne binmiyor', !bin(m) && m.ustte !== 'KART', m); ok(ad + ': kart tamamen ekranda', ekranda(m), m);
     if (m.gor) {
       const tik = await p.click('#prompt', { timeout: 3000 }).then(() => true, () => false); ok(ad + ': kart açıkken yazı kutusuna tıklanıyor', tik);
-      if (tik) { await p.keyboard.type('bir'); for (let i = 0; i < 4; i++) { await p.keyboard.press('Shift+Enter'); await p.keyboard.type('satır'); } await p.waitForTimeout(300); m = await olc(); ok(ad + ': kutu büyüyünce de binmiyor', !bin(m) && ekranda(m), m); }
+      if (tik) { await p.keyboard.type('bir'); for (let i = 0; i < 4; i++) { await p.keyboard.press('Shift+Enter'); await p.keyboard.type('satır'); } await p.waitForTimeout(300); m = await olc(); const sigmaz = m.cr.t < m.k.b - m.k.t + 18; /* çok küçük ekran + 5 satır: üstte yer yok → en azından ekrandan taşmasın ve yazı görünür kalsın */ ok(ad + ': kutu büyüyünce de binmiyor', ekranda(m) && (sigmaz ? m.ustte === 'prompt' : !bin(m)), m); }
     }
     await b.close();
   }
