@@ -21,12 +21,23 @@
         }
       } catch (e) { this.lastError = e.message; }
     },
+    /* 55.3: izin verilmiş olsa da getUserMedia hiç dönmeyebiliyor (Windows Chrome'da ölçüldü) → “Mikrofon açılıyor…”da sonsuza dek kilitlenmesin.
+     * İzin sorusu ekrandayken kullanıcıya 60 sn tanınır. İstek ÖNCE yapılır (iPhone dokunuş kuralı), izin durumu sonra sorulur. Geç gelen akış kapatılır. */
+    iste(c) {
+      return new Promise((res, rej) => {
+        let bitti = false, zt; const son = f => x => { if (bitti) return false; bitti = true; clearTimeout(zt); f(x); return true; };
+        const birak = son(() => rej(Object.assign(Error('zaman aşımı'), { name: 'ZamanAsimi' })));
+        zt = setTimeout(birak, 60000);
+        navigator.mediaDevices.getUserMedia(c).then(s => { if (!son(res)(s)) s.getTracks().forEach(t => t.stop()); }, son(rej));
+        Promise.resolve().then(() => navigator.permissions.query({ name: 'microphone' })).then(p => { if (!bitti && p?.state === 'granted') { clearTimeout(zt); zt = setTimeout(birak, 8000); } }).catch(() => {});
+      });
+    },
     async mic() {
       if (this.stream?.getAudioTracks().some(t => t.readyState === 'live')) return this.stream;
       if (!navigator.mediaDevices?.getUserMedia) throw Error('Bu tarayıcı mikrofona izin vermiyor (Safari/Chrome kullan).');
       this.session('play-and-record');
-      try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
-      catch (e) { this.lastError = e.name; throw Error(e.name === 'NotAllowedError' ? 'Mikrofon izni verilmedi. iPhone: Ayarlar → Safari → Mikrofon → İzin Ver (ana ekrandaki uygulamada ilk açılışta sorulur).' : e.name === 'NotFoundError' ? 'Mikrofon bulunamadı.' : 'Mikrofon açılamadı: ' + e.message); }
+      try { this.stream = await this.iste({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
+      catch (e) { this.lastError = e.name; throw Error(e.name === 'ZamanAsimi' ? 'Mikrofon 8 saniyede cevap vermedi (izin var). Fazla SATÜRN sekmelerini ve mikrofonu kullanan programları kapat; düzelmezse Chrome’u tamamen kapatıp aç. O zamana kadar yazarak sorabilirsin.' : e.name === 'NotAllowedError' ? 'Mikrofon izni verilmedi. iPhone: Ayarlar → Safari → Mikrofon → İzin Ver (ana ekrandaki uygulamada ilk açılışta sorulur).' : e.name === 'NotFoundError' ? 'Mikrofon bulunamadı.' : 'Mikrofon açılamadı: ' + e.message); }
       this.stream.getAudioTracks().forEach(t => { t.onended = () => { this.stream = null; }; });
       this.session('auto'); this.session('play-and-record'); // iPhone: mikrofon açılınca ses yolunu yeniden “dürt” (WebKit 282939)
       return this.stream;

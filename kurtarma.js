@@ -165,11 +165,12 @@
   const TAB = Math.random().toString(36).slice(2); let owner = true, peers = {};
   let bc = null; try { bc = new BroadcastChannel('saturn-dinleme'); } catch {}
   const claim = () => { if (!owner) { owner = true; } try { bc?.postMessage({ t: 'claim', id: TAB }); } catch {} };
-  const yieldMic = () => { if (!owner) return; owner = false; stat.dinlemeDevri = (stat.dinlemeDevri || 0) + 1; try { wake.stop(); } catch {} try { setPhase('idle', 'Dinleme başka SATÜRN penceresinde — burada konuşmak için bir kez dokun.'); } catch {} };
-  if (bc) bc.onmessage = e => { const d = e.data || {}; if (d.id === TAB) return; if (d.t === 'claim') yieldMic(); if (d.t === 'ping') bc.postMessage({ t: 'pong', id: TAB, owner }); if (d.t === 'pong') peers[d.id] = d.owner; };
+  const yieldMic = () => { if (!owner) return; owner = false; stat.dinlemeDevri = (stat.dinlemeDevri || 0) + 1; try { wake.stop(); } catch {} /* 55.3: yalnız uyandırma değil, açık dinleme de bırakılır (konuşuyorsa kesilmez) */ try { if (voiceSession.active && ['starting', 'listening'].includes(voiceSession.phase)) voiceSession.stop(); } catch {} try { if (recorder.active) recorder.stop(); } catch {} try { setPhase('idle', 'Dinleme başka SATÜRN penceresinde — burada konuşmak için bir kez dokun.'); } catch {} };
+  if (bc) bc.onmessage = e => { const d = e.data || {}; if (d.id === TAB) return; if (d.t === 'claim') yieldMic(); if (d.t === 'birak' && !document.hidden) owner = true; /* dinleyen sekme kapandı */ if (d.t === 'ping') bc.postMessage({ t: 'pong', id: TAB, owner }); if (d.t === 'pong') peers[d.id] = d.owner; };
   try { const oe = wake.enabled.bind(wake); wake.enabled = () => owner && oe(); } catch {}
+  addEventListener('pagehide', () => { if (owner) try { bc?.postMessage({ t: 'birak', id: TAB }); } catch {} });
   addEventListener('focus', claim); document.addEventListener('visibilitychange', () => { if (!document.hidden && document.hasFocus()) claim(); }); document.addEventListener('pointerdown', claim, true);
-  claim();
+  if (!document.hidden) claim(); /* 55.3: arka planda açılan sekme dinlemeyi çalmaz */
   const countTabs = async () => { peers = {}; try { bc?.postMessage({ t: 'ping', id: TAB }); } catch {} await new Promise(r => setTimeout(r, 400)); return 1 + Object.keys(peers).length; };
   /* tanıyıcı sürekli kesiliyorsa (başka sekme/uygulama) görünür uyar */
   let aborts = []; try { const SR = window.SpeechRecognition || window.webkitSpeechRecognition, P = SR?.prototype, os = P?.start; if (os) P.start = function () { try { this.addEventListener?.('error', ev => { if (ev.error !== 'aborted' || !owner) return; const n = NOW(); aborts = aborts.filter(t => n - t < 20000); aborts.push(n); if (aborts.length === 8) { rec('konuşma tanıma sürekli kesiliyor (başka bir sekme/uygulama mikrofonu tanıma için kullanıyor)'); try { note('🎙 Konuşma tanıma sürekli kesiliyor: başka bir SATÜRN sekmesi ya da sesli uygulama (ör. başka bir sitenin sesli yazması) aynı anda dinliyor. Fazla SATÜRN sekmelerini kapat; bu sekmeye bir kez dokun.'); } catch {} } }); } catch {} return os.apply(this, arguments); }; } catch {}

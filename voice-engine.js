@@ -139,8 +139,10 @@ class JarvisVoice {
     r.interimResults = true;
     let submitted = false,
       lastInterim = '',
-      heard = false;
+      heard = false,
+      basladi = false;
     r.onstart = () => {
+      basladi = true; this.acilmadi = 0;
       if (this.active && generation === this.generation) {
         this.state('listening', 'Seni dinliyorum.');
         this.guard(45000, 'Dinleme zaman aşımına uğradı. Yeniden başlatabilirsin.');
@@ -248,6 +250,19 @@ class JarvisVoice {
       if (!this.active || generation !== this.generation || submitted) return;
       if (lastInterim.split(/\s+/).filter(Boolean).length >= 2) {
         submit(lastInterim);
+        return;
+      }
+      /* 55.3: tanıma HİÇ BAŞLAMADAN kapandıysa (hata da vermez) sessizce vazgeçme: 3 kez yeniden dene, olmazsa ses kaydı yoluna geçir */
+      if (!basladi && !heard) {
+        this.recognition = null;
+        if ((this.acilmadi = (this.acilmadi || 0) + 1) <= 3) {
+          this.clearTimer();
+          this.timers.set(() => { if (this.active && generation === this.generation && !this.recognition) this.listen(); }, 400 * this.acilmadi);
+          return;
+        }
+        this.acilmadi = 0;
+        this.stop('Tarayıcının ses tanıması açılmıyor.');
+        this.onMicrophoneError('acilmadi');
         return;
       }
       if (!heard && this.relisten(r, generation)) return;

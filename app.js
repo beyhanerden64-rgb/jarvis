@@ -800,7 +800,7 @@ const voiceSession = new JarvisVoice({
   voice: bestVoice,
   rate: () => Number(setting('rate')),
   onTranscript: (text, final) => { $('partial').textContent = final ? '' : text; },
-  onMicrophoneError: () => note('Mikrofon izni verilmedi. Tarayıcı veya telefon ayarlarından bu siteye mikrofon izni ver.' + (server.stt ? ' Sorun sürerse Ayar → Mikrofon yöntemi → Ses kaydı seç.' : '')),
+  onMicrophoneError: neden => neden === 'acilmadi' ? (server.stt ? (note('🎙 Tarayıcının ses tanıması açılmadı; ses kaydıyla dinliyorum — konuşabilirsin.'), recorder.start()) : note('🎙 Tarayıcının ses tanıması açılmıyor. Fazla SATÜRN sekmelerini kapat, düzelmezse Chrome’u kapatıp aç. Yazarak sorabilirsin.')) : note('Mikrofon izni verilmedi. Tarayıcı veya telefon ayarlarından bu siteye mikrofon izni ver.' + (server.stt ? ' Sorun sürerse Ayar → Mikrofon yöntemi → Ses kaydı seç.' : '')),
   onState: (p, msg) => { micOn = voiceSession.active && ['starting', 'listening'].includes(p); setPhase(p === 'idle' ? 'idle' : p, msg); },
   onText: async (text, onDelta) => {
     if (JarvisHandsFree.hallucination(text)) return null;
@@ -958,9 +958,9 @@ const wake = {
         setPhase('idle', 'Dinlemeye başlamam için sayfaya bir kez dokun (tarayıcı ilk seferde izin istiyor).');
       }
     };
-    const t0 = Date.now(); let got = false; const _res = r.onresult; r.onresult = e => { got = true; this.fails = 0; _res(e); };
-    r.onend = () => { if (this.rec === r) this.rec = null; if (!got && Date.now() - t0 < 5000) { this.fails = Math.min((this.fails || 0) + 1, 5); this.nextAt = Date.now() + Math.min(20000, 1000 * 2 ** this.fails); } else this.fails = 0; };
-    try { r.start(); this.rec = r; if (phase === 'idle') setPhase('idle', 'Dinliyorum. “Satürn” diye seslen.'); }
+    const t0 = Date.now(); let got = false, basladi = false; r.onstart = () => { basladi = true; this.acilmadi = 0; if (phase === 'idle' && this.rec === r) setPhase('idle', 'Dinliyorum. “Satürn” diye seslen.'); }; /* 55.3: yazı yalnız GERÇEKTEN dinlerken */ const _res = r.onresult; r.onresult = e => { got = true; this.fails = 0; _res(e); };
+    r.onend = () => { if (this.rec === r) this.rec = null; if (!basladi && (this.acilmadi = (this.acilmadi || 0) + 1) >= 2 && phase === 'idle') setPhase('idle', '🔇 Şu an seni duymuyorum: tarayıcı ses tanımayı açmıyor. Mikrofona dokun ya da yaz.'); if (!got && Date.now() - t0 < 5000) { this.fails = Math.min((this.fails || 0) + 1, 5); this.nextAt = Date.now() + Math.min(20000, 1000 * 2 ** this.fails); } else this.fails = 0; };
+    try { r.start(); this.rec = r; }
     catch { this.rec = null; }
   },
   stop() {
