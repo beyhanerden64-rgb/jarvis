@@ -117,7 +117,7 @@
   /* ================= 6: DİJİTAL TELEPORTASYON ================= */
   const SECRET = /(^|\.)(key|bridgeKey|lockCred|groqKey|orKey|pcToken|tgToken|tgBot|waToken|haToken|ntfyTopic|syncPass|pin|lockPin|freellmKey|vsKey|elevenKey|ghToken|igToken)$|apiKey\.|token|secret|şifre|sifre|parola|kasa\.anahtar/i; /* 55.0: tüm anahtarlar */
   async function kdf(pass, salt) { const b = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']); return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' }, b, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); }
-  const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u))), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const b64 = u => { const b = new Uint8Array(u); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); } /* 55.2.1: tek seferde yaymak büyük depoda (≈1 MB+) yığını taşırıyordu */, unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   async function teleportPack(pass) {
     if (String(pass || '').length < 6) throw Error('Parola en az 6 karakter');
     const data = {}; let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k?.startsWith('jarvisapp.')) continue; const kk = k.slice(10); if (SECRET.test(kk) || /^enc1:/.test(localStorage.getItem(k) || '')) continue; data[kk] = localStorage.getItem(k); n++; }

@@ -270,7 +270,7 @@
 
   /* ================= 12: DİNAMİK BECERİ AĞI ================= */
   async function skillNet(install = false) {
-    const G0 = (store.get('omega.gaps', []) || []).sort((a, b) => b.n - a.n).slice(0, 5), oz = Object.keys(TOOLS).filter(n => /^oz_/.test(n)), eko = store.get('egemen.eko', []) || [], bec = Object.keys(store.get('kolay.beceri', {}) || {}), kis = (store.get('kolay.kisayol', []) || []).length;
+    const G0 = (store.get('omega.gaps', []) || []).sort((a, b) => b.n - a.n).slice(0, 5), oz = Object.keys(TOOLS).filter(n => /^oz_/.test(n)), eko = store.get('egemen.eko', []) || [], bec = Object.keys(store.get('kolay.beceri', {}) || {}), kis = Object.keys(store.get('kolay.kisayol', {}) || {}).length;
     let d = { C: [], ok: [] }; try { d = await E().discover(install, 3); } catch {}
     if (install && d.ok.length) log('beceri ağı', d.ok.map(x => x.ad).join(', '));
     return { text: `🕸 DİNAMİK BECERİ AĞI — ${Object.keys(TOOLS).length} araç · ${oz.length} kendi ürettiğim · ${eko.length} birleşik işlev · ${bec.length} beceri\nİHTİYAÇ (yapamadıkların): ${G0.map(g => `“${short(g.ad, 40)}” ×${g.n}`).join(', ') || 'kayıtlı eksik yok'}\nYENİ İŞLEV ADAYI: ${d.C.length} birleşim · testten geçen ${d.ok.length}${d.ok.length ? ': ' + d.ok.map(x => x.ad || x.name || '?').join(', ') : ''}${install ? `\n${d.ok.length ? '✓ ' + d.ok.length + ' yeni işlev test edilip kuruldu' : 'Kurulacak test geçmiş işlev yok.'}` : ''}\nYeni beceri: “kendine beceri öğret: <ne yapsın>” (korumalı alanda yazılır, testleri geçerse onayınla kurulur).`, buttons: !install && d.ok.length ? [['🕸 Test geçenleri kur', async () => (await skillNet(true)).text]] : [] };

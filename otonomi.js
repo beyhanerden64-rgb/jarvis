@@ -39,7 +39,7 @@
     if (u.kind === 'yol') { const Y = store.get('egemen.yol', {}) || {}; delete Y[u.k]; store.set('egemen.yol', Y); }
     else if (u.kind === 'antikor') { const A = S.get('antikor', {}); delete A[u.k]; S.set('antikor', A); if (u.yol) { const Y = store.get('egemen.yol', {}) || {}; delete Y[u.yol]; store.set('egemen.yol', Y); } }
     else if (u.kind === 'store') store.set(u.key, u.prev);
-    else if (u.kind === 'kisayol') { const K = (store.get('kolay.kisayol', []) || []).filter(k => k.ad !== u.ad); store.set('kolay.kisayol', K); }
+    else if (u.kind === 'kisayol') { const K = store.get('kolay.kisayol', {}) || {}; delete K[u.ad]; store.set('kolay.kisayol', K); }
     const L = LEDGER(), y = L.find(z => z.id === x.id); if (y) { y.geri = true; y.geriT = NOW(); } S.set('defter', L);
     return `↩ Geri alındı #${x.id}: ${x.ne}`;
   }
@@ -115,7 +115,7 @@
     const H = store.get('yasam.kmt', []) || [], now = NOW(), w1 = load(H, now - 7 * DAY, now), w0 = load(H, now - 14 * DAY, now - 7 * DAY);
     const R = B().radarText(apply), made = [];
     if (apply) for (const x of B().radar().filter(x => x.n >= 4 && !x.cozum?.h && x.cozum)) {
-      const ad = fold(x.ornek).split(/\s+/).slice(0, 2).join(' ') + ' kisa'; if ((store.get('kolay.kisayol', []) || []).some(k => k.ad === ad)) continue;
+      const ad = fold(x.ornek).split(/\s+/).slice(0, 2).join(' ') + ' kisa'; if ((store.get('kolay.kisayol', {}) || {})[ad]) continue; /* 55.2.1: kısa yollar dizi değil, ada göre nesne (kolay.js) */
       try { const r = localCommand(`kısa yol: ${ad} = ${x.ornek}`); if (/kaydedildi/i.test(String(r))) { made.push(ad); record('yaşam optimizasyonu', `tekrarlanan “${short(x.ornek, 30)}” için kısa yol “${ad}”`, { kind: 'kisayol', ad }); } } catch {}
     }
     const fark = w0.dk ? Math.round(100 * (w1.dk - w0.dk) / w0.dk) : null;
