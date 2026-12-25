@@ -9,6 +9,7 @@ const SES = () => { const kur = () => { const sp = window.speechSynthesis; if (!
     const R = await H.p.evaluate(async sade => {
       const bek = z => new Promise(r => setTimeout(r, z)), o = {}; document.body.classList.toggle('sade', sade); const D = () => jarvisSekil.durum(), d = new Date(), ay = k => { const x = new Date(d.getFullYear(), d.getMonth() - k, 3); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-03`; };
       store.set('ledger', [5, 4, 3, 2, 1, 0].map((k, i) => ({ d: ay(k), type: 'gelir', amt: 10000 + i * 7000 })));
+      window.dispatchEvent(new CustomEvent('jarvis-speech', { detail: 'Dolar 41 lira.' })); o.aninda = D().sahne; jarvisSekil.kapat(); await bek(600);
       const oku = async (t, z = 900) => { voiceSession.read(t); await bek(z); return D(); };
       o.kasa = await oku('Bu ay toplam gelir 45.000 lira oldu, geçen aydan yüzde 18 fazla.', 500); let es = 0, say = 0; for (let i = 0; i < 14; i++) { await bek(150); const x = D(); if (x.simdi) { say++; if (x.simdi === window.__soylenen || x.simdi === window.__onceki) es++; /* yavaş CI: bir kare gecikme serbest */ } } o.es = [es, say]; o.rakam = D().rakam; 
       const kt = document.querySelector('#sekil .yazi').getBoundingClientRect(), k = D().kutu; o.yer = { alt: kt.bottom, ust: kt.top, sol: kt.left, sag: kt.right, sekilAlt: k.my + k.R * 1.05, sekilUst: k.my - k.R * 1.05, W: innerWidth, H: innerHeight, comp: document.getElementById('composer').getBoundingClientRect().top };
@@ -16,6 +17,7 @@ const SES = () => { const kur = () => { const sp = window.speechSynthesis; if (!
       voiceSession.stop(); await bek(2600); o.son = D(); o.gorunur = getComputedStyle(document.getElementById('sekil')).visibility;
       return o;
     }, sade);
+    ok(`${ad}: şekil ses başlar başlamaz kurulur (kare beklemez)`, R.aninda === 'para', R.aninda);
     ok(`${ad}: gelir cümlesi kasa sütunlarına döner`, R.kasa.sahne === 'kasa', R.kasa); ok(`${ad}: sütunlar gerçek kayıttan`, JSON.stringify(R.kasa.gercek) === '[10000,17000,24000,31000,38000,45000]', R.kasa.gercek);
     ok(`${ad}: rakam söylenince büyük çıkar`, /45\.000 ₺|%18/.test(R.rakam), R.rakam); ok(`${ad}: parlayan kelime söylenen kelimedir`, R.es[1] >= 8 && R.es[0] / R.es[1] >= 0.75, R.es);
     ok(`${ad}: şekil çizildi, yazıyla çakışmaz, ekrandan taşmaz`, R.dolu > 150 && R.yer.sekilAlt < R.yer.ust + 4 && R.yer.sekilUst > 40 && R.yer.sol >= 0 && R.yer.sag <= R.yer.W && R.yer.alt <= R.yer.H, [R.dolu, R.yer]);

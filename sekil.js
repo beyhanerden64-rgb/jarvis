@@ -196,7 +196,7 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
   function canli(ek) {
     try {
       if (!ek || onay || (!S.get('on', true) && !S.get('soz', true))) return; if (cYeni) { cYeni = false; cMetin = ''; cK = []; cT0 = performance.now(); if (soz || hedef) { soz = null; sahneSil(); basEl.textContent = ''; rakYaz(''); } gorev = null; } cMetin += ek;
-      const c = cozumle(cMetin.trimStart(), cK, (performance.now() - cT0) / 1000); if (!c.K.length) return; cK = c.K; soz = { ...c, t0: cT0, n: -1, sf: -1, ti: -1 }; bosta = 0; ekranAc(); basla();
+      const c = cozumle(cMetin.trimStart(), cK, (performance.now() - cT0) / 1000); if (!c.K.length) return; cK = c.K; soz = { ...c, t0: cT0, n: -1, sf: -1, ti: -1 }; bosta = 0; ekranAc(); sozCiz(performance.now()); basla();
     } catch (e) { kapat(); }
   }
   /* tarayıcı sesi kelime sınırını bildirirse altyazı tam ona oturur */
@@ -220,7 +220,7 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
       const ai = son1('.msg.ai'), ilkMi = ilk; ilk = false; bosta = 0; cYeni = true; if (hedef && /^(gorev|soru|tik|iptal)$/.test(hedef.ad)) { sahneSil(); basEl.textContent = ''; rakYaz(''); } gorev = null;
       const kendi = ilkMi && duz(ai).includes(duz(metin).slice(0, 12)), k = kendi && /^\s*(⚠|❌)/.test(ai) ? { ad: 'uyari' } : kendi && bitti(ai) ? { ad: 'tik' } : ilkMi ? konu(son1('.msg.me')) : null;
       sozBasla(metin, sure, k); const sahne = kat.classList.contains('sahne') || (S.get('on', true) && soz.T.length), linkli = !!document.querySelector('.center > .caption .src');
-      if (!sahne && (!S.get('soz', true) || linkli)) { soz = null; return; } if (!S.get('soz', true)) sozEl.replaceChildren(); ekranAc(); basla();
+      if (!sahne && (!S.get('soz', true) || linkli)) { soz = null; return; } if (!S.get('soz', true)) sozEl.replaceChildren(); ekranAc(); sozCiz(performance.now()); /* ilk kareyi bekleme: yavaş cihazda şekil geç geliyordu */ basla();
     } catch (e) { try { window.jarvisSorun?.yaz('konu şekli', e.message); } catch {} kapat(); }
   }
 
