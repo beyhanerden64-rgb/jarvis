@@ -399,7 +399,7 @@ class JarvisVoice {
           globalThis.dispatchEvent?.(new CustomEvent('jarvis-speech', { detail: u.text }));
         }
       };
-      u.onboundary = () => globalThis.jarvisAvatarBoundary?.();
+      u.onboundary = e => { globalThis.jarvisAvatarBoundary?.(); if (e?.name !== 'sentence') globalThis.jarvisSekil?.sinir(e?.charIndex); };
       u.lang = globalThis.jarvisSpeakLang?.(u.text) || 'tr-TR';
       u.__ustDener = !owner.sesYedek; /* ses bulunamazsa bu katman varsayılan sesle yeniden okuyacak */
       try { u.voice = owner.sesYedek ? null : u.lang === 'tr-TR' ? owner.voice() : globalThis.jarvisVoiceFor?.(u.lang) || null; } catch { /* keep the default voice */ }
@@ -610,7 +610,7 @@ class JarvisVoice {
           globalThis.dispatchEvent?.(new CustomEvent('jarvis-speech', { detail: utterance.text }));
         }
       };
-      utterance.onboundary = () => globalThis.jarvisAvatarBoundary?.();
+      utterance.onboundary = e => { globalThis.jarvisAvatarBoundary?.(); if (e?.name !== 'sentence') globalThis.jarvisSekil?.sinir(e?.charIndex); };
       utterance.lang = globalThis.jarvisSpeakLang?.(utterance.text) || 'tr-TR';
       utterance.__ustDener = !this.sesYedek;
       try { utterance.voice = this.sesYedek ? null : utterance.lang === 'tr-TR' ? this.voice() : globalThis.jarvisVoiceFor?.(utterance.lang) || null; } catch { /* keep the default voice */ }
@@ -996,6 +996,7 @@ class JarvisSpeechPlayer {
           }, 45);
           source.onended = () => end();
           source.start();
+          globalThis.jarvisSesSure = buffer.duration; /* 55.6: kelime altyazısı gerçek süreye oturur */
           audible();
           return;
         }
@@ -1006,7 +1007,7 @@ class JarvisSpeechPlayer {
         this.audio = audio;
         audio.preservesPitch = audio.mozPreservesPitch = audio.webkitPreservesPitch = true;
         audio.playbackRate = rate;
-        audio.onplaying = audible;
+        audio.onplaying = () => { if (!started) globalThis.jarvisSesSure = Number.isFinite(audio.duration) ? audio.duration / rate : 0; audible(); };
         audio.onended = () => end();
         audio.onerror = () =>
           started ? end(Error('Ses çalma kesildi.')) : fallback(Error('Ses çıkışı açılamadı.'));

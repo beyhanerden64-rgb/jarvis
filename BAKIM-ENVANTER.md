@@ -284,4 +284,5 @@ Not: 42 bin satırlık birinci taraf kod SATIR SATIR elle okunmadı; elle incele
 | pencere.js | birinci taraf (yeni, 2026-12-20) | panel yöneticisi: tek panel, kapat/Esc, taşma düzeltme; taklitte doğrulandı (bg/pencere-e2e.cjs) |
 | uzman.js | birinci taraf (yeni, 2026-12-21) | alan uzmanı (tarım, ilaç, acil, hemşirelik, fizyo, kimya, biyoloji, fizik, matematik, hayvancılık, teknoloji) + fotoğraftan bitki tanıma; taklitte doğrulandı (bg/uzman-e2e.cjs) |
 
+| sekil.js | birinci taraf (yeni, 2026-12-25, 55.6.0) | KONU ŞEKİLLERİ + büyük rakam + kelime altyazısı (yalnız ses çalarken); fikir: iayushch/jarvis-ai-react (lisanssız, kod alınmadı); kara haritası Natural Earth (kamu malı); test: bg/sekil-e2e.cjs |
 | sorun.js | birinci taraf (yeni, 2026-12-25, 55.5.0) | SORUN GÜNLÜĞÜ: cevap/ses/dinleme aksamaları cihazda kalıcı tutulur (konuşma metni yazılmaz); test: bg/cevap-ariza-e2e.cjs |
