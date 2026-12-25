@@ -36,11 +36,11 @@
   let quotaUntil = 0, seenCool = 0;
   const QRE = /429|kota|quota|RESOURCE_EXHAUSTED/i;
   function quotaNow() { try { const c = player.coolUntil || 0; if (c !== seenCool) { seenCool = c; if (c > Date.now() && QRE.test(player.lastError || '')) quotaUntil = c + 60e3; } } catch {} return Date.now() < quotaUntil; }
-  const fbMode = () => store.get('set.deviceFallback', 'kota');
-  const yeldaOn = () => { const m = fbMode(); return m === '1' || (m === 'kota' && quotaNow()); };
+  const fbMode = () => { const m = store.get('set.deviceFallback', 'kota') || 'kota'; return m === 'auto' ? '1' : m; };
+  const yeldaOn = () => { const m = fbMode(); return m === '1' || (m === 'kota' && (quotaNow() || Date.now() < (window.jarvisTtsKota?.() || 0) || (player.coolUntil || 0) > Date.now())); }; /* 55.4: doğal ses şu an çalışmıyorsa (kota ya da arıza) telefon sesi okur; doğal ses dönünce susar */
   try { const sel = document.getElementById('deviceFallback'); if (sel && ![...sel.options].some(o => o.value === 'kota')) { sel.prepend(new Option('Yalnız kota doluyken telefon sesi (Yelda) — kota gelince susar', 'kota')); } if (sel) { sel.value = fbMode(); sel.addEventListener('change', () => store.set('set.deviceFallback', sel.value)); } } catch {}
   /* seslendiricinin “cihaz sesine düş” kararı da aynı kurala bağlanır (kota yoksa düşmez → Yelda konuşmaz) */
-  try { if (typeof player !== 'undefined' && typeof player.deviceFallback === 'function' && !Object.prototype.hasOwnProperty.call(player, '__sgFb')) { player.__sgFb = true; player.deviceFallback = () => { const m = fbMode(); if (m === '1') return true; if (m === '0') return false; return QRE.test(player.lastError || '') && (quotaNow() || true); }; } } catch {}
+  try { if (typeof player !== 'undefined' && typeof player.deviceFallback === 'function' && !Object.prototype.hasOwnProperty.call(player, '__sgFb')) { player.__sgFb = true; player.deviceFallback = () => { const m = fbMode(); if (m === '1') return true; if (m === '0') return false; return true; /* 55.4: zaman aşımında “429” yazmadığı için cevap sessiz geçiyordu */ }; } } catch {}
   try { if (window.speechSynthesis && !speechSynthesis.__sg) { speechSynthesis.__sg = true; const ss = speechSynthesis.speak.bind(speechSynthesis);
     /* 52.24.5: SESSİZ (boş metin ya da ses düzeyi 0) konuşmalar iPhone'da ses kilidini açma / canlı tutma hileleridir — ASLA engellenmez
        (52.24.2'de bunlar da engellenince doğal Gemini sesi de çalamaz oldu). Yalnız gerçekten METİN OKUYAN Yelda konuşması engellenir. */
@@ -50,6 +50,7 @@
       /* 52.27.2: Yelda kapalı diye ASLA sessiz kalınmaz — önce yerel Türkçe ses okur; o da olmazsa (Yelda açıksa) Yelda, değilse ekranda kalır */
       const Y = window.jarvisYerelSes;
       const trYok = () => { try { const v = speechSynthesis.getVoices(); return v.length > 0 && !v.some(x => /^tr/i.test(x.lang)); } catch { return false; } };
+      if (Y && Y.mode() === 'yerel' && !Y.ready && !trYok() && yeldaOn()) { log('telefon sesi okudu', 'yerel ses modeli hâlâ iniyor'); Y.load().catch(() => {}); return ss(u); } /* 55.4: model inene kadar bekletme */
       if (Y && (Y.mode() === 'yerel' || trYok())) { log('yerel Türkçe ses okudu', yeldaOn() ? 'Yelda yerine' : 'doğal ses yok'); Y.speak(t, { onstart: e => { try { u.onstart?.(e); } catch {} }, onend: e => { try { u.onend?.(e); } catch {} }, onerror: () => {} }).catch(e => { log('yerel ses çalışmadı', e.message); if (yeldaOn()) ss(u); else sus('yerel ses hatası, Yelda kapalı'); }); return; }
       if (!yeldaOn()) return sus('Yelda kapalı');
       return ss(u); };

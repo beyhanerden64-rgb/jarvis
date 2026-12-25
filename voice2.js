@@ -51,7 +51,8 @@
     fb.prepend(new Option('Otomatik — doğal ses alınamazsa telefonun en iyi Türkçe sesiyle oku (sessiz kalmaz)', 'auto'));
   }
   if (fb) {
-    const saved = store.get('set.deviceFallback', null);
+    if (![...fb.options].some(o => o.value === 'kota')) fb.prepend(new Option('Yalnız kota doluyken telefon sesi (Yelda) — kota gelince susar', 'kota')); /* 55.4: seçenek burada yokken kayıtlı “kota” her açılışta boşa (“”) çevriliyor, kota dolunca Satürn tamamen susuyordu */
+    const saved = store.get('set.deviceFallback', null) || null;
     // 22.4: Google eski ses modellerini kapatınca “yalnız ekranda” ayarı Satürn’ü tamamen sessiz bıraktı → bir kez Otomatik’e al
     fb.value = saved === null || (saved === '0' && !store.get('voice3Migrated', false)) ? 'auto' : saved;
     store.set('set.deviceFallback', fb.value); store.set('voice2Migrated', true); store.set('voice3Migrated', true);

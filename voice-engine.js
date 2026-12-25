@@ -737,7 +737,7 @@ class JarvisSpeechPlayer {
     status = () => {},
     timers = globalThis,
     recovery = null,
-    fetchTimeout = 8500,
+    fetchTimeout = 5000,
     sharedAudio = null, // iPhone: tek, dokunuşla kilidi açılmış ses öğesi (yeni öğeler otomatik çalmayı engeller)
     preferMedia = false, // iPhone: Web Audio sessiz anahtarında susar; medya öğesi susmaz
     deviceFallback = () => true // false: doğal ses yoksa cihaz sesine (Yelda) düşme, yanıt yalnız ekranda
@@ -1114,7 +1114,14 @@ class JarvisSpeechPlayer {
           send(next);
         } else done(e || Error('Cihaz sesi kullanılamadı.'));
       };
-      this.watch = this.timers.setTimeout(() => done(Error('Cihaz sesi başlamadı.')), globalThis.jarvisYerelSes && !globalThis.jarvisYerelSes.ready ? 25000 : 5000); /* 55.1: kota yedeğinde yerel ses modeli soğukken ilk cevap düşüyordu */
+      const yerelBekle = globalThis.jarvisYerelSes?.mode?.() === 'yerel' && !globalThis.jarvisYerelSes.ready; /* 55.1: kota yedeğinde yerel ses modeli soğukken ilk cevap düşüyordu */
+      this.watch = this.timers.setTimeout(() => {
+        if (retried || yerelBekle || !this.UtteranceClass) return done(Error('Cihaz sesi başlamadı.'));
+        /* 55.4: iPhone'un ses kuyruğu takılabiliyor (hata da vermez) → kuyruğu boşalt, aynı cümleyi bir kez daha oku */
+        retried = true; u.onstart = u.onend = u.onerror = u.onboundary = null; this.stopKeepAlive(); try { this.synth.cancel(); } catch {}
+        const next = new this.UtteranceClass(original.text); next.rate = original.rate; next.lang = u.lang; if (u.voice) next.voice = u.voice; current = next;
+        this.timers.setTimeout(() => send(next), 60);
+      }, yerelBekle ? 25000 : 3000);
       this.watch?.unref?.();
       try {
         if (!this.synth?.speak) throw Error('Sesli okuma desteklenmiyor.');

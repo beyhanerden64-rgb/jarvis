@@ -223,7 +223,7 @@
 
   // ---- kısa ifadelerin doğal sesi önbellekte tutulur (aynı “Tamam.”, “Hazırım.” için kota harcanmaz) ----
   const TTS_CACHE = 'jarvis-tts-v1';
-  let ttsBlockedUntil = 0;
+  let ttsBlockedUntil = 0; window.jarvisTtsKota = () => ttsBlockedUntil;
   async function cachedTts(text, voice, signal) {
     const key = new Request('https://tts.jarvis/' + encodeURIComponent([voice || setv('ttsVoice') || 'Charon', setv('ttsStyle') || 'jarvis', text.trim()].join('|')));
     const short = text.trim().length <= 160;

@@ -394,7 +394,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       const model = MODELS.includes(store.get('liveModel', '')) ? store.get('liveModel', '') : MODELS[0];
       let ws; try { ws = new WebSocket(WS + encodeURIComponent(getKey())); } catch (e) { return rej(e); }
       const o = { ws, model, turns: 0, cur: null, idle: 0 };
-      const dog = setTimeout(() => { try { ws.close(); } catch {} rej(Error('canlı ses hattı cevap vermedi')); }, 8000);
+      const dog = setTimeout(() => { try { ws.close(); } catch {} rej(Object.assign(Error('canlı ses hattı cevap vermedi'), { acilmadi: true })); }, 3000); /* 55.4: 8 sn → 3 sn; kullanıcı sessizlikte bekliyordu */
       ws.onopen = () => ws.send(JSON.stringify({ setup: { model: 'models/' + model, generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: opt('liveVoice') || 'Puck' } } } }, systemInstruction: { parts: [{ text: TTS_SYS }] } } }));
       ws.onmessage = async ev => {
         let m = {}; try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : await ev.data.text()); } catch {}
@@ -405,7 +405,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
          * önceki cümlenin geç gelen turnComplete'i sıradaki cümleyi 0 sesle “bitmiş” sayıyordu → “ses çok kısa” → (503) → sessizlik, 3 kezde hat kapanıyordu. */
         if (m.serverContent?.turnComplete) { if (c.chunks.length || Date.now() - c.t0 > 1500) c.done(); }
       };
-      ws.onclose = e => { clearTimeout(dog); if (T === o) T = null; o.cur?.fail(Error('canlı ses hattı kapandı (' + e.code + ')')); rej(Error('kapandı ' + e.code + ' ' + (e.reason || ''))); };
+      ws.onclose = e => { clearTimeout(dog); if (T === o) T = null; o.cur?.fail(Error('canlı ses hattı kapandı (' + e.code + ')')); rej(Object.assign(Error('kapandı ' + e.code + ' ' + (e.reason || '')), { acilmadi: true })); };
     });
   }
   function liveTts(text, signal) {
@@ -417,7 +417,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       const o = T;
       const out = await new Promise((res, rej) => {
         const c = { chunks: [], rate: 24000, last: Date.now(), t0: Date.now() };
-        const dog = setInterval(() => { if (Date.now() - c.last > 8000) { clearInterval(dog); c.chunks.length ? c.done() : c.fail(Error('ses gelmedi')); } }, 500);
+        const dog = setInterval(() => { if (Date.now() - c.last > (c.chunks.length ? 4000 : 3000)) { clearInterval(dog); c.chunks.length ? c.done() : c.fail(Object.assign(Error('ses gelmedi'), { acilmadi: true })); } }, 250);
         c.done = () => { clearInterval(dog); o.cur = null; res(c); };
         c.fail = e => { clearInterval(dog); o.cur = null; rej(e); };
         signal?.addEventListener?.('abort', () => c.fail(Object.assign(Error('durduruldu'), { name: 'AbortError' })));
@@ -431,7 +431,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       tFail = 0; try { const u = store.get('live.kullanim', null); if (u) store.set('live.kullanim', { ...u, tts: (u.tts || 0) + 1 }); } catch {}
       return { bytes, rate: out.rate, model: o.model };
     };
-    const once = () => run().catch(e => { if (/durduruldu|anahtar yok|CANLI sohbet/.test(e.message)) throw e; tClose(); return run(); }); // bir kez yeni hatla yeniden dene
+    const once = () => (tFail >= 3 ? Promise.reject(Error('kapalı')) : run()).catch(e => { if (e.acilmadi) { tClose(); tFail = 3; tFailT = Date.now(); throw e; } /* 55.4: hat açılmıyorsa ikinci kez bekletme; 10 dk telefon sesi */ if (/^kapalı$/.test(e.message) || /durduruldu|anahtar yok|CANLI sohbet/.test(e.message)) throw e; tClose(); return run(); }); // bir kez yeni hatla yeniden dene
     const p = tq.then(once, once); tq = p.catch(() => { tFail++; });
     return p;
   }
