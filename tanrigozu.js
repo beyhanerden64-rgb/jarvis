@@ -12,7 +12,9 @@
   const later = (fn, first) => { setTimeout(async () => { let m; try { m = await fn(); } catch (e) { m = '⚠ ' + e.message; } if (m) say(m); }, 20); return first; };
   const pcVar = async () => !isMob() && typeof pcCall === 'function' && ((typeof pcLocal !== 'undefined' && pcLocal) || (typeof pcPing === 'function' && await pcPing().catch(() => false)));
   const pc = async (t, a = [], onay = false) => { const r = await pcCall(t, a, onay); return r?.text ? r : { text: String(r || '') }; };
-  const KW = /(god['’]?s ?eye(?: view)?|tanr[ıi] g[öo]z[üu](?:n[üu])?|canl[ıi] d[üu]nya|3 ?b(?:oyutlu)? d[üu]nya)/i;
+  const KW = /(god['’]?s? ?eyes?(?: ?views?(?:['’]?[yn]?[iıuü])?(?![a-zçğıöşü]))*|tanr[ıi](?:n[ıi]n)? g[öo]z[üu](?:n[üu])?|canl[ıi] d[üu]nya(?: haritas[ıi](?:n[ıi])?)?|3 ?b(?:oyutlu)? d[üu]nya)/i;
+  /* 55.5.1: Türkçe ses tanıma “God's Eye View”i “got say view / gods ay / gat say viyu” diye yazıyor → komutun başında ve ardından görünüm/aç sözü varsa düzeltilir */
+  const SES = /^g[oa][dt]['’]? ?[sz] ?(?:ay|ai|ey|eye)(?: ?(?:views?|viyu\w?|viv\w?|vyu\w?|viu\w?))?(?=\s+(?:.*\s)?(?:aç|göster|başlat|kur|durumu?)$|\s*$)/i;
 
   try { PC_RISKY.add('gev_kur'); ['gev_durum', 'gev_sor'].forEach(x => PC_READONLY.add(x)); } catch {}
   try { if (TOOLS.pc && !/gev_sor/.test(TOOLS.pc.d)) TOOLS.pc.d += " · God's Eye View (canlı 3B dünya, bilgisayarda): gev_durum, gev_baslat, gev_kur (onaylı), gev_sor|araç|JSON — salt okunur sorgu; araçlar: aircraft_in_area {\"area\":{\"place\":\"Cizre\"}}, find_aircraft, vessels_in_area {\"area\":{\"place\":\"Basra Körfezi\"}}, satellites_overhead {\"location\":{\"place\":\"İstanbul\"}}, next_satellite_pass, get_earthquakes, get_active_fires {\"area\":…}, situation_brief {\"area\":…}, get_traffic_flow, get_air_quality, get_wind, search_places, plan_route. area: place | bbox | lat+lon+radius_km."; } catch {}
@@ -52,7 +54,7 @@
 
   const _lc = localCommand;
   localCommand = t0 => {
-    const t = String(t0 || '').trim().replace(/^(hey\s+)?(satürn|saturn|jarvis)[,\s]+/i, '').replace(/[.!]+$/, '');
+    const t = String(t0 || '').trim().replace(/^(hey\s+)?(satürn|saturn|jarvis)[,\s]+/i, '').replace(/[.!]+$/, '').replace(SES, "god's eye view");
     if (KW.test(t) && !/haber|anlat|nedir|nasıl|ne demek/i.test(t)) { /* 55.0: “canlı dünya haberlerini anlat” 3B haritayı açıyordu */
       let m;
       if ((m = t.match(/adres(?:i|ini)?\s*(?:yap|ayarla|olarak)?\s*[:=]?\s*(https?:\/\/[^\s]+)/i))) { try { localStorage.setItem(KEY, m[1].replace(/\/+$/, '')); } catch {} return `🌍 God's Eye View adresi kaydedildi: ${base()}`; }
