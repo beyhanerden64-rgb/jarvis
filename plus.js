@@ -69,7 +69,7 @@ function confirmOne(question, say) {
     $('caption').textContent = 'Onay gerekiyor: ' + question + '\n“Evet” ya da “Hayır” de veya düğmeye dokun.';
     confirmResolver = finish;
     const timer = setTimeout(() => finish(false), 90000);
-    say?.('Onaylıyor musun? ' + question);
+    if (typeof say === 'function') say('Onaylıyor musun? ' + question); /* CANLI mod say: false gönderir; “say?.()” hata verip onayı düşürüyordu */
     // Voice answer: listen as soon as SATÜRN has finished asking, and keep listening until answered or timed out.
     const listenAnswer = () => {
       if (done || !Recognition || opt('micMode') === 'record') return;

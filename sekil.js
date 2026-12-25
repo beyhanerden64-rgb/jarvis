@@ -15,28 +15,30 @@
   const BOLGE = [['boyun', /\b(boyun|boynu|servikal)/], ['omuz', /\b(omuz|omzu|rotator)/], ['dirsek', /\b(dirsek|dirseg|tenisci)/], ['el', /\b(el bileg|bilegi?niz|karpal|parmak|parmag)/], ['bel', /\b(bel|beli|belin|belde|lomber|bel fitigi|disk)\b/], ['sirt', /\b(sirt|omurga|skolyoz|torakal|kifoz)/], ['kalca', /\b(kalca|siyatik|piriformis)/], ['diz', /\b(diz|dizi|dizin|dizde|dizler\w*|menisk\w*|patell\w*)\b/], ['ayak', /\b(ayak|ayag|topuk|topug|asil tendon)/], ['bas', /\b(bas agri|migren|kafa travma)/]];
   function konu(metin) {
     const f = duz(metin); if (!f) return null; let m;
-    if (/\b(gelir|gider|kasa|ciro|kazanc|tahsilat)\w*/.test(f) && !/\b(gelir misin|akla gelir|aklina gelir|gelirsen|gelirse|giderek|gider misin)\b/.test(f)) return { ad: 'kasa', tur: /\bgider/.test(f) && !/\bgelir/.test(f) ? 'gider' : 'gelir' };
-    if ((m = f.match(/\b(bitcoin|btc|kripto|ethereum|dolar|euro|altin|borsa|bist)\w*/))) return { ad: 'para', simge: /bitcoin|btc|kripto/.test(m[1]) ? '₿' : /ethereum/.test(m[1]) ? 'Ξ' : /dolar/.test(m[1]) ? '$' : /euro/.test(m[1]) ? '€' : /altin/.test(m[1]) ? 'Au' : '₺' };
-    if (/\b(deprem|sarsinti|artci)\w*|\bhava (durumu|sicakligi|nasil|bugun|yarin)|\b(sicaklik|yagis|yagmur|kar yagisi|firtina|ruzgar)\w*|\d+ derece\b|\b(ucaklar|gemiler|uydular)\b|\bdunya harita/.test(f)) {
+    /* “ağrı gelir geçer”, “3 hasta gelir” fiildir: para bağlamı ister */
+    const para1 = /\b(lira|tl|kasa|toplam|net|kayd\w*|kayit\w*|aylik|gunluk|haftalik|bu ay|gecen ay|bu hafta|yuzde)\b/.test(f), gl = /\b(gelirin|gelirimiz|gelirim|gelirler)\b/.test(f) || (/\bgelir\b/.test(f) && para1), gd = /\b(giderin|giderimiz|giderim|giderler)\b/.test(f) || (/\bgider\b/.test(f) && para1);
+    if (gl || gd || /\bkasa(da|dan|nin|ya|yi|n)?\b|\b(ciro|kazanc|tahsilat)\w*/.test(f)) return { ad: 'kasa', tur: gd && !gl ? 'gider' : 'gelir' };
+    if ((m = f.match(/\b(bitcoin|btc|kripto|ethereum|dolar|euro|borsa|bist)\w*/)) || (m = /\b(gram|ceyrek|ons|yarim) altin|\baltin(in)? (fiyat|gram|ons|lira|\d|yuksel|dus|kac)/.test(f) ? [0, 'altin'] : null)) return { ad: 'para', simge: /bitcoin|btc|kripto/.test(m[1]) ? '₿' : /ethereum/.test(m[1]) ? 'Ξ' : /dolar/.test(m[1]) ? '$' : /euro/.test(m[1]) ? '€' : m[1] === 'altin' ? 'Au' : '₺' };
+    if (/\b(deprem|sarsinti|artci)\w*|\bhava (durumu|sicakligi|nasil|bugun|yarin)|\b(sicaklik|yagis|yagmur|kar yagisi|firtina|ruzgar)\w*|\b(ucaklar|gemiler|uydular)\b|\bdunya harita/.test(f) || (/\d+ derece\b/.test(f) && (/\b(hava|hissed|gece|gunduz|en yuksek|en dusuk)/.test(f) || (Object.keys(SEHIR).some(s => new RegExp('\\b' + s).test(f)) && !/\b(buk|egil|acis|kaldir|dondur|firin|isit)/.test(f))))) { /* “30 derece bük” egzersizdir, “180 derece ısıt” fırındır */
       const yer = Object.keys(SEHIR).filter(s => new RegExp('\\b' + s).test(f)); if (!yer.length && !/deprem|sarsinti|artci|ucak|gemi|uydu|harita/.test(f)) yer.push('cizre');
       return { ad: 'dunya', yer: yer.slice(0, 4), tur: /deprem|sarsinti|artci/.test(f) ? 'deprem' : 'hava' };
     }
     const b = BOLGE.find(([, r]) => r.test(f));
     if (b && /\b(agri|egzersiz|kas|eklem|fitik|fitig|tedavi|germe|hareket|sinir|kemik|tendon|bag|fizik|rehabilitasyon|kirik|ameliyat|sendrom|muayene|menisk|siyatik|skolyoz|omurga|hasta)\w*/.test(f)) return { ad: 'insan', bolge: b[0] };
-    if (/\b(anatomi|insan vucudu|vucudun|iskelet|kas sistemi|hemipleji|inme|felc|serebral palsi|durus bozuklug|postur)\w*/.test(f)) return { ad: 'insan', bolge: '' };
-    if (/\b(randevu|ajanda|takvim|toplanti|gorevlerin|gorevin|gorevin)\w*/.test(f)) return { ad: 'gun' };
+    if (/\b(anatomi|insan vucudu|vucudun|iskelet|kas sistemi|hemipleji|inme(?=$| (?:gecir|sonra|hasta|rehab|riski))|felc|serebral palsi|durus bozuklug|postur)\w*/.test(f)) return { ad: 'insan', bolge: '' };
+    if (/\b(randevu|ajanda|takvim|toplanti|gorevlerin|gorevin|gorevin)\w*/.test(f)) return { ad: 'gun', gun: /\byarin\b/.test(f) ? 1 : /\b(obur gun|haftaya|gelecek|pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar|dun|gecen)\b/.test(f) ? null : 0 };
     if (/\b(alarm|zamanlayici)\w*|^saat \d|\bsaat su an|\bsu an saat/.test(f)) return { ad: 'saat' };
     return null;
   }
   const bitti = s => /^\s*(✓|✅)/.test(String(s || '')) || /\b(kaydettim|kaydedildi|eklendi|ekledim|tamamlandi|tamamladim|olusturuldu|gonderildi)\b/.test(duz(s).slice(0, 90));
 
   /* ---------- rakam: yalnız söylenen cümledeki birimli sayı ---------- */
-  const RAKAM = /(yüzde\s+\d+(?:[.,]\d+)?)|((?:büyüklüğü|büyüklüğünde|büyüklük)\s+\d[.,]\d)|(\d[\d.,]*\d|\d)\s*(bin|milyon|milyar)?\s*(₺|lira|TL|\$|dolar|euro|avro|derece|hasta|seans|randevu|görev|kilometre|km|dakika|adım|puan|gram|büyüklüğünde)(?![a-zçğıöşü]{4,})/giu;
+  const RAKAM = /(?:(?<![\p{L}\d])(eksi\s+|-))?(?:(yüzde\s+\d+(?:[.,]\d+)?)|((?:büyüklüğü|büyüklüğünde|büyüklük)\s+\d[.,]\d)|(\d[\d.,]*\d|\d)\s*(bin|milyon|milyar)?\s*(₺|lira|TL|\$|dolar|euro|avro|derece|hasta|seans|randevu|görev|kilometre|km|dakika|adım|puan|gram|büyüklüğünde)(?![a-zçğıöşü]{4,}))/giu;
   function rakamlar(metin) {
     return [...String(metin || '').matchAll(RAKAM)].map(m => {
-      let v; if (m[1]) v = '%' + m[1].replace(/\D*([\d.,]+).*/u, '$1'); else if (m[2]) v = m[2].match(/\d[.,]\d/)[0];
-      else { const b = m[5].toLocaleLowerCase('tr-TR'), n = m[3] + (m[4] ? ' ' + m[4] : ''); v = /₺|lira|tl/.test(b) ? n + ' ₺' : /\$|dolar/.test(b) ? n + ' $' : /euro|avro/.test(b) ? n + ' €' : b === 'derece' ? n + '°' : /büyüklüğünde/.test(b) ? n : n + ' ' + m[5]; }
-      return { v, i: m.index };
+      let v; if (m[2]) v = '%' + m[2].replace(/\D*([\d.,]+).*/u, '$1'); else if (m[3]) v = m[3].match(/\d[.,]\d/)[0];
+      else { const b = m[6].toLocaleLowerCase('tr-TR'), n = m[4] + (m[5] ? ' ' + m[5] : ''); v = /₺|lira|tl/.test(b) ? n + ' ₺' : /\$|dolar/.test(b) ? n + ' $' : /euro|avro/.test(b) ? n + ' €' : b === 'derece' ? n + '°' : /büyüklüğünde/.test(b) ? n : n + ' ' + m[6]; }
+      return { v: (m[1] ? '−' : '') + v, i: m.index };
     });
   }
 
@@ -71,7 +73,7 @@
   const tik = n => uret(n, (i, t) => { if (t < 0.35) { const a = r() * TAU; return [Math.cos(a), Math.sin(a), (r() - 0.5) * 0.08, 2, 0.6]; } const u = r() * 1.86, b = u < 0.6, q = b ? u / 0.6 : (u - 0.6) / 1.26, x = b ? -0.5 + 0.36 * q : -0.14 + 0.7 * q, y = b ? 0.02 - 0.42 * q : -0.4 + 0.82 * q; return [x + (r() - 0.5) * 0.12, y + (r() - 0.5) * 0.12, (r() - 0.5) * 0.12, 2, 0.95]; });
   const parcaAci = (k, n) => [k / n * TAU + 0.05, (k + 1) / n * TAU - 0.05];
   const gorevSekli = (n, A) => uret(n, (i, t) => { if (t < 0.2) { const a = r() * TAU, z = r() * 2 - 1, s = Math.sqrt(1 - z * z); return [s * Math.cos(a) * 0.34, z * 0.34, s * Math.sin(a) * 0.34, 0, 0.7]; } const k = i % A, [a0, a1] = parcaAci(k, A), a = a0 + r() * (a1 - a0), R = [0.78, 0.98][i % 5 < 2 ? 0 : 1] + (r() - 0.5) * (i % 5 < 2 ? 0.04 : 0.1); return [Math.sin(a) * R, Math.cos(a) * R, (r() - 0.5) * 0.14, 1, 0.5]; });
-  const gunSaat = () => { try { const d = new Date(), g = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T`; return [...new Set(items.filter(i => i.kind === 'task' && !i.done && String(i.due || '').startsWith(g)).map(i => i.due.slice(11, 16)))].sort().slice(0, 12); } catch { return []; } };
+  const gunSaat = ek => { if (ek == null) return []; try { const d = new Date(Date.now() + ek * 864e5), g = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T`; return [...new Set(items.filter(i => i.kind === 'task' && !i.done && String(i.due || '').startsWith(g)).map(i => i.due.slice(11, 16)))].sort().slice(0, 12); } catch { return []; } };
   const BASLIK = { gelir: 'GELİR · SON 6 AY', gider: 'GİDER · SON 6 AY', para: 'PİYASA', deprem: 'DEPREM', hava: 'HAVA', saat: 'SAAT', tik: 'TAMAM' };
   const aylar = tur => { const L = store.get('ledger', []) || [], d = new Date(), O = []; for (let k = 5; k >= 0; k--) { const x = new Date(d.getFullYear(), d.getMonth() - k, 1), a = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; O.push(L.filter(y => y.type === tur && String(y.d || '').startsWith(a)).reduce((s, y) => s + (+y.amt || 0), 0)); } return O; };
   function sekilYap(k) {
@@ -80,7 +82,7 @@
     if (k.ad === 'dunya') { const p = SEHIR[k.yer[0]]; return { A: dunya(n, k.yer), ad: 'dunya', bas: BASLIK[k.tur] + (k.yer[0] ? ' · ' + k.yer[0].toLocaleUpperCase('tr-TR') : ''), don: 0.25, egim: p ? p[1] * 0.8 * Math.PI / 180 : 0.35, yon: p ? -p[0] * Math.PI / 180 : -0.6 }; }
     if (k.ad === 'insan') return { A: insan(n, k.bolge), ad: 'insan', bas: k.bolge ? { bas: 'BAŞ', boyun: 'BOYUN', omuz: 'OMUZ', dirsek: 'DİRSEK', el: 'EL BİLEĞİ', sirt: 'SIRT', bel: 'BEL', kalca: 'KALÇA', diz: 'DİZ', ayak: 'AYAK' }[k.bolge] : 'VÜCUT', don: 0.6, egim: 0.05 };
     if (k.ad === 'para') return { A: para(n, k.simge), ad: 'para', bas: BASLIK.para, don: 0.5, egim: 0 };
-    if (k.ad === 'gun') { const L = gunSaat(); return { A: saat(n, L), ad: 'gun', bas: L.length ? `BUGÜN · ${L.length} SAAT DOLU` : 'AJANDA', don: 0.25, egim: 0, gercek: L }; }
+    if (k.ad === 'gun') { const L = gunSaat(k.gun); return { A: saat(n, L), ad: 'gun', bas: L.length ? `${k.gun ? 'YARIN' : 'BUGÜN'} · ${L.length} KAYITLI SAAT` : k.gun === 1 ? 'YARIN' : 'AJANDA', don: 0.25, egim: 0, gercek: L }; }
     if (k.ad === 'gorev') return { A: gorevSekli(n, k.n), ad: 'gorev', bas: 'ARAÇLAR ÇALIŞIYOR', don: 0.3, egim: 0.12 };
     if (k.ad === 'soru' || k.ad === 'uyari' || k.ad === 'iptal') return { A: para(n, { soru: '?', uyari: '!', iptal: '✕' }[k.ad], k.ad === 'soru' ? 1 : 4), ad: k.ad, bas: { soru: 'ONAY BEKLİYOR', uyari: 'DİKKAT', iptal: 'İPTAL EDİLDİ' }[k.ad], don: 0.3, egim: 0 };
     if (k.ad === 'saat') return { A: saat(n), ad: 'saat', bas: BASLIK.saat, don: 0.3, egim: 0 };
@@ -167,7 +169,10 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
   /* metin → kelimeler (zaman + satır), söylenen rakamlar, cümle cümle konular. Rakam yalnız KENDİ cümlesinin konusuyla gösterilir (gelir rakamı “hava” başlığı altında kalmasın). */
   function cozumle(metin, onceki = [], simdi = 0) {
     const K = []; let at = 0, i = 0, sf = 0; for (const m of metin.matchAll(/\S+/g)) { const w = m[0], e = onceki[K.length]; at = e ? e.at : Math.max(at, onceki.length ? simdi : 0); K.push({ w, c: m.index, at, sf }); at += sureOf(w); if (++i >= 11 || (i >= 5 && /[.!?;:,]$/.test(w))) { sf++; i = 0; } }
-    const kel = c => Math.max(0, K.findLastIndex(q => q.c <= c)), T = []; let b = 0; for (const c of metin.split(/(?<=[.!?])(?=\s)/)) { const k = konu(c); if (k) T.push({ i: b, son: b + c.length, k: kel(b + c.length - c.trimStart().length), konu: k }); b += c.length; }
+    const kel = c => Math.max(0, K.findLastIndex(q => q.c <= c)), T = []; let b = 0; const ekle = (i, c, k) => { if (T.length) T.at(-1).son = Math.min(T.at(-1).son, i); T.push({ i, son: i + c.length, k: kel(i + c.length - c.trimStart().length), konu: k }); };
+    for (const c of metin.match(/[\s\S]*?(?:[.!?]+(?=\s|$)|$)/g) || []) { if (!c) continue; const P = c.match(/[\s\S]*?(?:,(?=\s)|$)/g).filter(Boolean), X = P.map(konu), F = new Set(X.filter(Boolean).map(x => JSON.stringify(x)));
+      if (F.size > 1) { let q = b, son = ''; P.forEach((p, i) => { const id = X[i] && JSON.stringify(X[i]); if (id && id !== son) { son = id; ekle(q, c.slice(q - b), X[i]); } q += p.length; }); } /* “gelirin 5.000, giderin 2.000”: her rakam kendi başlığında */
+      else { const k = konu(c); if (k) ekle(b, c, k); } b += c.length; }
     return { K, T, R: rakamlar(metin).map(x => ({ v: x.v, i: x.i, k: kel(x.i) })), top: at };
   }
   function sozBasla(metin, sure, ilkKonu) {
@@ -186,11 +191,12 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
     const T = soz.T[ti]; if (T && kat.classList.contains('sahne')) { const x = soz.R.findLast(q => q.k <= n && q.i >= T.i && q.i < T.son); if (x) rakYaz(x.v); }
   }
   /* CANLI mod: model sesiyle birlikte metni parça parça gelir (“Ciz” + “re’de”); birikimli metin yeniden çözülür, eski kelimelerin zamanı korunur */
-  let cMetin = '', cKonustu = false;
+  let cMetin = '', cYeni = true, cK = [], cT0 = 0;
+  const canliSon = () => { cYeni = true; }; /* live.js: model turu bitti ya da kesildi → sıradaki metin yeni cevaptır. Ses boşluğu tur sonu SAYILMAZ (kelime yutuluyordu) */
   function canli(ek) {
     try {
-      if (!ek || onay || (!S.get('on', true) && !S.get('soz', true))) return; if (cKonustu && bosta) { cMetin = ''; cKonustu = false; soz = null; sahneSil(); } if (!cMetin) soz = null; cMetin += ek;
-      const t = soz ? (performance.now() - soz.t0) / 1000 : 0, c = cozumle(cMetin.trimStart(), soz?.K, t); if (!c.K.length) return; soz = { ...c, t0: soz?.t0 ?? performance.now(), n: -1, sf: -1, ti: -1 }; ekranAc(); basla();
+      if (!ek || onay || (!S.get('on', true) && !S.get('soz', true))) return; if (cYeni) { cYeni = false; cMetin = ''; cK = []; cT0 = performance.now(); if (soz || hedef) { soz = null; sahneSil(); basEl.textContent = ''; rakYaz(''); } gorev = null; } cMetin += ek;
+      const c = cozumle(cMetin.trimStart(), cK, (performance.now() - cT0) / 1000); if (!c.K.length) return; cK = c.K; soz = { ...c, t0: cT0, n: -1, sf: -1, ti: -1 }; bosta = 0; ekranAc(); basla();
     } catch (e) { kapat(); }
   }
   /* tarayıcı sesi kelime sınırını bildirirse altyazı tam ona oturur */
@@ -198,19 +204,20 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
 
   function dongu(now) {
     raf = requestAnimationFrame(dongu); const dt = Math.min(0.05, (now - son) / 1000); if (window.jarvisEco && now - son < 45) return; son = now; if (document.hidden) return;
-    sozCiz(now); ciz(dt); const bar = !!document.querySelector('.confirmbar'), ses = typeof phase === 'string' && phase === 'speaking'; if (ses && cMetin) cKonustu = true;
-    if ((ses && !bar) || onay || gorev?.acik || now < sabit) bosta = 0; else if (!bosta) bosta = now; else if (now - bosta > 1300 || (bar && !onay)) kapat();
+    sozCiz(now); ciz(dt); const bar = !!document.querySelector('.confirmbar'), ses = typeof phase === 'string' && phase === 'speaking';
+    const isle = gorev?.acik && (bar || gorev.canli && Date.now() - gorev.z < 45000 || (typeof phase === 'string' && phase === 'thinking')); /* tur durdurulduysa asılı araç ekranı tutmaz */
+    if ((ses && !bar) || onay || isle || now < sabit) bosta = 0; else if (!bosta) bosta = now; else if (now - bosta > 1300 || (bar && !onay)) kapat();
   }
   const basla = () => { if (!raf) { son = performance.now(); raf = requestAnimationFrame(dongu); } };
   function sahneSil() { hedef = null; kimlik = ''; bagKur(); kat.classList.remove('sahne'); document.body.classList.remove('sekilSahne'); }
-  function kapat() { cancelAnimationFrame(raf); raf = 0; bosta = 0; sabit = 0; soz = null; cMetin = ''; cKonustu = false; sahneSil(); ilk = true; onay = false; kat.classList.remove('acik', 'onay'); document.body.classList.remove('sekilSahne', 'sekilSoz'); setTimeout(() => { if (!raf) { sozEl.replaceChildren(); rakYaz(''); basEl.textContent = ''; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); } }, 460); }
+  function kapat() { cancelAnimationFrame(raf); raf = 0; bosta = 0; sabit = 0; soz = null; sahneSil(); ilk = true; onay = false; gorev = null; kat.classList.remove('acik', 'onay'); document.body.classList.remove('sekilSahne', 'sekilSoz'); setTimeout(() => { if (!raf) { sozEl.replaceChildren(); rakYaz(''); basEl.textContent = ''; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); } }, 460); }
 
-  let ilk = true;
+  let ilk = true, gorev = null, sesBitis = 0;
   function ekranAc() { const e = document.querySelector('.center > .caption'); if (S.get('soz', true) && !e?.querySelector('.src')) { document.body.classList.add('sekilSoz'); } if (!kat.classList.contains('acik')) { kat.classList.add('acik'); yerles(); } }
   function konusma(metin, sure) {
     try {
       if (onay || document.querySelector('.confirmbar')) return; const F = document.getElementById('feed'), son1 = q => [...(F?.querySelectorAll(q) || [])].at(-1)?.querySelector('span:not(.who)')?.textContent || '';
-      const ai = son1('.msg.ai'), ilkMi = ilk; ilk = false; bosta = 0; cMetin = ''; if (hedef && /^(gorev|soru|tik|iptal)$/.test(hedef.ad)) { sahneSil(); basEl.textContent = ''; rakYaz(''); } gorev = null;
+      const ai = son1('.msg.ai'), ilkMi = ilk; ilk = false; bosta = 0; cYeni = true; if (hedef && /^(gorev|soru|tik|iptal)$/.test(hedef.ad)) { sahneSil(); basEl.textContent = ''; rakYaz(''); } gorev = null;
       const kendi = ilkMi && duz(ai).includes(duz(metin).slice(0, 12)), k = kendi && /^\s*(⚠|❌)/.test(ai) ? { ad: 'uyari' } : kendi && bitti(ai) ? { ad: 'tik' } : ilkMi ? konu(son1('.msg.me')) : null;
       sozBasla(metin, sure, k); const sahne = kat.classList.contains('sahne') || (S.get('on', true) && soz.T.length), linkli = !!document.querySelector('.center > .caption .src');
       if (!sahne && (!S.get('soz', true) || linkli)) { soz = null; return; } if (!S.get('soz', true)) sozEl.replaceChildren(); ekranAc(); basla();
@@ -218,40 +225,49 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
   }
 
   /* ---------- görev halkası: sesli komutun araçları; durum işlem kaydından (logOp/updateOp) gelir, tahmin yok ---------- */
-  let gorev = null; const adi = x => String(x || '').replace(/^pc · /, 'bilgisayar ').replace(/_/g, ' ');
+  const adi = x => String(x || '').replace(/^pc · /, 'bilgisayar ').replace(/_/g, ' ');
   function gorevCiz() {
     const G = gorev; if (!G?.goster || onay) return; if (hedef?.ad !== 'gorev' || G.cizilen !== G.n) { G.cizilen = G.n; sekilGoster({ ad: 'gorev', n: G.n, z: G.z }); }
     if (hedef?.ad !== 'gorev') return; const D = Array.from({ length: G.n }, (_, i) => G.L[i]?.d || 'run'), A = hedef.A, B = A.length / 5;
-    for (let i = 0; i < B; i++) { if (i / B < 0.2) continue; const d = D[i % G.n], b = i * 5; A[b + 3] = d === 'ok' ? 2 : d === 'bad' ? 4 : 1; A[b + 4] = d === 'run' ? 0.5 : 0.95; /* bekleyen = vurgu rengi: ULTRON kırmızısında hata sanılmasın */ if (d === 'bad' && !G.kay?.has(i % G.n)) { A[b] *= 1.12; A[b + 1] *= 1.12; } }
-    (G.kay ||= new Set()); D.forEach((d, i) => d === 'bad' && G.kay.add(i)); grupla(); const say = D.filter(d => d !== 'run').length; rakYaz(`${say} / ${G.n}`); const kotu = D.filter(d => d === 'bad').length; if (say === G.n) basEl.textContent = kotu ? `BİTTİ · ${kotu} HATA` : 'BİTTİ';
-    sozEl.replaceChildren(...G.L.slice(0, G.n).map(o => { const e = document.createElement('span'); e.className = 'ad'; e.dataset.d = o.d; e.textContent = `${o.d === 'ok' ? '✓' : o.d === 'bad' ? '✗' : '…'} ${adi(o.ad)}`; return e; })); if (!kat.classList.contains('acik')) kat.classList.add('acik'); yerles();
+    for (let i = 0; i < B; i++) { if (i / B < 0.2) continue; const d = D[i % G.n], b = i * 5; A[b + 3] = d === 'ok' ? 2 : d === 'bad' ? 4 : 1; A[b + 4] = d === 'run' ? 0.45 : 0.95; /* bekleyen = vurgu rengi: ULTRON kırmızısında hata sanılmasın */ if (d === 'bad' && !G.kay?.has(i % G.n)) { A[b] *= 1.12; A[b + 1] *= 1.12; } }
+    (G.kay ||= new Set()); D.forEach((d, i) => d === 'bad' && G.kay.add(i)); grupla(); const say = D.filter(d => d !== 'run').length; rakYaz(`${say} / ${G.n}`); const kotu = D.filter(d => d === 'bad').length; if (say === G.n) basEl.textContent = kotu ? `BİTTİ · ${kotu} HATA` : D.includes('hazir') ? 'HAZIR · DOKUNMAN GEREKİYOR' : 'BİTTİ';
+    sozEl.replaceChildren(...G.L.slice(0, G.n).map(o => { const e = document.createElement('span'); e.className = 'ad'; e.dataset.d = o.d; e.textContent = `${o.d === 'ok' ? '✓' : o.d === 'bad' ? '✗' : o.d === 'hazir' ? '◷' : '…'} ${adi(o.ad)}`; return e; })); if (!kat.classList.contains('acik')) kat.classList.add('acik'); yerles();
   }
   const DUR = { 'başarılı': 'ok', 'başarısız': 'bad', 'iptal': 'bad' };
   try { const _lo = logOp; logOp = function (ad) { const e = _lo.apply(this, arguments); try { if (gorev?.acik && e && !/^__/.test(ad) && gorev.L.length < gorev.n) { gorev.L.push({ e, ad, d: DUR[e.status] || 'run' }); gorevCiz(); } } catch {} return e; };
-    const _uo = updateOp; updateOp = function (e, st) { const x = _uo.apply(this, arguments); try { const o = gorev?.acik && gorev.L.find(q => q.e === e || q.e?.id === e?.id); if (o) { o.d = DUR[st] || 'ok'; gorevCiz(); } } catch {} return x; }; } catch {}
+    const _uo = updateOp; updateOp = function (e, st) { const x = _uo.apply(this, arguments); try { const o = gorev?.acik && gorev.L.find(q => q.e === e || q.e?.id === e?.id); if (o) { o.d = DUR[st] || 'hazir'; /* “beklemede” ile biten iş Beyhan'ın dokunuşunu bekler: ✓ değil */ gorevCiz(); } } catch {} return x; }; } catch {}
   const _rt = window.jarvisRunTools;
   if (_rt) window.jarvisRunTools = async (calls, ctx) => {
-    if (!ctx?.voiceTurn || !S.get('on', true) || gorev?.acik) return _rt(calls, ctx); const G = gorev = { n: calls.length, L: [], acik: true, z: Date.now(), goster: false };
+    if (!(ctx?.voiceTurn || ctx?.canli) || !S.get('on', true) || gorev?.acik) return _rt(calls, ctx); const G = gorev = { n: calls.length, L: [], acik: true, z: Date.now(), goster: false, canli: !!ctx.canli };
     const zm = setTimeout(() => { if (gorev === G && G.acik) { G.goster = true; gorevCiz(); basla(); } }, 380); /* çabuk biten araç ekranı yakıp söndürmesin */
-    try { return await _rt(calls, ctx); } finally { clearTimeout(zm); G.acik = false; if (G.goster) sabit = performance.now() + 900; }
+    let c; try { c = await _rt(calls, ctx); return c; } finally { clearTimeout(zm); if (gorev === G) { /* kayda hiç girmeyen araç (yok/engelli): sonucu cevaptan okunur, halka yarım kalmaz */ for (const x of calls) { const ad = String(x).split('|')[0].trim(); if (G.L.length < G.n && !G.L.some(o => duz(o.ad) === duz(ad) || duz(o.ad).startsWith(duz(ad) + ' '))) G.L.push({ ad, d: new RegExp('^' + ad.replace(/[^\\p{L}\\d_ ]/gu, '.') + ': (BAŞARISIZ|ENGELLENDİ|İPTAL)', 'm').test(c?.text || '') || !c ? 'bad' : 'ok' }); } try { gorevCiz(); } catch {} } G.acik = false; if (G.goster) sabit = performance.now() + 900; }
   };
 
   /* ---------- onay: “?” şekli, “ayrıntı”, sonuçta ✓ / ✕ ---------- */
   let onaySoz = null;
   function ayrinti() {
-    const [soru, say] = onaySoz, op = (typeof opLog !== 'undefined' ? opLog : []).filter(o => o.status === 'beklemede' && Date.now() - o.t < 120000).at(-1), T = op && typeof TOOLS !== 'undefined' ? TOOLS[op.tool] : null;
-    const m = `ℹ AYRINTI\nYapılacak iş: ${adi(op?.tool || soru)}${op?.args ? '\nBilgiler: ' + op.args : ''}${T?.d ? '\nAraç: ' + String(T.d).slice(0, 220) : ''}\nHenüz hiçbir şey yapılmadı. “Evet” dersen yapılır, “hayır” dersen iptal olur.`; try { bubble('ai', m); say?.(m.replace(/^ℹ AYRINTI\n/, '')); } catch {}
+    if (!onaySoz) return; const { soru, say } = onaySoz, S1 = duz(soru);
+    /* yalnız SORULAN işin kaydı: aynı anda bekleyen başka riskli iş anlatılmasın */
+    const op = (typeof opLog !== 'undefined' ? opLog : []).find(o => { const ad = duz(o.tool).replace(/^pc · /, ''); return o.status === 'beklemede' && Date.now() - o.t < 180000 && (S1.startsWith(ad) || S1.includes('“' + ad + '”')) && S1.includes(duz(o.args).slice(0, 30).trim()); });
+    const T = op && typeof TOOLS !== 'undefined' ? TOOLS[op.tool] : null, m = `Yapılacak iş: ${op ? adi(op.tool) : adi(soru)}${op?.args ? '\nBilgiler: ' + op.args : ''}${T?.d ? '\nAraç: ' + String(T.d).slice(0, 220) : ''}\nHenüz hiçbir şey yapılmadı, kararını bekliyorum.`;
+    onaySoz.okunan += ' ' + duz(m); try { bubble('ai', 'ℹ AYRINTI\n' + m); if (typeof say === 'function') say(m); } catch {}
   }
-  if (typeof confirmAction === 'function') { const _ca = confirmAction; confirmAction = async (soru, say) => {
-    const p = _ca(soru, say); let bitti1 = false, gosterildi = false; Promise.resolve(p).finally(() => { bitti1 = true; }).catch(() => {});
-    (async () => { for (let i = 0; i < 12 && !bitti1; i++) { await new Promise(z => setTimeout(z, 40)); const bar = document.querySelector('.confirmbar'); if (!bar || bitti1 || !bar.textContent.includes(String(soru).slice(0, 40))) continue;
-      onaySoz = [soru, say]; if (!bar.querySelector('.ayr')) { const d = document.createElement('button'); d.type = 'button'; d.className = 'ayr'; d.textContent = 'Ayrıntı'; d.onclick = ayrinti; (bar.querySelector('div') || bar).append(d); }
-      if (S.get('on', true)) { gosterildi = onay = true; soz = null; sozEl.replaceChildren(); rakYaz(''); kat.classList.add('onay'); sekilGoster({ ad: 'soru', q: String(soru).slice(0, 40) }); basla(); } return; } })();
-    let v; try { return v = await p; } finally { onaySoz = null; if (gosterildi) { onay = false; kat.classList.remove('onay'); soz = null; sozEl.replaceChildren(); sekilGoster({ ad: v ? 'tik' : 'iptal', z: Date.now() }); basEl.textContent = v ? 'ONAYLANDI' : 'İPTAL EDİLDİ'; sabit = performance.now() + 900; setTimeout(() => { if (gorev?.acik) gorevCiz(); }, 900); } }
+  function sonucGoster(v) { try { if (document.querySelector('.confirmbar')) return; soz = null; sozEl.replaceChildren(); rakYaz(''); sekilGoster({ ad: v ? 'tik' : 'iptal', z: Date.now() }); basEl.textContent = v ? 'ONAYLANDI' : 'İPTAL EDİLDİ'; sabit = performance.now() + 900; setTimeout(() => { if (gorev?.acik && !onay) gorevCiz(); }, 900); } catch {} }
+  if (typeof confirmAction === 'function') { const _ca = confirmAction; confirmAction = (soru, say) => {
+    const p = _ca(soru, say); let bitti1 = false, gosterildi = false; /* cevabın kendisine dokunulmaz: p aynen döner, görsel yan iş hata verse de onayı etkilemez */
+    const zm = setInterval(() => { try { const bar = document.querySelector('.confirmbar'); if (bitti1 || !bar || onaySoz || !bar.textContent.includes(String(soru).slice(0, 40))) return; clearInterval(zm); gosterildi = true;
+      onaySoz = { soru, say, okunan: duz(soru) }; if (!bar.querySelector('.ayr')) { const d = document.createElement('button'); d.type = 'button'; d.className = 'ayr'; d.textContent = 'Ayrıntı'; d.onclick = ayrinti; (bar.querySelector('div') || bar).append(d); }
+      if (S.get('on', true)) { onay = true; soz = null; sozEl.replaceChildren(); rakYaz(''); kat.classList.add('onay'); sekilGoster({ ad: 'soru', q: String(soru).slice(0, 40) }); basla(); } } catch { clearInterval(zm); } }, 60);
+    const son = v => { bitti1 = true; clearInterval(zm); if (!gosterildi) return; onaySoz = null; if (onay) { onay = false; kat.classList.remove('onay'); setTimeout(() => sonucGoster(v), 90); } };
+    Promise.resolve(p).then(son, () => son(false)); return p;
   }; }
   const _cv = window.jarvisConfirmAnswer;
-  if (_cv) window.jarvisConfirmAnswer = t => { if (onaySoz && document.querySelector('.confirmbar') && /^(ayrinti|detay|neden|ne yapacaksin|acikla|anlat)/.test(duz(t).trim())) { ayrinti(); return true; } return _cv(t); };
-  addEventListener('jarvis-speech', e => { const s = +window.jarvisSesSure || 0; window.jarvisSesSure = 0; konusma(e.detail, s); });
+  if (_cv) window.jarvisConfirmAnswer = t => {
+    const f = duz(t).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    /* YANKI: Satürn soruyu/ayrıntıyı okurken hoparlörden duyulan söz onay sayılmaz (ret her zaman geçer). Okuma bitince “evet” ve düğmeler her an çalışır. */
+    if (onaySoz && f && performance.now() < sesBitis && ` ${onaySoz.okunan.replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ')} `.includes(` ${f} `) && !/(^| )(hayir|iptal|vazgec|dur|yapma|istemiyorum|onaylama)( |$)/.test(f)) return false;
+    if (_cv(t)) return true; if (onaySoz && document.querySelector('.confirmbar') && /^(ayrinti|detay|neden|ne yapacaksin|acikla|anlat)/.test(f)) { ayrinti(); return true; } return false; };
+  addEventListener('jarvis-speech', e => { const s = +window.jarvisSesSure || 0; sesBitis = performance.now() + (s || String(e.detail).length * 0.085) * 1000 + 1200; window.jarvisSesSure = 0; konusma(e.detail, s); });
 
   const _lc = localCommand;
   localCommand = t => {
@@ -260,5 +276,5 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
     if ((m = f.match(/^(?:konusma|kelime) altyazi(?:sini|si|yi)? (ac|kapat)$/))) { S.set('soz', m[1] === 'ac'); if (m[1] !== 'ac') { sozEl.replaceChildren(); document.body.classList.remove('sekilSoz'); } return m[1] === 'ac' ? '💬 Konuşma altyazısı açık: okuduğum kelime ekranda parlar.' : '💬 Konuşma altyazısı kapalı.'; }
     return _lc(t);
   };
-  window.jarvisSekil = { renkYenile: () => { if (hedef) RENK = renkler(); }, konu, rakamlar, konusma, canli, sinir, kapat, durum: () => ({ acik: kat.classList.contains('acik'), sahne: kat.classList.contains('sahne') ? hedef?.ad : '', bas: basEl.textContent, renkler: RENK, adim: hedef?.ad === 'gorev' ? [...new Set(E.filter(c => c && tz[c].length))] : null, rakam: rakEl.dataset.v || '', bag: bag?.ad || '', soz: sozEl.textContent.trim(), simdi: sozEl.querySelector('.s')?.textContent || '', gercek: hedef?.gercek || null, kare, calisiyor: !!raf, kutu: { mx, my, R } }) };
+  window.jarvisSekil = { renkYenile: () => { if (hedef) RENK = renkler(); }, konu, rakamlar, konusma, canli, canliSon, sinir, kapat, durum: () => ({ evre: [typeof phase === 'string' ? phase : '', !!gorev?.acik, onay, sabit > performance.now()], acik: kat.classList.contains('acik'), sahne: kat.classList.contains('sahne') ? hedef?.ad : '', bas: basEl.textContent, renkler: RENK, adim: hedef?.ad === 'gorev' ? [...new Set(E.filter(c => c && tz[c].length))] : null, rakam: rakEl.dataset.v || '', bag: bag?.ad || '', soz: sozEl.textContent.trim(), simdi: sozEl.querySelector('.s')?.textContent || '', gercek: hedef?.gercek || null, kare, calisiyor: !!raf, kutu: { mx, my, R } }) };
 })();

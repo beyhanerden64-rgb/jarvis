@@ -3,16 +3,16 @@
  * Durum renkleri (dinleme/düşünme/onay/hata) DEĞİŞMEZ: onlar anlam taşır. Yalnız koyu temada uygulanır. Fikir: iayushch/jarvis-ai-react (lisanssız, kod alınmadı).
  * Komut: “renk takımını altın yap”, “renk takımları”, “renk takımını değiştir”, “renkleri normale döndür”. */
 (() => {
-  const T = { /* ana, açık ton, vurgu, zemin, zemin2 */
-    turkuaz: ['Turkuaz', '#3fd6f0', '#a8f0ff', '#ffb547', '#03090d', '#06181f'], altin: ['Altın', '#f2b441', '#ffe0a0', '#7fd8ff', '#0b0702', '#1f1405'], zumrut: ['Zümrüt', '#38d996', '#a9f5d3', '#ffd166', '#020a07', '#062018'],
-    mor: ['Mor', '#a08cff', '#d6cbff', '#ff9fd0', '#07050f', '#150f2c'], kizil: ['Kızıl', '#ff6a66', '#ffc4bd', '#ffd08a', '#0c0405', '#200a0d'], buz: ['Buz', '#b9d4ea', '#eaf5ff', '#8fd3ff', '#060a0f', '#111b27'] };
+  const T = { /* ana, açık ton, zemin, zemin2 · --amber'a dokunulmaz: onay ve uyarı rengidir */
+    turkuaz: ['Turkuaz', '#3fd6f0', '#a8f0ff', '#03090d', '#06181f'], altin: ['Altın', '#f2b441', '#ffe0a0', '#0b0702', '#1f1405'], zumrut: ['Zümrüt', '#38d996', '#a9f5d3', '#020a07', '#062018'],
+    mor: ['Mor', '#a08cff', '#d6cbff', '#07050f', '#150f2c'], kizil: ['Kızıl', '#ff6a66', '#ffc4bd', '#0c0405', '#200a0d'], buz: ['Buz', '#b9d4ea', '#eaf5ff', '#060a0f', '#111b27'] };
   const duz = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c');
-  const secili = () => { const s = store.get('renk.takim', ''); return T[s] ? s : ''; }, B = document.body, AD = ['--holo', '--holo-2', '--amber', '--bg', '--bg2', '--line', '--line-2', '--steel', '--steel-soft', '--glass', '--glass-2', '--raised'];
+  const secili = () => { const s = store.get('renk.takim', ''); return T[s] ? s : ''; }, B = document.body, AD = ['--holo', '--holo-2', '--bg', '--bg2', '--line', '--line-2', '--steel', '--steel-soft', '--glass', '--glass-2', '--raised'];
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), koyult = (h, k) => rgb(h).map(v => Math.round(v * k)).join(' ');
   function uygula() {
     const s = secili(), t = T[s]; if (!t || document.documentElement.dataset.theme === 'light') { AD.forEach(a => B.style.removeProperty(a)); return; }
-    const [, a, a2, v, z, z2] = t, c = rgb(a).join(' ');
-    [a, a2, v, z, z2, `rgb(${c} / .24)`, `rgb(${c} / .48)`, a, `rgb(${c} / .14)`, `rgb(${koyult(a, 0.1)} / .64)`, `rgb(${koyult(a, 0.14)} / .84)`, `rgb(${koyult(a, 0.2)} / .92)`].forEach((x, i) => B.style.setProperty(AD[i], x));
+    const [, a, a2, z, z2] = t, c = rgb(a).join(' ');
+    [a, a2, z, z2, `rgb(${c} / .24)`, `rgb(${c} / .48)`, a, `rgb(${c} / .14)`, `rgb(${koyult(a, 0.1)} / .64)`, `rgb(${koyult(a, 0.14)} / .84)`, `rgb(${koyult(a, 0.2)} / .92)`].forEach((x, i) => B.style.setProperty(AD[i], x));
   }
   const css = document.createElement('style'); css.textContent = `
 #renkDalga { position: fixed; left: 50%; top: 42%; width: 40px; height: 40px; margin: -20px; border-radius: 50%; z-index: 3; pointer-events: none; opacity: 0; border: 1.5px solid var(--rd, #fff); box-shadow: 0 0 18px var(--rd, #fff), inset 0 0 18px var(--rd, #fff); }
