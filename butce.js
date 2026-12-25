@@ -10,7 +10,7 @@
 (() => {
   const S = { get: (k, d) => store.get('butce.' + k, d), set: (k, v) => store.set('butce.' + k, v) };
   let T0 = Date.now(); const MIN = 60000;
-  const CFG = () => ({ acilis: 3 * MIN, aralik: 6 * MIN, gunluk: Number(S.get('gunluk', 12)) || 12, kapali: S.get('kapali', false) });
+  const CFG = () => ({ acilis: 3 * MIN, aralik: 15 * MIN, gunluk: Number(S.get('gunluk', 4)) || 4, kapali: S.get('kapali', false) });
   let lastUser = 0, lastReal = 0, last429 = 0;
   const day = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
   const st = () => { const x = S.get('durum', { gun: day(), n: 0, son: 0, ertelenen: 0, gecen: 0, onPlan: 0 }); if (x.gun !== day()) { x.gun = day(); x.n = 0; x.ertelenen = 0; x.gecen = 0; x.onPlan = 0; } return x; };
@@ -30,7 +30,7 @@
     if (c.kapali) return 'arka plan yapay zekâsı kapalı';
     if (now - T0 < c.acilis) return 'açılışın ilk 3 dakikası';
     if (now - last429 < 10 * MIN) return 'son 10 dk içinde kota hatası alındı';
-    if (now - x.son < c.aralik) return 'bir önceki arka plan çağrısından bu yana 6 dk geçmedi';
+    if (now - x.son < c.aralik) return 'bir önceki arka plan çağrısından bu yana 15 dk geçmedi';
     if (x.n >= c.gunluk) return `günlük arka plan sınırı (${c.gunluk}) doldu`;
     return null;
   }
