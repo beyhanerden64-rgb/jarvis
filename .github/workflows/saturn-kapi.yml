@@ -4,7 +4,6 @@ name: saturn-yayin-kapisi
 on:
   push:
     branches: ['kapi/**', 'jarvis-gemini']
-    paths-ignore: ['**.md']
   schedule:
     - cron: '47 1 * * *'
   workflow_dispatch:
@@ -19,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { ad: konusma, br: chromium, dev: '', L: 'kayit-denetimi.cjs cevap-ariza-e2e.cjs ses-gecikme-e2e.cjs ses-acilma-e2e.cjs ses-e2e.cjs ses-cakisma-e2e.cjs ses-bakim-e2e.cjs cihaz-hata-e2e.cjs' }
+          - { ad: konusma, br: chromium, dev: '', L: 'kayit-denetimi.cjs cevap-ariza-e2e.cjs ses-gecikme-e2e.cjs ses-acilma-e2e.cjs ses-e2e.cjs ses-cakisma-e2e.cjs kart-cevap-e2e.cjs ses-bakim-e2e.cjs cihaz-hata-e2e.cjs' }
           - { ad: iphone-konusma, br: webkit, dev: 'iPhone 13', L: 'cevap-ariza-e2e.cjs ses-gecikme-e2e.cjs ses-acilma-e2e.cjs ses-e2e.cjs sohbet-e2e.cjs ses-cakisma-e2e.cjs' }
           - { ad: komutlar, br: chromium, dev: '', L: 'yerel-komut-e2e.cjs gundelik-komut-e2e.cjs gundelik-e2e.cjs komut-iz-e2e.cjs niyet-baglam-e2e.cjs dogal-onisle-e2e.cjs dogru-is-e2e.cjs kesin-e2e.cjs rota-e2e.cjs tarama-e2e.cjs tarama2-e2e.cjs tarama3-e2e.cjs' }
           - { ad: ekran, br: chromium, dev: '', L: 'sohbet-e2e.cjs cekirdek-e2e.cjs pencere-e2e.cjs on-ekran-e2e.cjs film-site-e2e.cjs site-e2e.cjs teklif-yer-e2e.cjs dokunma-e2e.cjs hiz-e2e.cjs gecikme-e2e.cjs internet-e2e.cjs canli-surdurme-e2e.cjs yerel-baglanti-e2e.cjs guvenlik-e2e.cjs' }
@@ -41,5 +40,6 @@ jobs:
         run: |
           python3 -m http.server 8000 >/dev/null 2>&1 &
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1
-          for i in 1 2 3; do timeout 420 npx playwright install --with-deps ${{ matrix.br }} >/dev/null 2>&1 && break; done   # indirme takılırsa yeniden dener
+          kur() { timeout 400 npx playwright install --with-deps "$BR" > /tmp/kur.log 2>&1; }   # indirme takılırsa yeniden dener; tarayıcı yoksa testler yanlışlıkla “ürün hatası” gibi görünmesin
+          kur || kur || kur || { tail -30 /tmp/kur.log; echo "TARAYICI KURULAMADI ($BR)"; exit 1; }
           node kos.cjs ${{ matrix.L }}

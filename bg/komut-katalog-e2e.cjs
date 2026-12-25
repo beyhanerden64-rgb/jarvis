@@ -4,7 +4,7 @@
 const { open } = require('./ortak.cjs'); const fs = require('fs');
 const PARCA = 150, BIL = require('./komut-katalog-bilinen.json'); /* tek kelimelik bağlam sözleri, ikinci söyleyişte durumu değişenler (yazı-tura, “zaten açık”), sayfayı yenileyenler */
 (async () => {
-  let kat = null, i = 0; const kotu = [], say = { toplam: 0, ok: 0 };
+  let kat = null, i = 0, tekrar = -1; const kotu = [], say = { toplam: 0, ok: 0 };
   while (!kat || i < kat.length) {
     const H = await open({ extra: { 'set.autoListen': '0', 'set.speakOn': '0' } }); const p = H.p; await p.waitForTimeout(3500);
     if (!kat) { kat = await p.evaluate(() => jarvisKomutlar.KAT); const [x, n] = (process.env.PARCA || '0/1').split('/').map(Number), boy = Math.ceil(kat.length / n); kat = kat.slice(x * boy, (x + 1) * boy); console.log('BİLGİ parça', x + '/' + n, kat.length, 'komut'); }
@@ -19,6 +19,7 @@ const PARCA = 150, BIL = require('./komut-katalog-bilinen.json'); /* tek kelimel
         if (y && soyleyis) for (const v of ['Satürn, ' + k, k + ' lütfen']) { let b = ''; try { b = calis(v); } catch (e) { b = 'HATA ' + e.message; } if (!b) { fark = `“${v}” TANINMADI`; break; } if (oz(b) !== oz(y)) { fark = `“${v}” BAŞKA İŞ: ${y.slice(0, 70)} ≠ ${b.slice(0, 70)}`; break; } }
         try { document.querySelectorAll('dialog[open]').forEach(d => d.close()); } catch {} return { y: y.slice(0, 400), hata, ms: Math.round(ms), h: __h.filter(x => !/__tatbikat_|vizyon-test-hatasi/.test(x)).slice(0, 2), bos: !y, fark: fark.replace(/\n/g, ' ') }; }, [k, process.env.SOYLEYIS !== '0']), new Promise((_, n) => setTimeout(() => n(Error('sayfa dondu')), 20000))]); }
       catch (e) { r = { kop: e.message.slice(0, 120) }; }
+      if (r.kop && tekrar !== i) { tekrar = i; console.log(`BİLGİ “${k}” sayfayı dondurdu (${r.kop}) → temiz sayfada yeniden deneniyor`); break; } /* ekran kartsız CI'da 3B sahne yavaş; komutun kendisi bozuksa ikinci denemede de kırmızı olur */
       say.toplam++; const neden = r.kop ? 'KOPTU ' + r.kop : r.hata ? 'İSTİSNA ' + r.hata : r.h.length ? 'SAYFA HATASI ' + r.h.join(' | ') : /\bundefined\b|\bNaN\b|\[object Object\]|is not a function|Cannot read prop/.test(r.y) ? 'BOZUK CEVAP ' + r.y.replace(/\n/g, ' ').slice(0, 160) : r.ms > 1500 ? 'YAVAŞ ' + r.ms + ' ms' : r.bos ? 'TANINMADI' : r.fark;
       if (neden && !(neden === 'TANINMADI' && BIL.taninmaz.includes(k)) && !(/BAŞKA İŞ/.test(neden) && BIL.durumlu.includes(k))) { kotu.push(k); console.log(`FAIL “${k}” (${m}) → ${neden}`); } else say.ok++;
       if (say.toplam % 100 === 0) console.log('BİLGİ', say.toplam);

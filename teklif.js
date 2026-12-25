@@ -147,14 +147,19 @@
 
   /* ---------- cevabı yakala ---------- */
   const EVET = /^(evet|uygun|olur|tamam|yap|ac|goster|lutfen|tabii|tabi|kabul|isterim|hadi|peki|okey|ok|aynen|getir|bak)(?=\s|$)/; /* 54.6: “tabii’den mehmed filmini aç” — kesme işareti \b sayılınca “tabii” EVET sanılıp önceki öneri çalışıyordu */
-  const HAYIR = /^(hayir|yok|istemem|istemiyorum|sonra|simdi degil|gerek yok|bosver|vazgec|iptal|gec)(?=\s|$)/;
+  const HAYIR = /^(hayir|yok|istemem|istemiyorum|sonra|simdi degil|gerek yok|bosver|bos ver|vazgec|iptal|gec)(?=\s|$)/;
   const SUS = /^(bunu onerme|bu turu onerme|bir daha onerme|bunu bir daha sorma)$/;
+  /* 55.5: kart açıkken “peki rüzgâr nasıl oluşur”, “tamam saat kaç” EVET; “sonra okunacaklar” HAYIR sanılıyordu (soru/komut yutuluyordu). Kesin sözler serbest, belirsiz başlangıçlar yalnız dolgu sözle sürerse karardır. */
+  const EVET_KESIN = /^(evet|tabii|tabi|aynen|isterim|kabul|olur)(?=\s|$)/, HAYIR_KESIN = /^(hayir|istemem|istemiyorum|gerek yok|simdi degil)(?=\s|$)/;
+  const EVET_EK = /^(evet|olur|olsun|tamam|yap|yapalim|yapabilirsin|ac|goster|getir|baslat|devam|et|onu|bunu|lutfen|hadi|bakalim|simdi|hemen|tabii|tabi|gitsin|uygun|uygundur|peki|ok|iyi|guzel|super|sag|ol|sagol|tesekkurler|tesekkur|ederim|saturn)$/;
+  const HAYIR_EK = /^(hayir|yok|kalsin|bakariz|bakarim|yapariz|yaparim|konusuruz|olsun|olur|simdi|simdilik|istemiyorum|istemem|degil|gerek|lutfen|tamam|et|gec|bunu|onu|bosver|sag|ol|sagol|tesekkurler|tesekkur|ederim|saturn)$/;
+  const karar = (f, bas, kesin, ek) => { const m = f.match(bas); return !!m && f.split(' ').length <= 4 && (kesin.test(f) || f.slice(m[0].length).trim().split(' ').filter(Boolean).every(w => ek.test(w))); };
   const cevap = text => {
     if (!aktif || NOW() - aktif.t0 > 70000) return null;
     const f = F(text).replace(/[?!.,]+/g, ' ').replace(/^(saturn|jarvis)\s+/, '').trim();
     if (SUS.test(f)) { bitir('sus'); return 'Tamam, bu tür öneriyi bir daha yapmayacağım.'; }
-    if (f.split(' ').length <= 4 && EVET.test(f)) { const s = aktif.soru; bitir('evet'); return '✓ Tamam.' + (/\?$/.test(s) ? '' : ''); }
-    if (f.split(' ').length <= 4 && HAYIR.test(f)) { bitir('hayir'); return 'Peki, şimdilik bırakıyorum.'; }
+    if (karar(f, EVET, EVET_KESIN, EVET_EK)) { const s = aktif.soru; bitir('evet'); return '✓ Tamam.' + (/\?$/.test(s) ? '' : ''); }
+    if (karar(f, HAYIR, HAYIR_KESIN, HAYIR_EK)) { bitir('hayir'); return 'Peki, şimdilik bırakıyorum.'; }
     return null;
   };
   /* CANLI modda söz yerel komuttan geçmez: konuşma balonundan yakala */

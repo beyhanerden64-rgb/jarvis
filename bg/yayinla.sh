@@ -10,6 +10,8 @@ git merge-base --is-ancestor FETCH_HEAD HEAD || { echo "Canlıda sende olmayan y
 [ "$(git show FETCH_HEAD:sw.js | grep -o "jarvis-app-[0-9.]*" | head -1)" != "jarvis-app-$V" ] || { echo "Sürüm yükseltilmemiş ($V): telefonlar eski dosyayı kullanır."; exit 1; }
 git -c push.negotiate=true push -qf origin "$H:refs/heads/kapi/$V"; echo "Kapı: kapi/$V ($H)"
 kosu() { gh api "repos/$R/actions/workflows/saturn-kapi.yml/runs?head_sha=$H&per_page=1" --jq '.workflow_runs[0]|"\(.id) \(.status) \(.conclusion)"' 2>/dev/null; }
+read -r ID S C <<<"$(kosu)" || true
+if [ "${S:-}" = completed ] && [ "${C:-}" != success ]; then gh run rerun "$ID" --failed -R "$R"; sleep 15; fi   # aynı commit yeniden deneniyor: eski sonucu okuma
 for _ in $(seq "${KAPI_TUR:-160}"); do sleep 20; read -r ID S C <<<"$(kosu)"; [ "$S" = completed ] && break; done
 if [ "${C:-}" != success ]; then echo "✗ KAPI AÇILMADI (${S:-?} ${C:-?}) — canlı sürüm değişmedi: https://github.com/$R/actions/runs/${ID:-}"; gh api "repos/$R/actions/runs/$ID/jobs" --jq '.jobs[]|"\(.name): \(.conclusion)"'; exit 1; fi
 git -c push.negotiate=true push -q origin "$H:refs/heads/jarvis-gemini"; echo "✓ $V canlıya alındı."

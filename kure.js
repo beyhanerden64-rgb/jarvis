@@ -113,7 +113,7 @@
     refreshBtns();
   }
   const radarText = () => { const f = K.rv.frames[K.rvI]; return `🌧 Radar (hareketli, son ${Math.round((K.rv.frames.at(-1).t - K.rv.frames[0].t) / 60000)} dk) — kare ${new Date(f.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} · son kare ${ago(K.rv.frames.at(-1).t)} önce (${liveTag(K.rv.frames.at(-1).t, 900)}) · RainViewer`; };
-  const status1 = ad => { const s = SRC[ad]; return s ? `${s.ok ? '✓' : '✗'} ${s.ms} ms${s.yeni ? ` · en yeni veri ${ago(s.yeni)} önce` : ''}` : 'çekilmedi'; };
+  const status1 = ad => { const s = SRC[ad]; return s ? `${s.ok ? '✓' : '✗'} ${s.ms == null ? 'bağlı' : s.ms + ' ms'}${s.yeni ? ` · en yeni veri ${ago(s.yeni)} önce` : ''}` : 'çekilmedi'; };
 
   /* ================= bölge araştırması (haritadan seçilen nokta) ================= */
   async function area(lat, lon) {
@@ -159,7 +159,7 @@
   /* ================= kaynak durumu + 30 maddelik dürüst harita ================= */
   function sourcesText() {
     const V = verified(), names = ['USGS deprem', 'EMSC deprem', 'EMSC canlı akış', 'NASA EONET', 'GDACS', 'RainViewer radar', 'adsb.lol uçuşlar', 'Open-Meteo', 'Vikipedi', 'Nominatim', '3B küre (MapLibre GL)'];
-    return `📡 KÜRESEL VERİ KAYNAKLARI — bu cihazdan gerçek durum\n${names.map(n => { const s = SRC[n]; const tag = s?.yeni ? liveTag(s.yeni, n === 'RainViewer radar' ? 900 : n.includes('uçuş') ? 60 : /EONET|GDACS/.test(n) ? 21600 : 1800) : ''; return `${s ? (s.ok ? '✓' : '✗') : V[n] ? '○' : '·'} ${n}: ${s ? (s.ok ? `${s.ms} ms · ${s.n ?? '?'} kayıt${s.yeni ? ` · en yeni veri ${ago(s.yeni)} önce (${tag})` : ''}${s.yol && s.yol !== 'doğrudan' ? ' · ' + s.yol : ''}` : 'HATA: ' + s.hata) : V[n] ? `bu oturumda çekilmedi · son başarılı ${ago(V[n])} önce` : 'henüz hiç çekilmedi'}`; }).join('\n')}\nUydu altlıkları: Sentinel-2 = 2023 yıllık mozaik (ARŞİV) · NASA GIBS = en son günlük görüntü (~1 gün GECİKMELİ). Canlı olmayan veri canlı gösterilmez.`;
+    return `📡 KÜRESEL VERİ KAYNAKLARI — bu cihazdan gerçek durum\n${names.map(n => { const s = SRC[n]; const tag = s?.yeni ? liveTag(s.yeni, n === 'RainViewer radar' ? 900 : n.includes('uçuş') ? 60 : /EONET|GDACS/.test(n) ? 21600 : 1800) : ''; return `${s ? (s.ok ? '✓' : '✗') : V[n] ? '○' : '·'} ${n}: ${s ? (s.ok ? `${s.ms == null ? 'bağlı' : s.ms + ' ms'} · ${s.n ?? '?'} kayıt${s.yeni ? ` · en yeni veri ${ago(s.yeni)} önce (${tag})` : ''}${s.yol && s.yol !== 'doğrudan' ? ' · ' + s.yol : ''}` : 'HATA: ' + s.hata) : V[n] ? `bu oturumda çekilmedi · son başarılı ${ago(V[n])} önce` : 'henüz hiç çekilmedi'}`; }).join('\n')}\nUydu altlıkları: Sentinel-2 = 2023 yıllık mozaik (ARŞİV) · NASA GIBS = en son günlük görüntü (~1 gün GECİKMELİ). Canlı olmayan veri canlı gösterilmez.`;
   }
   const MAP30 = [
     ['OSIRIS entegrasyonu', 'k', 'veri kaynağı yaklaşımı örnek alındı (MIT); Next.js sunucusu kurulmadı (SATÜRN sunucusuz çalışır), keşif/port tarama araçları bilerek ALINMADI'],

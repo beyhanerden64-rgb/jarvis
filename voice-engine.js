@@ -401,6 +401,7 @@ class JarvisVoice {
       };
       u.onboundary = () => globalThis.jarvisAvatarBoundary?.();
       u.lang = globalThis.jarvisSpeakLang?.(u.text) || 'tr-TR';
+      u.__ustDener = !owner.sesYedek; /* ses bulunamazsa bu katman varsayılan sesle yeniden okuyacak */
       try { u.voice = owner.sesYedek ? null : u.lang === 'tr-TR' ? owner.voice() : globalThis.jarvisVoiceFor?.(u.lang) || null; } catch { /* keep the default voice */ }
       u.rate = owner.rate();
       u.pitch = globalThis.jarvisPitch?.() || 1;
@@ -611,6 +612,7 @@ class JarvisVoice {
       };
       utterance.onboundary = () => globalThis.jarvisAvatarBoundary?.();
       utterance.lang = globalThis.jarvisSpeakLang?.(utterance.text) || 'tr-TR';
+      utterance.__ustDener = !this.sesYedek;
       try { utterance.voice = this.sesYedek ? null : utterance.lang === 'tr-TR' ? this.voice() : globalThis.jarvisVoiceFor?.(utterance.lang) || null; } catch { /* keep the default voice */ }
       utterance.rate = this.rate();
       utterance.pitch = globalThis.jarvisPitch?.() || 1;
@@ -1049,7 +1051,7 @@ class JarvisSpeechPlayer {
         globalThis.jarvisSorun?.yaz('telefon sesi çalmadı', error.error || error.message);
         /* 55.5: SON ÇARE — telefonun sesi de çökerse yerel Türkçe ses (Web Audio, ayrı yol) okur */
         const Y = globalThis.jarvisYerelSes;
-        if (!started && Y?.speak && !original.__yerelDenendi && !['canceled', 'interrupted'].includes(error.error)) {
+        if (!started && Y?.speak && !original.__yerelDenendi && !['not-allowed', 'canceled', 'interrupted'].includes(error.error) && !(original.__ustDener && /^(voice|language)-unavailable$/.test(error.error || ''))) { /* seçili ses yoksa üst katman aynı parçayı önce varsayılan sesle yeniden okur */
           original.__yerelDenendi = true; this.speaking = true; let kapandi = false;
           const kapat = e => { if (kapandi || !live()) return; kapandi = true; this.clearWatch(); this.speaking = false; e ? callbacks.error?.(e) : callbacks.end?.(); };
           this.watch = this.timers.setTimeout(() => { try { Y.cancel(); } catch {} kapat(Error('Yerel ses başlamadı.')); }, 13000);

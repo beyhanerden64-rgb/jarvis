@@ -47,7 +47,7 @@
   const bekliyor = () => { try { const d = store.get('oc.duraklat', null); return !!d && Date.now() - (d.at || 0) < 6 * 3600e3; } catch { return false; } };
   async function speak(text, u = {}) {
     cancel(); if (bekliyor()) { try { u.onend?.({}); } catch {} return false; } const clean = normalize(text); if (!/\p{L}/u.test(clean)) { u.onend?.({}); return true; }
-    const no = istek, ti = Date.now(); await load(); if (no !== istek || canli() || bekliyor() || Date.now() - ti > 12000) { try { u.onend?.({}); } catch {} return false; } try { const as = navigator.audioSession; if (as && /^(auto|ambient|transient)/.test(as.type || 'auto')) as.type = 'playback'; /* iPhone sessiz anahtarında Web Audio susmasın */ } catch {} const ctx = actx(); try { if (ctx.state !== 'running') await ctx.resume(); } catch {}
+    const no = istek, ti = Date.now(); await load(); if (no !== istek || canli() || bekliyor() || Date.now() - ti > 12000) { try { u.onend?.({}); } catch {} return false; } try { const as = navigator.audioSession; if (as && /^(auto|ambient|transient)/.test(as.type || 'auto')) as.type = 'playback'; /* iPhone sessiz anahtarında Web Audio susmasın */ } catch {} const ctx = actx(); try { if (ctx.state !== 'running') await ctx.resume(); } catch {} if (no !== istek || canli() || bekliyor()) { try { u.onend?.({}); } catch {} return false; } /* 55.5: ses açılırken “dur” dendiyse konuşma */
     const id = ++seq, c = { id, u, srcs: [], t: 0, started: false, cancelled: false };
     cur = c;
     return new Promise((res, rej) => {

@@ -6,7 +6,7 @@
   const surum = (() => { try { return ([...document.scripts].map(s => s.src.match(/sorun\.js\?v=([\d.]+)/)?.[1]).find(Boolean)) || ''; } catch { return ''; } })();
   function yaz(tur, neden) {
     try {
-      const L = oku(), n = String(neden || '').replace(/AIza[\w-]+|gsk_\w+|sk-[\w-]+/g, '***').slice(0, 140), s = L.at(-1);
+      const L = oku(), n = String(neden || '').replace(/https?:\/\/\S+/g, '(adres)').replace(/[\w-]{20,}/g, '***').slice(0, 140), s = L.at(-1);
       if (s && s.tur === tur && s.neden === n && Date.now() - s.t < 60000) { s.n = (s.n || 1) + 1; s.t = Date.now(); } else L.push({ t: Date.now(), tur, neden: n, v: surum });
       store.set(K, L.slice(-AZAMI));
     } catch {}
