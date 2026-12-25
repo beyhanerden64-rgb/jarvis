@@ -1046,6 +1046,16 @@ class JarvisSpeechPlayer {
         try {
           this.synth?.cancel();
         } catch {}
+        globalThis.jarvisSorun?.yaz('telefon sesi çalmadı', error.error || error.message);
+        /* 55.5: SON ÇARE — telefonun sesi de çökerse yerel Türkçe ses (Web Audio, ayrı yol) okur */
+        const Y = globalThis.jarvisYerelSes;
+        if (!started && Y?.speak && !original.__yerelDenendi && !['canceled', 'interrupted'].includes(error.error)) {
+          original.__yerelDenendi = true; this.speaking = true; let kapandi = false;
+          const kapat = e => { if (kapandi || !live()) return; kapandi = true; this.clearWatch(); this.speaking = false; e ? callbacks.error?.(e) : callbacks.end?.(); };
+          this.watch = this.timers.setTimeout(() => { try { Y.cancel(); } catch {} kapat(Error('Yerel ses başlamadı.')); }, 13000);
+          Y.speak(original.text, { onstart: x => { this.clearWatch(); this.status('Yerel Türkçe ses (telefon sesi çalışmadı)'); callbacks.start?.(x); }, onend: () => kapat(), onerror: kapat }).catch(kapat);
+          return;
+        }
         this.recovery?.event('device_failed');
         this.status('Cihaz sesi çalınamadı. Yanıt ekranda; dinleme oturumu devam edebilir.');
         callbacks.error?.(error);

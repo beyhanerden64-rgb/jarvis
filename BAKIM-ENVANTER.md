@@ -283,3 +283,5 @@ Not: 42 bin satırlık birinci taraf kod SATIR SATIR elle okunmadı; elle incele
 | anatomi-pro.js | birinci taraf (yeni, 2026-12-21) | Prism Anatomi pro: katman soyma, eksik kas bilgileri, hareket/biyomekanik (agonist/antagonist + normal açıklık), hasta eğitimi modu, MR/röntgen yan yana + seviye kesiti; taklitte doğrulandı (bg/anatomi-pro-e2e.cjs); gerçek cihazda test edilmedi |
 | pencere.js | birinci taraf (yeni, 2026-12-20) | panel yöneticisi: tek panel, kapat/Esc, taşma düzeltme; taklitte doğrulandı (bg/pencere-e2e.cjs) |
 | uzman.js | birinci taraf (yeni, 2026-12-21) | alan uzmanı (tarım, ilaç, acil, hemşirelik, fizyo, kimya, biyoloji, fizik, matematik, hayvancılık, teknoloji) + fotoğraftan bitki tanıma; taklitte doğrulandı (bg/uzman-e2e.cjs) |
+
+| sorun.js | birinci taraf (yeni, 2026-12-25, 55.5.0) | SORUN GÜNLÜĞÜ: cevap/ses/dinleme aksamaları cihazda kalıcı tutulur (konuşma metni yazılmaz); test: bg/cevap-ariza-e2e.cjs |

@@ -1,0 +1,45 @@
+# YAYIN KAPISI (55.5.0): kod canlıya çıkmadan ÖNCE sınanır. bg/yayinla.sh → kapi/<sürüm> dalı → bu iş yeşilse jarvis-gemini'ye geçer.
+# jarvis-gemini'ye kapısız itilen kod da burada sınanır (kırmızıysa GitHub e-posta atar); her gece bir kez daha koşar.
+name: saturn-yayin-kapisi
+on:
+  push:
+    branches: ['kapi/**', 'jarvis-gemini']
+    paths-ignore: ['**.md']
+  schedule:
+    - cron: '47 1 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kapi-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  sina:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ad: konusma, br: chromium, dev: '', L: 'kayit-denetimi.cjs cevap-ariza-e2e.cjs ses-gecikme-e2e.cjs ses-acilma-e2e.cjs ses-e2e.cjs ses-cakisma-e2e.cjs ses-bakim-e2e.cjs cihaz-hata-e2e.cjs' }
+          - { ad: iphone-konusma, br: webkit, dev: 'iPhone 13', L: 'cevap-ariza-e2e.cjs ses-gecikme-e2e.cjs ses-acilma-e2e.cjs ses-e2e.cjs sohbet-e2e.cjs ses-cakisma-e2e.cjs' }
+          - { ad: komutlar, br: chromium, dev: '', L: 'yerel-komut-e2e.cjs gundelik-komut-e2e.cjs gundelik-e2e.cjs komut-iz-e2e.cjs niyet-baglam-e2e.cjs dogal-onisle-e2e.cjs dogru-is-e2e.cjs kesin-e2e.cjs rota-e2e.cjs tarama-e2e.cjs tarama2-e2e.cjs tarama3-e2e.cjs' }
+          - { ad: ekran, br: chromium, dev: '', L: 'sohbet-e2e.cjs cekirdek-e2e.cjs pencere-e2e.cjs on-ekran-e2e.cjs film-site-e2e.cjs site-e2e.cjs teklif-yer-e2e.cjs dokunma-e2e.cjs hiz-e2e.cjs gecikme-e2e.cjs internet-e2e.cjs canli-surdurme-e2e.cjs yerel-baglanti-e2e.cjs guvenlik-e2e.cjs' }
+          - { ad: katalog-1, br: chromium, dev: '', L: 'komut-katalog-e2e.cjs', parca: '0/4' }
+          - { ad: katalog-2, br: chromium, dev: '', L: 'komut-katalog-e2e.cjs', parca: '1/4' }
+          - { ad: katalog-3, br: chromium, dev: '', L: 'komut-katalog-e2e.cjs', parca: '2/4' }
+          - { ad: katalog-4, br: chromium, dev: '', L: 'komut-katalog-e2e.cjs', parca: '3/4' }
+    name: ${{ matrix.ad }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sına (yerel kopya; canlı site değil)
+        env:
+          BR: ${{ matrix.br }}
+          DEV: ${{ matrix.dev }}
+          PARCA: ${{ matrix.parca }}
+          SATURN_URL: http://localhost:8000/
+        run: |
+          python3 -m http.server 8000 >/dev/null 2>&1 &
+          cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1
+          for i in 1 2 3; do timeout 420 npx playwright install --with-deps ${{ matrix.br }} >/dev/null 2>&1 && break; done   # indirme takılırsa yeniden dener
+          node kos.cjs ${{ matrix.L }}

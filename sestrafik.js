@@ -66,7 +66,7 @@
       if (Y && Y.mode() === 'yerel' && !liveOn() && /[\p{L}\p{N}]/u.test(txt) && !u?.__yerelDenendi) { u.__yerelDenendi = true; log('yerel Türkçe ses okudu', 'doğal ses yok: ' + why());
         Y.speak(txt, { onstart: e => { try { u.onstart?.(e); } catch {} }, onend: e => { try { if (!live || live()) u.onend?.(e); } catch {} }, onerror: () => {} })
           .catch(e => { log('yerel ses de çalışmadı', e.message); player.silent(u, live); }); return; }
-      log('cevap sessiz geçti', why()); if (Date.now() - lastSilentNote > 120000) { lastSilentNote = Date.now(); setTimeout(() => { try { note('🔇 Güzel (doğal) ses şu an çalışmıyor: ' + why() + '. Cevaplar ekranda yazılıyor. Güzel sesle konuşmak için mikrofonun yanındaki CANLI düğmesini kullan; telefonun kendi sesiyle okusun dersen “cihaz sesini aç”.'); } catch {} }, 50); } return s0(u, live); }; } } catch {}
+      log('cevap sessiz geçti', why()); window.jarvisSorun?.yaz('cevap sessiz geçti', why()); if (Date.now() - lastSilentNote > 120000) { lastSilentNote = Date.now(); setTimeout(() => { try { note('🔇 Güzel (doğal) ses şu an çalışmıyor: ' + why() + '. Cevaplar ekranda yazılıyor. Güzel sesle konuşmak için mikrofonun yanındaki CANLI düğmesini kullan; telefonun kendi sesiyle okusun dersen “cihaz sesini aç”.'); } catch {} }, 50); } return s0(u, live); }; } } catch {}
   /* 52.24.8: SES HATTI TESTİ — cevabın seslendirilme yolu telefonda adım adım ölçülür; ilk kopan adım ve nedeni yazılır (tahmin yok). */
   async function hatTest() {
     const R = [], t0 = Date.now(), add = (ok, ad, k) => R.push(`${ok === true ? '✓' : ok === false ? '✗' : '•'} ${ad}${k ? ' — ' + k : ''}`);

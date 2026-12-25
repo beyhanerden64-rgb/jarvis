@@ -1,0 +1,35 @@
+{
+ "_not": "Bilerek kırmızı sayılmayanlar. Yeni komut eklenince buraya YAZMA; önce komutu düzelt.",
+ "taninmaz": [
+  "topla",
+  "zoom",
+  "cek",
+  "gelir",
+  "gider",
+  "neden"
+ ],
+ "durumlu": [
+  "her şeyi durdur",
+  "tekrarla",
+  "hepsini kapat",
+  "komuta merkezi",
+  "komutlar paneli",
+  "acil durdur",
+  "acil durdurmayi kaldir",
+  "mesaiye başladım",
+  "mesai bitti",
+  "yazı mı tura mı",
+  "para at",
+  "sesini degistir",
+  "baska bir ses",
+  "baska ses",
+  "sonraki ses",
+  "ses degistir"
+ ],
+ "yenileyen": [
+  "kararli surume don",
+  "en son surume don",
+  "son surume gec",
+  "guncel surume don"
+ ]
+}

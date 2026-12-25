@@ -264,7 +264,7 @@
   }
   async function gemini(body, signal, pass = 0) {
     let last = null; const busy = [], T0 = body._t0 || performance.now(), agir = body.tier === 'complex' || !!body.search; body = { ...body, _t0: T0 };
-    const BUTCE = agir ? 45000 : 24000, kalan = () => BUTCE - (performance.now() - T0); /* 52.64: süre bütçesi yeniden denemeler DAHİL tek; önceden her tur 55 sn'yi baştan alıyordu (en kötü ~3 dk) */
+    const BUTCE = agir ? 45000 : 16000, /* 55.5: olağan soruda 24 → 16 sn */ kalan = () => BUTCE - (performance.now() - T0); /* 52.64: süre bütçesi yeniden denemeler DAHİL tek; önceden her tur 55 sn'yi baştan alıyordu (en kötü ~3 dk) */
     const list = pass ? body._retry : routed(geminiOrder(body.tier), body.tier).filter(m => !(body.search && /^gemma/.test(m)));
     for (const model of list) {
       const t0 = performance.now();
