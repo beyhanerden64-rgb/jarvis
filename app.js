@@ -211,6 +211,7 @@ function sonucuOku(text) {
 function bubble(kind, text, opts = {}) {
   /* 55.9: hafıza doluyken “kaydedildi” demek yalandır; kayıt yalnız bellekte kaldıysa açıkça söylenir */
   if (kind === 'ai' && typeof text === 'string' && window.__storeFull && Date.now() - window.__storeFull < 1500 && /kaydedildi|kaydettim|eklendi|kuruldu|not ald[ıi]m|yaz[ıi]ld[ıi]/i.test(text)) text = '⚠ KAYDEDİLEMEDİ: telefon hafızası dolu; bu kayıt uygulama kapanınca silinir. Önce “yedek al” de, sonra eski görsel/arşivi sil.\n(' + text + ')';
+  if (kind !== 'me' && typeof text === 'string' && /play\(\) request was interrupted/.test(text)) text = 'Önceki parça durdu; yenisi açılıyor.'; /* tarayıcının İngilizce iç iletisi */
   $('empty')?.remove();
   const d = document.createElement('div');
   d.className = 'msg ' + kind;

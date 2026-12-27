@@ -273,7 +273,7 @@ ${fv.s}${sv.s}${rows}${tb}</svg>`;
     const t = String(t0 || '').trim(); let m;
     if ((m = t.match(/^(?:şablon|sablon|hazır tasarım|hazir tasarim)\s*([a-zçğıöşü]*)\s*[:,-]\s*(.{3,})$/i))) { const body = m[2], fb = fold(body); const fmt = /hikaye|story/.test(fb) ? 'hikaye' : /afis/.test(fb) ? 'afis' : 'gonderi'; smartTemplate(body, fmt, fold(m[1] || '')).catch(e => note('Şablon yapılamadı: ' + e.message)); return '🎨 Şablon tasarım hazırlanıyor…'; }
     if ((m = t.match(/^(.{4,140}?)\s+(?:tasarla|tasarımı yap|tasarımını yap|için tasarım yap|teknik çizimini çiz|teknik çizim)\.?$/i)) && PRODUCT.test(m[1]) && !/(afiş|afis|gönderi|gonderi|post|logo|infografik|slayt|kart|kapak|hikaye|hikâye|broşür|brosur)/i.test(m[1])) { product(m[1]).then(x => x && /^⛔/.test(x) && bubble('ai', x)).catch(e => note('Ürün tasarımı yapılamadı: ' + e.message)); return '⚙ Mühendislik tasarımı başlıyor: ölçüler, parçalar, teknik çizim…'; }
-    if (/^(tasarim kontrol|tasarimi kontrol et|kalite kontrol)$/.test(fold(t))) { TOOLS.tasarim_kontrol.run([]).catch(e => note(e.message)); return '🔎 Son tasarım kontrol ediliyor…'; }
+    if (/^(tasarim kontrol|tasarimi kontrol et|kalite kontrol)$/.test(fold(t))) { TOOLS.tasarim_kontrol.run([]).then(r => r && bubble('ai', String(r)), e => bubble('ai', '⚠ ' + e.message)); return '🔎 Son tasarım kontrol ediliyor…'; }
     return _lc(t0);
   };
   window.jarvisUsta = { audit, template, smartTemplate, dataOf, tplOf, qaLine, TPL, TPL_TR, brand, wrap, fit, sheet, product, contrast, fit };
