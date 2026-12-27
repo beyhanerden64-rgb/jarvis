@@ -30,13 +30,13 @@ const URL0 = process.env.SATURN_URL || 'https://beyhanerden64-rgb.github.io/jarv
   R.push(await run('uçuşlar (tarayıcıya kapalı kaynak — dürüst hata beklenir)', 'uçuşlar', 'tarayıcıdan erişilemiyor|uçak haritada', 30000));
   console.log('TANI fetch:', await p.evaluate(async () => { const o = []; for (const u of ['https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js', 'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent('[out:json];node(1);out;'), 'https://overpass.kumi.systems/api/interpreter?data=' + encodeURIComponent('[out:json];node(1);out;')]) { const t0 = performance.now(); try { const r = await fetch(u); o.push(u.slice(8, 40) + ' ' + r.status + ' ' + Math.round(performance.now() - t0) + 'ms ' + (r.headers.get('content-type') || '')); } catch (e) { o.push(u.slice(8, 40) + ' HATA ' + e.message + ' ' + Math.round(performance.now() - t0) + 'ms'); } } return o.join(' | '); }));
   console.log('TANI webgl:', await p.evaluate(() => { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); }));
-  R.push(await run('3B küre (MapLibre GL, WebGL gerçek)', '3b dünya', '3B küre açıldı|3B küre:', 60000));
+  R.push(await run('3B küre (MapLibre GL, WebGL gerçek)', '3b dünya', '3B küre açıldı|3B küre:|God.s Eye View açıldı', 60000));
   R.push(await run('kaynak durumu', 'kaynak durumu', 'KÜRESEL VERİ KAYNAKLARI', 5000));
   await p.evaluate(() => window.jarvisKure.close());
-  R.push(await run('yol tarifi (OSRM gerçek)', "Mardin'e yol tarifi", 'Mardin.* — \\d', 40000)); await p.evaluate(() => window.jarvisHarita.closePanel());
+  R.push(await run('yol tarifi (OSRM gerçek)', "Cizre'den Mardin'e yol tarifi", 'Mardin.* — \\d', 40000)); await p.evaluate(() => window.jarvisHarita.closePanel());
   R.push(await run('ekonomik rota (Valhalla gerçek, Türkçe)', "gişesiz yoldan Mardin'e yol tarifi", '💰 .* — \\d', 40000));
   console.log('Valhalla adımları:', await p.evaluate(() => [...document.querySelectorAll('#navList li')].slice(0, 5).map(l => l.innerText).join(' | ')), '·', await p.evaluate(() => document.getElementById('navSub')?.innerText)); await p.evaluate(() => window.jarvisHarita.closePanel());
-  R.push(await run('en yakın eczane (Overpass/Photon gerçek)', 'en yakın eczane', 'YAKINDAKİ ECZANE|bulunamadı|yanıt vermiyor', 80000)); await p.evaluate(() => window.jarvisHarita.closePanel());
+  R.push(await run('yakındaki hastane (Overpass/Photon gerçek)', 'en yakın hastane', 'YAKINDAKİ HASTANE|bulunamadı|yanıt vermiyor', 80000)); await p.evaluate(() => window.jarvisHarita.closePanel());
   console.log('\nSAYFA HATALARI:', errs.length ? errs.join(' | ') : 'yok');
   console.log(`\n=== SONUÇ: ${R.filter(Boolean).length}/${R.length} gerçek veri sınaması başarılı ===`);
   await b.close(); process.exit(R.every(Boolean) ? 0 : 1); /* bakım: başarısız sınama CI'ı yeşil geçirmez */

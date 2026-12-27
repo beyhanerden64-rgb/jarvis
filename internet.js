@@ -26,13 +26,26 @@
   const MOTOR = [['Startpage', q => 'https://www.startpage.com/sp/search?query=' + q, 0], ['Qwant', q => 'https://lite.qwant.com/?q=' + q, 3500], ['Yahoo', q => 'https://search.yahoo.com/search?p=' + q, 7000]];
   const onb = new Map(), saglik = {}; /* {motor:{ok,hata,ms}} — ölçülen, uydurulmayan durum */
   function hastaVar(q) { try { const f = fold(q); return patients.some(p => { const a = fold(p.ad); return a.length > 5 && a.includes(' ') && f.includes(a); }); } catch { return false; } }
+  /* 55.8.2 YEDEK: üç motor da aynı okuma geçidinden geçer; geçit kapanırsa (401 ölçüldü) arama tümden ölüyordu. Kendi Gemini anahtarıyla Google aramasına düşülür; yalnız dönen kaynaklar gösterilir. */
+  async function yedekAra(q) {
+    let key = ''; try { key = JSON.parse(localStorage.getItem('jarvisapp.key') || '""'); } catch {} if (!key) throw Error('anahtar yok');
+    for (const m of (window.jarvisGeminiModels?.('quick') || ['gemini-flash-latest']).filter(m => !/^gemma/.test(m)).slice(0, 2)) {
+      const H = saglik['Google (yedek)'] ||= { ok: 0, hata: 0, ms: 0 }, t0 = performance.now();
+      try {
+        const r = await sure(fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: `Google'da ara ve bulduklarını kısa, kaynağa dayalı cümlelerle Türkçe yaz: ${q}` }] }], tools: [{ google_search: {} }] }) }), 15000, 'yedek arama'); if (!r.ok) throw Error('yedek arama ' + r.status);
+        const g = (await r.json()).candidates?.[0]?.groundingMetadata || {}, L = (g.groundingChunks || []).map((c, i) => ({ u: c.web?.uri || '', h: ev(c.web?.title || ''), t: c.web?.title || '', s: (g.groundingSupports || []).filter(s => s.groundingChunkIndices?.includes(i)).map(s => s.segment?.text || '').join(' ').slice(0, 420), p: 1, i })).filter(x => /^https:\/\//.test(x.u) && x.t && x.s).filter((x, i, A) => A.findIndex(y => y.h === x.h) === i).slice(0, 8);
+        if (!L.length) throw Error('kaynak dönmedi'); H.ok++; H.ms = Math.round(performance.now() - t0); H.t = Date.now(); return { kaynak: 'Google (yedek)', L };
+      } catch (e) { H.hata++; H.son = e.message; }
+    }
+    throw Error('yedek de sonuç vermedi');
+  }
   async function ara(q, { ms = 18000 } = {}) {
     q = String(q).replace(/\s+/g, ' ').trim().slice(0, 200); if (!q) throw Error('Aranacak söz yok.'); if (hastaVar(q)) throw Error('Hasta adı geçtiği için bu sözü dış arama servisine göndermedim.');
     const k = fold(q), c = onb.get(k); if (c && Date.now() - c.t < 600000) return c.r; const e = encodeURIComponent(q); let bitti = false;
     const bir = ([ad, u, bek]) => new Promise((ok, no) => setTimeout(async () => { if (bitti) return no(Error('gerek kalmadı')); const t0 = performance.now(), H = saglik[ad] ||= { ok: 0, hata: 0, ms: 0 }; try { const L = ayikla(await gecit(u(e), 'html', 14000), q); if (L.length < (/site:/.test(q) ? 1 : 2)) throw Error('ilgili sonuç yok'); H.ok++; H.ms = Math.round(performance.now() - t0); H.t = Date.now(); bitti = true; ok({ kaynak: ad, L }); } catch (x) { H.hata++; H.son = x.message; if (sirada[ad]) { sirada[ad](); } no(x); } }, bek));
     const sirada = {}; /* bir motor hata verince sıradaki beklemeden başlasın */
     const isler = MOTOR.map((m, i) => { if (!i) return bir(m); return new Promise((ok, no) => { let basla; const once = () => { if (basla) return; basla = 1; bir([m[0], m[1], 0]).then(ok, no); }; sirada[MOTOR[i - 1][0]] = once; setTimeout(once, m[2]); }); });
-    let r; try { r = await sure(Promise.any(isler), ms, 'arama'); } catch { throw Error('Arama kaynakları şu an sonuç vermedi (bağlantı ya da dakikalık sınır). Birazdan yeniden dene.'); }
+    let r; try { r = await sure(Promise.any(isler), ms, 'arama'); } catch { r = await yedekAra(q).catch(() => null); if (!r) throw Error('Arama kaynakları şu an sonuç vermedi (bağlantı ya da dakikalık sınır). Birazdan yeniden dene.'); }
     onb.set(k, { t: Date.now(), r }); if (onb.size > 40) onb.delete(onb.keys().next().value); return r;
   }
   const temizSoru = q => String(q).replace(/^\s*(?:hey\s+)?(?:satürn|saturn|jarvis)[,\s]+/iu, '').replace(/\b(internetten|internette|webde|netten|google'?da|lütfen|bana|araştır(?:ıp|ma yap)?|ara|söyle|anlat|açıkla|bul|hakkında)(?=\s|$)/giu, ' ').replace(/(?:^|\s)(nedir|ne demek|kimdir|nasıl olur)\s*\??$/iu, ' ').replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim();
