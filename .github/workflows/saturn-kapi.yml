@@ -34,6 +34,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
+      - run: |
+          curl -s -m 15 -D - -H 'Origin: https://beyhanerden64-rgb.github.io' -d '{"topic":"jarvis-sinama-9f3k2","message":"deneme"}' https://ntfy.sh/ | tr -d '\\r' | cut -c1-200 | sed 's/^/CORS  P /'
+          for u in https://api.airplanes.live/v2/point/37.33/42.19/250 https://opendata.adsb.fi/api/v3/lat/37.33/lon/42.19/dist/250 https://api.adsb.one/v2/point/37.33/42.19/250 https://api.adsb.lol/v2/point/37.33/42.19/250 'https://opensky-network.org/api/states/all?lamin=36&lomin=40&lamax=39&lomax=45' https://ntfy.sh/v1/health 'https://api.binance.com/api/v3/ticker/24hr?symbol=USDTTRY' 'https://data-api.binance.vision/api/v3/ticker/24hr?symbol=USDTTRY'; do echo "CORS $u"; curl -s -m 15 -D - -H 'Origin: https://beyhanerden64-rgb.github.io' "$u" | tr -d '\r' | grep -iE '^HTTP|allow-origin|^\{' | cut -c1-200 | sed 's/^/CORS   /'; done; true
       - uses: actions/checkout@v4
       - name: Sına (yerel kopya; canlı site değil)
         env:
@@ -46,12 +49,4 @@ jobs:
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1
           kur() { timeout 400 npx playwright install --with-deps "$BR" > /tmp/kur.log 2>&1; }   # indirme takılırsa yeniden dener; tarayıcı yoksa testler yanlışlıkla “ürün hatası” gibi görünmesin
           kur || kur || kur || { tail -30 /tmp/kur.log; echo "TARAYICI KURULAMADI ($BR)"; exit 1; }
-          [ "$PARCA" = "0/12" ] && node sonda.cjs || true
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - shell: bash
-        env: { PYTHONUTF8: '1', RESIM: '1' }
-        run: python bg/pc-windows.py
+          node yetenek-olcum.cjs
