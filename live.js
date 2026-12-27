@@ -145,7 +145,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
 
   /* ---------- sohbet balonları ---------- */
   const filmReq = t => { try { const pf = window.jarvisMedya?.parseFilm?.(t) || window.jarvisMedya?.filmLoose?.(t); return pf && !/film önerisi|film öner|ne izlesem/iu.test(t) ? pf : null; } catch { return null; } };
-  const directReq = t => { try { return !!window.jarvisMedya?.directCmd?.(t); } catch { return false; } };
+  const directReq = t => { try { return !!window.jarvisSinema?.belgeselMi?.(t) || !!window.jarvisMedya?.directCmd?.(t); } catch { return false; } };
   const yerelDeneme = t => {
     // Bir komutun seçilmesi, işlemin tamamlandığını göstermez.
     S.filmGuard = 0;

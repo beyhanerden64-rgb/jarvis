@@ -238,7 +238,21 @@
     const box = el('div', { class: 'mw-yh' }), inp = el('input', { type: 'search', placeholder: 'YouTube’da ara…', value: q, 'aria-label': 'YouTube’da ara', enterkeyhint: 'search' }), list = el('div', { role: 'list' });
     const card = v => { const c = el('div', { class: 'yv', role: 'listitem', tabindex: '0' }, el('img', { src: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`, alt: '', loading: 'lazy' }), el('div', {}, el('b', {}, v.title), el('small', {}, [v.ch, v.sec ? fmtT(v.sec) : '', v.t ? 'izlendi' : ''].filter(Boolean).join(' · ')))); const go = () => { takeover(w); w.manual = 0; playYT(v, { kind: 'video', list: w.res || [], q: inp.value, w }); }; c.onclick = go; c.onkeydown = e => { if (e.key === 'Enter') go(); }; return c; };
     const show = L => { list.replaceChildren(...L.map(card)); };
-    const search = async t => { if (!t.trim()) return; w.lastQ = t; list.replaceChildren(el('p', {}, '⏳ Aranıyor…')); try { w.res = await ytSearch(t); show(w.res); w.verified = true; w.stat.replaceChildren(el('span', { class: 'b' }, w.res.length + ' sonuç')); } catch (e) { list.replaceChildren(el('p', {}, '⚠ ' + e.message)); } };
+    const search = async t => {
+      if (!t.trim()) return;
+      const id = w.searchId = (w.searchId || 0)+1;
+      const current = () => !w.closed && w.type === 'yth' && w.searchId === id;
+      w.lastQ=t; w.verified=false; w.searchError=false; w.res=[];
+      list.replaceChildren(el('p', {}, '⏳ Aranıyor…'));
+      try {
+        const results=await ytSearch(t); if (!current()) return;
+        w.res=results; show(results); w.verified=true;
+        w.stat.replaceChildren(el('span', { class:'b' }, results.length+' sonuç'));
+      } catch(e) {
+        if (!current()) return;
+        w.searchError=true; list.replaceChildren(el('p', {}, '⚠ '+e.message));
+      }
+    };
     const form = el('form', { onsubmit: e => { e.preventDefault(); search(inp.value); } }, inp, el('button', { type: 'submit', class: 'go' }, 'Ara'));
     box.append(form, list); w.body.replaceChildren(box); w.search = search;
     const H = S.get('gecmis', []).slice(-12).reverse().filter((x, i, a) => a.findIndex(y => y.id === x.id) === i).map(x => ({ id: x.id, title: x.title, ch: '', t: x.t }));
