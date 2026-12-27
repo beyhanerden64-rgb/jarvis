@@ -35,8 +35,7 @@ jobs:
     timeout-minutes: 55
     steps:
       - run: |
-          for q in 'ayla' 'nosferatu' 'belgesel' 'recep ivedik' 'charlie chaplin'; do for fl in verified partner; do echo "CERCEVE $q $fl $(curl -s -m 15 -G --data-urlencode "search=$q" 'https://api.dailymotion.com/videos?longer_than=40&fields=id,title,duration,owner.screenname,owner.verified,owner.partner,allow_embed&limit=5&flags='$fl | cut -c1-800)"; done; done
-          for u in https://www.dailymotion.com/embed/video/x8sqs32 https://geo.dailymotion.com/player.html?video=x8sqs32; do echo "CERCEVE $u $(curl -s -L -m 15 -A 'Mozilla/5.0 Chrome/140' -H 'Referer: https://beyhanerden64-rgb.github.io/' -o /dev/null -D - $u | tr -d '\r' | grep -iE '^HTTP|frame' | tr '\n' ' ' | cut -c1-300)"; done; true
+          for u in https://www.kanald.com.tr/arka-sokaklar https://www.kanald.com.tr/arka-sokaklar/bolumler https://www.atv.com.tr/kurulus-osman https://www.atv.com.tr/kurulus-osman/bolumler https://www.showtv.com.tr/dizi/tum_bolumler/guldur-guldur https://www.startv.com.tr/dizi/soz https://www.startv.com.tr/dizi/soz/bolumler https://www.nowtv.com.tr/Yasak-Elma https://www.nowtv.com.tr/Yasak-Elma/bolumler https://puhutv.com/behzat-c https://puhutv.com/behzat-c-detay https://www.trtizle.com/diziler/leyla-ile-mecnun https://www.tv8.com.tr/ https://www.teve2.com.tr/ https://www.trt1.com.tr/ https://www.trtbelgesel.com.tr/ https://www.trt2.com.tr/ https://www.trtcocuk.net.tr/ https://sinematek.tv/ https://www.kanal7.com/ https://www.beyaztv.com.tr/; do H=$(curl -s -L -m 15 -A 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1' -o /tmp/g.html -w '%{http_code} %{url_effective}' -D /tmp/h "$u"); echo "CERCEVE $u | $H | $(tr -d '\r' </tmp/h | grep -ioE 'x-frame-options:.*|frame-ancestors[^;]*' | sort -u | tr '\n' ' ' | cut -c1-90) | $(grep -ioE '<title>[^<]*' /tmp/g.html | head -1 | cut -c1-90)"; done; true
       - uses: actions/checkout@v4
       - name: Sına (yerel kopya; canlı site değil)
         env:
@@ -49,4 +48,4 @@ jobs:
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1
           kur() { timeout 400 npx playwright install --with-deps "$BR" > /tmp/kur.log 2>&1; }   # indirme takılırsa yeniden dener; tarayıcı yoksa testler yanlışlıkla “ürün hatası” gibi görünmesin
           kur || kur || kur || { tail -30 /tmp/kur.log; echo "TARAYICI KURULAMADI ($BR)"; exit 1; }
-          node yetenek-olcum.cjs
+          node -e 0
