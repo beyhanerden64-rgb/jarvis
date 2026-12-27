@@ -288,7 +288,7 @@
     const t = String(t0 || '').trim(), f = fold(t).replace(/[?!.]+$/, '');
     if (window.jarvisUltra?.guest?.()) return _lc(t0);
     let m;
-    if ((m = f.match(/^(?:kahin\s+)?(.{2,25}?)\s+(\d{1,2})\s*(gun|gunluk|hafta|haftalik|ay|aylik)(?:luk|lik)?\s+(?:tahmin(?:i|in)?|kahin)$/)) || (m = f.match(/^kahin\s+(.{2,25}?)(?:\s+(\d{1,2})\s*(gun|hafta|ay))?$/))) {
+    if ((m = f.match(/^(?:kahin\s+)?(.{2,25}?)\s+(\d{1,2})\s*(gun|gunluk|hafta|haftalik|ay|aylik)(?:luk|lik)?\s+(?:tahmin(?:i|in)?|kahin)$/)) || (m = f.match(/^kahin\s+(?!karne|sicil|test|tara|nedir|ne\b)(.{2,25}?)(?:\s+(\d{1,2})\s*(gun|hafta|ay))?$/))) {
       const h = m[2] ? +m[2] * ({ hafta: 7, haftalik: 7, ay: 30, aylik: 30 }[m[3]] || 1) : 7;
       setTimeout(() => showForecast(m[1], h).catch(e => note(e.message)), 10); return '🔮 KAHİN hesaplıyor (ileriye dönük test birkaç saniye sürer)…';
     }

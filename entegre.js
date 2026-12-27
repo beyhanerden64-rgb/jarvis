@@ -62,7 +62,7 @@ const FORM = '<!doctype html><html lang="tr"><head><meta charset="utf-8"><style>
   }
   const seen = new Set(store.get('k2seen', []));
   async function poll(manual) {
-    if (!bridge2()) return manual ? 'Köprü 2 kurulu değil.' : '';
+    if (!bridge2()) return manual ? 'WhatsApp/randevu mesajlarını buradan okuyabilmem için ücretsiz “Köprü 2” kurulmalı; şu an kurulu değil (MERKEZ → Kurulum). WhatsApp’ı açmak için “WhatsApp’ı aç” de.' : '';
     const d = await bridgeRead();
     const fresh = [...(d.wa || []).filter(m => !seen.has(m.id)), ...(d.rv || []).filter(m => !seen.has(m.id))];
     store.set('k2wa', d.wa || []); store.set('k2rv', d.rv || []);

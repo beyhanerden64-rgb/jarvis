@@ -344,12 +344,18 @@ try { const b = document.querySelector('.brand small'); if (b) b.textContent = '
       linkChip(d.content_urls?.desktop?.page || s[3][0], 'Vikipedi: ' + title);
       return `${title}: ${d.extract || ''}`.slice(0, 3000);
     } },
-    deprem: { d: 'deprem|en küçük büyüklük (varsayılan 3.5) — Türkiye ve çevresindeki son 48 saatin depremleri (USGS)', run: async ([m]) => {
+    deprem: { d: 'deprem|en küçük büyüklük (varsayılan 3.5) — Türkiye ve çevresindeki son 48 saatin depremleri (USGS + EMSC)', run: async ([m]) => {
       const since = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 19);
-      const r = await withTimeout(fetch(`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${since}&minlatitude=35.5&maxlatitude=42.5&minlongitude=25.5&maxlongitude=45.5&minmagnitude=${Number(m) || 3.5}&orderby=time&limit=10`), 12000);
-      const dj = r.ok ? await r.json().catch(() => null) : null; if (!Array.isArray(dj?.features)) throw Error('Deprem kaynağına (USGS) şu an ulaşılamadı; “deprem yok” anlamına gelmez. Acil bilgi için AFAD’a bak.'); /* 55.9: hata yanıtı “deprem yok” diye okunuyordu */
-      const fs = dj.features;
-      return fs.length ? fs.map(f => `M${f.properties.mag.toFixed(1)} · ${f.properties.place} · ${new Date(f.properties.time).toLocaleString('tr-TR', TZ)} · derinlik ${f.geometry.coordinates[2]} km`).join('\n') : 'Son 48 saatte bu büyüklükte deprem yok.';
+      /* 55.9.5: USGS Türkiye'nin küçük/orta depremlerinin çoğunu listelemez; Avrupa kataloğu (EMSC) ile birlikte sorulur, biri tek başına “yok” dedirtmez */
+      const mn = Number(m) || 3.5, al = async (u, ms) => { const r = await withTimeout(fetch(u), ms), d = r.ok ? await r.json().catch(() => null) : null; if (!Array.isArray(d?.features)) throw Error('geçersiz yanıt'); return d.features; };
+      const YER = { 'EASTERN TURKEY': 'Doğu Türkiye', 'WESTERN TURKEY': 'Batı Türkiye', 'CENTRAL TURKEY': 'Orta Türkiye', 'TURKEY-IRAN BORDER REGION': 'Türkiye–İran sınırı', 'TURKEY-IRAQ BORDER REGION': 'Türkiye–Irak sınırı', 'TURKEY-SYRIA BORDER REGION': 'Türkiye–Suriye sınırı', 'AEGEAN SEA': 'Ege Denizi', 'DODECANESE ISLANDS, GREECE': 'On İki Ada', 'DODECANESE IS.-TURKEY BORDER REG': 'On İki Ada–Türkiye', 'EASTERN MEDITERRANEAN SEA': 'Doğu Akdeniz', 'CRETE, GREECE': 'Girit', 'BLACK SEA': 'Karadeniz' };
+      const [U, E] = await Promise.allSettled([
+        al(`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${since}&minlatitude=35.5&maxlatitude=42.5&minlongitude=25.5&maxlongitude=45.5&minmagnitude=${mn}&orderby=time&limit=30`, 12000).then(L => L.map(f => ({ m: f.properties.mag, y: f.properties.place, t: +f.properties.time, d: f.geometry.coordinates[2], lo: f.geometry.coordinates[0], la: f.geometry.coordinates[1] }))),
+        al(`https://www.seismicportal.eu/fdsnws/event/1/query?format=json&limit=60&minmag=${mn}&minlat=35.5&maxlat=42.5&minlon=25.5&maxlon=45.5&start=${since}`, 9000).then(L => L.map(f => { const p = f.properties; return { m: p.mag, y: YER[p.flynn_region] || p.flynn_region, t: Date.parse(p.time), d: p.depth, lo: p.lon, la: p.lat }; }))]);
+      const u = U.value, e = E.value; if (!u && !e) throw Error('Deprem kaynaklarına (USGS, EMSC) şu an ulaşılamadı; “deprem yok” anlamına gelmez. Acil bilgi için AFAD’a bak.'); /* 55.9: hata yanıtı “deprem yok” diye okunuyordu */
+      const Q = [...(u || [])]; for (const x of e || []) if (isFinite(x.t) && x.m != null && !Q.some(q => Math.abs(q.t - x.t) < 90000 && Math.abs(q.la - x.la) < 1 && Math.abs(q.lo - x.lo) < 1)) Q.push(x);
+      Q.sort((a, b) => b.t - a.t); const buyuk = Q.reduce((a, b) => (!a || b.m > a.m ? b : a), null), yaz = q => `M${q.m.toFixed(1)} · ${q.y} · ${new Date(q.t).toLocaleString('tr-TR', TZ)} · derinlik ${Math.round(q.d)} km`;
+      return Q.length ? `${Q.length > 10 ? `Son 48 saatte ${Q.length} deprem (M${mn}+), en büyüğü ${yaz(buyuk)}\nSon 10:\n` : ''}${Q.slice(0, 10).map(yaz).join('\n')}` : `Son 48 saatte Türkiye ve çevresinde M${String(mn).replace('.', ',')} ve üstü deprem yok (${[u && 'USGS', e && 'EMSC'].filter(Boolean).join(' ve ')} kaydı${u && e ? '' : `; ${u ? 'EMSC' : 'USGS'} yanıt vermedi, kesin bilgi için AFAD`}).`;
     } },
     namaz: { d: 'namaz|şehir (varsayılan Cizre) — bugünün namaz vakitleri (Diyanet yöntemi)', run: async ([c]) => {
       const city = c || 'Cizre';

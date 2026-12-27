@@ -145,7 +145,7 @@
   }
   async function showDoctor() {
     const r = await doctor();
-    const n = bubble('note', '🩺 Sistem teşhisi: ' + (r.bad.length ? r.bad.length + ' sorun' : 'her şey yolunda'));
+    const n = bubble('note', '🩺 Sistem teşhisi: ' + (r.bad.length ? r.bad.length + ' sorun — ' + r.bad.map(b => b.k).join(', ') : 'her şey yolunda'));
     n.el.append(el('div', { class: 'kvs doctor' }, ...r.L.flatMap(x => [el('span', {}, (x.ok ? '✓ ' : '✗ ') + x.k), el('b', { class: x.ok ? '' : 'bad' }, x.v)])));
     return r.text;
   }
