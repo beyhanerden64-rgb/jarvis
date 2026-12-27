@@ -47,3 +47,11 @@ jobs:
           kur() { timeout 400 npx playwright install --with-deps "$BR" > /tmp/kur.log 2>&1; }   # indirme takılırsa yeniden dener; tarayıcı yoksa testler yanlışlıkla “ürün hatası” gibi görünmesin
           kur || kur || kur || { tail -30 /tmp/kur.log; echo "TARAYICI KURULAMADI ($BR)"; exit 1; }
           node yetenek-olcum.cjs
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        env: { PYTHONUTF8: '1', RESIM: '1' }
+        run: python bg/pc-windows.py
