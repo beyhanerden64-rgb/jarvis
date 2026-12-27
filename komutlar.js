@@ -77,7 +77,7 @@
       const ACAN = { anatomi3d: 'anatomiyi aç', kure: 'dünya haritasını aç', gokyuzu: 'gökyüzü haritası aç' }, ac0 = ACAN[hit[1]];
       inc('baglamGerekli');
       if (window.jarvisUltra?.guest?.()) return `👤 Misafir modu açık; “${raw}” bu modda kapalı (kişisel veriler gizli). Çıkmak için “misafir modunu kapat” de.`;
-      if (/(kapat|durdur|bitir|sonlandir)$/.test(fr)) { const ne = raw.replace(/\s+\S+$/, ''); return `“${ne.charAt(0).toLocaleUpperCase('tr-TR') + ne.slice(1)}” şu an açık değil; zaten kapalı.`; } /* 55.9.5: iç modül adı yerine ne yapılacağı */
+      if (/(kapat|durdur|bitir|sonlandir)$/.test(fr)) return `Zaten kapalı; şu an açık değil (“${raw}”).`; /* 55.9.5: iç modül adı yerine ne yapılacağı */
       const YER = { anatomi3d: 'anatomi modeli', holoprism: 'anatomi modeli', kure: 'dünya haritası', harita: 'harita', gokyuzu: 'gökyüzü haritası', medya: 'video', pencere: 'pencere' }, AC2 = { holoprism: 'anatomiyi aç', harita: 'haritayı aç', medya: 'youtubeda … aç' }, ac1 = ac0 || AC2[hit[1]];
       return `Bunun için ekranda açık ${YER[hit[1]] ? `bir ${YER[hit[1]]}` : 'ilgili ekran'} olmalı; şu an yok.${ac1 ? ` Önce “${ac1}” de, sonra “${raw}”.` : ''}`; } } catch {}
     return r;

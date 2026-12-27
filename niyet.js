@@ -276,13 +276,16 @@
     if ((m = f.match(/^(\d[\d.,]*)\s*([a-z0-9/]{1,12})\s+(?:kac|ne kadar|kac tane)\s+([a-z0-9/]{1,12})(?:\s+eder)?$/))) { const a = unitOf(m[2]), b = unitOf(m[3]); if (a && b && a !== b) return T(`birim|${m[1].replace(',', '.')}|${a}|${b}`, '📐'); }
     return null;
   }
-  const _lcRef = x => { try { return window.__niyetInner ? window.__niyetInner(x) : null; } catch { return null; } };
+  /* 55.9.5: yoklama komutu GERÇEKTEN çalıştırır; sonuç doluysa saklanır, aynı komut ikinci kez çalıştırılmaz (fiyat iki kez söyleniyordu) */
+  let yoklama = null;
+  const _lcRef = x => { try { const r = window.__niyetInner ? window.__niyetInner(x) : null; if (r != null) yoklama = r; return r; } catch { return null; } };
   const _lc = localCommand;
   localCommand = t0 => {
     if (guest()) return _lc(t0);
-    let r = null; try { r = intent(t0); } catch (e) { console.warn('[niyet]', e); }
+    yoklama = null; let r = null; try { r = intent(t0); } catch (e) { console.warn('[niyet]', e); }
     if (r == null) { try { const l = String(t0 || '').trim().toLocaleLowerCase('tr-TR').replace(/[?!.,]+$/g, '').replace(/^(hey\s+)?(satürn|saturn|jarvis)[,\s]+/, '').replace(/\s+(lütfen|satürn|saturn|jarvis)$/, '').replace(/^lütfen\s+/, '').trim(); r = intent2(l, fold(l).replace(/['’]/g, '')); } catch (e) { console.warn('[niyet2]', e); } }
     if (r !== null && r !== undefined) return r;
+    if (yoklama != null) { const y = yoklama; yoklama = null; return y; }
     /* hitap ve nezaket ekleri (Satürn, …, lütfen) komutu bozmasın: temiz hâliyle de dene */
     let c = String(t0 || '').trim(); for (let i = 0; i < 3; i++) c = c.replace(/^(hey|hey\s+)?\s*(satürn|saturn|jarvis|satürn['’]?cüğüm)[,!.\s]+/i, '').replace(/^(lütfen|rica etsem|bakar mısın)[,\s]+/i, '').replace(/[,\s]+(lütfen|satürn|saturn|jarvis|rica etsem)[.!?]*$/i, '').trim();
     if (c && c !== String(t0 || '').trim()) {

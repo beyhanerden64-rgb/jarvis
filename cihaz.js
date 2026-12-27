@@ -24,7 +24,7 @@
   /* 55.9.5: bilgisayar yoksa SATÜRN'ün kendi ekranı kayar (önce açık panel, sonra sohbet) */
   function kaydir(yon) {
     const kayar = e => { for (; e && e !== document.documentElement; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e; return null; };
-    const e = [0.5, 0.35, 0.7].map(y => document.elementsFromPoint(innerWidth / 2, innerHeight * y).map(kayar).find(Boolean)).find(Boolean); if (!e) return 'Ekranda kaydırılacak bir sayfa yok. Eski konuşmalar için “sohbet geçmişi” de.'; const h = e.clientHeight * 0.8;
+    const panel = document.getElementById('drawer')?.classList.contains('open') && kayar([...document.querySelectorAll('#drawer .pane')].find(x => !x.hidden)), e = panel || [0.5, 0.35, 0.7].map(y => document.elementsFromPoint(innerWidth / 2, innerHeight * y).map(kayar).find(Boolean)).find(Boolean); if (!e) return 'Ekranda kaydırılacak bir sayfa yok. Eski konuşmalar için “sohbet geçmişi” de.'; const h = e.clientHeight * 0.8;
     e.scrollTo({ top: yon === 'basa' ? 0 : yon === 'sona' ? e.scrollHeight : e.scrollTop + (yon === 'asagi' ? h : -h), behavior: 'auto' }); return '';
   }
   async function browser(action, arg = '', where = '') {
