@@ -36,22 +36,17 @@ jobs:
     steps:
       - run: |
           G() { echo "CERCEVE ## $1 | $(curl -s -m 20 -L -D /tmp/h -H 'Origin: https://beyhanerden64-rgb.github.io' "${@:3}" "$2" -o /tmp/g; tr -d '\r' </tmp/h | grep -iE '^HTTP|allow-origin' | tr '\n' ' ') | $(tr '\n' ' ' </tmp/g | cut -c1-900)"; }
-          G wd-ara 'https://www.wikidata.org/w/api.php?action=query&format=json&origin=*&list=search&srsearch=haswbstatement:P31=Q11424%20Yıldızlararası&srlimit=3'
-          G wd-ent 'https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&origin=*&language=tr&uselang=tr&search=Yıldızlararası&limit=5'
-          G wd-nosf 'https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&origin=*&entity=Q151895&property=P724'
-          G wd-nosf10 'https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&origin=*&entity=Q151895&property=P10'
-          G wd-yt 'https://query.wikidata.org/sparql?format=json&query=SELECT%20(COUNT(*)%20AS%20%3Fn)%20WHERE%20%7B%3Ff%20wdt%3AP31%20wd%3AQ11424%3B%20wdt%3AP1651%20%3Fv.%7D'
-          G jw 'https://apis.justwatch.com/graphql' -H 'Content-Type: application/json' -d '{"operationName":"A","variables":{"country":"TR","language":"tr","first":3,"filter":{"searchQuery":"Interstellar"}},"query":"query A($country: Country!, $language: Language!, $first: Int!, $filter: TitleFilter) { popularTitles(country: $country, first: $first, filter: $filter) { edges { node { objectType content(country: $country, language: $language) { title originalTitle originalReleaseYear fullPath } offers(country: $country, platform: WEB) { monetizationType presentationType standardWebURL audioLanguages subtitleLanguages package { clearName technicalName } } } } } }"}'
-          G jwfree 'https://apis.justwatch.com/graphql' -H 'Content-Type: application/json' -d '{"operationName":"A","variables":{"country":"TR","language":"tr","first":12,"filter":{"monetizationTypes":["FREE","ADS"],"objectTypes":["MOVIE"]}},"query":"query A($country: Country!, $language: Language!, $first: Int!, $filter: TitleFilter) { popularTitles(country: $country, first: $first, filter: $filter) { totalCount edges { node { content(country: $country, language: $language) { title originalReleaseYear } offers(country: $country, platform: WEB, filter: {monetizationTypes: [FREE, ADS]}) { monetizationType standardWebURL package { clearName } } } } } }"}'
-          G piped 'https://api.piped.private.coffee/search?q=tosun%20pa%C5%9Fa%20full%20film&filter=videos'
-          G oembed 'https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=dQw4w9WgXcQ'
-          G jelly 'https://demo.jellyfin.org/stable/System/Info/Public'
-          G jellyauth 'https://demo.jellyfin.org/stable/Users/AuthenticateByName' -H 'Content-Type: application/json' -H 'Authorization: MediaBrowser Client="SATURN", Device="test", DeviceId="t1", Version="1"' -d '{"Username":"demo","Pw":""}'
-          G srt 'https://archive.org/download/Night.Of.The.Living.Dead_1080p/Night.Of.The.Living.Dead_1080p_meta.xml'
-          G meta 'https://archive.org/metadata/Nosferatu1922/files'
-          G genre 'https://archive.org/advancedsearch.php?q=collection%3Afeature_films+AND+subject%3A%22science+fiction%22+AND+licenseurl%3A%2Apublicdomain%2A&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=year&fl%5B%5D=runtime&sort%5B%5D=downloads+desc&rows=8&output=json'
-          G tvplus 'https://tvplus.com.tr/'
-          G plex 'https://watch.plex.tv/tr/movie/nosferatu'
+          G wd-ara 'https://www.wikidata.org/w/api.php?action=query&format=json&origin=*&list=search&srlimit=5&srprop=&srsearch=haswbstatement%3AP31%3DQ11424%20Y%C4%B1ld%C4%B1zlararas%C4%B1'
+          G wd-ara2 'https://www.wikidata.org/w/api.php?action=query&format=json&origin=*&list=search&srlimit=5&srprop=&srsearch=haswbstatement%3AP31%3DQ11424%20tosun%20pa%C5%9Fa'
+          G wd-sparql 'https://query.wikidata.org/sparql?format=json&query=SELECT%20%3Ff%20%3Fv%20%3Fd%20WHERE%20%7B%3Ff%20wdt%3AP31%20wd%3AQ11424%3B%20wdt%3AP1651%20%3Fv%3B%20wdt%3AP136%20wd%3AQ471839%3B%20wdt%3AP2047%20%3Fd.%20FILTER(%3Fd%3E50)%7D%20LIMIT%205'
+          G arsivcors 'https://cors.archive.org/cors/Night.Of.The.Living.Dead_1080p/Night.Of.The.Living.Dead_1080p_meta.xml'
+          G arsivcors2 'https://archive.org/cors/Night.Of.The.Living.Dead_1080p/Night.Of.The.Living.Dead_1080p_meta.xml'
+          G jwget 'https://apis.justwatch.com/graphql?query=%7B__typename%7D'
+          curl -s -L 'https://www.justwatch.com/tr/film/interstelar' -A 'Mozilla/5.0' -o /tmp/jw.html; echo "CERCEVE ##jwsayfa $(wc -c </tmp/jw.html) $(grep -oE 'window.__[A-Z_]+' /tmp/jw.html | sort | uniq -c | tr '\n' ' ') | $(grep -oE '.{160}tvplus.com.tr/film-izle.{200}' /tmp/jw.html | head -2 | tr '\n' '~')"
+          curl -s -L 'https://www.justwatch.com/tr/arama?q=tosun%20pa%C5%9Fa' -A 'Mozilla/5.0' -o /tmp/jw2.html; echo "CERCEVE ##jwara $(wc -c </tmp/jw2.html) | $(grep -oE 'title-list-row__row.{1500}' /tmp/jw2.html | head -1 | cut -c1-1400)"
+          curl -s 'https://api.piped.private.coffee/search?q=interstellar%20full%20film%20izle&filter=videos' | python3 -c "import json,sys;print('CERCEVE ##piped2',[(x['title'][:50],x['uploaderName'],x['uploaderVerified'],x['duration']) for x in json.load(sys.stdin)['items'][:14]])"
+          curl -s 'https://api.piped.private.coffee/search?q=t%C3%BCrk%C3%A7e%20dublaj%20bilim%20kurgu%20filmi%20full%20izle&filter=videos' | python3 -c "import json,sys;print('CERCEVE ##piped3',[(x['title'][:60],x['uploaderName'],x['uploaderVerified'],x['duration']) for x in json.load(sys.stdin)['items'][:18]])"
+          curl -s 'https://api.piped.private.coffee/search?q=ye%C5%9Fil%C3%A7am%20komedi%20filmi%20full&filter=videos' | python3 -c "import json,sys;print('CERCEVE ##piped4',[(x['title'][:60],x['uploaderName'],x['uploaderVerified'],x['duration']) for x in json.load(sys.stdin)['items'][:18]])"
           true
       - uses: actions/checkout@v4
       - name: Sına (yerel kopya; canlı site değil)
