@@ -535,6 +535,8 @@ class JarvisVoice {
       .replace(/(\d)\s*[x×]\s*(\d)/g, '$1 kere $2')
       .replace(/%\s*(\d+(?:[.,]\d+)?)/g, 'yüzde $1')
       .replace(/(\d+(?:[.,]\d+)?)\s*%/g, 'yüzde $1')
+      .replace(/(\d{1,2}) (Oca|Şub|Mar|Nis|May|Haz|Tem|Ağu|Eyl|Eki|Kas|Ara)(?![a-zçğıöşü])(?: (Pzt|Sal|Çar|Per|Cum|Cmt|Paz)(?![a-zçğıöşü]))?/g, (m, g, a, d) => `${g} ${{ Oca: 'Ocak', Şub: 'Şubat', Mar: 'Mart', Nis: 'Nisan', May: 'Mayıs', Haz: 'Haziran', Tem: 'Temmuz', Ağu: 'Ağustos', Eyl: 'Eylül', Eki: 'Ekim', Kas: 'Kasım', Ara: 'Aralık' }[a]}${d ? ' ' + { Pzt: 'Pazartesi', Sal: 'Salı', Çar: 'Çarşamba', Per: 'Perşembe', Cum: 'Cuma', Cmt: 'Cumartesi', Paz: 'Pazar' }[d] : ''}`) /* 55.9.4: “28 Ara Pzt” kısaltma diye okunuyordu */
+      .replace(/√\s*(\d)/g, 'karekök $1').replace(/(\d)\s*·\s*(?=\d)/g, '$1 çarpı ').replace(/\s*≈\s*/g, ' yaklaşık ').replace(/([\d)])\s+=\s+(?=[-−\d])/g, '$1 eşittir ')
       .replace(/(\d)\s*(?:₺|TL\b)/g, '$1 lira')
       .replace(/₺\s*(\d)/g, '$1 lira ')
       .replace(/(\d)\s*°\s*C\b/g, '$1 derece')

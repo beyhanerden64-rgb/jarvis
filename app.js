@@ -198,7 +198,14 @@ window.jarvisAvatarSpeech = () => {};
 /* ================= feed ================= */
 /* bakım 2026-12-17 — GEÇ SONUÇ: her kullanıcı emri bir sıra numarası (ep) artırır. Arka plan işi (modüllerdeki later()) başladığı andaki ep'i taşır;
  * sonucu geldiğinde araya YENİ bir emir girmişse sonuç en alta (yeni ekranın üstüne) değil, kendi komutunun arkasına, yeni emrin ÖNÜNE konur ve işaretlenir. */
-window.jarvisGec = (() => { let ep = 0, aktif = null; return { yeni() { ep++; }, al() { return { ep, n: document.getElementById('feed')?.children.length || 0, tur: !!window.__turAktif }; }, bas(k) { aktif = k || null; }, /* hemen ardından gelen TEK ai balonu tüketir */ al1() { const k = aktif; aktif = null; return k; }, aktif: () => aktif, ep: () => ep, say: 0 }; })();
+window.jarvisGec = (() => { let ep = 0, aktif = null; return { yeni() { ep++; }, al() { return { ep, n: document.getElementById('feed')?.children.length || 0, tur: !!window.__turAktif, ses: !!window.__turSes, t: Date.now() }; }, bas(k) { aktif = k || null; }, /* hemen ardından gelen TEK ai balonu tüketir */ al1() { const k = aktif; aktif = null; return k; }, aktif: () => aktif, ep: () => ep, say: 0 }; })();
+/* 55.9.4 SESLİ SONUÇ: sesle sorulan komut önce “bakılıyor…” der, asıl sonuç saniyeler sonra balona düşerdi ve HİÇ okunmazdı. Sonuç gelince kısa hâli bir kez okunur. */
+let sonSozler = []; addEventListener('jarvis-speech', e => { sonSozler.push({ t: Date.now(), s: String(e.detail) }); if (sonSozler.length > 12) sonSozler.shift(); });
+function sonucuOku(text) {
+  const L = String(text).replace(/[▶🔊💬📋🔗][^\n]*$/gmu, m => (/^▶/.test(m) ? '' : m)).split('\n').map(x => x.trim()).filter(x => x && !/^\(?(kaynak|not|örnek|tamamlamak için|hatırlatmak için)\b/i.test(x)); let s = L.slice(0, 5).join('. ').replace(/\.\s*\./g, '.'); const kes = s.length > 340 || L.length > 5; if (s.length > 340) { s = s.slice(0, 340); s = s.slice(0, Math.max(s.lastIndexOf('. ') + 1, s.lastIndexOf(', '), 160)); } if (kes) s += '. Devamı ekranda.';
+  const t0 = Date.now(), ep = window.jarvisGec.ep(), duz = x => JarvisVoice.speechText(x).toLocaleLowerCase('tr-TR').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), bas = duz(s).slice(0, 28);
+  setTimeout(() => { if (window.jarvisGec.ep() !== ep || setting('speakOn') !== '1' || (bas && sonSozler.some(x => x.t >= t0 - 400 && duz(x.s).includes(bas)))) return; /* yeni soru geldi / modül zaten okudu */ window.jarvisDuyur?.(s); }, 450);
+}
 function bubble(kind, text, opts = {}) {
   /* 55.9: hafıza doluyken “kaydedildi” demek yalandır; kayıt yalnız bellekte kaldıysa açıkça söylenir */
   if (kind === 'ai' && typeof text === 'string' && window.__storeFull && Date.now() - window.__storeFull < 1500 && /kaydedildi|kaydettim|eklendi|kuruldu|not ald[ıi]m|yaz[ıi]ld[ıi]/i.test(text)) text = '⚠ KAYDEDİLEMEDİ: telefon hafızası dolu; bu kayıt uygulama kapanınca silinir. Önce “yedek al” de, sonra eski görsel/arşivi sil.\n(' + text + ')';
@@ -214,6 +221,7 @@ function bubble(kind, text, opts = {}) {
   if (kind === 'ai') d.dataset.tur = (gk ? gk.tur : !!window.__turAktif) ? '1' : '0'; /* 1 = kullanıcı emrinin sonucu · 0 = kendiliğinden gelen kart/bildirim */
   if (gk && gk.ep < window.jarvisGec.ep()) { const L = [...$('feed').children], sonraki = L.slice(gk.n).find(x => x.classList.contains('me')); if (sonraki) { d.classList.add('gec'); d.title = 'Önceki komutun geç gelen sonucu'; body.textContent = '⏱ (önceki komutun sonucu) ' + text; $('feed').insertBefore(d, sonraki); window.jarvisGec.say++; return { el: d, body }; } }
   $('feed').append(d); $('feed').scrollTop = $('feed').scrollHeight;
+  if (kind === 'ai' && typeof text === 'string') { const s = window.__turSes, uygun = gk ? gk.ses && Date.now() - gk.t < 120000 : s && s.ep === window.jarvisGec.ep() && s.yerel && Date.now() - s.t < 20000 && /^\s*(?:⚡|✓|✅|⚠|💰|🩺|📞|⏰)/.test(text) && text !== s.yerel; if (uygun) sonucuOku(text); }
   return { el: d, body };
 }
 function note(text, undo) {
@@ -711,11 +719,12 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
   const adliKomut = (() => { try { const f = (typeof fold === 'function' ? fold(text || '') : String(text || '').toLowerCase()).replace(/['’]/g, '').replace(/[?!.,]+/g, '').replace(/\s+/g, ' ').trim(); return /^(hey )?(saturn|jarvis)\b/.test(f) && (window.jarvisKomutlar?.KAT || []).some(([k]) => k === f); } catch { return false; } })();
   if (text && !adliKomut) text = text.replace(/^\s*(?:hey\s+)?(?:s[aâ]t[uüıi]r[uüı]?n(?![\s,]*gezegen)|jarvis)\s*[,:!.]?\s+(?=\S)/iu, ''); // “Satürn, …” / “Jarvis, …” → komut
   window.jarvisCurText = text || '';
+  window.__turSes = setting('speakOn') === '1' && (voiceTurn || store.get('set.readTyped', true)) ? { t: Date.now(), ep: window.jarvisGec.ep(), yerel: '' } : null;
   const pre = turnPre; turnPre = null; let preData = '';
   window.__lastUserMsg = Date.now();
   let local; if (adliKomut) local = localCommand(text); else ({ local } = yerelCoz(text)); /* 54.6: balon ve yapay zekâ kullanıcının kendi sözünü alır; düzeltilmiş metin yalnız yerel komut için */
   if (!/\[KESİN EMİR:/.test(text || '')) bubble('me', text || '(görsel)', { image: image?.url }); /* iç yeniden deneme kullanıcı sözü gibi görünmesin */
-  window.__sonYerel = local ? String(local) : null; /* bakım: cevap yerel komuttan mı — ret ağları yerel cevabı “ret” sanmasın */
+  window.__sonYerel = local ? String(local) : null; if (window.__turSes && local) window.__turSes.yerel = String(local); /* bakım: cevap yerel komuttan mı — ret ağları yerel cevabı “ret” sanmasın */
   if (local) { const b = bubble('ai', local); if (pendingLinks.length) addLinks(b.el, pendingLinks.splice(0)); answerTools(b.el, local); window.jarvisArchive?.(text, local); return local; }
   const messages = chat.messages.slice(-12).map(m => ({ role: m.role, content: m.content }));
   while (messages.length && messages[0].role !== 'user') messages.shift();
