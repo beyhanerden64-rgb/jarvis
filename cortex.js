@@ -50,7 +50,7 @@
     (store.get('omega.kg', { tri: [] }).tri || []).forEach(x => add('bilgi grafiği', `${x.o} — ${x.i} — ${x.n}`, x.t, 1.1));
     (typeof archive !== 'undefined' ? archive : store.get('archive', [])).slice(-300).forEach(a => add('arşiv (geçmiş konuşma)', (a.q || '') + ' → ' + (a.a || ''), a.t, 0.7));
     if (typeof chat !== 'undefined' && chat.summary) add('konuşma özeti', chat.summary, Date.now(), 0.8);
-    (store.get('kitaplik', []) || store.get('docs', []) || []).slice(-50).forEach(d => add('belge kitaplığı', (d.ad || d.name || '') + ' ' + String(d.text || d.ozet || '').slice(0, 400), d.t, 0.9));
+    items.filter(i => i.kind === 'doc').slice(-50).forEach(d => add('belge kitaplığı', (d.title || '') + ' ' + String(d.text || '').slice(0, 400), d.created, 0.9));
     (store.get('omega.net', []) || []).forEach(n => add('ajan ortak ağı', n.task + ' → ' + n.sentez, n.t, 0.9));
     R.sort((a, b) => b.s - a.s);
     const by = {}; R.forEach(r => by[r.kaynak] = (by[r.kaynak] || 0) + 1);

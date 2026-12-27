@@ -392,7 +392,7 @@ for(var i=0;i<T.length;i++){var s=performance.now(),o,ok=true;try{for(var k=0;k<
     add(typeof lock !== 'undefined' && lock.on?.(), 'Uygulama kilidi (Face ID / parmak izi): ' + (typeof lock !== 'undefined' && lock.on?.() ? 'açık' : 'kapalı — Kurulum’dan açman önerilir'));
     const lastB = Math.max(store.get('autoBackupDay', 0) ? Date.parse(store.get('autoBackupDay')) : 0, store.get('lastBackup', 0)); add(Date.now() - lastB < 3 * DAY, 'Yedek: ' + (lastB ? Math.round((Date.now() - lastB) / DAY) + ' gün önce' : 'yok'));
     const pass = opt('syncPass') || ''; add(!pass || pass.length >= 10, 'Senkron parolası ' + (pass ? (pass.length >= 10 ? 'yeterince uzun' : 'KISA — en az 10 karakter önerilir') : 'kullanılmıyor'));
-    const hooks = store.get('hooks28', store.get('hooks', [])); add(!(hooks || []).some(h => /^http:\/\//.test(h.url || '')), 'Webhook adresleri şifreli (https)');
+    const hooks = store.get('hooks', []); add(!(hooks || []).some(h => /^http:\/\//.test(h.url || '')), 'Webhook adresleri şifreli (https)');
     // anomali: son 1 saatte hata patlaması
     const ops = (typeof opLog !== 'undefined' ? opLog : []).filter(o => Date.now() - o.t < 3600000), bad = ops.filter(o => /başarısız/.test(o.status));
     add(!(ops.length >= 6 && bad.length / ops.length > 0.5), `Anomali: son 1 saatte ${ops.length} işlem, ${bad.length} hata` + (ops.length >= 6 && bad.length / ops.length > 0.5 ? ' — OLAĞANDIŞI hata oranı; “sistemi tara” öneririm' : ''));

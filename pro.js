@@ -28,7 +28,7 @@
   const ogle = window.jarvisOgle = (h, dk, t) => h >= 1 && h <= 6 && !new RegExp('(^|\\D)0' + h + '[:.]').test(t) && !/sabah|gece|sahur|uyan|alarm|namaz|ezan|imsak/i.test(t) ? h + 12 : h;
 
   /* ================= 1) ZAMANLANMIŞ / TEKRARLAYAN KOMUTLAR ================= */
-  let jobs = store.get('jobs', []);
+  let jobs = store.get('jobs', []); { const n = jobs.length; jobs = jobs.filter(j => !(j.kind === 'once' && j.tur === 'komut' && window.jarvisDuzCumle?.('x ' + j.cmd))); if (jobs.length !== n) store.set('jobs', jobs); } /* 55.8.1: eski sürümde iş sanılmış anlatma cümleleri (“işe gidiyorum”) komut diye çalışmasın */
   const saveJobs = () => { store.set('jobs', jobs); renderJobs(); };
   function nextRun(j, from = Date.now()) {
     if (j.kind === 'once') return j.at;

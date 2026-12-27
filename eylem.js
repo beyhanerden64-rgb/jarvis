@@ -102,7 +102,7 @@ Bunu iPhone’da gerçekten sağlayan tek yol, Xcode ile derlenip App Store/Test
   function waMsg(raw) {
     const m = raw.match(/^(.{2,40}?)['’]?(?:e|a|ye|ya|ne|na)\s+whatsapp['’]?(?:tan|dan|ten|den)?\s+(.{2,500}?)\s+(?:yaz|gönder|de|ilet|mesaj at)$/i) || raw.match(/^whatsapp['’]?(?:tan|dan)?\s+(.{2,40}?)['’]?(?:e|a|ye|ya)\s+(.{2,500}?)\s+(?:yaz|gönder)$/i);
     if (!m) return null; const kisi = m[1].trim(), text = m[2].trim();
-    let tel = ''; try { const P = (store.get('patients', []) || store.get('klinik.hastalar', []) || []); const h = P.find(x => x && x.ad && F(x.ad).includes(F(kisi))); tel = String(h?.tel || h?.telefon || '').replace(/\D/g, ''); if (tel.startsWith('0')) tel = '9' + tel; else if (tel.length === 10) tel = '90' + tel; } catch {}
+    let tel = ''; try { const P = (store.get('patients', []) || []); const h = P.find(x => x && x.ad && F(x.ad).includes(F(kisi))); tel = String(h?.tel || h?.telefon || '').replace(/\D/g, ''); if (tel.startsWith('0')) tel = '9' + tel; else if (tel.length === 10) tel = '90' + tel; } catch {}
     const u = `https://wa.me/${tel}?text=${encodeURIComponent(text)}`; let ok = false; try { ok = !!((w_) => { if (w_) { try { w_.opener = null; } catch {} } return w_; })(window.open(u, '_blank')); } catch {}
     pendingLinks.push({ url: u, title: '💬 WhatsApp: ' + kisi }); logR('whatsapp', true, tel ? 'numara bulundu' : 'kişi seçilecek');
     return `💬 WhatsApp mesajı hazır → ${kisi}${tel ? ' (kayıtlı numara)' : ' (WhatsApp’ta kişiyi sen seçeceksin)'}:\n“${text}”\n${ok ? 'WhatsApp açıldı' : 'Açmak için dokun'} — mesajı GÖNDER’e sen basınca gider (kendiliğinden gönderilmez).`;

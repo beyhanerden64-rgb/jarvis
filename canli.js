@@ -87,7 +87,7 @@
 
   /* ================= 7: KESİNTİSİZ OTONOMİ ================= */
   function offlineText() {
-    const sched = Object.keys(store.get('ntfySched', {}) || {}).length, g = (() => { try { return window.jarvisGorev?.text?.() || ''; } catch { return ''; } })();
+    const sched = Object.keys(store.get('ntfySched', {}) || {}).length, g = (() => { try { return window.jarvisGorev?.list?.() || ''; } catch { return ''; } })();
     return `🛰 KESİNTİSİZ OTONOMİ — telefonun kapalıyken ne sürüyor (dürüst durum)\n✓ GitHub sunucusunda piyasa bekçisi: 10 dakikada bir tarama, 09:30 ve 18:30 özet → telefona bildirim (uygulama kapalıyken de)\n${opt('ntfyOn') === '1' ? '✓' : '○'} Önceden sunucuya zamanlanmış hatırlatmalar (ntfy, 3 güne kadar): ${sched} adet${opt('ntfyOn') === '1' ? '' : ' — bildirimi aç: Ayarlar → Bildirim'}\n✓ Görev ağı, rüya, otomasyon: telefon/ uygulama açılınca KALDIĞI YERDEN sürer (kayıtlı durum)\n${window.jarvisSync?.enabled?.() ? '✓' : '○'} Şifreli eşitleme: başka cihazdan devam\n✗ Sunucuda yapay zekâ ile serbest görev yürütme YOK: kendi sunucumuz yok ve anahtarlarını dış sunucuya koymuyoruz (güvenlik). İstersen ileride ücretsiz bir Cloudflare Worker’da zamanlanmış görev kurulabilir — senin onayınla.`;
   }
 

@@ -27,7 +27,7 @@
     try { const W = (window.jarvisMedya?.W || []).filter(w => !w.closed); if (W.length) L.push('Ön ekranda açık: ' + W.map(w => short(w.title || w.type, 50)).join(' · ') + (window.jarvisMedya.players?.() ? ' (oynatıcı var)' : '')); else L.push('Ön ekranda açık pencere yok'); } catch {}
     try { const c = window.jarvisLive?.cam?.(); if (c) L.push((c.kind === 'screen' ? 'Ekran paylaşımı' : 'Kamera') + ' açık — görüntüyü görüyorsun'); } catch {}
     try { if (window.jarvisLive?.state?.()?.hush) L.push('Sus kipindesin'); } catch {}
-    try { const pc = store.get('pcOk', null); if (pc != null) L.push('Bilgisayar yardımcısı: ' + (pc ? 'bağlı' : 'bağlı değil')); } catch {}
+    try { const pc = opt('pcToken') ? !!pcLocal : null; if (pc != null) L.push('Bilgisayar yardımcısı: ' + (pc ? 'bağlı' : 'bağlı değil')); } catch {}
     if (recent.length) L.push('Son kendiliğinden bildirimler: ' + recent.slice(-3).map(x => short(x, 80)).join(' | '));
     return L;
   }

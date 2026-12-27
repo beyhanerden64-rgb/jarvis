@@ -42,7 +42,12 @@ window.jarvisConfirmAnswer = text => {
   /* 55.1: noktalama temizlenir; soru (“olur mu?”) cevap değildir; HAYIR sözcüğü cümlenin herhangi bir yerinde geçerse HAYIR */
   if (/\s(mi|mu|mı|mü)$/.test(t)) return false;
   if (/^(hayir|iptal|vazgec|reddet|olmaz|dur|durdur)(\s|$)|(^|\s)(yapma|yapmayin|etme|onaylama|onaylamiyorum|kabul etme|kabul etmiyorum|istemiyorum|sakin)(\s|$)/.test(t)) { confirmResolver(false); return true; }
-  if (/^(evet|onay|onayla|onayliyorum|tamam|yap|olur|kabul|kabul ediyorum)(\s|$)/.test(t)) { confirmResolver(true); return true; }
+  /* 55.8.1 GÜVENLİK: “tamam ama gönderme”, “evet yani hayır”, “evet ama şimdi değil” ONAY SAYILIYORDU. Cümlenin herhangi bir yerinde ret sözü ya da sonda olumsuz emir (gönderme, silmeyin) → HAYIR. */
+  const olumlu = /^(evet|onay|onayla|onayliyorum|tamam|yap|olur|kabul|kabul ediyorum|tabii|tabi|bence|yok)(\s|$)/.test(t);
+  if (olumlu && (/(^|\s)(hayir|olmaz|olmasin|degil|vazgec\w*|iptal|reddet\w*|istemem|istemiyorum|gerek yok|dur|bekle|birak|bosver)(\s|$)/.test(t) || /\s(?!(?:arama|cekme|odeme|yazma|okuma|deneme|yukleme|ekleme|silme)$)\p{L}{2,}m[ae](?:yin|yiniz|sin|yelim|yalim)?$/u.test(t) || /\s(?:ama|fakat|ancak)\s.*m[ae]$/.test(t))) { confirmResolver(false); return true; }
+  /* Koşul, soru, erteleme: karar değildir; onay kutusu açık kalır, net “evet” beklenir. */
+  if (/(^|\s)(ama|fakat|ancak|lakin|once|sonra|mi|mu|ne|neden|nasil|niye|hangi|kim|kac|dersem|desem|derse|olursa|belki|galiba|emin degilim|bi saniye|bir saniye|bir dakika)(\s|$)|^olur (mu|sey)|\s(mi|mu)\s/.test(t)) return false;
+  if (t.split(' ').length <= 8 && /^(evet|onay|onayla|onayliyorum|tamam|yap|olur|kabul|kabul ediyorum)(\s|$)/.test(t)) { confirmResolver(true); return true; }
   return false;
 };
 let confirmQueue = Promise.resolve();

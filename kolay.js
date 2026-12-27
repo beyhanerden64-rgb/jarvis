@@ -86,7 +86,7 @@
   function unfinished() {
     const L = [], d = S.get('taslak', null); if (d) L.push(`✎ Gönderilmemiş yazı: “${short(d.v, 70)}” (“taslağı getir”)`);
     try { for (const g of (store.get('gorev.ag', []) || store.get('gorev.goals', []) || []).filter(g => g && !g.bit && g.durum !== 'tamam' && g.durum !== 'iptal').slice(0, 4)) L.push(`🎯 Hedef sürüyor: “${short(g.hedef, 60)}”`); } catch {}
-    try { const t = window.jarvisGorev?.text?.() || ''; if (!L.some(x => x.startsWith('🎯')) && /devam|sürüyor|çalışıyor/i.test(t)) L.push('🎯 Görev ağında süren hedef var (“görevlerim”)'); } catch {}
+    try { const t = window.jarvisGorev?.list?.() || ''; if (!L.some(x => x.startsWith('🎯')) && /devam|sürüyor|çalışıyor/i.test(t)) L.push('🎯 Görev ağında süren hedef var (“görevlerim”)'); } catch {}
     const K = (store.get('yasam.kart', []) || []).filter(k => k.due <= Date.now()); if (K.length) L.push(`🎓 ${K.length} kart tekrarı bekliyor (“çalış”)`);
     const D = (store.get('omega.decisions', []) || []).filter(x => !x.outcome && Date.now() - x.t > 14 * DAY); if (D.length) L.push(`📒 ${D.length} kararın sonucu girilmedi (“kararlarım”)`);
     const A = (store.get('yasam.akis', []) || []).filter(w => !w.son); if (A.length) L.push(`🔧 Hiç çalıştırılmamış akış: ${A.map(w => w.ad).join(', ')}`);

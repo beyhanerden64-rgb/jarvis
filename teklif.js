@@ -158,6 +158,7 @@
     if (!aktif || NOW() - aktif.t0 > 70000) return null;
     const f = F(text).replace(/[?!.,]+/g, ' ').replace(/^(saturn|jarvis)\s+/, '').trim();
     if (SUS.test(f)) { bitir('sus'); return 'Tamam, bu tür öneriyi bir daha yapmayacağım.'; }
+    if (f.split(' ').length <= 5 && EVET.test(f) && / (hayir|olmaz|istemem|istemiyorum|vazgec|vazgectim|iptal|degil|gerek yok|sonra)( |$)/.test(f)) { bitir('hayir'); return 'Peki, şimdilik bırakıyorum.'; } /* “evet ama olmaz” evet sayılıyordu */
     if (karar(f, EVET, EVET_KESIN, EVET_EK)) { const s = aktif.soru; bitir('evet'); return '✓ Tamam.' + (/\?$/.test(s) ? '' : ''); }
     if (karar(f, HAYIR, HAYIR_KESIN, HAYIR_EK)) { bitir('hayir'); return 'Peki, şimdilik bırakıyorum.'; }
     return null;

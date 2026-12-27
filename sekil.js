@@ -176,7 +176,7 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
     return { K, T, R: rakamlar(metin).map(x => ({ v: x.v, i: x.i, k: kel(x.i) })), top: at };
   }
   function sozBasla(metin, sure, ilkKonu) {
-    const c = cozumle(metin), hiz = sure > 0.4 ? sure / c.top : 1 / Math.max(0.6, Number(window.jarvisHiz?.()) || 1); for (const k of c.K) k.at *= hiz;
+    const c = cozumle(metin), hiz = sure > 0.4 ? sure / c.top : 1 / Math.max(0.6, Number(typeof opt === 'function' && opt('rate')) || 1); for (const k of c.K) k.at *= hiz;
     if (ilkKonu && (ilkKonu.ad === 'tik' || ilkKonu.ad === 'uyari' || !c.T.length)) { c.T = c.T.filter(t => t.i > 0); c.T.unshift({ i: 0, son: c.T[0]?.i ?? metin.length, k: 0, konu: ilkKonu }); }
     soz = { ...c, t0: performance.now(), n: -1, sf: -1, ti: -1 };
   }

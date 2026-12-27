@@ -89,7 +89,7 @@
     }
     return _think(text, o);
   };
-  setTimeout(() => { if (LM()) nanoStatus().catch(() => {}); }, 4000);
+  setTimeout(() => { if (LM()) nanoStatus().then(s => store.set('egemen.nano', s?.ok ? 'available' : '')).catch(() => {}); }, 4000);
 
   /* ================= 2) YAPAY ZEKÂ PODCAST’İ ================= */
   const HOSTS = [{ ad: 'Deniz', ses: 'Charon' }, { ad: 'Elif', ses: 'Kore' }];

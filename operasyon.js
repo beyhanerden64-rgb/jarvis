@@ -79,7 +79,7 @@
     let K = null; try { K = (await (await fetch('komut-kaydi-ozet.json', { cache: 'no-store' })).json()); } catch {}
     const s = istat(24), z = istat(24 * 7), iz = await izinler();
     const T = K?.toplam || {};
-    const pc = await (async () => { try { return await window.jarvisPlatform?.helperInfo?.(); } catch { return null; } })();
+    const pc = await (async () => { try { return typeof pcLocal !== 'undefined' && pcLocal; } catch { return null; } })();
     let pilot = ''; try { pilot = String(window.jarvisPilot?.durum?.() || '').split('\n')[0].slice(0, 120); } catch {}
     let kahin = ''; try { const c = window.jarvisKahin?.scorecard?.(); kahin = typeof c === 'string' ? c.split('\n').slice(0, 2).join(' ').slice(0, 160) : ''; } catch {}
     const hatalar = [...s.L.filter(e => e.d === 'FAILED').slice(-5).map(e => `${new Date(e.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} · ${e.k} → ${e.n.slice(0, 70)}`)];

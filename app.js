@@ -672,7 +672,7 @@ function yerelCoz(t) {
   let text = t ? ciftHarf(onIsle(t)) : t;
   if (text && OLUMSUZ.test(katFold(text).replace(/[!?.,]+/g, '').trim())) return { text, local: '👍 Tamam, yapmıyorum.' };
   /* 55.8: anlatma/soru cümlesi (“kamera korkum var”, “… alacak mı”) benzer komuta çevrilmez; yalnız birebir komutsa çalışır */
-  if (text && !(katSoz && window.jarvisKomutlar?.KAT.some(([k]) => k === katFold(text).replace(/[!?.,]+/g, '').trim())) && window.jarvisDuzCumle?.(text)) return { text, local: localCommand(text) };
+  if (text && !(katSoz && window.jarvisKomutlar?.KAT.some(([k]) => k === katFold(text).replace(/[!?.,]+/g, '').trim())) && window.jarvisDuzCumle?.(text)) return { text, local: /^(?:tahmin et|test edelim) bakal|^unut gitsin/.test(katFold(text)) ? null : localCommand(text) };
   if (text) { const e = esle(text, true); if (e) text = e; }
   let local = localCommand(text);
   if (text && (!local || /^🤔/.test(String(local)))) { const e = esle(text); if (e && typeof e === 'object') return { text, local: e.soz }; if (e) { const l2 = localCommand(e); if (l2 && !/^🤔/.test(String(l2))) { local = l2; text = e; } } }

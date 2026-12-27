@@ -56,11 +56,27 @@
   /* Anlatma cümlesi: 1. çoğul/tekil kişi ya da şimdiki/gelecek/-miş/-di çekimli fiille ya da “var/yok” ile bitenler; soru ekiyle bitenler. Emir kipi (“aç”, “getir”, “söyle”) hiçbirine uymaz. */
   /* Ad olan benzerler: “notlarım”, “haftanın özeti”, “parça modu”, “gelecek”. 2. kişi (“ne yapabiliyorsun”) SATÜRN’e sorulur, anlatma sayılmaz. 3. kişi geçmiş zaman yalnız sık fiillerde aranır (-dı/-ti ad tamlamasıyla karışır). */
   const AD = /^(yardım|artık|mantık|sandık|fıstık|yatırım|adım|notum|kartım|kaydım|geçmiş|yemiş|gümüş|gelecek|yiyecek|içecek|giyecek|\p{L}+l[ae]r[ıi]m)$/u;
-  const FIIL = /^\p{L}{2,}(?:[ıiuü]yor(?:um|uz|lar)?|[ae]ca(?:k|ğım|ğız|klar)|[ae]ce(?:k|ğim|ğiz|kler)|[dt][ıiuü][mk]|m[ıiuü]ş(?:[ıiuü]m|[ıiuü]z|t[ıiuü]|lar|ler)?|[aeıiuü]r(?:[ıiuü]m|[ıiuü]z)|mal[ıi]y[ıi]m|mel[ıi]y[ıi]m)$|^(?:ağrı|ol|gel|git|kal|bit|düş|et|iste|başla|bozul|kırıl|yorul|çık)[dt][ıiuü](?:lar|ler)?$/u;
+  const FIIL = /^\p{L}{2,}(?:[ıiuü]yor(?:um|uz|lar)?|[ae]ca(?:k|ğım|ğız|klar)|[ae]ce(?:k|ğim|ğiz|kler)|[dt][ıiuü][mk]|m[ıiuü]ş(?:[ıiuü]m|[ıiuü]z|t[ıiuü]|lar|ler)?|[aeıiuü]r(?:[ıiuü]m|[ıiuü]z)|m[ae]d[ıi](?:m|k|lar|ler)?|mal[ıi]y[ıi]m|mel[ıi]y[ıi]m)$|^(?:ağrı|ol|gel|git|kal|bit|düş|et|iste|başla|bozul|kırıl|yorul|çık)[dt][ıiuü](?:lar|ler)?$/u;
   const SORU = /(?:^|\s)m[ıiuü](?:y[ıiuü]m|y[ıiuü]z|d[ıiuü]r)?$/u;
   function duz(soz) {
     const w = low(soz).replace(/[.!?…]+$/, '').trim(), L = w.split(/\s+/), son = L.at(-1) || ''; if (L.length < 2) return false;
-    return SORU.test(w) || /^(var|yok|değil)$/.test(son) || (FIIL.test(son) && !AD.test(son)) || /^(tahmin et|dur|gel|hadi)\s+bakalım/.test(w);
+    return SORU.test(w) || /^(var|yok|değil)$/.test(son) || (FIIL.test(son) && !AD.test(son)) || /^(tahmin et|test edelim|dur|gel|hadi)\s+bakalım|^unut gitsin|\sne demek$/.test(w);
   }
-  window.jarvisGunSaat = zaman; window.jarvisDuzCumle = duz;
+  /* ESKİ YANLIŞ HATIRLATMALAR: 55.8 öncesinde gün sözü metinde kalıp iş bugüne/yarına yazılıyordu (“haftaya salı dişçi”). Kurulduğu ana göre yeniden çözülür, doğru güne taşınır.
+   * Yalnız: 55.8 öncesi kurulmuş, bitmemiş, günü kurulduğu gün/ertesi gün olan ve metni gün sözüyle BAŞLAYAN işler. Yeni zamanı geçmişte kalana ve “cuma namazı/salı pazarı” gibi adlara dokunulmaz. */
+  const ONCE = Date.parse('2026-12-28T00:00:00+03:00'), p2 = x => String(x).padStart(2, '0'), yaz = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  function onar() {
+    if (typeof items === 'undefined') return 0; const D = [], simdi = new Date();
+    for (const i of items) {
+      if (i.kind !== 'task' || i.done || !/T\d\d:\d\d/.test(i.due || '') || !(i.created < ONCE)) continue; const k = new Date(i.created), g = String(i.due).slice(0, 10); if (g !== yaz(k).slice(0, 10) && g !== yaz(gunBasi(k, 1)).slice(0, 10)) continue;
+      let metin = String(i.text || '').trim(), due = i.due; const b = metin.match(/^buçuk(?:ta|a)?\s+(?=\S)/iu); if (b && /:00$/.test(due.slice(0, 16))) { metin = metin.slice(b[0].length); due = due.slice(0, 14) + '30'; }
+      if (!new RegExp(`^(?:${GR})(?:sı|si)?\\s+(?:namaz|pazar|hutbe|selam)`, 'u').test(low(metin))) { let r = null; try { r = zaman(due.slice(11, 16) + ' ' + metin, k); } catch {} if (r && !r.hata && r.metin && r.metin !== metin && low(metin).endsWith(low(r.metin))) { metin = r.metin; due = yaz(r.at); } }
+      if (metin !== i.text && new Date(due) > simdi) D.push([i, { text: i.text, due: i.due }, { text: metin, due }]);
+    }
+    if (!D.length) return 0; for (const [i, , y] of D) Object.assign(i, y, { mt: Date.now() }); persist();
+    try { note(`⏰ ${D.length} eski hatırlatma söylediğin güne taşındı: ${D.map(([, , y]) => `${y.text} (${typeof dueText === 'function' ? dueText(y.due) : y.due})`).join(', ')}`, () => { for (const [i, e] of D) { const x = items.find(z => z.id === i.id); if (x) Object.assign(x, e, { mt: Date.now() }); } persist(); }); } catch {}
+    return D.length;
+  }
+  setTimeout(() => { try { if (!window.jarvisUltra?.guest?.()) onar(); } catch (e) { console.warn('hatırlatma onarımı', e); } }, 3000);
+  window.jarvisGunSaat = zaman; window.jarvisDuzCumle = duz; window.jarvisHatirlatOnar = onar;
 })();

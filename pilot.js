@@ -47,7 +47,7 @@
   }
   setTimeout(() => cycle('açılış'), 45000);
   setInterval(() => { if (S.get('max', false) || Date.now() - (S.get('son', {}).t || 0) >= 10 * MIN - 5000) cycle(S.get('max', false) ? '5 dk' : '10 dk'); }, 5 * MIN);
-  addEventListener('online', () => { log('bağlantı', 'internet geri geldi → veriler yenileniyor'); try { window.jarvisNews?.refresh?.(); } catch {} setTimeout(() => cycle('internet geldi'), 5000); });
+  addEventListener('online', () => { log('bağlantı', 'internet geri geldi → veriler yenileniyor'); try { window.jarvisNews?.fetchCat?.('son', { force: true })?.catch?.(() => {}); } catch {} setTimeout(() => cycle('internet geldi'), 5000); });
   let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hid = Date.now(); else if (hid && Date.now() - hid > 30 * MIN) setTimeout(() => cycle('geri dönüş'), 6000); });
 
   /* sabah raporuna “dün kendiliğinden yaptıklarım” */

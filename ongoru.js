@@ -126,7 +126,7 @@
     const P = patterns(), cnt = {}; S.get('istek', []).forEach(x => cnt[x.c] = (cnt[x.c] || 0) + 1);
     const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 5);
     const own = (store.get('omega.tools', []) || []).filter(t => !t.kapali), mods = store.get('omega.moduller', []) || [], ag = store.get('omega.agents', []) || [];
-    const autos = (store.get('automations', []) || store.get('otomasyonlar', []) || []).length, style = window.jarvisIletisim?.profile?.();
+    const autos = (store.get('jobs', []) || []).length, style = window.jarvisIletisim?.profile?.();
     const rep = (store.get('ustbilis.iz', []) || []).map(x => fold(x.q || '').slice(0, 24)).reduce((m, k) => (k.length > 8 && (m[k] = (m[k] || 0) + 1), m), {}), repeat = Object.entries(rep).filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1])[0];
     const sug = repeat ? `“${repeat[0]}…” isteğini ${repeat[1]} kez tekrarladın → bunu tek komutlu rutin/otomasyon yapalım mı? (“rutin öner”)` : top[0] ? `En çok “${top[0][0]}” işini yapıyorsun → bunun için hazır bir sabah özeti ya da kısayol önerebilirim.` : 'Kullanım arttıkça sana özel öneriler çıkaracağım.';
     S.set('eco', { t: Date.now(), own: own.length, mods: mods.length, ag: ag.length });

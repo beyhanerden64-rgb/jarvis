@@ -74,11 +74,11 @@
     const F = [], it = typeof items !== 'undefined' ? items : [];
     const wk = it.filter(i => i.kind === 'task' && /T\d/.test(i.due || '') && Date.parse(i.due) > now && Date.parse(i.due) < now.getTime() + 7 * DAY).length;
     if (wk < 25) F.push({ tur: 'boş kapasite', ne: `Önümüzdeki 7 günde yalnız ${wk} randevu var → boş saatler için 1 haftalık “erken randevu” kampanyası`, adim: 'toplu mesaj kampanya (onaylı) + Instagram hikâyesi', cmd: 'toplu mesaj kampanya' });
-    const anket = store.get('anketler', []) || store.get('surveys', []) || []; const prom = (Array.isArray(anket) ? anket : []).filter(a => +a.tavsiye >= 9 || +a.nps >= 9).length;
+    const prom = (store.get('patients', []) || []).filter(p => +p.anket?.tavsiye >= 9).length;
     if (prom) F.push({ tur: 'memnun hasta', ne: `${prom} hasta seni 9–10 puanla tavsiye ediyor → Google yorumu + tavsiye programı (getirene 1 ücretsiz kontrol)`, adim: 'yorum iste', cmd: 'yorum iste' });
     const old = it.filter(i => (i.kind === 'patient' || i.kind === 'hasta')).length; if (old >= 10) F.push({ tur: 'eski hastalar', ne: `${old} kayıtlı hastan var → tedavisi bitmiş olanlara 3. ay kontrol seansı paketi`, adim: 'kontrol çağrısı', cmd: 'kontrol çağrısı' });
     const H = store.get('yasam.kmt', []) || []; const ic = H.filter(x => /tasarım|video|gönderi|youtube|karusel/i.test(x.k)).length; F.push({ tur: 'içerik', ne: ic >= 3 ? `${ic} içerik ürettin → bunları “Bel Ağrısı 101” gibi bir seriye ve ücretsiz PDF rehbere dönüştür (e-posta/WhatsApp listesi toplar)` : 'Sık sorulan 5 hasta sorusundan 5 günlük kısa video serisi → güven + randevu', adim: 'video oluştur / sablon tasarim', cmd: 'youtube stüdyo: bel ağrısı serisi' });
-    const ledger = store.get('ledger', []) || [], mon = ymdM(now), inc = ledger.filter(x => x.type === 'gelir' && String(x.d).startsWith(mon)).reduce((s, x) => s + (+x.amt || 0), 0), hedef = +store.get('gelirHedefi', 0) || 0;
+    const ledger = store.get('ledger', []) || [], mon = ymdM(now), inc = ledger.filter(x => x.type === 'gelir' && String(x.d).startsWith(mon)).reduce((s, x) => s + (+x.amt || 0), 0), hedef = +store.get('set.revGoal', 0) || 0;
     if (hedef && inc < hedef * (now.getDate() / 30)) F.push({ tur: 'gelir', ne: `Bu ay hedefin gerisindesin (${nf(inc)} / ${nf(hedef)} TL) → paket seans (5+1) teklifi devam eden hastalara`, adim: 'randevu öner + makbuz', cmd: 'gelir hedefi' });
     F.push({ tur: 'iş birliği', ne: 'Cizre’deki spor salonları/okul takımları ile sakatlık önleme semineri → yeni hasta kaynağı', adim: 'tek sayfalık teklif belgesi', cmd: 'belge: bilgilendirme seminer teklifi' });
     return F;
@@ -132,7 +132,7 @@
   /* ================= 13: KİŞİSEL GERÇEKLİK MOTORU ================= */
   function reality() {
     const it = typeof items !== 'undefined' ? items : [], goals = [...(store.get('goals', []) || []).map(g => g.text || g.ad), ...(window.jarvisZihin?.goals?.() || []).map(g => g.text)].filter(Boolean);
-    const proj = (store.get('projects', []) || store.get('projeler', []) || []).map(p => p.ad || p.name).filter(Boolean), fam = store.get('yasam.aile', { uye: [] }) || { uye: [] };
+    const proj = items.filter(i => i.kind === 'project' && !i.done).map(p => p.title).filter(Boolean), fam = store.get('yasam.aile', { uye: [] }) || { uye: [] };
     const pts = it.filter(i => i.kind === 'patient' || i.kind === 'hasta').length, open = it.filter(i => i.kind === 'task' && !i.done).length;
     const ag = (() => { try { return Y().agenda(14).E; } catch { return []; } })(), sp = (store.get('yasam.ozel', []) || []).map(o => o.ad);
     const ledger = store.get('ledger', []) || [], m = ymdM(new Date()), inc = ledger.filter(x => x.type === 'gelir' && String(x.d).startsWith(m)).reduce((s, x) => s + (+x.amt || 0), 0), exp = ledger.filter(x => x.type === 'gider' && String(x.d).startsWith(m)).reduce((s, x) => s + (+x.amt || 0), 0);
