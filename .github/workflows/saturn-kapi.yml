@@ -34,24 +34,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
-      - run: |
-          G() { echo "CERCEVE ## $1 | $(curl -s -m 20 -L -D /tmp/h -H 'Origin: https://beyhanerden64-rgb.github.io' "${@:3}" "$2" -o /tmp/g; tr -d '\r' </tmp/h | grep -iE '^HTTP|allow-origin' | tr '\n' ' ') | $(tr '\n' ' ' </tmp/g | cut -c1-900)"; }
-          cat > /tmp/j.py <<'PY'
-          import re,json,subprocess,base64,zlib
-          def g(u): return subprocess.run(['curl','-s','-L','-A','Mozilla/5.0',u],capture_output=True).stdout.decode('utf8','ignore')
-          o={}
-          for ad,u in (('inter','https://www.justwatch.com/tr/film/interstelar'),('nosf','https://www.justwatch.com/tr/film/nosferatu-1922'),('tosun','https://www.justwatch.com/tr/film/tosun-pasa')):
-            h=g(u); o[ad]=[len(h)]+re.findall(r'<script[^>]*ld\+json[^>]*>(.*?)</script>',h,re.S)[:3]
-          h=g('https://www.justwatch.com/tr/arama?q=tosun%20pa%C5%9Fa'); k=[m.start() for m in re.finditer(r'href="/tr/film/',h)]
-          o['ara']=[h[max(0,x-200):x+700] for x in k[:4]]
-          o['st']=g('https://api.piped.private.coffee/streams/guqpuNWQDhc')[:300]
-          o['vi']=g('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&titles=File:Nosferatu%20(1922).webm&prop=videoinfo&viprop=derivatives%7Curl%7Csize')[:6000]
-          o['sp']=g('https://query.wikidata.org/sparql?format=json&query='+__import__('urllib.parse').parse.quote('SELECT ?f ?ad ?v ?a ?c ?d ?n WHERE { ?f wdt:P31 wd:Q11424; wdt:P136/wdt:P279* wd:Q471839; wikibase:sitelinks ?n. ?f rdfs:label ?ad. FILTER(lang(?ad)="tr") OPTIONAL{?f wdt:P1651 ?v} OPTIONAL{?f wdt:P724 ?a} OPTIONAL{?f wdt:P10 ?c} OPTIONAL{?f wdt:P2047 ?d} FILTER(BOUND(?a)||BOUND(?c)) } ORDER BY DESC(?n) LIMIT 12'))[:5000]
-          b=base64.b64encode(zlib.compress(json.dumps(o).encode())).decode()
-          for i in range(0,len(b),3000): print('PARCA '+b[i:i+3000])
-          PY
-          python3 /tmp/j.py
-          true
       - uses: actions/checkout@v4
       - name: Sına (yerel kopya; canlı site değil)
         env:
@@ -64,4 +46,4 @@ jobs:
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1
           kur() { timeout 400 npx playwright install --with-deps "$BR" > /tmp/kur.log 2>&1; }   # indirme takılırsa yeniden dener; tarayıcı yoksa testler yanlışlıkla “ürün hatası” gibi görünmesin
           kur || kur || kur || { tail -30 /tmp/kur.log; echo "TARAYICI KURULAMADI ($BR)"; exit 1; }
-          node -e 0
+          node yetenek-olcum.cjs

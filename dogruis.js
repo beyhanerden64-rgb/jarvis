@@ -144,7 +144,7 @@
     /* ================= 3 · 52.67 taramasında yanlış/boş cevap veren günlük sözler ================= */
     if (/^(yedek (al|indir|olustur)|yedegi (al|indir)|verilerimi (indir|yedekle)|yedekle)$/.test(f)) { if (guest()) return null; setTimeout(() => { try { $id('backupSave').click(); } catch {} }, 20); return '💾 Yedek dosyası indiriliyor (tüm yerel kayıtlar). Dosyayı güvenli yerde sakla; hasta bilgisi içerir.'; }
     if ((m = f.match(/^(?:(yarin|bugun) )?(?:(sabah|aksam|gece|ogleden sonra) )?(?:saat )?(\d{1,2})(?:[: ](\d{2}))?(?: ?(?:de|da|te|ta))? (?:beni )?(?:uyandir|kaldir)$/))) return _lc(`${m[1] === 'yarin' ? 'yarın ' : ''}${{ sabah: 'sabah ', aksam: 'akşam ', gece: 'gece ', 'ogleden sonra': 'öğleden sonra ' }[m[2]] || ''}${m[3]}${m[4] ? ':' + m[4] : ''} alarm kur`);
-    if (/^(adin ne|ismin ne|sen kimsin|kimsin sen)$/.test(f)) return 'Ben SATÜRN; Beyhan Bey’in kişisel asistanıyım.';
+    if (/^(adin ne|ismin ne|sen kimsin|kimsin sen)$/.test(f)) return 'Ben Ayşe, Beyhan. SATÜRN sisteminin asistanıyım.';
     if (/^(beni (dinliyor|duyuyor) musun|orda misin|orada misin|burada misin)$/.test(f)) return 'Buradayım, seni dinliyorum.';
     if (/^(iyi geceler|iyi uykular)$/.test(f)) { const y = guest() ? null : takvim(1)[0]; return `🌙 İyi geceler.${y ? ` Yarın ilk işin: ${gAd(y)}.` : ''}`; }
     if (/^(bana )?(rastgele|rasgele) (bir )?sayi( soyle| ver| sec)?$|^sayi (tut|sec)$/.test(f)) return `🎲 ${1 + Math.floor(Math.random() * 100)} (1–100)`;
