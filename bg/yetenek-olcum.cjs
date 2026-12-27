@@ -1,6 +1,6 @@
 const { open } = require('./ortak.cjs');
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350"><rect width="1080" height="1350" fill="#0b3d5c"/><circle cx="540" cy="820" r="240" fill="#1fb5a8"/><text x="540" y="260" font-size="92" font-weight="700" text-anchor="middle" fill="#ffffff">DİZ AĞRISI</text><text x="540" y="370" font-size="50" text-anchor="middle" fill="#ffffff">Doğru egzersizle güçlen</text><text x="540" y="1250" font-size="42" text-anchor="middle" fill="#ffffff">FİZYOVİTA · 0530 154 6900</text></svg>';
-const SEN = [['film', 'archive.org’dan Nosferatu filmini aç', 'videoyu durdur', 'videoyu devam ettir', '5 dakika ileri sar', 'filmi kapat'], ['harita2', 'Berlin haritasını göster', 'haritayı kapat'], ['harita3', 'Şırnak haritasını aç'], ['gorsel2', 'kara deliği ekranda göster', 'kapat'], ['gorsel4', 'Van Kalesi’ni ekranda göster', 'kapat']];
+const SEN = [['film', 'archive.org’dan Nosferatu filmini aç', 'videoyu durdur', 'videoyu devam ettir', '5 dakika ileri sar', 'filmi kapat'], ['film2', 'Night of the Living Dead 1968 filmini aç', 'filmi durdur', 'kapat'], ['film3', 'archive.org’dan The General 1926 filmini aç', 'kapat'], ['harita3', 'Şırnak haritasını aç'], ['harita4', 'Türkiye haritasını aç']];
 (async () => {
   const [x, n] = process.env.PARCA.split('/').map(Number);
   for (let i = x; i < SEN.length; i += n) { const [ad, ...Q] = SEN[i];
