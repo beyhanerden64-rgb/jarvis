@@ -56,6 +56,8 @@
       if (this._f) return this._f;
       try {
         const fa = await timeout(import(URLS.face), 40000, 'yüz motoru');
+        /* 55.9.5: TF arka ucu hazır olmadan model çalışmaz (“backend 'wasm' has not yet been initialized”) */
+        if (fa.tf) { try { await timeout(Promise.resolve(fa.tf.ready()), 20000, 'yüz arka ucu'); } catch {} if (!fa.tf.getBackend?.() || fa.tf.getBackend() === 'wasm') for (const b of ['webgl', 'cpu']) { try { if (await fa.tf.setBackend(b)) { await fa.tf.ready(); break; } } catch {} } }
         await timeout(Promise.all([fa.nets.tinyFaceDetector.loadFromUri(URLS.faceModels), fa.nets.faceLandmark68Net.loadFromUri(URLS.faceModels), fa.nets.faceRecognitionNet.loadFromUri(URLS.faceModels)]), 90000, 'yüz modelleri');
         this._f = { desc: async src => { const r = await fa.detectSingleFace(src, new fa.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })).withFaceLandmarks().withFaceDescriptor(); return r ? { d: Array.from(r.descriptor), skor: r.detection.score, box: [r.detection.box.x, r.detection.box.y, r.detection.box.width, r.detection.box.height] } : null; } };
         delete this.err.face; return this._f;

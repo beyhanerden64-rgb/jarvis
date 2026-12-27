@@ -304,7 +304,7 @@
     if ((m = f.match(/^(bist|borsa|abd|amerika)(?:'?(?:da|de|ta|te))?\s*(?:bugun\s*)?(?:en cok\s*)?(yukselen|dusen|islem goren|hacim)(?:ler|lar)?(?: hisseler)?$/))) return later(() => movers(/abd|amerika/.test(m[1]) ? 'abd' : 'bist', m[2]), '📊 Borsayı tarıyorum…');
     if ((m = f.match(/^(?:bugun\s*)?en cok (yukselen|dusen)(?:ler)?(?: hisseler)?$/))) return later(() => movers('bist', m[1]), '📊 Borsayı tarıyorum…');
     if ((m = t.match(/^(.{3,40}?)\s+(?:için|icin)\s+(\d[\d.,]*)\s*(?:tl|₺|lira)?\s+makbuz(?:\s+(?:kes|hazırla|hazirla|yaz))?(?:\s*[:,-]\s*(.+))?$/i))) return later(() => { receipt(m[1].trim(), m[2], m[3] || '', false); return ''; }, '🧾 Makbuz hazırlanıyor…');
-    if ((m = f.match(/^(.{2,25}?)\s+(?:son\s+)?(\d{1,4})\s*(?:gun|gunluk)\s*(?:grafigi|grafik|gecmisi|gecmis)$/)) || (m = f.match(/^(.{2,25}?)\s+(?:fiyat\s+)?(?:gecmisi|grafigi)$/))) return later(() => history(m[1], m[2] || 30), '📉 Geçmiş verisini alıyorum…');
+    if ((m = f.match(/^(.{2,25}?)\s+(?:son\s+)?(\d{1,4})\s*(?:gun|gunluk)\s*(?:grafigi|grafik|gecmisi|gecmis)$/)) || ((m = f.match(/^(.{2,25}?)\s+(?:fiyat\s+)?(?:gecmisi|grafigi)$/)) && (window.jarvisMarkets?.known?.(m[1]) || /fiyat/.test(f)) /* “kasa grafiği” kripto değildir */)) return later(() => history(m[1], m[2] || 30), '📉 Geçmiş verisini alıyorum…');
     if ((m = f.match(/^(bel|boyun|omuz|diz|kalca|ayak|ayak bilegi|durus|postur)\s+(?:icin\s+)?(?:hizli\s+)?(?:ev\s+)?egzersiz(?:\s+programi|leri)?\s*(baslangic|orta|ileri)?$/))) return program(m[1], m[2]);
     if (/^(resmi tatiller|tatiller|bayramlar|siradaki tatil|resmi tatil)$/.test(f)) return later(() => holidays(), '📅 Tatil takvimine bakıyorum…');
     if (/^(klinik panosu|klinik istatistikleri|hasta istatistikleri|klinik paneli)$/.test(f)) return dashboard();

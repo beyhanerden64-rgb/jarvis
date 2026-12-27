@@ -115,7 +115,8 @@
     if (/^ceyrek/.test(q)) return { kind: 'altin', key: 'ceyrek' };
     if (/^yarim/.test(q)) return { kind: 'altin', key: 'yarim' };
     if (/^tam altin|^ata/.test(q)) return { kind: 'altin', key: 'tam' };
-    if (/^(dolar|usd|amerikan dolari)$/.test(q)) return { kind: 'fx', key: 'USD' };
+    if (/^(usdt|tether)( ?try)?$/.test(q)) return { kind: 'usdt' }; /* 55.9.5: USDT/USDT çifti yok; TL karşılığı sorulur */
+    if (/^(dolar|usd|usd ?try|dolar ?tl|amerikan dolari)$/.test(q)) return { kind: 'fx', key: 'USD' };
     if (/^(euro|eur|avro)$/.test(q)) return { kind: 'fx', key: 'EUR' };
     if (/^(sterlin|gbp|pound)$/.test(q)) return { kind: 'fx', key: 'GBP' };
     if (/^(frank|chf|isvicre frangi)$/.test(q)) return { kind: 'fx', key: 'CHF' };
@@ -131,6 +132,7 @@
   async function quote(qRaw) {
     const r = await resolve(qRaw);
     if (r.kind === 'altin') { const g = await gold(); if (r.key === 'ons') return { label: 'Ons altın', text: `Ons altın ${nf(g.ons)} $ (${pct(g.onsCh)} 24s)`, value: g.ons, unit: 'USD' }; const v = g.piyasa?.[r.key] || g[r.key]; return { label: { gram: 'Gram altın', ceyrek: 'Çeyrek altın', yarim: 'Yarım altın', tam: 'Tam altın' }[r.key], text: `${{ gram: 'Gram altın', ceyrek: 'Çeyrek altın', yarim: 'Yarım altın', tam: 'Tam altın' }[r.key]} ≈ ${nf(v)} TL (${g.piyasa?.[r.key] ? 'piyasa satış' : 'has altın karşılığı; kuyumcu fiyatı işçilikle farklıdır'}) · ons ${nf(g.ons)} $ ${pct(g.onsCh)}`, value: v, unit: 'TL' }; }
+    if (r.kind === 'usdt') { try { const p = await getJ(`${BN}ticker/24hr?symbol=USDTTRY`, 6000), v = +p.lastPrice; if (!(v > 0)) throw Error('fiyat yok'); return { label: 'USDT', text: `USDT (Tether) ${nf(v)} TL (≈ 1 $) · 24s ${pct(+p.priceChangePercent)}`, value: v, unit: 'TL' }; } catch { const v = (await fx()).USD; if (!v) throw Error('Kur alınamadı'); return { label: 'USDT', text: `USDT (Tether) ≈ ${nf(v)} TL (1 $ kabulüyle dolar kurundan)`, value: v, unit: 'TL' }; } }
     if (r.kind === 'fx') { const f = await fx(); const v = f[r.key]; if (!v) throw Error('Kur alınamadı'); return { label: r.key + '/TRY', text: `${r.key}/TRY ${nf(v, 4)}`, value: v, unit: 'TL' }; }
     if (r.kind === 'kripto') { const p = r.data, u = await usdtry().catch(() => null); const v = +p.lastPrice; return { label: r.key, text: `${r.key} ${nf(v, v < 1 ? 6 : 2)} $${u ? ' (≈ ' + nf(v * u, v * u < 1 ? 4 : 0) + ' TL)' : ''} · 24s ${pct(+p.priceChangePercent)} · hacim ${nf(+p.quoteVolume / 1e6, 0)} milyon $`, value: v, unit: 'USD' }; }
     const [e] = await equities([r.key]); if (!e) throw Error(`“${qRaw}” için veri bulunamadı (hisse verisi için bilgisayar yardımcısı ya da internet araması gerekir).`);
@@ -252,7 +254,7 @@
     let m;
     if (/^(?:tüm |bütün )?(?:piyasa|piyasalar)(?:ı|yı|ları|lari|yi)? (?:tara|taraması|nasıl|ne durumda)\??$|^piyasa taraması$/i.test(t)) { setTimeout(() => showScan(/nasıl|durumda/i.test(t)), 30); return 'Tüm piyasayı tarıyorum: kripto, altın, döviz ve borsalar…'; }
     if ((m = t.match(/^(.{2,30}?)\s+(\d[\d.,]*)\s*(?:\$|dolar|tl|lira)?\s*(üstüne|üzerine|altına)\s*(?:çıkarsa|çıkınca|geçerse|geçince|düşerse|inerse|inince|düşünce)?\s*(?:bana\s+)?(?:haber ver|bildir|uyar|alarm kur)$/i))) { try { return addAlarm(m[1], /altına/i.test(m[3]) ? '<' : '>', m[2]); } catch (e) { return e.message; } }
-    if ((m = t.match(/^(.{2,30}?)\s+(?:fiyatı|fiyati|kaç|kac|ne kadar|kuru)(?:\s+(?:dolar|tl|lira))?\??$/i)) && known(m[1])) { setTimeout(async () => { try { const q = await quote(m[1]); const n = bubble('ai', q.text + '\n' + NOTE); answerTools(n.el, q.text); } catch (e) { note(e.message); } }, 30); return 'Bakıyorum…'; }
+    if ((m = t.match(/^(.{2,30}?)\s+(?:fiyatı|fiyati|kaç|kac|ne kadar|kuru)(?:\s+(?:dolar|tl|lira))?\??$/i)) && known(m[1])) { setTimeout(async () => { try { const q = await quote(m[1]); const n = bubble('ai', q.text + '\n' + NOTE); answerTools(n.el, q.text); } catch (e) { bubble('ai', '⚠ ' + e.message); } }, 30); return 'Bakıyorum…'; }
     return _lc(text);
   };
 
@@ -286,5 +288,5 @@
   }
   renderPanel();
   window.jarvisTickerExtra = (prev => () => { const l = store.get('mktLast', null); return [...(prev?.() || []), l?.gold?.gram ? `GRAM ALTIN ${nf(l.gold.gram, 0)} TL` : '']; })(window.jarvisTickerExtra);
-  window.jarvisMarkets = { scan, scanText, showScan, quote, resolve, gold, fx, cryptoTop, tech, equities, addAlarm, checkAlarms, alarms: () => alarms, rsi };
+  window.jarvisMarkets = { known, scan, scanText, showScan, quote, resolve, gold, fx, cryptoTop, tech, equities, addAlarm, checkAlarms, alarms: () => alarms, rsi };
 })();

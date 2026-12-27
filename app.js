@@ -201,6 +201,8 @@ window.jarvisAvatarSpeech = () => {};
 window.jarvisGec = (() => { let ep = 0, aktif = null; return { yeni() { ep++; }, al() { return { ep, n: document.getElementById('feed')?.children.length || 0, tur: !!window.__turAktif, ses: !!window.__turSes, t: Date.now() }; }, bas(k) { aktif = k || null; }, /* hemen ardından gelen TEK ai balonu tüketir */ al1() { const k = aktif; aktif = null; return k; }, aktif: () => aktif, ep: () => ep, say: 0 }; })();
 /* 55.9.4 SESLİ SONUÇ: sesle sorulan komut önce “bakılıyor…” der, asıl sonuç saniyeler sonra balona düşerdi ve HİÇ okunmazdı. Sonuç gelince kısa hâli bir kez okunur. */
 let sonSozler = []; addEventListener('jarvis-speech', e => { sonSozler.push({ t: Date.now(), s: String(e.detail) }); if (sonSozler.length > 12) sonSozler.shift(); });
+/* cevap “…bakılıyor…” diye bitti ve sonucu henüz okunmadı; kendiliğinden gelen kartlar/notlar sonuç sayılmaz */
+const bekleyen = (s, text) => s.ep === window.jarvisGec.ep() && !s.okundu && /…/.test(s.yerel || '') && Date.now() - s.t < 60000 && text !== s.yerel && !/…\s*$|\(otomatik\)|^\s*(?:↻|🔴|📈 PİYASA|📊 Hafta|📊 HAFTA|🚨|🛠|🔒|🛡 Verilerin|🛡 Güvenlik:|⚡|🌙|✨|💡)|geçit HTTP|uyarı yok/.test(text);
 function sonucuOku(text) {
   const L = String(text).replace(/[▶🔊💬📋🔗][^\n]*$/gmu, m => (/^▶/.test(m) ? '' : m)).split('\n').map(x => x.trim()).filter(x => x && !/^\(?(kaynak|not|örnek|tamamlamak için|hatırlatmak için)\b/i.test(x)); let s = L.slice(0, 5).join('. ').replace(/\.\s*\./g, '.'); const kes = s.length > 340 || L.length > 5; if (s.length > 340) { s = s.slice(0, 340); s = s.slice(0, Math.max(s.lastIndexOf('. ') + 1, s.lastIndexOf(', '), 160)); } if (kes) s += '. Devamı ekranda.';
   const t0 = Date.now(), ep = window.jarvisGec.ep(), duz = x => JarvisVoice.speechText(x).toLocaleLowerCase('tr-TR').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), bas = duz(s).slice(0, 28);
@@ -221,7 +223,9 @@ function bubble(kind, text, opts = {}) {
   if (kind === 'ai') d.dataset.tur = (gk ? gk.tur : !!window.__turAktif) ? '1' : '0'; /* 1 = kullanıcı emrinin sonucu · 0 = kendiliğinden gelen kart/bildirim */
   if (gk && gk.ep < window.jarvisGec.ep()) { const L = [...$('feed').children], sonraki = L.slice(gk.n).find(x => x.classList.contains('me')); if (sonraki) { d.classList.add('gec'); d.title = 'Önceki komutun geç gelen sonucu'; body.textContent = '⏱ (önceki komutun sonucu) ' + text; $('feed').insertBefore(d, sonraki); window.jarvisGec.say++; return { el: d, body }; } }
   $('feed').append(d); $('feed').scrollTop = $('feed').scrollHeight;
-  if (kind === 'ai' && typeof text === 'string') { const s = window.__turSes, uygun = gk ? gk.ses && Date.now() - gk.t < 120000 : s && s.ep === window.jarvisGec.ep() && s.yerel && Date.now() - s.t < 20000 && /^\s*(?:⚡|✓|✅|⚠|💰|🩺|📞|⏰)/.test(text) && text !== s.yerel; if (uygun) sonucuOku(text); }
+  if (kind === 'ai' && typeof text === 'string') { const s = window.__turSes, uygun = gk ? gk.ses && Date.now() - gk.t < 120000 : s && s.ep === window.jarvisGec.ep() && s.yerel && Date.now() - s.t < 20000 && /^\s*(?:⚡|✓|✅|⚠|💰|🩺|📞|⏰)/.test(text) && text !== s.yerel || (!gk && s && bekleyen(s, text)); if (uygun) { if (s) s.okundu = true; sonucuOku(text); } }
+  /* 55.9.5: bazı komutların asıl sonucu küçük nota düşer (“Şu an yeni öneri yok”, “Köprü kurulu değil”); sesle sorulduysa kısa süre balon beklenir, gelmezse not okunur */
+  if (kind === 'note' && typeof text === 'string') { const s = window.__turSes; if (s && bekleyen(s, text)) { const ep = s.ep; s.notT = Date.now(); const bu = s.notT; setTimeout(() => { if (!s.okundu && s.notT === bu && window.jarvisGec.ep() === ep) { s.okundu = true; sonucuOku(text); } }, 900); } }
   return { el: d, body };
 }
 function note(text, undo) {

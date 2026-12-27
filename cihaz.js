@@ -21,6 +21,12 @@
   const KEYS_SAFE = KEYS; // yardımcı yalnız harf/rakam/özel adlı tuşları gönderir (+/− yakınlaştırma yok)
   const NAMES = { yeni_sekme: 'yeni sekme', sekme_kapat: 'sekme kapatıldı', geri: 'geri', ileri: 'ileri', yenile: 'sayfa yenilendi', asagi: 'aşağı kaydırıldı', yukari: 'yukarı kaydırıldı', sonraki_sekme: 'sonraki sekme', onceki_sekme: 'önceki sekme', tam_ekran: 'tam ekran', basa: 'sayfa başı', sona: 'sayfa sonu', kapatilan_sekme: 'kapatılan sekme geri açıldı', gecmis: 'geçmiş', indirilenler: 'indirilenler' };
   const toUrl = x => { const s = String(x || '').trim(); if (/^https?:\/\//i.test(s)) return s; if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(s)) return 'https://' + s; const SITES = { youtube: 'https://www.youtube.com', google: 'https://www.google.com', gmail: 'https://mail.google.com', whatsapp: 'https://web.whatsapp.com', instagram: 'https://www.instagram.com', haberler: 'https://news.google.com/?hl=tr', harita: 'https://www.google.com/maps', 'e-devlet': 'https://www.turkiye.gov.tr', edevlet: 'https://www.turkiye.gov.tr', pubmed: 'https://pubmed.ncbi.nlm.nih.gov', github: 'https://github.com', spotify: 'https://open.spotify.com', netflix: 'https://www.netflix.com', sahibinden: 'https://www.sahibinden.com', trendyol: 'https://www.trendyol.com' }; const k = fold(s).replace(/\s+/g, ''); return SITES[k] || SITES[fold(s)] || 'https://www.google.com/search?q=' + encodeURIComponent(s); };
+  /* 55.9.5: bilgisayar yoksa SATÜRN'ün kendi ekranı kayar (önce açık panel, sonra sohbet) */
+  function kaydir(yon) {
+    const kayar = e => { for (; e && e !== document.documentElement; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e; return null; };
+    const e = [0.5, 0.35, 0.7].map(y => document.elementsFromPoint(innerWidth / 2, innerHeight * y).map(kayar).find(Boolean)).find(Boolean); if (!e) return 'Ekranda kaydırılacak bir sayfa yok. Eski konuşmalar için “sohbet geçmişi” de.'; const h = e.clientHeight * 0.8;
+    e.scrollTo({ top: yon === 'basa' ? 0 : yon === 'sona' ? e.scrollHeight : e.scrollTop + (yon === 'asagi' ? h : -h), behavior: 'auto' }); return '';
+  }
   async function browser(action, arg = '', where = '') {
     const a = fold(action).replace(/\s+/g, '_'), onPc = where === 'pc' || (where !== 'tel' && !mobile() && await pcReady());
     const log = (txt) => { const L = S.get('tarayiciLog', []); L.push({ t: Date.now(), a, arg: String(arg).slice(0, 80), pc: onPc }); S.set('tarayiciLog', L.slice(-40)); return txt; };
@@ -31,10 +37,11 @@
       link(url, (a === 'ara' ? 'Google: ' : '🌐 ') + arg); return log(`🌐 Hazır — dokununca açılır: ${url}`);
     }
     const key = KEYS_SAFE[a]; if (!key) throw Error('Tarayıcı komutu: ac, ara, yeni sekme, sekme kapat, geri, ileri, yenile, aşağı, yukarı, sonraki sekme, önceki sekme, tam ekran, kapatılan sekme');
-    if (!onPc) throw Error('Sekme/kaydırma kontrolü bilgisayardaki tarayıcı için (SATÜRN yardımcısı çalışırken). Telefonda başka bir uygulamanın sekmelerini web uygulaması yönetemez.');
+    if (!onPc && /^(asagi|yukari|basa|sona)$/.test(a)) return kaydir(a);
+    if (!onPc) throw Error('Sekme kontrolü bilgisayardaki tarayıcı için (SATÜRN yardımcısı çalışırken). Telefonda başka bir uygulamanın sekmelerini web uygulaması yönetemez.');
     await pcCall('kisayol', [key], false); return log(`🌐 Tarayıcı: ${NAMES[a]} (${key})`);
   }
-  const BCMD = [[/^(?:yeni sekme(?: ac)?)$/, 'yeni_sekme'], [/^(?:sekmeyi kapat|bu sekmeyi kapat)$/, 'sekme_kapat'], [/^(?:geri git|bir onceki sayfa|sayfada geri)$/, 'geri'], [/^(?:ileri git|sayfada ileri)$/, 'ileri'], [/^(?:sayfayi yenile|yenile)$/, 'yenile'], [/^(?:asagi kaydir|sayfayi asagi kaydir)$/, 'asagi'], [/^(?:yukari kaydir|sayfayi yukari kaydir)$/, 'yukari'], [/^(?:sonraki sekme|sonraki sekmeye gec)$/, 'sonraki_sekme'], [/^(?:onceki sekme|onceki sekmeye gec)$/, 'onceki_sekme'], [/^(?:tam ekran|tam ekran yap)$/, 'tam_ekran'], [/^(?:kapattigim sekmeyi ac|kapanan sekmeyi geri ac)$/, 'kapatilan_sekme']];
+  const BCMD = [[/^(?:en uste cik|en basa cik|sayfanin basina git|sayfa basina git)$/, 'basa'], [/^(?:en alta in|en sona in|sayfanin sonuna git|sayfa sonuna git)$/, 'sona'], [/^(?:yeni sekme(?: ac)?)$/, 'yeni_sekme'], [/^(?:sekmeyi kapat|bu sekmeyi kapat)$/, 'sekme_kapat'], [/^(?:geri git|bir onceki sayfa|sayfada geri)$/, 'geri'], [/^(?:ileri git|sayfada ileri)$/, 'ileri'], [/^(?:sayfayi yenile|yenile)$/, 'yenile'], [/^(?:asagi kaydir|sayfayi asagi kaydir)$/, 'asagi'], [/^(?:yukari kaydir|sayfayi yukari kaydir)$/, 'yukari'], [/^(?:sonraki sekme|sonraki sekmeye gec)$/, 'sonraki_sekme'], [/^(?:onceki sekme|onceki sekmeye gec)$/, 'onceki_sekme'], [/^(?:tam ekran|tam ekran yap)$/, 'tam_ekran'], [/^(?:kapattigim sekmeyi ac|kapanan sekmeyi geri ac)$/, 'kapatilan_sekme']];
 
   /* ---------------- 99: tek komutla medya ---------------- */
   const SRC = () => store.get('set.medyaKaynak', 'youtube');
