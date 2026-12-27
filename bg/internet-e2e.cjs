@@ -41,6 +41,8 @@ const SP = `<html><body><a href="https://www.startpage.com/en/about">About</a>${
   await p.evaluate(() => jarvisMedya.W.slice().forEach(w => jarvisMedya.closeWin(w)));
 
   /* 5 · film */
+  r = await kos('nosferatu 1922 filmini aç', 9000); ok('film: künyesi uzun ama dosyası birkaç saniyelik parça film diye oynatılmaz', !/Ön ekranda oynatılıyor/.test(r) && await p.evaluate(() => !jarvisMedya.W.some(w => !w.closed && w.video)), r);
+  await p.evaluate(() => { const o = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'duration'); window.__sureGeri = () => Object.defineProperty(HTMLMediaElement.prototype, 'duration', o); Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get() { return 5580; } }); }); /* örnek dosya kısa; gerçek filmin süresi taklit edilir */
   r = await kos('nosferatu 1922 filmini aç', 9000); const f = await p.evaluate(() => { const w = jarvisMedya.cur(); return { mod: w?.mode, src: w?.video?.src, t: w?.video?.currentTime, max: w?.el.classList.contains('max') }; }); ok('film: arşivden (fragman değil) ön ekranda oynar', f.mod === 'film' && /Nosferatu1922/.test(f.src) && f.max && (f.t > 0.5 || process.env.BR === 'webkit'), JSON.stringify(f) + r);
   r = await p.evaluate(() => localCommand('durdur')); ok('filmi sesle durdur', await p.evaluate(() => jarvisMedya.cur().video.paused), r);
   await p.evaluate(() => jarvisMedya.W.slice().forEach(w => jarvisMedya.closeWin(w))); r = await kos('dune filmini aç', 6000); ok('telifli film: dürüst cevap + yalnız gerçek platformlar', /Netflix/.test(r) && /Apple TV/.test(r) && !/Exxen/.test(r) && !/oynatılıyor/.test(r), r);

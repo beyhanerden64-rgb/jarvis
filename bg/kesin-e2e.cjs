@@ -1,7 +1,7 @@
 // KESİN EMİR: yapay zekâ bilerek “erişimim yok / yetkim yok” diyecek şekilde taklit edilir; komutlar yine de çalışmalı (taklit; gerçek cihaz kanıtı değildir).
 const { open } = require('./ortak.cjs');
 (async () => {
-  const H = await open({ reply: () => 'Üzgünüm, buna erişimim yok ve yetkim bulunmuyor.', setup: async ctx => { await ctx.addInitScript(() => { window.__opens = []; window.open = u => { window.__opens.push(String(u)); return {}; }; }); } });
+  const H = await open({ reply: () => 'Üzgünüm, buna erişimim yok ve yetkim bulunmuyor.', setup: async ctx => { await ctx.route(/openverse|wikipedia\.org\/w\/api/, r => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{}' })); /* gerçek ağda “asdfgh” etiketli bir fotoğraf bile var */ await ctx.addInitScript(() => { window.__opens = []; window.open = u => { window.__opens.push(String(u)); return {}; }; }); } });
   const p = H.p; let bad = 0;
   const say = async (t, w = 2200) => { const n = await p.evaluate(() => document.querySelectorAll('#feed .msg.ai').length); await p.evaluate(t => typedTurn(t, false), t); await p.waitForTimeout(w); return p.evaluate(n => [...document.querySelectorAll('#feed .msg.ai')].slice(n).map(b => b.innerText).join(' || '), n); };
   await say('merhaba', 1500);
