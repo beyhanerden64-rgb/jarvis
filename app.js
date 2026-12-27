@@ -304,18 +304,21 @@ function renderTimers() {
     row.append(label, x); return row;
   }));
 }
-function startTimer(ms, label) {
-  const tm = { id: Math.random().toString(36).slice(2), end: Date.now() + ms, label };
-  tm.handle = setTimeout(() => {
-    cancelTimer(tm.id, true);
-    bubble('alarm', '⏰ ' + label + ' doldu.');
-    beep(); setTimeout(beep, 700); setTimeout(beep, 1400);
-    try { if (window.Notification?.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification('SATÜRN', { body: label + ' doldu.', icon: 'icon-192.png' })); } catch {}
-    if (setting('speakOn') === '1') window.jarvisDuyur('Beyhan, ' + label + ' doldu.');
-  }, ms);
-  timers.push(tm); renderTimers();
+/* 55.9.2: sayaç/alarm kalıcıdır (kapanma, güncelleme, yeniden yükleme) ve bitişi saatle ölçülür; telefon uykudayken duran setTimeout'a güvenilmez */
+const sayacYaz = () => store.set('sayaclar', timers.map(t => ({ id: t.id, end: t.end, label: t.label })));
+function startTimer(ms, label, kayit) {
+  const tm = { id: kayit?.id || Math.random().toString(36).slice(2), end: kayit?.end || Date.now() + ms, label };
+  timers.push(tm); if (!kayit) sayacYaz(); renderTimers(); return tm;
 }
-function cancelTimer(id, done) { const i = timers.findIndex(t => t.id === id); if (i >= 0) { if (!done) clearTimeout(timers[i].handle); timers.splice(i, 1); } renderTimers(); }
+function sayacCal(tm) {
+  cancelTimer(tm.id, true); const gec = Date.now() - tm.end, ek = gec > 90000 ? ` doldu (uygulama kapalıyken, ${gec < 36e5 ? Math.round(gec / 6e4) + ' dk' : Math.round(gec / 36e5) + ' saat'} önce).` : ' doldu.';
+  bubble('alarm', '⏰ ' + tm.label + ek); beep(); setTimeout(beep, 700); setTimeout(beep, 1400);
+  try { if (window.Notification?.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification('SATÜRN', { body: tm.label + ek, icon: 'icon-192.png' })); } catch {}
+  if (setting('speakOn') === '1') window.jarvisDuyur('Beyhan, ' + tm.label + ' doldu.');
+}
+function cancelTimer(id, done) { const i = timers.findIndex(t => t.id === id); if (i >= 0) { timers.splice(i, 1); sayacYaz(); } renderTimers(); }
+setInterval(() => { const s = Date.now(); for (const t of timers.filter(t => t.end <= s)) try { sayacCal(t); } catch (e) { console.warn('sayaç', e); } }, 500);
+setTimeout(() => { for (const k of store.get('sayaclar', [])) if (k?.end > 0 && k.label && !timers.some(t => t.id === k.id) && Date.now() - k.end < 864e5) startTimer(0, k.label, k); }, 1500);
 setInterval(() => { if (timers.length && !document.hidden) renderTimers(); }, 1000);
 const NUM = { bir: 1, iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10, onbeş: 15, yirmi: 20, otuz: 30, kırk: 40, kırkbeş: 45, elli: 50, altmış: 60, yarım: 0.5 };
 function parseTimer(t) {
@@ -689,6 +692,7 @@ function yerelCoz(t) { /* 55.9.1: söylenen sayı (“beş yüz lira”, “saat
 function yerelCoz0(t) {
   let text = t ? ciftHarf(onIsle(t)) : t;
   if (text && OLUMSUZ.test(katFold(text).replace(/[!?.,]+/g, '').trim())) return { text, local: '👍 Tamam, yapmıyorum.' };
+  { const g = window.__sonGeri; if (text && g && Date.now() - g.t < 3e5 && /^(?:satur?n )?(?:bunu |son islemi |son kaydi )?geri al$/.test(katFold(text).replace(/[!?.,]+/g, '').trim())) { window.__sonGeri = null; g.fn(); return { text, local: '↩ Geri alındı: ' + g.ad }; } } /* 55.9.2: az önce silinen/yazılan kayıt varken “geri al”, açık videoyu geri sarmasın */
   /* 55.8: anlatma/soru cümlesi (“kamera korkum var”, “… alacak mı”) benzer komuta çevrilmez; yalnız birebir komutsa çalışır */
   if (text && !(katSoz && window.jarvisKomutlar?.KAT.some(([k]) => k === katFold(text).replace(/[!?.,]+/g, '').trim())) && window.jarvisDuzCumle?.(text)) return { text, local: /^(?:tahmin et|test edelim) bakal|^unut gitsin/.test(katFold(text)) ? null : localCommand(text) };
   if (text) { const e = esle(text, true); if (e) text = e; }
