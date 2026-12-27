@@ -88,7 +88,8 @@
     const K = fold(q).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !/^(ile|icin|bir|the|and)$/.test(w)).map(w => w.length > 6 ? w.slice(0, w.length - 2) : w);
     const puan = x => K.filter(w => fold(x.title + ' ' + (x.text || '')).includes(w)).length + (K.every(w => fold(x.title).includes(w)) ? 0.5 : 0);
     const P = tek.map((x, i) => ({ x, i, p: puan(x) })), en = Math.max(0, ...P.map(o => o.p)); if (!K.length || !en) return tek.slice(0, 6);
-    return P.filter(o => o.p >= Math.min(en, K.length)).sort((a, b) => b.p - a.p || a.i - b.i).map(o => o.x).slice(0, 10);
+    const tam = P.filter(o => o.p >= K.length && o.x.source === 'Vikipedi').length; /* konunun kendi ansiklopedi görselleri varsa etiketi rastgele fotoğraflar araya girmesin */
+    return P.filter(o => o.p >= Math.min(en, K.length) && !(tam >= 2 && o.x.source === 'Openverse')).sort((a, b) => b.p - a.p || a.i - b.i).map(o => o.x).slice(0, 10);
   }
   async function showSearch(q, { quiet = false } = {}) {
     const list = await findImages(q).catch(() => []);

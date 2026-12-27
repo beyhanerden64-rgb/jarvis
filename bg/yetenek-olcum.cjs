@@ -1,9 +1,6 @@
 const { open } = require('./ortak.cjs');
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350"><rect width="1080" height="1350" fill="#0b3d5c"/><circle cx="540" cy="820" r="240" fill="#1fb5a8"/><text x="540" y="260" font-size="92" font-weight="700" text-anchor="middle" fill="#ffffff">DİZ AĞRISI</text><text x="540" y="370" font-size="50" text-anchor="middle" fill="#ffffff">Doğru egzersizle güçlen</text><text x="540" y="1250" font-size="42" text-anchor="middle" fill="#ffffff">FİZYOVİTA · 0530 154 6900</text></svg>';
-const SEN = [
- ['yt-sarki', 'youtube’da Tarkan Kuzu Kuzu aç', 'videoyu kapat'], ['film-arsiv', 'archive.org’dan Metropolis filmini aç', 'kapat'], ['film-arsiv2', 'archive.org’dan Nosferatu filmini aç', 'videoyu durdur', 'videoyu devam ettir', 'filmi kapat'],
- ['film-yt', 'Metropolis 1927 filmini aç', 'filmi kapat'], ['film-tabii', 'trtizle’den Ayla filmini aç', 'hepsini kapat'], ['gorsel', 'Cizre Ulu Camii görsellerini göster', 'görselleri kapat'], ['gorsel2', 'kara deliği ekranda göster', 'kapat'], ['gorsel3', 'diz eklemini ekranda göster', 'kapat'],
- ['tasarim', 'diz ağrısı için instagram afişi tasarla', 'tasarımı kapat'], ['harita', 'Cizre haritasını aç', 'haritayı kapat'], ['harita2', 'Berlin haritasını göster', 'haritayı kapat'], ['deprem', 'deprem oldu mu', 'saat kaç']];
+const SEN = [['film', 'archive.org’dan Nosferatu filmini aç', 'videoyu durdur', 'videoyu devam ettir', '5 dakika ileri sar', 'filmi kapat'], ['harita2', 'Berlin haritasını göster', 'haritayı kapat'], ['harita3', 'Şırnak haritasını aç'], ['gorsel2', 'kara deliği ekranda göster', 'kapat'], ['gorsel4', 'Van Kalesi’ni ekranda göster', 'kapat']];
 (async () => {
   const [x, n] = process.env.PARCA.split('/').map(Number);
   for (let i = x; i < SEN.length; i += n) { const [ad, ...Q] = SEN[i];
