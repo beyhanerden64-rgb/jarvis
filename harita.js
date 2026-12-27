@@ -53,13 +53,13 @@
   /* ================= rota servisleri ================= */
   const PROF = { arac: ['https://router.project-osrm.org/route/v1/driving/', '🚗', 'araçla'], yaya: ['https://routing.openstreetmap.de/routed-foot/route/v1/driving/', '🚶', 'yürüyerek'], bisiklet: ['https://routing.openstreetmap.de/routed-bike/route/v1/driving/', '🚲', 'bisikletle'], ekonomik: ['https://valhalla1.openstreetmap.de/route?json=', '💰', 'ekonomik'] };
   const CAR = p => p === 'arac' || p === 'ekonomik';
-  async function geocode(q) {
+  async function geocode(q, dunya = false) {
     const f = fold(q).trim(), fav = (S.get('yerler', []) || []).find(y => fold(y.ad) === f || fold(y.ad) === f.replace(/['’]/g, ''));
     if (fav) return { lat: fav.lat, lon: fav.lon, ad: fav.ad };
     if (/^(burasi|buradan|konumum|bulundugum yer|bulundugum konum)$/.test(f)) return await here();
     const m = String(q).match(/^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/); if (m) return { lat: +m[1], lon: +m[2], ad: q.trim() };
     const near = S.get('son', null), vb = near ? `&viewbox=${near.lon - 1},${near.lat + 1},${near.lon + 1},${near.lat - 1}` : '';
-    const d = await getJ('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=tr&countrycodes=tr,iq,sy' + vb + '&q=' + encodeURIComponent(q), 10000, 'adres servisi geç yanıt verdi');
+    const d = await getJ('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=tr' + (dunya ? '' : '&countrycodes=tr,iq,sy' + vb) + '&q=' + encodeURIComponent(q), 10000, 'adres servisi geç yanıt verdi');
     if (!d[0]) throw Error(`“${q}” haritada bulunamadı — daha açık yaz (ör. “Cizre Devlet Hastanesi”).`);
     return { lat: +d[0].lat, lon: +d[0].lon, ad: d[0].display_name.split(',').slice(0, 2).join(',').trim() };
   }
@@ -266,8 +266,9 @@
       let prof = 'arac', r2 = raw; const pm = r2.match(/^(yürüyerek|yuruyerek|yaya|bisikletle|arabayla|araçla|aracla|gişesiz yoldan|gisesiz yoldan|gişesiz|gisesiz|ekonomik yoldan|ekonomik rota(?:yla)?|en kısa yoldan|en kisa yoldan|otoyolsuz|ücretsiz yoldan|ucretsiz yoldan)\s*[,:]?\s+/i); if (pm) { prof = /yür|yur|yaya/i.test(pm[1]) ? 'yaya' : /bisik/i.test(pm[1]) ? 'bisiklet' : /gi[sş]e|ekonomik|k[ıi]sa|otoyol|[uü]cretsiz/i.test(pm[1]) ? 'ekonomik' : 'arac'; r2 = r2.slice(pm[0].length); }
       const f2 = fold(r2).replace(/['’]/g, '').trim();
       if (/^(harita|haritayi ac|haritami ac|haritada beni goster|haritada neredeyim|harita ac)$/.test(f2)) return later(async () => { const me = await here(); panel(); P.dest = null; P.routes = []; P.places = []; P.me = { lat: me.lat, lon: me.lon, acc: me.acc }; P.map.layers.route = []; P.map.layers.alt = []; P.map.view(me.lat, me.lon, 16); marks(); $p('#navSum').textContent = '📍 Konumun'; sub(`±${Math.round(me.acc || 0)} m doğruluk · hedef söyle: “X’e götür”`); return `🗺 Harita açıldı — konumun ±${Math.round(me.acc || 0)} m.`; }, '🗺 Konumun alınıyor…');
+      if ((m = r2.match(/^(.{2,40}?)(?:['’](?:n[ıiuü]n|[ıiuü]n))?\s+haritas[ıi](?:n[ıi])?\s+(?:aç|göster|getir)$/i)) && !/\b(?:dunya|gokyuzu|yildiz|deprem|afet|sicaklik|hava|yagis|radar|ucus|uydu|zihin|kavram|risk|trafik|yetenek|bilgi|agri|dermatom|miyotom|beyin|kas|sinir|site|isi|ses|konum|el|kure|ruzgar|yangin|nufus|goc|tarih|eski|fiziki|siyasi)(?:n?in|lari|larin|larinin|si)?$/.test(fold(m[1]))) { const yer = m[1].trim(); return later(async () => { const g = await geocode(yer).catch(() => geocode(yer, true)); try { window.jarvisStage?.close?.(); } catch {} panel(); P.dest = null; P.routes = []; P.places = [{ lat: g.lat, lon: g.lon, ad: yer }]; P.map.layers.route = []; P.map.layers.alt = []; P.map.view(g.lat, g.lon, 13); marks(); $p('#navSum').textContent = '📍 ' + yer; sub(String(g.ad || yer).slice(0, 90)); return `🗺 ${yer} haritada açık. “${yer} yol tarifi” dersen rotayı çizerim.`; }, `🗺 ${yer} haritası açılıyor…`); }
       if (/^(navigasyonu baslat|yonlendirmeyi baslat|basla|navigasyon baslat|yola cik)$/.test(f2) && P.routes.length) return later(startNav, '🧭 Başlatılıyor…');
-      if (/^(navigasyonu durdur|navigasyonu bitir|yonlendirmeyi durdur|haritayi kapat)$/.test(f2)) { if (!P.el) return '🧭 Şu an açık bir navigasyon yok.'; closePanel(); return '🧭 Navigasyon kapatıldı.'; }
+      if (/^(navigasyonu durdur|navigasyonu bitir|yonlendirmeyi durdur|haritayi kapat)$/.test(f2)) { if (!P.el) return f2 === 'haritayi kapat' ? '🗺 Şu an açık harita yok.' : '🧭 Şu an açık bir navigasyon yok.'; closePanel(); return f2 === 'haritayi kapat' ? '🗺 Harita kapatıldı.' : '🧭 Navigasyon kapatıldı.'; }
       if (/^(ne kadar kaldi|varisa ne kadar var|kac km kaldi|ne zaman varirim)$/.test(f2) && P.nav) { const e = S.get('eta', null); return e ? `🧭 ${e.dest}: ${fmtD(e.rem)} kaldı · varış ≈ ${clock(e.t)}` : null; }
       if (/^(sonraki donus|sonraki talimat|simdi ne yapacagim|tekrar soyle)$/.test(f2) && P.nav) { const t = S.get('sonSoz', ''); if (t) speak(t); return '🧭 ' + (t || 'Henüz talimat yok.'); }
       if (/^(konumumu paylas|konum paylas|nerede oldugumu paylas)$/.test(f2)) return later(() => shareLoc(false), '📤 Konum alınıyor…');

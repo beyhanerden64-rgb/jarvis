@@ -83,8 +83,12 @@
     q = String(q || '').trim(); if (q.length < 2) return [];
     const res = await Promise.allSettled([wiki(q, 'tr'), wiki(q, 'en'), openverse(q)]);
     const all = res.flatMap(r => r.status === 'fulfilled' ? r.value : []);
-    const seen = new Set();
-    return all.filter(x => { const k = x.src.replace(/\/\d+px-/, '/'); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 10);
+    const seen = new Set(), tek = all.filter(x => { const k = x.src.replace(/\/\d+px-/, '/'); if (seen.has(k)) return false; seen.add(k); return true; });
+    /* 55.9.6: “Cizre Ulu Camii” denince Kızıltepe'nin camisi çıkıyordu: önce aranan sözlerin hepsini taşıyanlar, yoksa en çok taşıyanlar */
+    const K = fold(q).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !/^(ile|icin|bir|the|and)$/.test(w)).map(w => w.length > 6 ? w.slice(0, w.length - 2) : w);
+    const puan = x => K.filter(w => fold(x.title + ' ' + (x.text || '')).includes(w)).length + (K.every(w => fold(x.title).includes(w)) ? 0.5 : 0);
+    const P = tek.map((x, i) => ({ x, i, p: puan(x) })), en = Math.max(0, ...P.map(o => o.p)); if (!K.length || !en) return tek.slice(0, 6);
+    return P.filter(o => o.p >= Math.min(en, K.length)).sort((a, b) => b.p - a.p || a.i - b.i).map(o => o.x).slice(0, 10);
   }
   async function showSearch(q, { quiet = false } = {}) {
     const list = await findImages(q).catch(() => []);
@@ -96,8 +100,8 @@
   // bilgi sorusu → konu
   const PERSONAL = /\b(hasta|seans|kasa|randevu|görev|not al|hatırlat|sayaç|alarm|takvim|yedek|şifre|ayar|beceri|otomasyon|bilgisayar|telefon|whatsapp|mesaj|ara\b|fener|ışık|klima|ultron|konsey|tasarım|yüzünü|kendini|seni|beni|ekran|masaüstü|kamera|pencere|sahne|sekme|panel|menü|sonuç|rapor|özet|liste|geçmiş|görsel oluştur|çiz)/i;
   function topicOf(text) {
-    const t = String(text || '').trim().replace(/^\s*(?:hey\s+)?(?:s[aâ]t[uüıi]r[uüı]?n|jarvis)(?![\s,]*gezegen)\s*[,:!.]?\s+/iu, '');
-    if (t.length < 4 || t.length > 140 || PERSONAL.test(t) || /\b[\wçğıöşü]+(?:ım|im|um|üm|ımı|imi|umu|ümü|larım|lerim|larımı|lerimi)\b/i.test(t)) return ''; // “notlarımı / programımı göster” → kişisel
+    const t = String(text || '').trim().replace(/ğ[ıiuü](?=\s+göster\W*$)/iu, 'k').replace(/^\s*(?:hey\s+)?(?:s[aâ]t[uüıi]r[uüı]?n|jarvis)(?![\s,]*gezegen)\s*[,:!.]?\s+/iu, '');
+    if (t.length < 4 || t.length > 140 || /harita/i.test(t) || PERSONAL.test(t) || /\b[\wçğıöşü]+(?:ım|im|um|üm|ımı|imi|umu|ümü|larım|lerim|larımı|lerimi)\b/i.test(t)) return ''; // “notlarımı / programımı göster” → kişisel
     if (!/(nedir|kimdir|neresi|nerede|nasıl bir|ne demek|hakkında|tarihçesi|göster|resmi|resmini|fotoğraf|görünüm|haritası|anlat|tanıt|bilgi ver|araştır|kim|ne zaman)/i.test(t)) return '';
     return t.replace(/[?!.]+$/g, '')
       .replace(/\b(bana|lütfen|biraz|kısaca|hakkında|ile ilgili|bilgi ver|anlat|tanıt|nedir|kimdir|neresi|nerede|nasıl bir yer|nasıl bir|ne demek|ne zaman|kim|göster|bul|araştır|tarihçesi|resmini|resmi|fotoğrafını|fotoğrafları|fotoğrafı|görselini|görselleri|görüntüsü|haritasını|haritası)(?=[\s.,!?]|$)/gi, ' ')
@@ -243,10 +247,11 @@ ${b ? `- Marka: ${b.ad} — ${b.alt}. Renkler: ${b.renk}. ${b.iletisim ? 'İleti
       return '🎨 Tasarlıyorum… (20-60 saniye) — bitince ana ekranda göreceksin.';
     }
     if ((m = t.match(/^(?:göster|bana göster|görselini göster|resmini göster|fotoğrafını göster)\s*[:,-]?\s*(?!\s|kendi|bakalım|marifet|hüner|gücünü|yeteneğ|hadi)(.{2,})$/i)) || (m = t.match(/^(.{2,60}?)['’]?(?:n[ıiuü]n|[ıiuü]n)?\s+(?:resmini|resimlerini|fotoğrafını|fotoğraflarını|görselini|görsellerini|haritasını)\s+göster\.?$/i))) {
-      setTimeout(() => showSearch(m[1]), 30); return `“${m[1]}” görsellerini ana ekrana getiriyorum…`;
+      if (!window.__ekranYokla) setTimeout(() => showSearch(m[1]), 30); /* ekrana() yalnız yokluyorsa arama başlatma */ return `“${m[1]}” görsellerini ana ekrana getiriyorum…`;
     }
     if (/^(sahneyi|ekranı)\s+(kapat|temizle)$/i.test(t)) { close(); return 'Sahneyi kapattım.'; }
-    if (/\sgöster\.?$/i.test(t)) { const tp = topicOf(t); if (tp && tp.length >= 3) { setTimeout(() => showSearch(tp), 30); return `“${tp}” görsellerini ana ekrana getiriyorum…`; } }
+    if (/^(tasarımı|afişi|kartviziti|logoyu|infografiği|görseli|görselleri|resmi|resimleri|fotoğrafı|fotoğrafları|slaytı|şemayı)\s+(kapat|gizle|kaldır)$/i.test(t)) { if (stage.hidden && pip.hidden) return 'Ekranda açık görsel ya da tasarım yok.'; close(); return '✕ Kapattım.' + (/tasar|afiş|kartvizit|logo|infograf|slayt|şema/i.test(t) && designs[0] ? ' Tasarım kayıtlı; istersen yeniden açarım.' : ''); }
+    if (/\sgöster\.?$/i.test(t)) { const tp = topicOf(t); if (tp && tp.length >= 3) { if (!window.__ekranYokla) setTimeout(() => showSearch(tp), 30); return `“${tp}” görsellerini ana ekrana getiriyorum…`; } }
     return _lc(text);
   };
 

@@ -1,22 +1,9 @@
 const { open } = require('./ortak.cjs');
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350"><rect width="1080" height="1350" fill="#0b3d5c"/><circle cx="540" cy="820" r="240" fill="#1fb5a8"/><text x="540" y="260" font-size="92" font-weight="700" text-anchor="middle" fill="#ffffff">DİZ AĞRISI</text><text x="540" y="370" font-size="50" text-anchor="middle" fill="#ffffff">Doğru egzersizle güçlen</text><text x="540" y="1250" font-size="42" text-anchor="middle" fill="#ffffff">FİZYOVİTA · 0530 154 6900</text></svg>';
 const SEN = [
- ['yt-sarki', 'youtube’da Tarkan Kuzu Kuzu aç', 'videoyu durdur', 'videoyu devam ettir', 'videoyu kapat'],
- ['film-yt', 'Metropolis 1927 filmini aç', 'filmi kapat'],
- ['film-arsiv', 'archive.org’dan Metropolis filmini aç', 'kapat'],
- ['film-trt', 'trtizle’den Ayla filmini aç', 'hepsini kapat'],
- ['site-viki', 'wikipedia.org aç', 'aşağı kaydır', 'pencereyi kapat'],
- ['site-haber', 'trthaber.com aç', 'kapat'],
- ['site-shop', 'sahibinden.com aç', 'kapat'],
- ['gorsel', 'Cizre Ulu Camii görsellerini göster', 'kapat'],
- ['gorsel2', 'kara deliği ekranda göster', 'kapat'],
- ['borsa', 'borsa fiyatlarını ekrana yansıt', 'kapat'],
- ['haber', 'haberleri ekrana yansıt', 'kapat'],
- ['tasarim', 'diz ağrısı için instagram afişi tasarla', 'tasarımı kapat'],
- ['logo', 'FİZYOVİTA için kartvizit tasarla', 'kapat'],
- ['urun', 'diz egzersizi için ayarlı pedal aparatı tasarla', 'kapat'],
- ['grafik', 'BTC 90 gün grafiği', 'kapat'],
- ['harita', 'Cizre haritasını aç', 'haritayı kapat']];
+ ['yt-sarki', 'youtube’da Tarkan Kuzu Kuzu aç', 'videoyu kapat'], ['film-arsiv', 'archive.org’dan Metropolis filmini aç', 'kapat'], ['film-arsiv2', 'archive.org’dan Nosferatu filmini aç', 'videoyu durdur', 'videoyu devam ettir', 'filmi kapat'],
+ ['film-yt', 'Metropolis 1927 filmini aç', 'filmi kapat'], ['film-tabii', 'trtizle’den Ayla filmini aç', 'hepsini kapat'], ['gorsel', 'Cizre Ulu Camii görsellerini göster', 'görselleri kapat'], ['gorsel2', 'kara deliği ekranda göster', 'kapat'], ['gorsel3', 'diz eklemini ekranda göster', 'kapat'],
+ ['tasarim', 'diz ağrısı için instagram afişi tasarla', 'tasarımı kapat'], ['harita', 'Cizre haritasını aç', 'haritayı kapat'], ['harita2', 'Berlin haritasını göster', 'haritayı kapat'], ['deprem', 'deprem oldu mu', 'saat kaç']];
 (async () => {
   const [x, n] = process.env.PARCA.split('/').map(Number);
   for (let i = x; i < SEN.length; i += n) { const [ad, ...Q] = SEN[i];
