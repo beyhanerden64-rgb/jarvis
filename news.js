@@ -249,6 +249,14 @@
     store.set('newsSeen', [...seen].slice(-800));
     if (!hits.length || opt('newsLive') === '0') return;
     hits = await translate(hits.slice(0, 5)).catch(() => hits);
+    // Konu seçimi ve konuşma sırasında haber, komut yanıtının arasına girmesin.
+    // Haberi kaybetmeden en fazla 12 saniye sırada tut.
+    for (let i = 0; i < 24; i++) {
+      const soru = document.querySelector('.ksSor > div:not(.ksSonuc) button');
+      if (!soru?.getClientRects().length && (typeof phase === 'undefined' || !['starting','thinking','speaking','recording'].includes(phase))) break;
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    if (opt('newsLive') === '0' || window.jarvisUltra?.guest?.()) return;
     const n = bubble('ai', '🔴 ANLIK HABER\n' + fmt(hits, 5)); addLinks(n.el, hits.slice(0, 5).map(i => ({ url: i.url, title: short(i.tr || i.title, 60) })));
     if (opt('ntfyOn') === '1' && document.hidden) window.jarvisPushPhone?.(hits.slice(0, 3).map(i => i.tr || i.title).join(' · '), { title: 'SATÜRN son dakika', tags: 'newspaper' }).catch(() => {});
   }

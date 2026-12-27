@@ -20,6 +20,7 @@ const command=c.window.jarvisSinema.komut;
  assert.equal(played.length,0);
  const w=front;assert.match(command('İkincisini aç'),/bekle|sürüyor/i);
  w.res=[{title:'bir'},{title:'iki'}];w.verified=true;
+ assert(c.window.jarvisSinema.belgeselMi('2’yi aç'));
  assert.match(command('Üçüncüsünü aç'),/yok|bulunmuyor/);
  command('İkincisini aç');while(tasks.length)await tasks.shift()();
  assert.deepEqual(played,['iki']);assert(!replies.some(r=>/oynatılıyor/.test(r)));
@@ -30,4 +31,30 @@ const command=c.window.jarvisSinema.komut;
  assert(!c.window.jarvisSinema.belgeselMi('uzay belgeseli nasıl yapılır?'));
  assert(!c.window.jarvisSinema.belgeselMi('hastamın telefonunu araştır sonra belgesel bul'));
  console.log('PASS Belgesel arama, sonuç sırası, ön ekran ve olumsuz ifadeler');
+})().catch(e=>{console.error(e);process.exitCode=1});
+
+// Geç kalan film aramasını yeni listenin yayımlanmasından sonra bitir.
+(async()=>{
+  const film=read('sinema.js'), news=read('news.js');
+  const extract=(s,start,end)=>{const i=s.indexOf(start),j=s.indexOf(end,i+1);assert(i>=0&&j>i);return s.slice(i,j)};
+  const data=new Map(), empty=async()=>[];
+  let finish;
+  const x={nesil:0,listeNo:0,calisan:null,ytBul:empty,neredeIzlenir:empty,jf:()=>false,pc:async()=>false,
+    dongu:async()=>({D:[]}),S:{get:(k,d)=>data.get(k)??d,set:(k,v)=>data.set(k,v)},F:s=>s,
+    benzer:()=>new Promise(r=>{finish=r}),turListe:empty};
+  vm.runInNewContext(extract(film,'async function bul(q,','\n  }')+'\n  }\n'+
+    extract(film,'const SABIT =','async function benzer(')+
+    extract(film,'const onerMetin =','async function nerede('),x);
+  const old=x.bul('eski',{kimlik:{tur:'dizi',ad:'eski',commons:[],arsiv:[]}});
+  await new Promise(r=>setImmediate(r));
+  assert.match(x.oneriListesi(['bilim kurgu']),/2\. The Last Man on Earth/);
+  finish([{ad:'geç gelen öneri'}]);assert.equal(await old,null);
+  assert.equal(data.get('oneri').L[1].ad,'The Last Man on Earth');
+  let ticks=0,alerts=0;
+  const n={store:{get:()=>[],set(){}},opt:()=> '1',translate:async x=>x,window:{},
+    short:s=>s,fmt:()=>'',bubble:()=>{alerts++;return {}},addLinks(){},setTimeout(f){ticks++; f()},
+    document:{querySelector:()=>ticks<2?{getClientRects:()=>[1]}:null}};
+  vm.runInNewContext(extract(news,'async function alertCheck(items)','let first = true;'),n);
+  await n.alertCheck([{url:'test',breaking:true}]);assert.equal(ticks,2);assert.equal(alerts,1);
+  console.log('PASS Geç gelen film önerileri ve konu sorusu sırasında haber');
 })().catch(e=>{console.error(e);process.exitCode=1});
