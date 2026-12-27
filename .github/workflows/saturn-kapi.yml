@@ -46,7 +46,7 @@ jobs:
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1
           kur() { timeout 400 npx playwright install --with-deps "$BR" > /tmp/kur.log 2>&1; }   # indirme takılırsa yeniden dener; tarayıcı yoksa testler yanlışlıkla “ürün hatası” gibi görünmesin
           kur || kur || kur || { tail -30 /tmp/kur.log; echo "TARAYICI KURULAMADI ($BR)"; exit 1; }
-          [ "$PARCA" = "0/12" ] && node sonda.mjs || true
+          [ "$PARCA" = "0/12" ] && node sonda.cjs || true
   windows:
     runs-on: windows-latest
     timeout-minutes: 15

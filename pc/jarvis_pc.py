@@ -211,7 +211,7 @@ def force_front(h):
     u = ctypes.windll.user32
     if u.IsIconic(h):
         u.ShowWindow(h, 9)
-    u.keybd_event(0x12, 0, 0, 0); u.keybd_event(0x12, 0, 2, 0)  # ALT dokunuşu: ön plan kilidini açar
+    u.keybd_event(0xE8, 0, 0, 0); u.keybd_event(0xE8, 0, 2, 0)  # atanmamış tuş: ön plan kilidini açar (ALT tarayıcının “…” menüsünü seçiyor, sonraki tuş sayfaya gitmiyordu)
     fg = u.GetForegroundWindow()
     t1 = u.GetWindowThreadProcessId(fg, None); t2 = ctypes.windll.kernel32.GetCurrentThreadId()
     if t1 and t1 != t2:

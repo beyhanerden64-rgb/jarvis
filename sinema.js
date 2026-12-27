@@ -354,5 +354,5 @@
 
   const _lc = localCommand;
   localCommand = t => { if (window.jarvisUltra?.guest?.()) return _lc(t); let r = null; try { r = komut(t); } catch (e) { console.warn('[sinema]', e); } if (r != null) return r; const s = String(t || ''); if (/araştır/i.test(s) && s.length < 200 && !/devam/i.test(s)) S.set('arastirma', { q: s.replace(/^(?:satürn|saturn|jarvis)[,\s]+/i, '').replace(/\b(hakkında|konusunu|konusunda|lütfen|bana|internette|araştır\S*)(?=\s|$)/gi, ' ').replace(/\s+/g, ' ').trim(), at: Date.now() }); return _lc(t); };
-  window.jarvisSinema = { tani, bul, nerede, neden, dongu, iptal, komut, teklifOku, turListe, altyazi, oynat, jfGiris, jfAra, jfOynat, neredeIzlenir, commonsBilgi, arsivBilgi, resmi, gecmis: () => S.get('gecmis', []), calisan: () => calisan, _S: S };
+  window.jarvisSinema = { kisiFilmleri, neredeIzlenir, tani, tani, bul, nerede, neden, dongu, iptal, komut, teklifOku, turListe, altyazi, oynat, jfGiris, jfAra, jfOynat, neredeIzlenir, commonsBilgi, arsivBilgi, resmi, gecmis: () => S.get('gecmis', []), calisan: () => calisan, _S: S };
 })();
