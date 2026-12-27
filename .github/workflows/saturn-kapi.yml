@@ -36,17 +36,21 @@ jobs:
     steps:
       - run: |
           G() { echo "CERCEVE ## $1 | $(curl -s -m 20 -L -D /tmp/h -H 'Origin: https://beyhanerden64-rgb.github.io' "${@:3}" "$2" -o /tmp/g; tr -d '\r' </tmp/h | grep -iE '^HTTP|allow-origin' | tr '\n' ' ') | $(tr '\n' ' ' </tmp/g | cut -c1-900)"; }
-          G wd-ara 'https://www.wikidata.org/w/api.php?action=query&format=json&origin=*&list=search&srlimit=5&srprop=&srsearch=haswbstatement%3AP31%3DQ11424%20Y%C4%B1ld%C4%B1zlararas%C4%B1'
-          G wd-ara2 'https://www.wikidata.org/w/api.php?action=query&format=json&origin=*&list=search&srlimit=5&srprop=&srsearch=haswbstatement%3AP31%3DQ11424%20tosun%20pa%C5%9Fa'
-          G wd-sparql 'https://query.wikidata.org/sparql?format=json&query=SELECT%20%3Ff%20%3Fv%20%3Fd%20WHERE%20%7B%3Ff%20wdt%3AP31%20wd%3AQ11424%3B%20wdt%3AP1651%20%3Fv%3B%20wdt%3AP136%20wd%3AQ471839%3B%20wdt%3AP2047%20%3Fd.%20FILTER(%3Fd%3E50)%7D%20LIMIT%205'
-          G arsivcors 'https://cors.archive.org/cors/Night.Of.The.Living.Dead_1080p/Night.Of.The.Living.Dead_1080p_meta.xml'
-          G arsivcors2 'https://archive.org/cors/Night.Of.The.Living.Dead_1080p/Night.Of.The.Living.Dead_1080p_meta.xml'
-          G jwget 'https://apis.justwatch.com/graphql?query=%7B__typename%7D'
-          curl -s -L 'https://www.justwatch.com/tr/film/interstelar' -A 'Mozilla/5.0' -o /tmp/jw.html; echo "CERCEVE ##jwsayfa $(wc -c </tmp/jw.html) $(grep -oE 'window.__[A-Z_]+' /tmp/jw.html | sort | uniq -c | tr '\n' ' ') | $(grep -oE '.{160}tvplus.com.tr/film-izle.{200}' /tmp/jw.html | head -2 | tr '\n' '~')"
-          curl -s -L 'https://www.justwatch.com/tr/arama?q=tosun%20pa%C5%9Fa' -A 'Mozilla/5.0' -o /tmp/jw2.html; echo "CERCEVE ##jwara $(wc -c </tmp/jw2.html) | $(grep -oE 'title-list-row__row.{1500}' /tmp/jw2.html | head -1 | cut -c1-1400)"
-          curl -s 'https://api.piped.private.coffee/search?q=interstellar%20full%20film%20izle&filter=videos' | python3 -c "import json,sys;print('CERCEVE ##piped2',[(x['title'][:50],x['uploaderName'],x['uploaderVerified'],x['duration']) for x in json.load(sys.stdin)['items'][:14]])"
-          curl -s 'https://api.piped.private.coffee/search?q=t%C3%BCrk%C3%A7e%20dublaj%20bilim%20kurgu%20filmi%20full%20izle&filter=videos' | python3 -c "import json,sys;print('CERCEVE ##piped3',[(x['title'][:60],x['uploaderName'],x['uploaderVerified'],x['duration']) for x in json.load(sys.stdin)['items'][:18]])"
-          curl -s 'https://api.piped.private.coffee/search?q=ye%C5%9Fil%C3%A7am%20komedi%20filmi%20full&filter=videos' | python3 -c "import json,sys;print('CERCEVE ##piped4',[(x['title'][:60],x['uploaderName'],x['uploaderVerified'],x['duration']) for x in json.load(sys.stdin)['items'][:18]])"
+          cat > /tmp/j.py <<'PY'
+          import re,json,subprocess,base64,zlib
+          def g(u): return subprocess.run(['curl','-s','-L','-A','Mozilla/5.0',u],capture_output=True).stdout.decode('utf8','ignore')
+          o={}
+          for ad,u in (('inter','https://www.justwatch.com/tr/film/interstelar'),('nosf','https://www.justwatch.com/tr/film/nosferatu-1922'),('tosun','https://www.justwatch.com/tr/film/tosun-pasa')):
+            h=g(u); o[ad]=[len(h)]+re.findall(r'<script[^>]*ld\+json[^>]*>(.*?)</script>',h,re.S)[:3]
+          h=g('https://www.justwatch.com/tr/arama?q=tosun%20pa%C5%9Fa'); k=[m.start() for m in re.finditer(r'href="/tr/film/',h)]
+          o['ara']=[h[max(0,x-200):x+700] for x in k[:4]]
+          o['st']=g('https://api.piped.private.coffee/streams/guqpuNWQDhc')[:300]
+          o['vi']=g('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&titles=File:Nosferatu%20(1922).webm&prop=videoinfo&viprop=derivatives%7Curl%7Csize')[:6000]
+          o['sp']=g('https://query.wikidata.org/sparql?format=json&query='+__import__('urllib.parse').parse.quote('SELECT ?f ?ad ?v ?a ?c ?d ?n WHERE { ?f wdt:P31 wd:Q11424; wdt:P136/wdt:P279* wd:Q471839; wikibase:sitelinks ?n. ?f rdfs:label ?ad. FILTER(lang(?ad)="tr") OPTIONAL{?f wdt:P1651 ?v} OPTIONAL{?f wdt:P724 ?a} OPTIONAL{?f wdt:P10 ?c} OPTIONAL{?f wdt:P2047 ?d} FILTER(BOUND(?a)||BOUND(?c)) } ORDER BY DESC(?n) LIMIT 12'))[:5000]
+          b=base64.b64encode(zlib.compress(json.dumps(o).encode())).decode()
+          for i in range(0,len(b),3000): print('PARCA '+b[i:i+3000])
+          PY
+          python3 /tmp/j.py
           true
       - uses: actions/checkout@v4
       - name: Sına (yerel kopya; canlı site değil)
