@@ -10,7 +10,7 @@
  *    “bekleme salonu ışığını aç”, “klimayı kapat”, “ev durumu”. Kilit/alarm/garaj gibi güvenlik cihazları her seferinde ONAY ister.
  *  5 SABAH BÜLTENİ TELEGRAM’A (Khoj’dan) — Telegram bağlıysa ve açarsan, günün raporu her sabah 08:30’dan sonra bir kez Telegram’a da gelir. */
 (() => {
-  const S = { get: (k, d) => store.get('yetenek.' + k, null) ?? d, set: (k, v) => store.set('yetenek.' + k, v) };
+  const S = { get: (k, d) => store.get('yetenek.' + k, d ?? null), set: (k, v) => store.set('yetenek.' + k, v) };
   const F = s => (typeof fold === 'function' ? fold(String(s || '')) : String(s || '').toLowerCase()).replace(/[?!.]+$/, '').replace(/^(saturn|jarvis)[, ]+/, '').trim();
   const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };
   const pcOK = () => typeof pcLocal !== 'undefined' && !!pcLocal && typeof pcCall === 'function';

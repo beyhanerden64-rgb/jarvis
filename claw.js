@@ -10,7 +10,7 @@
  *  4 İLERLEME KARTI (OpenClaw “progress card”) — yapay zekâ 2+ araç adımı çalıştırırsa yanıtın altında canlı adım listesi.
  * Kalmex (kalmex.ai) incelendi: yalnız bekleme listesi sayfası; açık kodu ve özellik listesi yok → alınacak bir şey yok. */
 (() => {
-  const S = { get: (k, d) => store.get('claw.' + k, null) ?? d, set: (k, v) => store.set('claw.' + k, v) };
+  const S = { get: (k, d) => store.get('claw.' + k, d ?? null), set: (k, v) => store.set('claw.' + k, v) };
   const NOW = () => Date.now();
   const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/['’]/g, '').replace(/\s+/g, ' ').trim();
   const guest = () => !!window.jarvisUltra?.guest?.();

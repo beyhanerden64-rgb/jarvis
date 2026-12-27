@@ -21,7 +21,7 @@
  *                              tek başına hiçbirinin yapamadığı YENİ işlev olarak kurulur */
 (() => {
   const guest = () => !!window.jarvisUltra?.guest?.();
-  const S = { get: (k, d) => store.get('egemen.' + k, null) ?? d, set: (k, v) => store.set('egemen.' + k, v) };
+  const S = { get: (k, d) => store.get('egemen.' + k, d ?? null), set: (k, v) => store.set('egemen.' + k, v) };
   const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', t); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
   const DAY = 864e5, short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }, nf = (x, d = 2) => Number(x).toLocaleString('tr-TR', { maximumFractionDigits: d });
   const O = () => window.jarvisOmega;

@@ -142,7 +142,7 @@ YALNIZ JSON:
     let lat = 37.33, lon = 42.19, name = 'Cizre';
     const pl = String(place || '').trim();
     if (pl && !/^cizre$/i.test(pl)) {
-      const g = await withTimeout(fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(pl)}&count=1&language=tr`).then(r => r.json()), 8000, 'zaman aşımı');
+      const g = await withTimeout(fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(pl)}&count=1&language=tr`).then(r => { if (!r.ok) throw Error('hava servisine şu an ulaşılamadı; birazdan yeniden dene'); return r.json(); }), 8000, 'zaman aşımı');
       const x = g.results?.[0]; if (!x) throw Error(`“${pl}” bulunamadı`); lat = x.latitude; lon = x.longitude; name = x.name + (x.admin1 && x.admin1 !== x.name ? ', ' + x.admin1 : '');
     }
     let d = null; try { d = await withTimeout(fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max&timezone=Europe%2FIstanbul&forecast_days=${Math.min(16, dayOffset + span)}`).then(r => r.json()), 8000, 'zaman aşımı'); } catch (e) { d = { err: e.message }; }

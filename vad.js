@@ -6,7 +6,7 @@
  * Komutlar: “konuşma algılayıcı durum”, “konuşma algılayıcı kapat / aç”. */
 (() => {
   const V = (document.querySelector('script[src*="vad.js"]')?.getAttribute('src') || '').match(/v=([\d.]+)/)?.[1] || '1';
-  const S = { get: (k, d) => store.get('vad.' + k, null) ?? d, set: (k, v) => store.set('vad.' + k, v) };
+  const S = { get: (k, d) => store.get('vad.' + k, d ?? null), set: (k, v) => store.set('vad.' + k, v) };
   let w = null, ready = false, err = '', seq = 0, turnReady = false, turnErr = '', tid = 0; const turnCbs = new Map();
   const st = { speechMs: 0, lastSpeechAt: 0, prob: 0, frames: 0 };
   function load() {

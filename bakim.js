@@ -17,7 +17,7 @@
  * 15 TEKNOLOJİK YENİLENME — modeller bilinen-cevaplı testlerle kıyaslanır; üstünlük kanıtlanırsa onayla geçilir, sorun olursa geri dönülür */
 (() => {
   const guest = () => !!window.jarvisUltra?.guest?.();
-  const S = { get: (k, d) => store.get('bakim.' + k, null) ?? d, set: (k, v) => store.set('bakim.' + k, v) };
+  const S = { get: (k, d) => store.get('bakim.' + k, d ?? null), set: (k, v) => store.set('bakim.' + k, v) };
   const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const NOW = () => Date.now(), MIN = 60e3, HOUR = 3600e3, DAY = 864e5, BOOT = Date.now();
   const O = () => window.jarvisOmega, E = () => window.jarvisEgemen, P = () => window.jarvisPlatform, K = () => window.jarvisKomuta, M = () => window.jarvisMedya, G = () => window.jarvisGuardian, R = () => window.jarvisRefleks;

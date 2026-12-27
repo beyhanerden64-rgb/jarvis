@@ -10,7 +10,7 @@
  *  Yaptığı her şey PİLOT GÜNLÜĞÜ'ne yazılır; sabah raporunda “dün kendiliğinden düzelttiklerim” olarak söylenir. Konuşma/sohbet akışını bölmez.
  *  Komutlar: “otonom durum / pilot günlüğü”, “otonom pilot kapat / aç”, “şimdi kendini kontrol et”. Acil durdurma (AEGIS) açıksa hiçbir şey yapmaz. */
 (() => {
-  const S = { get: (k, d) => store.get('pilot.' + k, null) ?? d, set: (k, v) => store.set('pilot.' + k, v) };
+  const S = { get: (k, d) => store.get('pilot.' + k, d ?? null), set: (k, v) => store.set('pilot.' + k, v) };
   const MIN = 60e3, on = () => S.get('acik', true) && !store.get('omega.estop', null) && !window.jarvisUltra?.guest?.();
   const T = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
   let lastAct = Date.now(); ['pointerdown', 'keydown'].forEach(e => addEventListener(e, () => { lastAct = Date.now(); }, { passive: true, capture: true }));

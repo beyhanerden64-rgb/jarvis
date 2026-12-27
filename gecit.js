@@ -6,7 +6,7 @@
  *       (2) ÇAPRAZ MODEL DOĞRULAMA — aynı soru iki farklı modele sorulur; yanıtlardaki sayılar ve anahtar kelimeler karşılaştırılır (uyum ölçüsü, “güven yüzdesi” değil).
  *       (3) CANLI MODEL KIYASI + KALİTE KAPISI — cevabı kesin bilinen 4 sınav sorusu, her modelde gecikme + doğruluk ölçülür; sonuç yönlendiriciye bildirilir. */
 (() => {
-  const S = { get: (k, d) => store.get('gecit.' + k, null) ?? d, set: (k, v) => store.set('gecit.' + k, v) };
+  const S = { get: (k, d) => store.get('gecit.' + k, d ?? null), set: (k, v) => store.set('gecit.' + k, v) };
   const NOW = () => Date.now(), DAY = () => new Date().toLocaleDateString('sv-SE');
   const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/['’]/g, '').replace(/\s+/g, ' ').trim();
   const guest = () => !!window.jarvisUltra?.guest?.();

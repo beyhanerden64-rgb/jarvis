@@ -13,7 +13,7 @@
  *  3 Yalnız okuma ve özel taslak kendiliğinden yürür; mesaj/arama/yayın/ödeme bu pakette YOK (çekirdeğin onay kuralı geçerli). */
 (() => {
   const C = window.jarvisOtoCekirdek; if (!C) return;
-  const S = { get: (k, d) => store.get('ent.' + k, null) ?? d, set: (k, v) => store.set('ent.' + k, v) };
+  const S = { get: (k, d) => store.get('ent.' + k, d ?? null), set: (k, v) => store.set('ent.' + k, v) };
   const F = s => (typeof fold === 'function' ? fold(String(s || '')) : String(s || '').toLowerCase()).replace(/[?!.,;:"“”'’()]+/g, ' ').replace(/\s+/g, ' ').trim();
   const NOW = () => Date.now(), DAY = 864e5;
   const acik = id => S.get(id, '1') !== '0';

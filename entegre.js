@@ -15,7 +15,7 @@
   const ask = (s, u, tier = 'quick') => { if (!window.jarvisResearch?.ask) throw Error('Yapay zekâ bağlı değil'); return window.jarvisResearch.ask(s, u, tier); };
 
   /* ================= KÖPRÜ 2 (Apps Script): WhatsApp webhook + online randevu formu ================= */
-  const KEY = () => { let k = store.get('k2key', ''); if (!k) { k = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''); store.set('k2key', k); } return k; };
+  const KEY = () => { let k = store.get('k2key', ''); if (!k || typeof k !== 'string') { k = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''); store.set('k2key', k); } return k; };
   const bridge2 = () => store.get('set.bridge2Url', '');
   const SCRIPT = () => `// SATÜRN KÖPRÜSÜ 2 — WhatsApp gelen mesajları + online randevu formu (ücretsiz, Google hesabında çalışır)
 const ANAHTAR = '${KEY()}';            // Satürn bu anahtarla okur — kimseyle paylaşma
@@ -182,7 +182,7 @@ const FORM = '<!doctype html><html lang="tr"><head><meta charset="utf-8"><style>
       store.set('radarLast', res); renderHub(); return res;
     } finally { radarBusy = false; }
   }
-  const radarText = r => r ? `📡 KRİPTO RADAR · ${new Date(r.t).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}\nEvren: ilk ${r.major} + ${r.meme} kalıcı meme · analiz edilen ${r.analyzed}${r.errors ? ' · ' + r.errors + ' hata' : ''}\n` +
+  const radarText = r => Array.isArray(r?.picks) ? `📡 KRİPTO RADAR · ${new Date(r.t).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}\nEvren: ilk ${r.major} + ${r.meme} kalıcı meme · analiz edilen ${r.analyzed}${r.errors ? ' · ' + r.errors + ' hata' : ''}\n` +
     (r.picks.length ? r.picks.map((p, i) => `${i + 1}. ${p.token} (${p.name}) — ${p.score}/20 · ${p.price} $ · RSI ${p.rsi} · ${p.signals.slice(0, 6).join(', ')}`).join('\n') : '14/20 eşiğini geçen aday yok (piyasa zayıf).') +
     '\n20 bağımsız kural, eşit ağırlık, kapanmış saatlik mumlar. Puan olasılık değildir; emir verilmez. Bilgi amaçlıdır, yatırım tavsiyesi değildir.' : 'Henüz tarama yok.';
   // 0.1'deki takvim: pazartesi ve perşembe 09:00 (uygulama açıksa)

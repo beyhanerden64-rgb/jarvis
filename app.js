@@ -19,9 +19,20 @@
  * Beyin: kendi sunucumuzdaki /api/chat (Claude API). Anahtarlar yalnızca sunucuda. */
 const $ = id => document.getElementById(id);
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('jarvisapp.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  /* 55.9: TÜR KORUMASI — kayıt bozulursa (yarım yazma, eski sürüm, eşitleme) null/metin dönüp modülü açılışta düşürmesin. Beklenen tür varsayılandan okunur; bozuk kayıt silinmez, “bozuk.<anahtar>” adıyla saklanır. */
+  get(k, d) {
+    let ham; try { ham = localStorage.getItem('jarvisapp.' + k); } catch { return d; } if (ham === null) return d;
+    let v; try { v = JSON.parse(ham); } catch { this.sakla(k, ham); return d; }
+    if (d === null || typeof d !== 'object') return (v === null && d !== undefined && d !== null) || (typeof d === 'boolean' && typeof v !== 'boolean' && ![0, 1, '0', '1', 'true', 'false'].includes(v)) || (typeof d === 'number' && v !== null && typeof v === 'object') ? d : v;
+    if (Array.isArray(d)) { if (!Array.isArray(v)) { this.sakla(k, ham); return d; } return v.includes(null) && !v.some(x => typeof x === 'number') ? v.filter(x => x !== null) : v; }
+    if (v === null || typeof v !== 'object' || Array.isArray(v)) { this.sakla(k, ham); return d; }
+    for (const a in d) if (d[a] !== null && d[a] !== undefined && (v[a] === undefined || v[a] === null || (typeof d[a] === 'object' && (typeof v[a] !== 'object' || Array.isArray(v[a]) !== Array.isArray(d[a]))))) v[a] = d[a];
+    return v;
+  },
+  sakla(k, ham) { try { if (ham && ham !== 'null' && ham !== '[]' && ham !== '{}' && !k.startsWith('bozuk.') && localStorage.getItem('jarvisapp.bozuk.' + k) === null) { localStorage.setItem('jarvisapp.bozuk.' + k, String(ham).slice(0, 400000)); console.warn('[store] kayıt türü bozuktu, kopyası saklandı: ' + k); } } catch {} },
   // Hafıza dolarsa kayıt SESSİZCE kaybolmasın: önce yeniden üretilebilen önbellekleri boşalt, tekrar dene; yine olmazsa kullanıcıyı uyar.
   set(k, v) {
+    if (window.__yedekYuklendi) return false;
     const key = 'jarvisapp.' + k, val = JSON.stringify(v);
     try { localStorage.setItem(key, val); return true; } catch (e) {
       try {
@@ -29,7 +40,7 @@ const store = {
         Object.keys(localStorage).filter(x => x !== key && CACHE.test(x)).forEach(x => localStorage.removeItem(x));
         localStorage.setItem(key, val); console.warn('[store] hafıza doluydu; önbellekler temizlendi'); return true;
       } catch {
-        window.__storeFull = Date.now();
+        window.__storeFull = Date.now(); window.__storeFullKey = k;
         try { if (!store._warned || Date.now() - store._warned > 6e5) { store._warned = Date.now(); setTimeout(() => { try { note('⚠️ Telefon hafızası dolu: “' + k + '” kaydedilemedi. Ayarlar → Yedek al, sonra eski görsel/arşivi sil.'); } catch {} }, 0); } } catch {}
         return false;
       }
@@ -189,6 +200,8 @@ window.jarvisAvatarSpeech = () => {};
  * sonucu geldiğinde araya YENİ bir emir girmişse sonuç en alta (yeni ekranın üstüne) değil, kendi komutunun arkasına, yeni emrin ÖNÜNE konur ve işaretlenir. */
 window.jarvisGec = (() => { let ep = 0, aktif = null; return { yeni() { ep++; }, al() { return { ep, n: document.getElementById('feed')?.children.length || 0, tur: !!window.__turAktif }; }, bas(k) { aktif = k || null; }, /* hemen ardından gelen TEK ai balonu tüketir */ al1() { const k = aktif; aktif = null; return k; }, aktif: () => aktif, ep: () => ep, say: 0 }; })();
 function bubble(kind, text, opts = {}) {
+  /* 55.9: hafıza doluyken “kaydedildi” demek yalandır; kayıt yalnız bellekte kaldıysa açıkça söylenir */
+  if (kind === 'ai' && typeof text === 'string' && window.__storeFull && Date.now() - window.__storeFull < 1500 && /kaydedildi|kaydettim|eklendi|kuruldu|not ald[ıi]m|yaz[ıi]ld[ıi]/i.test(text)) text = '⚠ KAYDEDİLEMEDİ: telefon hafızası dolu; bu kayıt uygulama kapanınca silinir. Önce “yedek al” de, sonra eski görsel/arşivi sil.\n(' + text + ')';
   $('empty')?.remove();
   const d = document.createElement('div');
   d.className = 'msg ' + kind;
@@ -566,7 +579,7 @@ function localCommand(text) {
   if ((m = t.match(/^(?:jarvis\s+)?youtube'?(?:da|ta)\s+(.+?)\s+(?:aç|ara|bul|oynat)$/))) { pendingLinks.push({ url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(m[1]), title: 'YouTube: ' + m[1] }); return `YouTube'da “${m[1]}” için bağlantı hazır.`; }
   if ((m = t.match(/^(?:jarvis\s+)?(?:haritada|haritadan)\s+(.+?)\s+(?:göster|bul|aç)$/))) { pendingLinks.push({ url: 'https://www.google.com/maps/search/' + encodeURIComponent(m[1]), title: 'Harita: ' + m[1] }); return `${m[1]} için harita bağlantısı hazır.`; }
   const apps = { whatsapp: 'https://web.whatsapp.com/', instagram: 'https://www.instagram.com/', youtube: 'https://www.youtube.com/', gmail: 'https://mail.google.com/', takvim: 'https://calendar.google.com/', harita: 'https://www.google.com/maps' };
-  if ((m = t.match(/^(?:jarvis\s+)?(whatsapp|instagram|youtube|gmail|takvim|harita)(?:'?[ıiyu]?)?\s*(?:aç|başlat)$/))) { pendingLinks.push({ url: apps[m[1]], title: m[1][0].toLocaleUpperCase('tr-TR') + m[1].slice(1) }); return `${m[1][0].toLocaleUpperCase('tr-TR') + m[1].slice(1)} bağlantısı hazır; açmak için dokun.`; }
+  if ((m = t.match(/^(?:jarvis\s+)?(whatsapp|instagram|youtube|gmail|takvim|harita)(?:'?[ıiyu]?)?\s*(?:aç|başlat)$/))) { pendingLinks.push({ url: apps[m[1]], title: m[1][0].toUpperCase() + m[1].slice(1) }); return `${m[1][0].toUpperCase() + m[1].slice(1)} bağlantısı hazır; açmak için dokun.`; }
   if ((m = text.match(/^\s*(?:jarvis[,\s]+)?(?:sesli\s+)?not\s+al[:,\s]+(.{3,})$/i))) { saveItem({ kind: 'note', title: m[1].slice(0, 50), text: m[1] }); window.jarvisLogOp?.('not', [m[1]], 'başarılı', 'Not kaydedildi'); return 'Not aldım: ' + m[1]; }
   const len = v => { $('length').value = v; store.set('set.length', v); };
   if (/^(?:jarvis\s+)?(?:kısa (?:cevap|yanıt) ver|kısa konuş|kısa tut)$/.test(t)) { len('kisa'); return 'Tamam, kısa yanıt vereceğim.'; }
@@ -1122,6 +1135,8 @@ $('exportChat').onclick = () => download(`jarvis-sohbet-${stamp()}.md`, '# SATÜ
 
 /* ================= backup: move memory between devices ================= */
 $('backupSave').onclick = () => {
+  /* 55.9 VERİ KAYBI: bu düğme (ve “yedek al”) yalnız not+sohbet yazıyordu; hastalar, kasa, stok… dosyada YOKTU. Artık tam yedek (anahtarlar hariç). */
+  if (window.jarvisUltra?.backup) { const n = window.jarvisUltra.backup(false); note(`Tam yedek indirildi: ${n} kayıt (hastalar, kasa, notlar, ayarlar; anahtarlar hariç).`); return; }
   const settings = {}; for (const id of ['speakOn', 'voice', 'rate', 'pause', 'depth', 'length', 'learn', 'persona', 'micMode', 'autoListen', 'web', 'transLang', 'listenLang']) settings[id] = setting(id);
   download(`jarvis-yedek-${stamp()}.json`, JSON.stringify({ app: 'jarvis', version: 2, items, chat, settings, saved: Date.now() }, null, 1));
 };
@@ -1130,6 +1145,7 @@ $('backupFile').onchange = async () => {
   const f = $('backupFile').files[0]; $('backupFile').value = ''; if (!f) return;
   try {
     const d = JSON.parse(await f.text());
+    if (d.jarvis === 'yedek' && window.jarvisUltra?.restore) { await window.jarvisUltra.restore(f); return; }
     if (d.app !== 'jarvis' || !Array.isArray(d.items)) throw 0;
     const byId = new Map(items.map(i => [i.id, i])); for (const i of d.items) if (i && i.id && i.kind) byId.set(i.id, i);
     items = [...byId.values()];

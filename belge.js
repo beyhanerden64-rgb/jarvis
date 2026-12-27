@@ -7,7 +7,7 @@
  *  DOSYA MERKEZİ — üretilen her PDF/belge/görsel tek yerde (IndexedDB); eşitleme açıksa şifreli olarak telefon ⇄ bilgisayar ortak */
 (() => {
   const guest = () => !!window.jarvisUltra?.guest?.();
-  const S = { get: (k, d) => store.get('belge.' + k, null) ?? d, set: (k, v) => store.set('belge.' + k, v) };
+  const S = { get: (k, d) => store.get('belge.' + k, d ?? null), set: (k, v) => store.set('belge.' + k, v) };
   const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const O = () => window.jarvisOmega;
   const J = async (sys, user, o = {}) => O().jsonOf(await O().llm(sys, user, { alt: true, tier: 'complex', ms: 120000, ...o })) || {};

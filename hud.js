@@ -347,7 +347,8 @@ try { const b = document.querySelector('.brand small'); if (b) b.textContent = '
     deprem: { d: 'deprem|en küçük büyüklük (varsayılan 3.5) — Türkiye ve çevresindeki son 48 saatin depremleri (USGS)', run: async ([m]) => {
       const since = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 19);
       const r = await withTimeout(fetch(`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${since}&minlatitude=35.5&maxlatitude=42.5&minlongitude=25.5&maxlongitude=45.5&minmagnitude=${Number(m) || 3.5}&orderby=time&limit=10`), 12000);
-      const fs = (await r.json()).features || [];
+      const dj = r.ok ? await r.json().catch(() => null) : null; if (!Array.isArray(dj?.features)) throw Error('Deprem kaynağına (USGS) şu an ulaşılamadı; “deprem yok” anlamına gelmez. Acil bilgi için AFAD’a bak.'); /* 55.9: hata yanıtı “deprem yok” diye okunuyordu */
+      const fs = dj.features;
       return fs.length ? fs.map(f => `M${f.properties.mag.toFixed(1)} · ${f.properties.place} · ${new Date(f.properties.time).toLocaleString('tr-TR', TZ)} · derinlik ${f.geometry.coordinates[2]} km`).join('\n') : 'Son 48 saatte bu büyüklükte deprem yok.';
     } },
     namaz: { d: 'namaz|şehir (varsayılan Cizre) — bugünün namaz vakitleri (Diyanet yöntemi)', run: async ([c]) => {

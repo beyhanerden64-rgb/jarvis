@@ -7,7 +7,7 @@
  * Dürüstlük: 🟢 = “bu cihazda gerçekten başarıyla çalıştı” ya da “taklit testte geçti” AYRI gösterilir; kanıtsız hiçbir şey “doğrulandı” sayılmaz.
  * Gizlilik: kayıtta komutun yalnız ilk 60 karakteri tutulur, hasta adı kalıbı (Büyük harfli 2 kelime) baş harfe indirilir; veri cihazdan çıkmaz. */
 (() => {
-  const S = { get: (k, d) => store.get('ops.' + k, null) ?? d, set: (k, v) => store.set('ops.' + k, v) };
+  const S = { get: (k, d) => store.get('ops.' + k, d ?? null), set: (k, v) => store.set('ops.' + k, v) };
   const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c]));
   const gizle = t => String(t || '').slice(0, 60).replace(/\b([A-ZÇĞİÖŞÜ])[a-zçğıöşü]+\s+([A-ZÇĞİÖŞÜ])[a-zçğıöşü]+\b/g, '$1. $2.');
   const DUR = ['SUCCESS', 'PARTIAL_SUCCESS', 'FAILED', 'PERMISSION_REQUIRED', 'UNSUPPORTED', 'CANCELLED'];

@@ -6,7 +6,7 @@
  *  4 KANITLI KRİTİK İŞLEM    — dış/kritik işlem, hangi güvenlik koşullarının sağlandığını gösteren KANIT KAYDIYLA yürür; kayıt SHA-256 zincirine bağlanır
  * 19 OPTİMAL DURMA           — sırayla görülen seçeneklerde “ne zaman aramayı bırakıp seçmeli” (1/e kuralı; ölçüm: simülasyonda başarı ↔ rastgele seçim) */
 (() => {
-  const S = { get: (k, d) => store.get('nexus.' + k, null) ?? d, set: (k, v) => store.set('nexus.' + k, v) };
+  const S = { get: (k, d) => store.get('nexus.' + k, d ?? null), set: (k, v) => store.set('nexus.' + k, v) };
   const NOW = () => Date.now(), W = n => window['jarvis' + n];
   const guest = () => !!window.jarvisUltra?.guest?.();
   const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };

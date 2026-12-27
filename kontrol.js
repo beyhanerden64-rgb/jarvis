@@ -8,7 +8,7 @@
  *  4 HIZ ÖLÇÜMÜ — açılış süresi, hazır komut ve yapay zekâ yanıt süreleri (bu cihazda ölçülen p50/p95); yavaşlayınca uyarı
  *  5 Tab tamamlama ve Ctrl+K palete 2135 hazır komutun eklenmesi (yazarken bulursun) */
 (() => {
-  const S = { get: (k, d) => store.get('kontrol.' + k, null) ?? d, set: (k, v) => store.set('kontrol.' + k, v) };
+  const S = { get: (k, d) => store.get('kontrol.' + k, d ?? null), set: (k, v) => store.set('kontrol.' + k, v) };
   const NOW = () => Date.now();
   const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/['’]/g, '').replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim();
   const guest = () => !!window.jarvisUltra?.guest?.();

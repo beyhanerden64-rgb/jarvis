@@ -16,7 +16,7 @@
  *  Gerçek doğrulama : video OYNUYOR durumuna geçti ve süre ilerliyor mu, sayfa içeriği geldi mi — ölçülür, kayda geçer */
 (() => {
   const guest = () => !!window.jarvisUltra?.guest?.();
-  const S = { get: (k, d) => store.get('medya.' + k, null) ?? d, set: (k, v) => store.set('medya.' + k, v) };
+  const S = { get: (k, d) => store.get('medya.' + k, d ?? null), set: (k, v) => store.set('medya.' + k, v) };
   const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const O = () => window.jarvisOmega;
   const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) { const b = bubble('ai', typeof t === 'string' ? t : t.text); if (t.links?.length) addLinks(b.el, t.links); } } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };

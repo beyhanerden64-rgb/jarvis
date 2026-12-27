@@ -126,7 +126,7 @@
     ['animasyon', /animasyon|cizgi film|anime/, ['Gulliver’s Travels (1939)', 'Steamboat Willie (1928)'], ['Spirited Away', 'Toy Story', 'Up', 'Coco']],
     ['Yeşilçam', /yesilcam|turk filmi|turk komedi|kemal sunal|eski turk/, ['Hababam Sınıfı', 'Kibar Feyzo', 'Çöpçüler Kralı', 'Süt Kardeşler', 'Tosun Paşa'], ['Babam ve Oğlum', 'Eşkıya', 'Kış Uykusu', 'Ayla']],
   ];
-  const KS = { get: (k, d) => store.get('kesin.' + k, null) ?? d, set: (k, v) => store.set('kesin.' + k, v) };
+  const KS = { get: (k, d) => store.get('kesin.' + k, d ?? null), set: (k, v) => store.set('kesin.' + k, v) };
   const turBul = f => TUR.find(x => x[1].test(f));
   /* 54.2.0: rastgele tür — adı katlanmış verilir; “Yeşilçam” ham hâliyle kendi kalıbına (/yesilcam/) uymuyor, tür bulunamayıp liste dönüyordu */
   const rastTur = () => TUR[Math.floor(Math.random() * TUR.length)][0].toLocaleLowerCase('tr-TR').replace(/ş/g, 's').replace(/ç/g, 'c');

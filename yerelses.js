@@ -4,7 +4,7 @@
  * internetsiz ve kotasız). Ses hiçbir sunucuya gitmez. Kural sestrafik.js'de: kota yokken HİÇBİR yedek ses konuşmaz (doğal Gemini sesi konuşur).
  * Komutlar: “yerel sesi dene”, “yedek ses yerel / yedek ses yelda”, “yerel ses 1 / yerel ses 2”, “yerel ses hızı 1.1”. */
 (() => {
-  const S = { get: (k, d) => store.get('yerelses.' + k, null) ?? d, set: (k, v) => store.set('yerelses.' + k, v) };
+  const S = { get: (k, d) => store.get('yerelses.' + k, d ?? null), set: (k, v) => store.set('yerelses.' + k, v) };
   let W = null, ready = false, loading = null, voices = [], seq = 0, cur = null, lastErr = '', progress = 0;
   const actx = () => { try { if (window.AudioHub) { if (!AudioHub.ctx || AudioHub.ctx.state === 'closed') AudioHub.prime?.(); if (AudioHub.ctx) return AudioHub.ctx; } } catch {} return (actx.c ||= new (window.AudioContext || window.webkitAudioContext)()); };
 

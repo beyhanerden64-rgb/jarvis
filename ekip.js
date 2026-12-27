@@ -9,7 +9,7 @@
  *  4 YEREL MODEL (open-webui’nin Ollama bağlantısı): bilgisayardaki Ollama (ücretsiz, internetsiz) ekibe/arenaya katılır.
  *  5 DOĞAL DİLLE VERİ SORGUSU (40 madde #24): yapay zekâya YALNIZ ŞEMA gider (hasta verisi değil) → JSON sorgu → cihazda çalıştırılır. */
 (() => {
-  const S = { get: (k, d) => store.get('ekip.' + k, null) ?? d, set: (k, v) => store.set('ekip.' + k, v) };
+  const S = { get: (k, d) => store.get('ekip.' + k, d ?? null), set: (k, v) => store.set('ekip.' + k, v) };
   const NOW = () => Date.now();
   const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/['’]/g, '').replace(/\s+/g, ' ').trim();
   const guest = () => !!window.jarvisUltra?.guest?.();

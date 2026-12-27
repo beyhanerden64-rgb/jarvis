@@ -15,7 +15,7 @@
  *    ve “bi dakika dur → devam et” (video / seslendirme kaldığı yerden).
  *  Komutlar: “yetenek sicili”, “yarım işler”, “görev: …”, “bi dakika dur”, “devam et”, “öğrendiklerim”, “arıza kaydı”. */
 (() => {
-  const S = { get: (k, d) => store.get('oc.' + k, null) ?? d, set: (k, v) => store.set('oc.' + k, v) };
+  const S = { get: (k, d) => store.get('oc.' + k, d ?? null), set: (k, v) => store.set('oc.' + k, v) };
   const NOW = () => Date.now(), MIN = 60000;
   const F = s => (typeof fold === 'function' ? fold(String(s || '')) : String(s || '').toLowerCase()).replace(/[?!.,]+/g, ' ').replace(/\s+/g, ' ').trim();
   const sleep = ms => new Promise(r => setTimeout(r, ms));

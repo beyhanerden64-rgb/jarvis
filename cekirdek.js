@@ -5,7 +5,7 @@
  * Güvenlik: otonomi SEVİYESİNİ çekirdek kendisi yükseltemez (yalnız Beyhan); gönderme/ödeme/silme/sürüm/model değişimi her zaman onaylı; acil durdurma her şeyi durdurur. */
 (() => {
   const guest = () => !!window.jarvisUltra?.guest?.();
-  const S = { get: (k, d) => store.get('cekirdek.' + k, null) ?? d, set: (k, v) => store.set('cekirdek.' + k, v) };
+  const S = { get: (k, d) => store.get('cekirdek.' + k, d ?? null), set: (k, v) => store.set('cekirdek.' + k, v) };
   const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const NOW = () => Date.now(), MIN = 60e3, HOUR = 3600e3;
   const W = n => window['jarvis' + n];

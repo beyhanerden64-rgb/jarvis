@@ -5,7 +5,7 @@
  * Komutlar: “cihaz içi tanıma durum / kapat / aç”. */
 (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const S = { get: (k, d) => store.get('ondevice.' + k, null) ?? d, set: (k, v) => store.set('ondevice.' + k, v) };
+  const S = { get: (k, d) => store.get('ondevice.' + k, d ?? null), set: (k, v) => store.set('ondevice.' + k, v) };
   let status = SR?.available ? 'bakılıyor' : 'desteklenmiyor', installing = false;
   const lang = () => (window.jarvisListenLang?.() || 'tr-TR');
   /* 52.46 ÇÖKME KORUMASI: bazı Chrome sürümlerinde (konuşma bileşeni olmayan) cihaz içi tanıma sorgusu sekmeyi ÖLDÜRÜYOR

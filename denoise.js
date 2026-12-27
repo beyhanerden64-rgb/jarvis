@@ -5,7 +5,7 @@
  * Komutlar: “gürültü temizleyici durum / kapat / aç”. */
 (() => {
   const V = (document.querySelector('script[src*="denoise.js"]')?.getAttribute('src') || '').match(/v=([\d.]+)/)?.[1] || '1';
-  const S = { get: (k, d) => store.get('denoise.' + k, null) ?? d, set: (k, v) => store.set('denoise.' + k, v) };
+  const S = { get: (k, d) => store.get('denoise.' + k, d ?? null), set: (k, v) => store.set('denoise.' + k, v) };
   let E = null, mem = null, st = 0, ptr = 0, err = '', loading = null;
   async function load() {
     if (E || loading || !S.get('acik', true) || typeof WebAssembly === 'undefined') return loading;

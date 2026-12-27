@@ -9,7 +9,7 @@
  *  👁 “tanrının gözü” — paneli açar; deprem + afet + uydular + kameralar birlikte, sesli özet.
  *  Kişileri izleme/kimlik bulma YOK: kamera konumu ve kamuya açık yayın bağlantısı dışında hiçbir şey toplanmaz. */
 (() => {
-  const S = { get: (k, d) => store.get('gozcu.' + k, null) ?? d, set: (k, v) => store.set('gozcu.' + k, v) };
+  const S = { get: (k, d) => store.get('gozcu.' + k, d ?? null), set: (k, v) => store.set('gozcu.' + k, v) };
   const KU = () => window.jarvisKure, NOW = () => Date.now(), R2D = 180 / Math.PI;
   const F = s => (typeof fold === 'function' ? fold(String(s || '')) : String(s || '').toLowerCase()).replace(/[?!.]+$/, '').replace(/^(saturn|jarvis)[, ]+/, '').trim();
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

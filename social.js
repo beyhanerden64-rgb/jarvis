@@ -11,7 +11,7 @@
   const channelId = () => { const v = opt('ytChannel'); const m = v.match(/UC[\w-]{22}/); return m ? m[0] : v.trim(); };
 
   /* ================= YouTube ================= */
-  let yt = store.get('ytCache', null), ytHist = store.get('ytHist', []);
+  let yt = store.get('ytCache', null); if (!Array.isArray(yt?.videos)) yt = null; let ytHist = store.get('ytHist', []);
   async function ytLoad(force) {
     if (!force && yt && Date.now() - yt.t < 20 * 60000) return yt;
     const id = channelId(); if (!/^UC[\w-]{22}$/.test(id)) throw Error('YouTube kanal kimliği geçersiz (UC ile başlar)');
@@ -43,7 +43,7 @@
   }
 
   /* ================= Instagram (resmî API; erişim anahtarı gerekir) ================= */
-  let ig = store.get('igCache', null);
+  let ig = store.get('igCache', null); if (!ig?.me) ig = null;
   async function igLoad(force) {
     const tok = opt('igToken'); if (!tok) throw Error('Instagram bağlı değil (Bağlantı → Instagram erişim anahtarı).');
     if (!force && ig && Date.now() - ig.t < 20 * 60000) return ig;

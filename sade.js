@@ -6,7 +6,7 @@
  * bilgi şeridi, merkez halka yazıları, yüzen rozetler. Kalan: onay soruları (güvenlik), açılan paneller/pencereler, uyarılar.
  * Durum yazı yerine gezegenin renginden okunur: amber = dinliyor, mor = düşünüyor, camgöbeği = konuşuyor, kırmızı = hata. */
 (() => {
-  const S = { get: (k, d) => store.get('sade.' + k, null) ?? d, set: (k, v) => store.set('sade.' + k, v) };
+  const S = { get: (k, d) => store.get('sade.' + k, d ?? null), set: (k, v) => store.set('sade.' + k, v) };
   const B = document.body, guest = () => !!window.jarvisUltra?.guest?.();
   const css = document.createElement('style'); css.id = 'sadeCss';
   css.textContent = `

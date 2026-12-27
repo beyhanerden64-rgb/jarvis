@@ -4,6 +4,7 @@
  * Kural: yalnız cümlenin TAMAMI anlaşıldıysa cevap verir; eksik veri varsa uydurmaz, neyin eksik olduğunu söyler. */
 (() => {
   const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşüâîû]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' }[c])).replace(/\s+/g, ' ').trim();
+  const ekI = x => { const s = String(x).replace(/\D/g, ''), a = +s.at(-1), b = +s.at(-2) || 0; if (a) return ['', 'i', 'si', 'ü', 'ü', 'i', 'sı', 'si', 'i', 'u'][a]; if (b) return ['', 'u', 'si', 'u', 'ı', 'si', 'ı', 'i', 'i', 'ı'][b]; return s.length > 6 ? 'u' : s.length > 3 ? 'i' : s.length > 2 ? 'ü' : 'ı'; }; /* %20’si, %10’u, %100’ü */
   const nf = (x, d = 6) => { if (!Number.isFinite(x)) return 'tanımsız'; const a = Math.abs(x); if (a && (a >= 1e15 || a < 1e-6)) return x.toExponential(4).replace('.', ','); return (+x.toPrecision(12)).toLocaleString('tr-TR', { maximumFractionDigits: a < 0.01 ? 9 : d }); };
   const p2 = x => nf(x, 2);
 
@@ -49,12 +50,12 @@
   const ek = (re, fn) => COZ.push([re, fn]);
 
   // — yüzde, indirim, zam, KDV
-  ek(R('#' + PARA + ' yuzde #(?:i|si|u|su|ini|unu)?'), (a, b) => `${nf(a)} sayısının %${nf(b)}’i = ${nf(a * b / 100)}`);
+  ek(R('#' + PARA + ' yuzde #(?:i|si|u|su|ini|unu)?'), (a, b) => `${nf(a)} sayısının %${nf(b)}’${ekI(nf(b))} = ${nf(a * b / 100)}`);
   ek(R('yuzde # (?:indirimli|indirimle) #' + PARA + '(?: (?:urun|fiyat))?'), (b, a) => `${p2(a)} TL − %${nf(b)} indirim = ${p2(a * (1 - b / 100))} TL (indirim ${p2(a * b / 100)} TL)`);
   ek(R('#' + PARA + ' (?:urune |fiyata |urun )?yuzde # (?:indirim|indirimli|indirimle|indirim yap)(?: hali)?'), (a, b) => `${p2(a)} TL − %${nf(b)} indirim = ${p2(a * (1 - b / 100))} TL (indirim ${p2(a * b / 100)} TL)`);
   ek(R('#' + PARA + ' (?:maasa |fiyata |urune )?yuzde # (?:zam|zamli|artis|artir|zam yap|zamla|artarsa|artinca)(?: hali)?'), (a, b) => `${p2(a)} + %${nf(b)} artış = ${p2(a * (1 + b / 100))} (fark ${p2(a * b / 100)})`);
   ek(R('#' + PARA + ' (?:arti |uzerine )?(?:yuzde # )?kdv(?:li|si| dahil| ekle)?(?: (?:yuzde #))?'), (a, b, c) => { const k = Number.isFinite(b) ? b : Number.isFinite(c) ? c : 20; return `KDV hariç ${p2(a)} TL ise: + %${nf(k)} KDV = ${p2(a * (1 + k / 100))} TL (KDV ${p2(a * k / 100)} TL)\nKDV dahil ${p2(a)} TL ise: net ${p2(a / (1 + k / 100))} TL (KDV ${p2(a - a / (1 + k / 100))} TL)${Number.isFinite(b) || Number.isFinite(c) ? '' : ' · oran söylenmediği için %20 aldım'}`; });
-  ek(R('# (?:sayisi )?#(?:nin|nun|in|un)? (?:yuzde kaci|yuzde kacidir)'), (a, b) => `${nf(a)}, ${nf(b)} sayısının %${nf(a / b * 100, 4)}’i`);
+  ek(R('# (?:sayisi )?#(?:nin|nun|in|un)? (?:yuzde kaci|yuzde kacidir)'), (a, b) => `${nf(a)}, ${nf(b)} sayısının %${nf(a / b * 100, 4)}’${ekI(nf(a / b * 100, 4))}`);
   ek(R('# ?(?:liradan|tlden|dan|den|tan|ten) # ?(?:liraya|tlye|a|e|ya|ye)? ?(?:cikti |indi |dustu )?(?:yuzde kac|yuzde kac artti|yuzde kac artis|yuzde kac artmis|yuzde kac degisim|yuzde kac dustu|yuzde kac azaldi)'), (a, b) => `${nf(a)} → ${nf(b)}: %${nf(Math.abs(b - a) / a * 100, 2)} ${b >= a ? 'artış' : 'azalış'}`);
   // — bölüştürme, fark
   ek(R('#' + PARA + ' # (?:kisiye|kisi arasinda|e|a|ye|ya|parcaya|esit parcaya)? ?(?:bol|bolustur|paylastir|dagit|bolunce|bolersek)'), (a, b) => `${nf(a)} ÷ ${nf(b)} = ${nf(a / b, 4)}`);
@@ -76,9 +77,10 @@
   ek(R('(?:tabani) #' + DR + '(?: ve|,)? (?:yuksekligi) #' + DR + ' olan (?:bir )?ucgenin alani'), (a, h) => `Alan = taban × yükseklik / 2 = ${nf(a * h / 2)}`);
   ek(R('(?:bir )?(?:kenari|kenar uzunlugu) #' + DR + ' olan (?:bir )?(karenin|kupun) (alani|cevresi|hacmi)'), (a, s, q) => /kup/.test(s) ? (/hacm/.test(q) ? `Hacim = a³ = ${nf(a ** 3)}` : `Yüzey = 6·a² = ${nf(6 * a * a)}`) : /cevre/.test(q) ? `Çevre = 4·a = ${nf(4 * a)}` : `Alan = a² = ${nf(a * a)}`);
   ek(R('yaricapi #' + DR + '(?: ve|,)? yuksekligi #' + DR + ' olan (?:bir )?(silindirin|koninin) hacmi'), (r, h, s) => /kon/.test(s) ? `Koni hacmi = π·r²·h/3 = ${nf(Math.PI * r * r * h / 3, 4)}` : `Silindir hacmi = π·r²·h = ${nf(Math.PI * r * r * h, 4)}`);
+  ek(R('(?:karekok|kok) #'), a => a < 0 ? 'Negatif sayının gerçek karekökü yok.' : `√${nf(a)} = ${nf(Math.sqrt(a))}`);
   // — vücut kitle indeksi
   const vki = (kg, cm) => { if (cm < 3) cm *= 100; if (kg < 2 || kg > 400 || cm < 50 || cm > 260) return null; const v = kg / (cm / 100) ** 2; return `Vücut kitle indeksi = ${nf(v, 1)} kg/m² → ${v < 18.5 ? 'zayıf' : v < 25 ? 'normal' : v < 30 ? 'fazla kilolu' : v < 35 ? 'obez (1. derece)' : v < 40 ? 'obez (2. derece)' : 'obez (3. derece)'} (DSÖ yetişkin sınıfları). Kas kütlesi, gebelik ve çocuklarda tek başına yorumlanmaz.`; };
-  ek(R('# (?:kilo|kg) (?:ve )?#(?: ?(?:boy|cm|santim|boyunda|boyundayim|metre))*(?: icin)? (?:vucut kitle indeksi|vucut kitle endeksi|vki|bmi)'), vki);
+  ek(R('# (?:kilo|kg) (?:ve )?#(?: ?(?:boy|cm|santim|boyunda|boyundayim|metre))*(?: icin)? (?:(?:vucut )?kitle indeksi|(?:vucut )?kitle endeksi|vki|bmi)'), vki);
   ek(R('# (?:boy|cm|cm boy) (?:ve )?# (?:kilo|kg)(?: icin)? (?:vucut kitle indeksi|vucut kitle endeksi|vki|bmi)'), (b, k) => vki(k, b));
   // — faiz
   ek(R('#' + PARA + ' (?:yillik )?yuzde # (?:faizle|faiz ile|faiz oraniyla|bilesik faizle) # (?:yil|yilda|yil sonra)'), (a, f, y) => `Yıllık bileşik: ${p2(a * (1 + f / 100) ** y)} TL\nBasit faiz: ${p2(a * (1 + f / 100 * y))} TL\n(vergi/stopaj hariç, brüt)`);
@@ -202,7 +204,7 @@
   const GUN = ['pazar', 'pazartesi', 'sali', 'carsamba', 'persembe', 'cuma', 'cumartesi'], AY = ['ocak', 'subat', 'mart', 'nisan', 'mayis', 'haziran', 'temmuz', 'agustos', 'eylul', 'ekim', 'kasim', 'aralik'];
   function etkinlik(t) {
     const f = fold(t).replace(/['’]/g, ' ').replace(/\s+/g, ' ');
-    const m = f.match(new RegExp(`^(?:takvime |takvimime )?(bugun|yarin|obur gun|(?:haftaya |bu |gelecek )?(?:${GUN.join('|')})(?: gunu)?|\\d{1,2} (?:${AY.join('|')}))(?: gunu)?(?: (sabah|ogleden sonra|ogle|aksam|gece))?(?: saat)? (\\d{1,2})(?:[:. ](\\d{2}))?(?: ?(?:da|de|ta|te|icin))? (.{2,80}?)(?: (?:takvime|takvimime|ajandaya))? (?:ekle|koy|yaz|olustur|planla|kaydet)$`)); if (!m) return null;
+    const m = f.match(new RegExp(`^(?:takvime |takvimime )?(bugun|yarin|obur gun|(?:haftaya |bu |gelecek )?(?:${GUN.join('|')})(?: gunu)?|\\d{1,2} (?:${AY.join('|')}))(?: gunu)?(?: (sabah|ogleden sonra|ogle|aksam|gece))?(?: saat)? (\\d{1,2})(?:[:. ](\\d{2}))?(?: ?(?:da|de|ta|te|icin|ya|ye|a|e))? (.{2,80}?)(?: (?:takvime|takvimime|ajandaya))? (?:ekle|koy|yaz|olustur|planla|kaydet)$`)); if (!m) return null;
     let [, g, dl, sa, dk, ad] = m; sa = +sa; dk = +(dk || 0); if (sa > 23 || dk > 59) return null; if (/aksam|gece|ogleden/.test(dl || '') && sa < 12) sa += 12; else if (!dl) sa = window.jarvisOgle?.(sa, m[4], t) ?? sa; /* “cuma 5’te” → 17:00 */
     const d = new Date(); d.setSeconds(0, 0);
     if (g === 'yarin') d.setDate(d.getDate() + 1); else if (g === 'obur gun') d.setDate(d.getDate() + 2);

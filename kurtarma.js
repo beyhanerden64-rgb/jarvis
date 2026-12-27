@@ -12,7 +12,7 @@
  *    konuşmacı kilidi, CANLI ses, mikrofon izni, son hatalar ve hangi dosyadan geldikleri)
  *  6 “sistemi kurtar” ve adres çubuğunda ?kurtar=1 → takılı durumları temizler (aşağıda tek tek yazılır, hepsi geri alınabilir) */
 (() => {
-  const S = { get: (k, d) => store.get('kurtar.' + k, null) ?? d, set: (k, v) => store.set('kurtar.' + k, v) };
+  const S = { get: (k, d) => store.get('kurtar.' + k, d ?? null), set: (k, v) => store.set('kurtar.' + k, v) };
   const NOW = () => Date.now();
   const short = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/[’'?!.]/g, '').replace(/\s+/g, ' ').trim();

@@ -3,7 +3,7 @@
  * Kayıt yalnız bu cihazda ve yalnız BAŞ HARFLERLE tutulur; ağa gönderilmez. Normal açıklıklar AAOS ortalamalarıdır (±5–10° kaynak farkı). Testler tek başına tanı koydurmaz. */
 (() => {
   const E = window.jarvisEklem, AN = () => window.jarvisAnatomi; if (!E || !AN()) return;
-  const A = () => AN().A, S = { get: (k, d) => store.get('aneval.' + k, null) ?? d, set: (k, v) => store.set('aneval.' + k, v) };
+  const A = () => AN().A, S = { get: (k, d) => store.get('aneval.' + k, d ?? null), set: (k, v) => store.set('aneval.' + k, v) };
   const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/[’'.,!?]/g, ' ').replace(/\s+/g, ' ').trim();
   const h = (t, o = {}, ...k) => { const e = document.createElement(t); for (const [a, v] of Object.entries(o)) a === 'on' ? Object.assign(e, v) : a === 'css' ? (e.style.cssText = v) : e.setAttribute(a, v); e.append(...k.filter(x => x != null)); return e; };
   const YAN = { R: 'Sağ', L: 'Sol' };

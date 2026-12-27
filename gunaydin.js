@@ -7,7 +7,7 @@
  * Komutlar: “günaydın / günün raporu / rapor ver”, “kliniğe rota”, “<yer> nasıl giderim / rota <yer>”, “nöbetçi eczane”,
  *   “klinik konumu burası”, “otomatik rapor kapat / aç”. */
 (() => {
-  const S = { get: (k, d) => store.get('gunaydin.' + k, null) ?? d, set: (k, v) => store.set('gunaydin.' + k, v) };
+  const S = { get: (k, d) => store.get('gunaydin.' + k, d ?? null), set: (k, v) => store.set('gunaydin.' + k, v) };
   const KLINIK = 'Babat Plaza, Şah Mahallesi, Cizre, Şırnak';
   const day = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
   const hr = () => +new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Europe/Istanbul' });

@@ -15,7 +15,7 @@
  * YAPILAMAYAN (dürüstçe): fotoğraftan kilo/kas/yağ/su, SMPL-X 3B gövde ağı, OpenSim kas-iskelet benzetimi, LiDAR (web’de yok),
  * Cobb açısı (röntgen gerekir), Q açısı (SIAS/patella noktası yok), ayak kemeri. */
 (() => {
-  const S = { get: (k, d) => store.get('beden.' + k, null) ?? d, set: (k, v) => store.set('beden.' + k, v) };
+  const S = { get: (k, d) => store.get('beden.' + k, d ?? null), set: (k, v) => store.set('beden.' + k, v) };
   const NOW = () => Date.now(), R2D = 180 / Math.PI;
   const guest = () => !!window.jarvisUltra?.guest?.();
   const short = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };

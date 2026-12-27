@@ -7,7 +7,7 @@
   const AN = () => window.jarvisAnatomi;
   if (!AN()) return;
   const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/[’'.,!?]/g, ' ').replace(/\s+/g, ' ').trim();
-  const S = { get: (k, d) => store.get('anpro.' + k, null) ?? d, set: (k, v) => store.set('anpro.' + k, v) };
+  const S = { get: (k, d) => store.get('anpro.' + k, d ?? null), set: (k, v) => store.set('anpro.' + k, v) };
   const ac = async () => { await AN().panel(); return AN().A; };
 
   /* ---------- 1 · EKSİK KAS BİLGİLERİ (köken, yapışma, sinir, işlev) ---------- */

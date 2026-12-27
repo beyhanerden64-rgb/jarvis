@@ -9,7 +9,7 @@
  * 17 DİJİTAL İKİZ (gerçek sistemin bellek kopyasında dene, dokunma) · 18 kalıcı modül · 19 VARSAYIM ÇÜRÜTME · 20 ÇALIŞMA ORTAMI */
 (() => {
   const guest = () => !!window.jarvisUltra?.guest?.();
-  const S = { get: (k, d) => store.get('komuta.' + k, null) ?? d, set: (k, v) => store.set('komuta.' + k, v) };
+  const S = { get: (k, d) => store.get('komuta.' + k, d ?? null), set: (k, v) => store.set('komuta.' + k, v) };
   const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const O = () => window.jarvisOmega, M = () => window.jarvisMedya;
   const J = async (sys, user, o = {}) => O().jsonOf(await O().llm(sys, user, { alt: true, ...o })) || {};

@@ -502,7 +502,7 @@ function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setM
       return el('span', { class: 'lv ' + (v.ch >= 0 ? 'up' : 'dn') + (flash === s ? ' fl' : ''), 'data-s': s }, `${gold ? 'ONS ALTIN' : s.replace(/USDT$/, '').replace('USDTTRY', 'USD/TRY')} ${s === 'USDTTRY' ? nf(v.p, 3) : px(v.p)}${gold && T ? ` · gram ${nf(v.p / 31.1034768 * T, 0)} TL` : ''} ${v.ch >= 0 ? '▲' : '▼'}${nf(Math.abs(v.ch), 2)}%`);
     }));
   }
-  function renderPanel() { const R = store.get('pkLast', null); if (R) pkBody.textContent = text(R); recBox.textContent = record(); paintLive(); }
+  function renderPanel() { const R = store.get('pkLast', null); if (Array.isArray(R?.kinds)) pkBody.textContent = text(R); recBox.textContent = record(); paintLive(); }
   renderPanel();
   $('t-market')?.addEventListener('click', () => setTimeout(renderPanel, 0));
   setInterval(() => { if (!document.hidden && mp && !mp.hidden) paintLive(); }, 5000);

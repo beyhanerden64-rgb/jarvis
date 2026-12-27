@@ -11,7 +11,7 @@
  * 22 GİZLİLİK KALKANI    — mikrofon/kamera açıkken ekranda görünür rozet (dokun → hepsi kapanır)
  * Her özellik “bu cihazda doğrulandı” sayılmadan önce GERÇEK kullanımla kanıtlanır (ör. alkıştan sonra gerçekten konuştun). */
 (() => {
-  const S = { get: (k, d) => store.get('elsiz.' + k, null) ?? d, set: (k, v) => store.set('elsiz.' + k, v) };
+  const S = { get: (k, d) => store.get('elsiz.' + k, d ?? null), set: (k, v) => store.set('elsiz.' + k, v) };
   const NOW = () => Date.now(), W = n => window['jarvis' + n];
   const guest = () => !!window.jarvisUltra?.guest?.();
   const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };

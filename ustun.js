@@ -12,7 +12,7 @@
  * 16 REGRESYON KALKANI  — her sürümde bütün test paketleri boşta koşulur, önceki sürümle kıyaslanır; bozulan yetenek → uyarı + geri dönüş önerisi (onaylı) */
 (() => {
   const guest = () => !!window.jarvisUltra?.guest?.();
-  const S = { get: (k, d) => store.get('ustun.' + k, null) ?? d, set: (k, v) => store.set('ustun.' + k, v) };
+  const S = { get: (k, d) => store.get('ustun.' + k, d ?? null), set: (k, v) => store.set('ustun.' + k, v) };
   const arr = (k) => { const v = S.get(k, []); return Array.isArray(v) ? v : []; };
   const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const NOW = () => Date.now(), DAY = 864e5, HOUR = 36e5;

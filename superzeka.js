@@ -7,7 +7,7 @@
  *   • KENDİNİ KORUMA: öğrenilen kurallar, SOUL.md ya da beceriler onay/yetki/güvenlik kurallarını değiştiremez (kod düzeyinde reddedilir).
  * Fikir kaynakları (kod kopyalanmadı): hermes-agent (beceri üretimi), letta-code (deneyimden öğrenme), openclaw (beceri + zamanlama). */
 (() => {
-  const S = { get: (k, d) => store.get('sz.' + k, null) ?? d, set: (k, v) => store.set('sz.' + k, v) };
+  const S = { get: (k, d) => store.get('sz.' + k, d ?? null), set: (k, v) => store.set('sz.' + k, v) };
   const W = n => window['jarvis' + n];
   const has = (n, fns = []) => { const o = W(n); return !!o && fns.every(f => typeof o[f] === 'function'); };
   const glob = n => { if (typeof window[n] === 'function') return true; try { return Function('return typeof ' + n + ' === "function"')(); } catch { return false; } };

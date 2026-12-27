@@ -9,7 +9,7 @@
  *  93 MUTASYON TESTİ           — geliştirici aracı (tests/mutation.cjs): finans çekirdeğine bilerek hata sokulur, testlerin yakalama oranı ölçülür
  *  70 ZAMAN KISITI ÇÖZÜCÜ      — “günümü planla” artık görev bağımlılıklarına uyar (uretken.js içinde geliştirildi) */
 (() => {
-  const S = { get: (k, d) => store.get('hiper.' + k, null) ?? d, set: (k, v) => store.set('hiper.' + k, v) };
+  const S = { get: (k, d) => store.get('hiper.' + k, d ?? null), set: (k, v) => store.set('hiper.' + k, v) };
   const NOW = () => Date.now(), W = n => window['jarvis' + n];
   const guest = () => !!window.jarvisUltra?.guest?.();
   const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };

@@ -8,7 +8,7 @@
   const guest = () => !!window.jarvisUltra?.guest?.();
   const mobile = () => /android|iphone|ipad|ipod/i.test(navigator.userAgent), ios = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
   const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', typeof t === 'string' ? t : t.text || ''); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
-  const tool = async spec => { const r = await window.jarvisRunTools([spec], { say: false }); return String(r?.text || '').replace(/^[a-z_]+(?:\|[^\n:]*)?: BAŞARILI — /gm, '').trim() || 'Tamam.'; };
+  const tool = async spec => { const r = await window.jarvisRunTools([spec], { say: false }); return String(r?.text || '').replace(/^[a-z_]+(?:\|[^\n:]*)?: BAŞARILI — /gm, '').replace(/^[a-z_ ·]+(?:\|[^\n:]*)?: BAŞARISIZ — /gm, '⚠ ').replace(/ \(doğru kullanım: [\s\S]*?\)(?= · |\n|$)/g, '').trim() /* 55.9: iç araç adı ve kullanım notu kullanıcıya gösterilmez */ || 'Tamam.'; };
   const T = (spec, msg) => later(async () => { const r = await tool(spec); if (typeof r !== 'string') return r; const x = r.replace(/\n?\(Tarafsız aktar;[^)]*\)/g, '').trim(); return x || (/^haber/.test(spec) ? '📰 Haber kaynaklarına şu an ulaşamadım; birazdan yeniden dene ya da “ntv aç” de.' : r); }, msg); /* 52.64: modele yazılmış iç not ekrana düşmesin */
   const pcOn = async () => !mobile() && !!opt('pcToken') && ((typeof pcLocal !== 'undefined' && pcLocal) || (typeof pcPing === 'function' && await pcPing().catch(() => false)));
   const playing = () => (window.jarvisMedya?.W || []).some(w => !w.closed && w.type === 'yt' && w.yt);
@@ -56,8 +56,8 @@
       return `✅ Görev eklendi: ${text}`;
     }
     if (/^(gorevlerim|yapilacaklar|yapilacaklarim|yapilacaklar listem|yapilacak isler|islerim)$/.test(f) && typeof items !== 'undefined') {
-      const L = items.filter(i => i.kind === 'task' && !i.done).slice(-15).reverse();
-      if (L.length) return '✅ YAPILACAKLAR\n' + L.map((i, n) => `${n + 1}. ${short(i.text || i.title || '', 110)}${i.due ? ' — ' + i.due : ''}`).join('\n');
+      const L = items.filter(i => i.kind === 'task' && !i.done).sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9')) || b.created - a.created).slice(0, 15);
+      if (L.length) return '✅ YAPILACAKLAR\n' + L.map((i, n) => `${n + 1}. ${short(i.text || i.title || '', 110)}${i.due ? ' — ' + (typeof dueText === 'function' ? dueText(i.due) : i.due) : ''}`).join('\n');
     }
 
     /* ---- kasa / hasta / randevu ---- */
@@ -167,7 +167,7 @@
     /* hatırlatma / sayaç */
     if (/^(hatirlatmalarim|hatirlatmalarimi goster|hatirlatmalar|hatirlaticilarim|hatirlaticilarimi goster|hatirlaticilar|hatirlatmalari goster|hatirlatmalarimi ac|hatirlaticilarimi ac|alarm kurduklarimi goster|kurdugum alarmlari goster|alarmlarimi goster|kurdugum hatirlatmalar|sayaclarim|zamanlayicilarim|alarmlarim|kurulu alarmlar|kurdugum alarmlar)$/.test(f)) {
       const now = Date.now(), A = (typeof timers !== 'undefined' ? timers : []).map(t => `⏱ ${t.label} — ${Math.max(1, Math.round((t.end - now) / 60000))} dk kaldı`);
-      const B = (typeof items !== 'undefined' ? items : []).filter(i => !i.done && i.due && new Date(i.due).getTime() > now - 3600e3).sort((a, b) => String(a.due).localeCompare(String(b.due))).slice(0, 12).map(i => `🔔 ${String(i.due).replace('T', ' ').slice(0, 16)} — ${short(i.text || i.title, 90)}`);
+      const B = (typeof items !== 'undefined' ? items : []).filter(i => !i.done && i.due && new Date(i.due).getTime() > now - 3600e3).sort((a, b) => String(a.due).localeCompare(String(b.due))).slice(0, 12).map(i => `🔔 ${typeof dueText === 'function' ? dueText(i.due) : String(i.due).replace('T', ' ').slice(0, 16)} — ${short(i.text || i.title, 90)}`);
       return A.length || B.length ? '⏰ KURULU HATIRLATMA/SAYAÇLAR\n' + [...A, ...B].join('\n') : '⏰ Kurulu hatırlatma ya da sayaç yok.';
     }
     if (/^(hatirlatmayi|hatirlatmalari|alarmi|alarmlari|zamanlayiciyi|zamanlayicilari) (iptal et|sil|kapat|durdur)$/.test(f)) return window.__base.localCommand('sayaçları iptal et');
@@ -185,8 +185,8 @@
       if (/tamamlandi|bitti|yapildi/.test(f)) return null; return `“${m[1]}” adında açık görev bulamadım. “görevlerim” ile listeye bakabilirsin.`;
     }
     if (/^(yapilacaklarimi goster|gorevlerimi goster|bugun neler yapmam lazim|bugun ne yapmam lazim|yapacaklarim|bekleyen islerim|acik gorevler)$/.test(f)) {
-      const L = items.filter(i => i.kind === 'task' && !i.done).slice(-15).reverse();
-      return L.length ? '✅ YAPILACAKLAR\n' + L.map((i, n) => `${n + 1}. ${short(i.text || '', 110)}${i.due ? ' — ' + String(i.due).replace('T', ' ').slice(0, 16) : ''}`).join('\n') + '\nTamamlamak için: “X görevini tamamladım”' : '✅ Açık görev yok. “görev ekle …” ile ekleyebilirsin.';
+      const L = items.filter(i => i.kind === 'task' && !i.done).sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9')) || b.created - a.created).slice(0, 15);
+      return L.length ? '✅ YAPILACAKLAR\n' + L.map((i, n) => `${n + 1}. ${short(i.text || '', 110)}${i.due ? ' — ' + (typeof dueText === 'function' ? dueText(i.due) : i.due) : ''}`).join('\n') + '\nTamamlamak için: “X görevini tamamladım”' : '✅ Açık görev yok. “görev ekle …” ile ekleyebilirsin.';
     }
     if (/^(yarin neler var|yarin ne yapacagim|yarinki programim|yarin programim ne)$/.test(f)) return T('randevular|yarın', '📋 Yarına bakılıyor…');
     if (/^(yedekle|yedek olustur|verilerimi yedekle|hepsini yedekle)$/.test(f)) return _lcRef('yedek al');

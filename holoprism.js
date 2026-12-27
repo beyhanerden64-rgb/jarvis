@@ -22,7 +22,7 @@
  * (doğrulanmış veri yok), FEBio/SOFA/OpenSim/MuJoCo (masaüstü/sunucu), patoloji dönüşümü ve hastaya özel ikiz (görüntü verisi gerekir),
  * Gaussian Splatting/NeRF (GPU eğitimi), ortak çalışma alanı (sunucu gerekir). */
 (() => {
-  const S = { get: (k, d) => store.get('holo.' + k, null) ?? d, set: (k, v) => store.set('holo.' + k, v) };
+  const S = { get: (k, d) => store.get('holo.' + k, d ?? null), set: (k, v) => store.set('holo.' + k, v) };
   const NOW = () => Date.now(), PN = () => performance.now();
   const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/['’]/g, '').replace(/\s+/g, ' ').trim();
   const guest = () => !!window.jarvisUltra?.guest?.();

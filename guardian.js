@@ -254,7 +254,7 @@
     list, el('div', { class: 'field' }, el('label', { for: 'guardAuto' }, 'Otomatik tarama'), sel));
   ($('ultronLife') || $('p-settings'))?.append(box);
   function paint(R) {
-    const l = R || store.get('grdLast', null);
+    const l0 = R || store.get('grdLast', null), l = Array.isArray(l0?.res) ? l0 : null;
     list.replaceChildren(...(l ? l.res.map(r => el('li', { class: 'item' }, el('span', {}, r.ok ? '✓' : '✗'), el('div', {}, el('p', {}, r.name), el('small', {}, r.ok ? r.ms + ' ms' : r.why || '')))) : [el('li', { class: 'muted' }, 'Henüz tarama yok.')]));
   }
   paint();

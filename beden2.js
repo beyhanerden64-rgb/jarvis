@@ -14,7 +14,7 @@
  * LiDAR (tarayıcıya açık değil), fotoğraftan kilo/kas/yağ/su, Cobb açısı. */
 (() => {
   const B = window.jarvisBeden; if (!B) return;
-  const S = { get: (k, d) => store.get('beden2.' + k, null) ?? d, set: (k, v) => store.set('beden2.' + k, v) };
+  const S = { get: (k, d) => store.get('beden2.' + k, d ?? null), set: (k, v) => store.set('beden2.' + k, v) };
   const NOW = () => Date.now(), R2D = 180 / Math.PI;
   const nf = (x, d = 1) => (x == null || !isFinite(x)) ? '—' : Number(x).toLocaleString('tr-TR', { maximumFractionDigits: d, minimumFractionDigits: d });
   const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/['’]/g, '').replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim();

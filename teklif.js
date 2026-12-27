@@ -12,7 +12,7 @@
  *  ASLA önermez: mesaj gönderme, arama, satın alma, ekran/ortam dinleme gibi izinli işler (onlar yalnız sen istersen).
  *  Komutlar: “önerileri kapat / aç”, “öneri durumu”, “öneri seviyesi az / normal / çok”. */
 (() => {
-  const S = { get: (k, d) => store.get('teklif.' + k, null) ?? d, set: (k, v) => store.set('teklif.' + k, v) };
+  const S = { get: (k, d) => store.get('teklif.' + k, d ?? null), set: (k, v) => store.set('teklif.' + k, v) };
   const guest = () => !!window.jarvisUltra?.guest?.();
   const F = s => (typeof fold === 'function' ? fold(String(s || '')) : String(s || '').toLowerCase()).trim();
   const NOW = () => Date.now(), MIN = 60000;

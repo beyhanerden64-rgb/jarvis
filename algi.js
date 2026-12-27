@@ -390,7 +390,7 @@
   };
 
   // kısayol düğmesi
-  try { const mk = () => el('button', { type: 'button', onclick: () => { window.jarvisUnlock?.(); view('nesne').then(r => r && /^⚠/.test(r) && note(r)); } }, 'Algıla'); document.getElementById('skills')?.append(mk()); document.getElementById('mobileSkills')?.append(mk()); } catch {}
+  try { const mk = () => el('button', { type: 'button', onclick: () => { window.jarvisUnlock?.(); view('nesne').then(r => r && /^⚠/.test(r) && note(r)).catch(e => note('📷 ' + e.message)); } }, 'Algıla'); document.getElementById('skills')?.append(mk()); document.getElementById('mobileSkills')?.append(mk()); } catch {}
 
   window.jarvisAlgi = { ENG, URLS, COCO, SOUND, tr, dirName, sectorOf, buildModel, modelText, roomText, where, seen, view, closeView, hear, aggregate, guardOn, guardOff, tone, prosody, pitchOf, toneSignals, sensors, selfCheck, record, faceDist: dist, TH, headingNow, setHeading: h => { heading = h; headingT = Date.now(); } };
 })();

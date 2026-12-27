@@ -8,7 +8,7 @@
 (() => {
   const F = () => window.FinansCore;
   const guest = () => !!window.jarvisUltra?.guest?.();
-  const S = { get: (k, d) => store.get('finans.' + k, null) ?? d, set: (k, v) => store.set('finans.' + k, v) };
+  const S = { get: (k, d) => store.get('finans.' + k, d ?? null), set: (k, v) => store.set('finans.' + k, v) };
   const BN = 'https://data-api.binance.vision/api/v3/', DAY = 864e5, HOUR = 36e5, NOW = () => Date.now();
   const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const pc = v => v == null || !isFinite(v) ? '—' : (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%';

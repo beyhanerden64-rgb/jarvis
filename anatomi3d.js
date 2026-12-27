@@ -13,7 +13,7 @@
  * YAPILMAYANLAR (dürüstçe): BodyParts3D’de periferik sinir yok (sinir katmanı = beyin bölümleri + optik sinir). DICOM/MPR, TotalSegmentator,
  * 3D Slicer, OpenSim kas-iskelet simülasyonu masaüstü/Python araçlarıdır, tarayıcıda çalışmaz → eklenmedi. Gövde üstü “canlı bindirme” gerçek iç ölçüm DEĞİLDİR. */
 (() => {
-  const S = { get: (k, d) => store.get('anat.' + k, null) ?? d, set: (k, v) => store.set('anat.' + k, v) };
+  const S = { get: (k, d) => store.get('anat.' + k, d ?? null), set: (k, v) => store.set('anat.' + k, v) };
   const NOW = () => Date.now(), PN = () => performance.now();
   const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/['’]/g, '').replace(/\s+/g, ' ').trim();
   const guest = () => !!window.jarvisUltra?.guest?.();

@@ -11,7 +11,7 @@
  *  3 60 MOTORLUK HARİTA: her motorun hangi gerçek fonksiyonla çalıştığı CANLI yoklanır; karşılığı olmayanlar “YOK” yazılır.
  * Otomatik alım-satım, emir, transfer YOK. Bilgi amaçlıdır. */
 (() => {
-  const S = { get: (k, d) => store.get('gelecek.' + k, null) ?? d, set: (k, v) => store.set('gelecek.' + k, v) };
+  const S = { get: (k, d) => store.get('gelecek.' + k, d ?? null), set: (k, v) => store.set('gelecek.' + k, v) };
   const C = () => window.FinansCore, FN = () => window.jarvisFinans, DAY = 864e5;
   const fmt = (v, u = '') => !isFinite(v) ? '—' : (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('tr-TR') : (+v.toPrecision(5)).toLocaleString('tr-TR')) + (u ? ' ' + u : '');
   const pc = v => (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%';

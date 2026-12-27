@@ -13,7 +13,7 @@
  *  TALİMAT (modele): moda göre konuşma (ARKADAŞ / NORMAL / PROFESYONEL — ruh.js modlarıyla), doğrulanmış / çıkarım / yorum ayrımı,
  *   sonucu değiştiren varsayım, en güçlü karşı görüş, gerekçeli itiraz; güncel/önemli iddiada önce arama; “derin incele” → kanıt / karşı kanıt / fikrimi ne değiştirir. */
 (() => {
-  const S = { get: (k, d) => store.get('sohbet.' + k, null) ?? d, set: (k, v) => store.set('sohbet.' + k, v) };
+  const S = { get: (k, d) => store.get('sohbet.' + k, d ?? null), set: (k, v) => store.set('sohbet.' + k, v) };
   const F = s => (typeof fold === 'function' ? fold(String(s || '')) : String(s || '').toLowerCase()).replace(/[?!.,]+/g, ' ').replace(/\s+/g, ' ').trim();
   const IOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
   const NOW = () => Date.now();

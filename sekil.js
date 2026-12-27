@@ -6,7 +6,7 @@
  * 55.7: GÖREV HALKASI (araçların gerçek işlem kaydı), ONAY “?” + “ayrıntı”, uyarı, gün saati (gerçek randevular), CANLI mod altyazısı, ses kadranı, panel bağı.
  * Yalnız ses çalarken, sesli komutun aracı çalışırken ya da onay beklerken görünür, dokunuşu engellemez, susunca kaybolur. Komut: “konu şekillerini aç/kapat”, “konuşma altyazısını aç/kapat”. */
 (() => {
-  const S = { get: (k, d) => store.get('sekil.' + k, null) ?? d, set: (k, v) => store.set('sekil.' + k, v) };
+  const S = { get: (k, d) => store.get('sekil.' + k, d ?? null), set: (k, v) => store.set('sekil.' + k, v) };
   const duz = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/â/g, 'a').replace(/î/g, 'i');
   const az = matchMedia('(prefers-reduced-motion: reduce)').matches, TAU = Math.PI * 2;
 

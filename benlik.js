@@ -12,7 +12,7 @@
  * 10 İKİNCİ DİJİTAL BENLİK  — “benim gibi düşün: …” (tercihlerin, kararların, hafızanla; çıktı TASLAK) + tüm devredilmiş yetkilerin tek panosu + “tüm yetkileri geri al” */
 (() => {
   const guest = () => !!window.jarvisUltra?.guest?.();
-  const S = { get: (k, d) => store.get('benlik.' + k, null) ?? d, set: (k, v) => store.set('benlik.' + k, v) };
+  const S = { get: (k, d) => store.get('benlik.' + k, d ?? null), set: (k, v) => store.set('benlik.' + k, v) };
   const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', t); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
   const DAY = 864e5, short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }, nf = (x, d = 0) => Number(x).toLocaleString('tr-TR', { maximumFractionDigits: d });
   const O = () => window.jarvisOmega, Y = () => window.jarvisYasam, CA = () => window.jarvisCanli;

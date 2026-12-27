@@ -12,7 +12,7 @@
  *  Komutlar: her şeyi tanı · bu ne · yazıyı oku · plakayı oku · fotoğraftaki yazıyı oku · bunu tanı · fotoğraftan tanı · bunu ayrıntılı tanı · tanımayı kapat · sessiz tanı · sesli tanı ·
  *            tanıma defteri · bugün ne gördün · kaç araba gördün · tanıma defterini sil · tanıma testi */
 (() => {
-  const S = { get: (k, d) => store.get('tani.' + k, null) ?? d, set: (k, v) => store.set('tani.' + k, v) };
+  const S = { get: (k, d) => store.get('tani.' + k, d ?? null), set: (k, v) => store.set('tani.' + k, v) };
   const A = () => window.jarvisAlgi, guest = () => !!window.jarvisUltra?.guest?.();
   const pc = x => '%' + Math.round(x * 100), wait = ms => new Promise(r => setTimeout(r, ms));
   const F = s => (typeof fold === 'function' ? fold(String(s || '')) : String(s || '').toLowerCase()).replace(/[?!.]+$/, '').trim();

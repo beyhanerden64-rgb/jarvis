@@ -13,7 +13,7 @@
  *  8 TELESEKRETER ayrı gösterilir (sağlayıcının telesekreter algılaması); mesaj bırakılmaz.
  *  DENEME KİPİ (varsayılan): gerçek arama yapılmaz; akış, durumlar ve sonuç benzetilir ve öyle etiketlenir. */
 (() => {
-  const S = { get: (k, d) => store.get('telefon.' + k, null) ?? d, set: (k, v) => store.set('telefon.' + k, v) };
+  const S = { get: (k, d) => store.get('telefon.' + k, d ?? null), set: (k, v) => store.set('telefon.' + k, v) };
   const F = s => (typeof fold === 'function' ? fold(String(s || '')) : String(s || '').toLowerCase()).trim();
   const son4 = t => String(t || '').replace(/\D/g, '').slice(-4);
   const e164 = t => { const d = String(t || '').replace(/[^\d+]/g, ''); const n = d.startsWith('+') ? d : d.startsWith('90') ? '+' + d : d.startsWith('0') ? '+90' + d.slice(1) : d.length === 10 ? '+90' + d : d; return /^\+90[2-58]\d{9}$/.test(n) ? n : null; };

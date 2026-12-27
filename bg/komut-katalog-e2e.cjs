@@ -30,6 +30,7 @@ async function esitMi(k, v) {
       if (neden && !(neden === 'TANINMADI' && BIL.taninmaz.includes(k)) && !(/BAŞKA İŞ/.test(neden) && BIL.durumlu.includes(k))) { kotu.push(k); console.log(`FAIL “${k}” (${m}) → ${neden}`); } else say.ok++;
       if (say.toplam % 100 === 0) console.log('BİLGİ', say.toplam);
       i++; if (r.kop || BIL.yenileyen.includes(k)) break; }
+    { const bz = await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('jarvisapp.bozuk.'))).catch(() => []); if (bz.length) { kotu.push('kayıt türü'); console.log('FAIL kayıt türü çelişkisi (varsayılan ile saklanan tür farklı) → ' + bz.join(', ')); } } /* 55.9 */
     await H.b.close();
   }
   console.log(`${kotu.length ? '' : 'PASS '}katalog: ${say.ok}/${say.toplam} komut sağlam`);

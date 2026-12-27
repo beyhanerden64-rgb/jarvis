@@ -12,7 +12,7 @@
  *  6 SESLİ KOMUT BAŞARI ORANI — sesli komutların kaçı anlaşıldı; 25 sn içinde benzer cümleyi tekrar etmen = anlaşılmadı sayılır
  *  7 “gelişmiş komutlar” — 13 komutun tek listesi */
 (() => {
-  const S = { get: (k, d) => store.get('asistan.' + k, null) ?? d, set: (k, v) => store.set('asistan.' + k, v) };
+  const S = { get: (k, d) => store.get('asistan.' + k, d ?? null), set: (k, v) => store.set('asistan.' + k, v) };
   const NOW = () => Date.now(), DAY = 864e5;
   const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/['’]/g, '').replace(/[^a-z0-9: ]+/g, ' ').replace(/\s+/g, ' ').trim();
   const guest = () => !!window.jarvisUltra?.guest?.();

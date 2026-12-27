@@ -9,7 +9,7 @@
  * 7 ÜRETKEN OTONOMİ    — ihtiyaçlardan yeni araç/beceri/kısa yol üretimi; araçlar testten geçmeden ve onaysız kurulmaz */
 (() => {
   const guest = () => !!window.jarvisUltra?.guest?.();
-  const S = { get: (k, d) => store.get('otonomi.' + k, null) ?? d, set: (k, v) => store.set('otonomi.' + k, v) };
+  const S = { get: (k, d) => store.get('otonomi.' + k, d ?? null), set: (k, v) => store.set('otonomi.' + k, v) };
   const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const NOW = () => Date.now(), MIN = 60e3, HOUR = 3600e3, DAY = 864e5;
   const B = () => window.jarvisBakim, E = () => window.jarvisEgemen, O = () => window.jarvisOmega, P = () => window.jarvisPlatform;

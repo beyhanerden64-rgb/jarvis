@@ -24,7 +24,7 @@
  * 20 SÜPERVİZÖR ÜST ZEKÂ   — tüm motor testleri + pano + anayasa ihlalleri + çelişkiler + ölçütler → bağımsız durum kararı; “nihai karar: …” katmanlar + rakip zekâ + sentez */
 (() => {
   const guest = () => !!window.jarvisUltra?.guest?.();
-  const S = { get: (k, d) => store.get('nesil.' + k, null) ?? d, set: (k, v) => store.set('nesil.' + k, v) };
+  const S = { get: (k, d) => store.get('nesil.' + k, d ?? null), set: (k, v) => store.set('nesil.' + k, v) };
   const O = () => window.jarvisOmega, MB = () => window.jarvisMetabilis;
   const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', t); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 10); return msg; };
   const DAY = 864e5, nf = (x, d = 2) => Number(x).toLocaleString('tr-TR', { maximumFractionDigits: d }), pc = x => '%' + Math.round(x * 100);

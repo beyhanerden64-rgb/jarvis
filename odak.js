@@ -10,7 +10,7 @@
  *  4 Mikrofon: destekleyen tarayıcıda “voiceIsolation” (cihazın ses izolasyonu) açılır; desteklemiyorsa öyle söylenir.
  * Yok sayılan konuşmanın METNİ saklanmaz (başkalarının sözü); yalnız sayı tutulur. */
 (() => {
-  const S = { get: (k, d) => store.get('odak.' + k, null) ?? d, set: (k, v) => store.set('odak.' + k, v) };
+  const S = { get: (k, d) => store.get('odak.' + k, d ?? null), set: (k, v) => store.set('odak.' + k, v) };
   const on = () => S.get('on', true);
   /* 52.28: Beyhan dışarıdaki seslerden etkilenmeyi kesin olarak istemedi → isim şartı bir kez varsayılan AÇIK yapılır (sonra onun seçimi geçerli) */
   try { if (!store.get('isimSarti.v1', false)) { store.set('isimSarti.v1', true); S.set('isim', true); } } catch {}

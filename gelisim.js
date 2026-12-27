@@ -10,7 +10,7 @@
  *  Komutlar: tam otonom · otonomiyi normale al · gelişim radarı · radarı şimdi tara · radar ekle: sahip/depo · radar sil: sahip/depo ·
  *            radarı kapat/aç · yetenek keşfi kapat/aç · yetenek önerisi */
 (() => {
-  const S = { get: (k, d) => store.get('gelisim.' + k, null) ?? d, set: (k, v) => store.set('gelisim.' + k, v) };
+  const S = { get: (k, d) => store.get('gelisim.' + k, d ?? null), set: (k, v) => store.set('gelisim.' + k, v) };
   const F = s => (typeof fold === 'function' ? fold(String(s || '')) : String(s || '').toLowerCase()).replace(/[?!.]+$/, '').trim();
   const short = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const H = 3600e3, DAY = 864e5, guest = () => !!window.jarvisUltra?.guest?.();

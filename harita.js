@@ -12,7 +12,7 @@
  * Rota: OSRM (araç: router.project-osrm.org · yaya/bisiklet: routing.openstreetmap.de) · adres: Nominatim · yerler: Overpass.
  * Trafik verisi YOK (ücretsiz kaynak yok) → süreler trafiksiz tahmindir, bu açıkça yazılır. */
 (() => {
-  const S = { get: (k, d) => store.get('harita.' + k, null) ?? d, set: (k, v) => store.set('harita.' + k, v) };
+  const S = { get: (k, d) => store.get('harita.' + k, d ?? null), set: (k, v) => store.set('harita.' + k, v) };
   const NOW = () => Date.now(), R_E = 6371000, rad = d => d * Math.PI / 180;
   const guest = () => !!window.jarvisUltra?.guest?.();
   const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };

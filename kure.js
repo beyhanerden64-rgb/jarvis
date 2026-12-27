@@ -9,7 +9,7 @@
  *   ✗ çalışmıyor: GDELT coğrafi haber API’si (kapalı/429) · airplanes.live (403) · ücretsiz canlı trafik · ücretsiz AIS gemi verisi (anahtar gerekir)
  * Her katman: kaynak, çekim saati, verinin yaşı, gecikme → “CANLI / GECİKMELİ / ARŞİV” etiketiyle gösterilir; canlı olmayan veri canlı gösterilmez. */
 (() => {
-  const S = { get: (k, d) => store.get('kure.' + k, null) ?? d, set: (k, v) => store.set('kure.' + k, v) };
+  const S = { get: (k, d) => store.get('kure.' + k, d ?? null), set: (k, v) => store.set('kure.' + k, v) };
   const H = () => window.jarvisHarita, NOW = () => Date.now();
   const guest = () => !!window.jarvisUltra?.guest?.();
   const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };

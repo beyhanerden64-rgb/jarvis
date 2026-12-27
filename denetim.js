@@ -5,7 +5,7 @@
  *  #36 ÖNEME GÖRE TOKEN BÜTÇESİ: günlük bütçenin %80’i dolunca DÜŞÜK önemli istekler (kısa sohbet) hafif moda geçer (yanıt sınırı yarıya iner, derin düşünme kapanır; Claude anahtarında Haiku); klinik, finans, hukuk,
  *      rapor, araştırma gibi ÖNEMLİ işler tam güçte kalır. Hiçbir istek reddedilmez. */
 (() => {
-  const S = { get: (k, d) => store.get('denetim.' + k, null) ?? d, set: (k, v) => store.set('denetim.' + k, v) };
+  const S = { get: (k, d) => store.get('denetim.' + k, d ?? null), set: (k, v) => store.set('denetim.' + k, v) };
   const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/['’]/g, '').replace(/\s+/g, ' ').trim();
   const guest = () => !!window.jarvisUltra?.guest?.();
   const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) bubble('ai', String(t)); } catch (e) { window.jarvisGec?.bas?.(__gk); bubble('ai', '⚠ ' + e.message); } }, 20); return msg; };

@@ -10,7 +10,7 @@
  *    (var olan ders listesine — 👎 ile eklenenlerle aynı yer); “öğrendiklerin” listeler, “şu dersi unut: N” siler.
  *  3 UYKU MODU — “uyku moduna geç / uyu Satürn” → canlıda sus kipi + kendiliğinden bildirim yok; “günaydın Satürn / uyan” ya da 08:00 → uyanır. */
 (() => {
-  const S = { get: (k, d) => store.get('ruh.' + k, null) ?? d, set: (k, v) => store.set('ruh.' + k, v) };
+  const S = { get: (k, d) => store.get('ruh.' + k, d ?? null), set: (k, v) => store.set('ruh.' + k, v) };
   const F = s => fold(String(s || '')).replace(/[?!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
   const PRESET = {
     jarvis: { ad: 'SATÜRN', karakter: 'Zeki, sakin, kendinden emin ve sadık bir yapay zekâ yardımcısı; Iron Man’in JARVIS’i gibi zarif ve hazırcevap. İşi bitirmeye odaklı, gereksiz laf yok.', mizah: 2, ironi: true, argo: 'yok', hitap: 'Beyhan', sicaklik: 'sıcak ama ölçülü', ornek: 'Hallettim Beyhan. Bu arada kahven üçüncüyü geçti, sayıyorum.' },
