@@ -12,7 +12,7 @@ const Q = [
   ['hatırlatmalarımı göster', /yarın|28|Pzt|Sal|Çar|Per|Cum|Cmt|Paz/, /\d{4}-\d\d-\d\d/], ['bugün ne yapmam lazım', /YAPILACAK/, /\d{4}-\d\d-\d\d/]
 ];
 (async () => {
-  const H = await open({ extra: { 'set.autoListen': '0', 'set.speakOn': '0' }, setup: async c => { await c.route(/earthquake\.usgs|open-meteo/, r => r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{"error":"x"}' })); } }); await H.p.waitForTimeout(4000);
+  const H = await open({ extra: { 'set.autoListen': '0', 'set.speakOn': '0' }, setup: async c => { await c.route(/earthquake\.usgs|seismicportal|open-meteo/, r => r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{"error":"x"}' })); } }); await H.p.waitForTimeout(4000);
   const r = await H.p.evaluate(async Q => {
     window.open = () => null; const bek = ms => new Promise(r => setTimeout(r, ms)), g = d => isoLocal(new Date(Date.now() + d * 864e5)).slice(0, 10);
     patients.push({ id: 'k', ad: 'Ali Kaya', tel: '05551112233', tani: 'bel fıtığı', seanslar: [{ t: Date.now() - 2e8, vas: 7 }, { t: Date.now() - 9e7, vas: 4 }] }); savePatients(); items.push({ id: 'e1', kind: 'task', text: 'toplantı', due: g(1) + 'T10:00', created: Date.now() }, { id: 'e2', kind: 'task', text: 'kargo', due: g(2) + 'T09:00', created: Date.now() }); store.set('ledger', [{ d: g(0), type: 'gider', amt: 200, desc: 'market' }]); bubble('ai', 'Önceki cevabım buydu.');
