@@ -54,8 +54,9 @@
   const temiz = s => s.replace(/(^|\s)(bana|beni|lütfen)(?=\s|$)/giu, ' ').replace(/\s*hat[ıi]rlat\S*(\s+m[ıi]s[ıi]n)?\s*/iu, ' ').replace(/\s+/g, ' ').replace(/^[\s,:;-]+|[\s,:;.!?-]+$/g, '').trim();
 
   /* Anlatma cümlesi: 1. çoğul/tekil kişi ya da şimdiki/gelecek/-miş/-di çekimli fiille ya da “var/yok” ile bitenler; soru ekiyle bitenler. Emir kipi (“aç”, “getir”, “söyle”) hiçbirine uymaz. */
-  const AD = /^(yardım|kendi|şimdi|kedi|hindi|yedi|adı|tadı|reçeteli|gemi|artık|mantık|plastik|estetik|genetik|matematik|robotik|taktik|pratik|otantik|sandık|fıstık|kayıtlı|yatırım|durum|yorum|bakım|programım|bugün|yarım|çalışmam|iletişim|tatil|yemiş|geçmiş|gümüş|kumaş|dönmüş)$/u;
-  const FIIL = /^\p{L}{2,}(?:[ıiuü]yor\p{L}*|[ae]ca(?:k|ğım|ğız|klar|ksın)|[ae]ce(?:k|ğim|ğiz|kler|ksin)|[dt][ıiuü](?:m|k|n|niz|nız|lar|ler)?|m[ıiuü]ş(?:[ıiuü]m|[ıiuü]z|t[ıiuü]|lar|ler)?|[aeıiuü]r(?:[ıiuü]m|[ıiuü]z)|m[ae]m|mal[ıi]y[ıi]m|mel[ıi]y[ıi]m)$/u;
+  /* Ad olan benzerler: “notlarım”, “haftanın özeti”, “parça modu”, “gelecek”. 2. kişi (“ne yapabiliyorsun”) SATÜRN’e sorulur, anlatma sayılmaz. 3. kişi geçmiş zaman yalnız sık fiillerde aranır (-dı/-ti ad tamlamasıyla karışır). */
+  const AD = /^(yardım|artık|mantık|sandık|fıstık|yatırım|adım|notum|kartım|kaydım|geçmiş|yemiş|gümüş|gelecek|yiyecek|içecek|giyecek|\p{L}+l[ae]r[ıi]m)$/u;
+  const FIIL = /^\p{L}{2,}(?:[ıiuü]yor(?:um|uz|lar)?|[ae]ca(?:k|ğım|ğız|klar)|[ae]ce(?:k|ğim|ğiz|kler)|[dt][ıiuü][mk]|m[ıiuü]ş(?:[ıiuü]m|[ıiuü]z|t[ıiuü]|lar|ler)?|[aeıiuü]r(?:[ıiuü]m|[ıiuü]z)|mal[ıi]y[ıi]m|mel[ıi]y[ıi]m)$|^(?:ağrı|ol|gel|git|kal|bit|düş|et|iste|başla|bozul|kırıl|yorul|çık)[dt][ıiuü](?:lar|ler)?$/u;
   const SORU = /(?:^|\s)m[ıiuü](?:y[ıiuü]m|y[ıiuü]z|d[ıiuü]r)?$/u;
   function duz(soz) {
     const w = low(soz).replace(/[.!?…]+$/, '').trim(), L = w.split(/\s+/), son = L.at(-1) || ''; if (L.length < 2) return false;

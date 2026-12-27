@@ -20,12 +20,14 @@ const KOM = [['resim yap kedi', /çiziyorum/], ['görsel oluştur: deniz kenarı
   const R = await H.p.evaluate(async ([T, DUZ, KOM]) => {
     window.open = () => null; const coz = async q => { items.splice(0, items.length); store.set('jobs', []); const j0 = jarvisJobs?.().length ?? 0; let c; try { c = jarvisYerelCoz(q).local; if (c?.then) c = await c; } catch (e) { c = '!!' + e.message; } await new Promise(r => setTimeout(r, 60)); document.getElementById('teklif')?.remove(); return { c: c == null ? null : String(c?.text || c), it: items.map(i => [i.due, i.text]), j: (jarvisJobs?.().length ?? 0) - j0 }; };
     window.jarvisJobs ||= () => []; const o = { t: [], d: [], k: [] }; for (const x of T) o.t.push(await coz(x[0])); for (const x of DUZ) o.d.push(await coz(x)); for (const x of KOM) o.k.push(await coz(x[0]));
+    o.duz = ['parca modu', 'haftanın özeti', 'bu hafta nasıl geçti', 'ustbilis testi', 'ne yapabiliyorsun', 'bugünkü randevularım', 'kamerayı açar mısın'].filter(q => jarvisDuzCumle(q));
     o.gec = await coz('bugün 09:00 geçmiş iş hatırlat'); o.yok = await coz('30 şubat 10:00 kira hatırlat');
     /* boş/bozuk araç girdisi kayda geçmesin */ const dene = async (n, a) => { try { return String(await TOOLS[n].run(a, {})); } catch (e) { return 'HATA ' + e.message; } }; o.arac = {};
     for (const [n, a] of [['amac_ekle', []], ['proje', []], ['envanter', ['Eldiven', 'abc']], ['mimari_plan', []], ['sablon_secenek', []]]) o.arac[n] = await dene(n, a);
     patients.push({ id: 'zzt', ad: 'Zeki Deneme', seanslar: [] }); o.arac.vas = await dene('seans_ekle', ['Zeki Deneme', 'abc', 'x']); o.arac.vas2 = await dene('seans_ekle', ['Zeki Deneme', '4,5', 'x']); o.vas = patients.find(x => x.id === 'zzt').seanslar.map(s => s.vas); patients.splice(patients.findIndex(x => x.id === 'zzt'), 1);
     await dene('envanter', ['Eldiven', '12,5']); o.stok = await dene('envanter', []); return o;
   }, [T, DUZ, KOM]);
+  ok('ad tamlaması ve SATÜRN’e sorulan söz anlatma sayılmaz', !R.duz.length, R.duz);
   T.forEach((x, i) => { const r = R.t[i], t = s => String(s || '').toLocaleLowerCase('tr-TR'); ok(`“${x[0]}” → ${x[1]}`, r.it.length === 1 && r.it[0][0] === x[1] && t(r.it[0][1]) === x[2], r); });
   ok('geçmiş saat sessizce yarına atılmaz, söylenir', !R.gec.it.length && /geçmiş|geçti/.test(R.gec.c || ''), R.gec); ok('olmayan tarih kurulmaz, söylenir', !R.yok.it.length && /tarih yok/.test(R.yok.c || ''), R.yok);
   DUZ.forEach((q, i) => ok(`sohbet cümlesi komut sayılmaz: “${q}”`, R.d[i].c === null && !R.d[i].it.length, R.d[i]));
