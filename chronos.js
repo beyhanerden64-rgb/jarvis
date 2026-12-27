@@ -45,7 +45,7 @@
   function seriesFrom(src) {
     const f = fold(src || 'kasa');
     if (/kasa|gelir|ciro/.test(f)) { const m = {}; (store.get('ledger', []) || []).filter(x => x.type === 'gelir').forEach(x => m[x.d] = (m[x.d] || 0) + (+x.amt || 0)); return { ad: 'günlük gelir (TL)', P: Object.entries(m).map(([d, v]) => ({ t: new Date(d + 'T12:00').getTime(), v })) }; }
-    if (/seans|hasta/.test(f)) { const m = {}; (typeof patients !== 'undefined' ? patients : store.get('patients', [])).forEach(p => (p.seanslar || []).forEach(s => { const d = new Date(s.t || s.tarih || s); if (!isNaN(d)) { const k = d.toISOString().slice(0, 10); m[k] = (m[k] || 0) + 1; } })); return { ad: 'günlük seans', P: Object.entries(m).map(([d, v]) => ({ t: new Date(d + 'T12:00').getTime(), v })) }; }
+    if (/seans|hasta/.test(f)) { const m = {}; (typeof patients !== 'undefined' ? patients : store.get('patients', [])).forEach(p => (p.seanslar || []).forEach(s => { const d = new Date(s.t || s.tarih || s); if (!isNaN(d)) { const k = isoLocal(d).slice(0, 10); m[k] = (m[k] || 0) + 1; } })); return { ad: 'günlük seans', P: Object.entries(m).map(([d, v]) => ({ t: new Date(d + 'T12:00').getTime(), v })) }; }
     const nums = String(src).replace(/,/g, '.').match(/-?\d+(?:\.\d+)?/g); if (nums?.length >= 6) { const t0 = Date.now() - nums.length * DAY; return { ad: 'verdiğin seri', P: nums.map((n, i) => ({ t: t0 + i * DAY, v: +n })), sirali: true }; }
     throw Error('Kaynak: “kasa”, “seans” ya da en az 6 sayı (ör. “zaman serisi: 12 15 14 18 20 19 22”).');
   }
@@ -84,7 +84,7 @@
     const f = fold(spec), num = re => { const m = f.match(re); return m ? +m[1].replace(',', '.') / 100 : 0; };
     const dp = num(/(?:fiyat|ucret|ücret|seans ucreti)\s*([+-]?\d+(?:[.,]\d+)?)/), dv = num(/(?:hasta|seans|hacim|musteri|müşteri)\s*([+-]?\d+(?:[.,]\d+)?)/), dc = num(/(?:gider|maliyet|kira)\s*([+-]?\d+(?:[.,]\d+)?)/);
     if (!dp && !dv && !dc) throw Error('Örnek: “ya olsaydı: fiyat +10, hasta -5” ya da “ya olsaydı: kira +20”.');
-    const since = new Date(Date.now() - days * DAY).toISOString().slice(0, 10), L = (store.get('ledger', []) || []).filter(x => x.d >= since);
+    const since = isoLocal(new Date(Date.now() - days * DAY)).slice(0, 10), L = (store.get('ledger', []) || []).filter(x => x.d >= since);
     const G = L.filter(x => x.type === 'gelir').reduce((a, x) => a + (+x.amt || 0), 0), C = L.filter(x => x.type === 'gider').reduce((a, x) => a + (+x.amt || 0), 0);
     if (!G && !C) throw Error(`Son ${days} günde kasa kaydı yok — karşı-olgusal hesap için kasa verisi gerekir.`);
     const r = rng(42), N = 10000, alt = new Float64Array(N);
@@ -121,7 +121,7 @@
     await T(6, 'Bayes', async () => { const p = O().bayes(0.1, 0.9, 0.2); return { ok: Math.abs(p - 0.3333) < 0.001, k: `önsel %10, test duyarlılığı %90, yanlış pozitif %20 → ${pc(p)} (doğru: %33)` }; });
     await T(7, 'Monte Carlo', async () => { const r = O().simulate([{ ad: 'A', min: 0, ol: 10, max: 20 }], { n: 20000 }); return { ok: Math.abs(r[0].mean - 10) < 0.2, k: `20.000 senaryo · üçgen(0,10,20) ortalaması ${nf(r[0].mean, 2)} (kuram 10)` }; });
     await T(8, 'Risk ve fırsat analizi', async () => ({ ok: typeof O()?.riskScan === 'function', k: 'yaklaşan riskler + fırsatlar (“risk tara”)' }));
-    await T(9, 'Karşı-olgusal simülasyon', async () => { const L0 = store.get('ledger', []); store.set('ledger', [{ d: new Date().toISOString().slice(0, 10), type: 'gelir', amt: 10000 }, { d: new Date().toISOString().slice(0, 10), type: 'gider', amt: 2000 }]); let r; try { r = counterfactual('fiyat +10'); } finally { store.set('ledger', L0); } return { ok: r.act === 8000 && Math.abs(r.mean - 9000) < 150, k: `net 8.000 → fiyat +%10 olsaydı ≈${nf(r.mean, 0)} (kuram 9.000)` }; });
+    await T(9, 'Karşı-olgusal simülasyon', async () => { const L0 = store.get('ledger', []); store.set('ledger', [{ d: isoLocal(new Date()).slice(0, 10), type: 'gelir', amt: 10000 }, { d: isoLocal(new Date()).slice(0, 10), type: 'gider', amt: 2000 }]); let r; try { r = counterfactual('fiyat +10'); } finally { store.set('ledger', L0); } return { ok: r.act === 8000 && Math.abs(r.mean - 9000) < 150, k: `net 8.000 → fiyat +%10 olsaydı ≈${nf(r.mean, 0)} (kuram 9.000)` }; });
     await T(10, 'En uygun karar/eylem zamanı', async () => ({ ok: /EN UYGUN ZAMAN/.test(bestTime('kampanya')), k: 'verindeki haftalık örüntü + aktif saatlerin + ZOİ risk eşiği' }));
     const ok = R.filter(r => r.ok).length; S.set('test', { t: Date.now(), ok, n: R.length });
     return { R, ok, n: R.length, text: `⏳ CHRONOS TESTİ: ${ok}/${R.length}\n` + R.map(r => `${r.ok ? '✓' : '✗'} ${r.no}. ${r.ad} — ${r.k}`).join('\n') };

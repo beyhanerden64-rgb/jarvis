@@ -88,8 +88,8 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
     else if ((m = f.match(/\bsaat (\d{1,2})\b/)) || (m = f.match(/\b(\d{1,2}) ?['’]?(?:de|da|te|ta)\b/))) saat = `${m[1].padStart(2, '0')}:00`;
     for (const [k, v] of Object.entries(TIME)) if (new RegExp('\\b' + k + '\\b').test(f)) { if (!saat) saat = v; else if (/aksam|gece|ogleden sonra/.test(k) && +saat.slice(0, 2) < 12) saat = String(+saat.slice(0, 2) + 12).padStart(2, '0') + saat.slice(2); break; }
     if (/hafta ici/.test(f)) tip = 'hafta_ici'; else if (/hafta sonu/.test(f)) tip = 'hafta_sonu';
-    else if (/\byarin\b/.test(f)) { tip = 'tek'; const d = new Date(Date.now() + 864e5); tarih = d.toISOString().slice(0, 10); }
-    else if (!/her |hergun|her gun|gunluk/.test(f) && /\bbugun\b/.test(f)) { tip = 'tek'; tarih = new Date().toISOString().slice(0, 10); }
+    else if (/\byarin\b/.test(f)) { tip = 'tek'; const d = new Date(Date.now() + 864e5); tarih = isoLocal(d).slice(0, 10); }
+    else if (!/her |hergun|her gun|gunluk/.test(f) && /\bbugun\b/.test(f)) { tip = 'tek'; tarih = isoLocal(new Date()).slice(0, 10); }
     if (!saat || +saat.slice(0, 2) > 23 || +saat.slice(3) > 59) return null;
     return { tip, saat, tarih };
   }

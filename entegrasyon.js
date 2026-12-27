@@ -45,7 +45,7 @@
     const icinde = t => t >= R.bas && t < R.son, eslesir = s => !kw.length || kw.some(k => F(s).includes(k));
     const notlar = it.filter(i => ['note', 'memory', 'doc', 'project', 'decision'].includes(i.kind) && icinde(i.created || 0) && eslesir((i.title || '') + ' ' + i.text)).map(i => ({ t: i.created, tur: i.kind === 'memory' ? 'hafıza' : 'not', metin: (i.title ? i.title + ': ' : '') + i.text, id: i.id }));
     const konusma = ar.filter(x => icinde(x.t) && eslesir(x.q + ' ' + x.a)).map(x => ({ t: x.t, tur: 'konuşma', metin: 'Sen: ' + String(x.q).slice(0, 200) }));
-    const acikGorev = it.filter(i => i.kind === 'task' && !i.done && (icinde(i.created || 0) || (i.due && String(i.due).slice(0, 10) <= new Date().toISOString().slice(0, 10)))).map(i => ({ t: i.created, tur: 'görev', metin: i.text + (i.due ? ` (zaman: ${i.due})` : '') }));
+    const acikGorev = it.filter(i => i.kind === 'task' && !i.done && (icinde(i.created || 0) || (i.due && String(i.due).slice(0, 10) <= isoLocal(new Date()).slice(0, 10)))).map(i => ({ t: i.created, tur: 'görev', metin: i.text + (i.due ? ` (zaman: ${i.due})` : '') }));
     const notIci = [...notlar, ...konusma].flatMap(n => String(n.metin).split(/[\n.;!?]+/).filter(c => ACIK_IS.test(F(c))).map(c => ({ t: n.t, tur: n.tur + 'tan', metin: c.trim() })));
     return { R, notlar: [...notlar, ...konusma].sort((a, b) => b.t - a.t).slice(0, 8), acik: [...acikGorev, ...notIci].slice(0, 8), taranan: it.length + ar.length };
   }

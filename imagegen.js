@@ -166,7 +166,7 @@ YALNIZ JSON: {"prompt":"…","title":"kısa Türkçe başlık (en çok 6 kelime)
   localCommand = text => {
     const t = text.trim().replace(/^\s*(?:hey\s+)?(?:jarvis|satürn|saturn)[,\s]+/i, '');
     let m;
-    if ((m = t.match(/^(?:görsel|resim|afiş|poster|infografik|çizim|fotoğraf|illüstrasyon)\s*(?:oluştur|yap|çiz|üret|hazırla)\s*[:,-]?\s*(.{3,})$/i)) || (m = t.match(/^(.{3,}?)\s+(?:görseli|görselini|resmi|resmini|afişi|afişini|infografiği|infografiğini|çizimi|fotoğrafı|illüstrasyonu)\s+(?:oluştur|yap|çiz|üret|hazırla)\.?$/i)) || (m = t.match(/^bana\s+(.{3,}?)\s+(?:çiz|resmet|çizer misin)\.?\??$/i))) {
+    if ((m = t.match(/^(?:görsel|resim|afiş|poster|infografik|çizim|fotoğraf|illüstrasyon)\s*(?:oluştur|yap|çiz|üret|hazırla)(?:\s*[:,-]\s*|\s+)(.{3,})$/i)) || (m = t.match(/^(.{3,}?)\s+(?:görseli|görselini|resmi|resmini|afişi|afişini|infografiği|infografiğini|çizimi|fotoğrafı|illüstrasyonu)\s+(?:oluştur|yap|çiz|üret|hazırla)\.?$/i)) || (m = t.match(/^bana\s+(.{3,}?)\s+(?:çiz|resmet|çizer misin)\.?\??$/i))) {
       const what = m[1]; setTimeout(() => run(what, { style: pickStyle(t), size: pickSize(t) }), 30); return '🎨 Görsel yönetmen devrede: 4 varyasyon çiziyorum… (15-60 saniye)';
     }
     return _lc(text);

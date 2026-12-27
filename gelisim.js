@@ -66,7 +66,7 @@
           seen[repo] = mark;
         } catch (e) { hata.push(`${repo}: ${e.message}`); }
       }
-      const since = new Date(Date.now() - 30 * DAY).toISOString().slice(0, 10);
+      const since = isoLocal(new Date(Date.now() - 30 * DAY)).slice(0, 10);
       for (const [ad, q] of ARAMA) {
         try {
           const d = await gh(`search/repositories?q=${encodeURIComponent(q + ' created:>' + since)}&sort=stars&order=desc&per_page=3`);

@@ -242,7 +242,7 @@ ${b ? `- Marka: ${b.ad} — ${b.alt}. Renkler: ${b.renk}. ${b.iletisim ? 'İleti
       setTimeout(() => runDesign(m[1] + (/(şema|diyagram|infografik|afiş|slayt|kart|logo|hikaye|hikâye|kapak)/i.test(t) && !/(şema|diyagram|infografik|afiş|slayt|kart|logo)/i.test(m[1]) ? ' (' + t.match(/(şema|diyagram|infografik|afiş|slayt|kart|logo|hikaye|hikâye|kapak)/i)[1] + ')' : '')), 30);
       return '🎨 Tasarlıyorum… (20-60 saniye) — bitince ana ekranda göreceksin.';
     }
-    if ((m = t.match(/^(?:göster|bana göster|görselini göster|resmini göster|fotoğrafını göster)\s*[:,-]?\s*(.{2,})$/i)) || (m = t.match(/^(.{2,60}?)['’]?(?:n[ıiuü]n|[ıiuü]n)?\s+(?:resmini|resimlerini|fotoğrafını|fotoğraflarını|görselini|görsellerini|haritasını)\s+göster\.?$/i))) {
+    if ((m = t.match(/^(?:göster|bana göster|görselini göster|resmini göster|fotoğrafını göster)\s*[:,-]?\s*(?!\s|kendi|bakalım|marifet|hüner|gücünü|yeteneğ|hadi)(.{2,})$/i)) || (m = t.match(/^(.{2,60}?)['’]?(?:n[ıiuü]n|[ıiuü]n)?\s+(?:resmini|resimlerini|fotoğrafını|fotoğraflarını|görselini|görsellerini|haritasını)\s+göster\.?$/i))) {
       setTimeout(() => showSearch(m[1]), 30); return `“${m[1]}” görsellerini ana ekrana getiriyorum…`;
     }
     if (/^(sahneyi|ekranı)\s+(kapat|temizle)$/i.test(t)) { close(); return 'Sahneyi kapattım.'; }

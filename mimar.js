@@ -92,6 +92,7 @@
     return { svg: s, R, issues, eff: tot / (W * D) };
   }
   function planCmd(t) {
+    if (!String(t ?? '').trim()) return 'Ölçü ya da alan yaz: “120 m² fizik tedavi kliniği”.';
     const f = fold(t); let W, D; let m = t.match(/(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)\s*(?:m|metre)?/i);
     const total = (t.match(/(\d+(?:[.,]\d+)?)\s*(?:m2|m²|metrekare)/i) || [])[1];
     let rooms = parseRooms((t.split(/[:]/)[1] || '').trim());
@@ -136,8 +137,8 @@
 
   /* ======================= 3) 3 SEÇENEKLİ ŞABLON ======================= */
   async function variants(text, fmt = 'gonderi') {
+    if (!String(text ?? '').trim()) return 'Şablonun konusunu yaz.';
     const u = U(), { kind, d } = await u.dataOf(text), b = u.brand(), [, W, H] = ST().FORMATS[fmt] || [0, 1080, 1080];
-    const [h] = rgb2hsl(hex2rgb(b.renk[0] || '#0e7c86'));
     const looks = [['Marka', b.renk], ['Gece mavisi', ['#3b5bdb', '#0f1a3d', '#ffd166', '#ffffff']], ['Sıcak', ['#e8590c', '#3a1408', '#ffd43b', '#ffffff']]];
     const out = [];
     for (const [nm, renk] of looks) { const svg = u.TPL[kind](d, W, H, { ...b, renk }); const r = await u.audit(svg, W, H, { darkC: renk[1] }); out.push({ nm, svg: r.svg, qa: u.qaLine(r), score: r.score }); }

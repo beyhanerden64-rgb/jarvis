@@ -145,7 +145,7 @@
     if (/^telefon (deneme kipi(ni)? ac|canli kipi(ni)? kapat)$/.test(f)) { S.set('kip', 'deneme'); return '🧪 Telefon DENEME kipi: gerçek arama yapılmaz.'; }
     if ((m = f.match(/^telefon deneme senaryosu (cevap|mesgul|yanitsiz|hata|istemedi|telesekreter)$/))) { S.set('senaryo', m[1]); return `🧪 Deneme senaryosu: ${m[1]}.`; }
     if (/^(telefon durumu|arama durumu)$/.test(f)) return `📞 Özellik: ${acik() ? 'AÇIK' : 'KAPALI'} · Kip: ${kip() === 'canli' ? '🔴 CANLI' : '🧪 DENEME'} · sunucu: ${sunucu() ? 'bağlı adres var' : 'yok'} · izinli kişi: ${kisiler().length}${AK ? ` · SÜREN ARAMA: ${AK.ad}` : ''}`;
-    const p = ayristir(t0);
+    const p = /hat[ıi]rlat/i.test(t0) ? null : ayristir(t0); /* 55.8: “… ara hatırlat” arama değil hatırlatmadır */
     if (p && !acik()) return '📞 “Benim adıma telefonla konuş” özelliği KAPALI (varsayılan). Açmak için: “benim adıma aramayı aç”.';
     if (p) {
       if (/^\+?\d[\d\s()-]{8,}$/.test(p.ad)) return '📞 Numarayla değil, izinli listendeki bir kişiyle arama yapabilirim (“rehbere ekle: Ad 05xx…”).';

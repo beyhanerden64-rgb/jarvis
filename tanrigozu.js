@@ -49,7 +49,7 @@
     [/^(.{2,50}?)(?:['’]?n[ıiuü]n)?\s+(?:üst[üu]ndeki|üzerindeki|semalar[ıi]ndaki|havas[ıi]ndaki)\s+uçaklar(?:[ıi])?\s*(?:neler|hangileri|göster|ne var)?\??$/i, q => ['aircraft_in_area', { area: { place: q } }, `${q} üzerindeki uçaklar`]],
     [/^(.{2,50}?)(?:['’]?(?:[ıiuü]?n)?[dt][ae]ki|\s+yak[ıi]n[ıi]ndaki|\s+aç[ıi]klar[ıi]ndaki)\s+gemiler(?:[ıi])?\s*(?:neler|göster|ne var)?\??$/i, q => ['vessels_in_area', { area: { place: q } }, `${q} çevresindeki gemiler`]],
     [/^(.{2,50}?)(?:['’]?n[ıiuü]n)?\s+(?:üst[üu]nden geçen|üst[üu]ndeki|üzerinden geçen)\s+uydular(?:[ıi])?\s*(?:neler|göster)?\??$/i, q => ['satellites_overhead', { location: { place: q } }, `${q} üzerindeki uydular`]],
-    [/^(.{2,50}?)\s+(?:durum özeti|durum raporu|anl[ıi]k durum)\s*(?:ver|göster|nedir)?\??$/i, q => ['situation_brief', { area: { place: q } }, `${q} anlık durum özeti`]],
+    [/^(?!.*\bsonra\b)(.{2,50}?)\s+(?:durum özeti|durum raporu|anl[ıi]k durum)\s*(?:ver|göster|nedir)?\??$/i, q => ['situation_brief', { area: { place: q } }, `${q} anlık durum özeti`]],
   ];
 
   const _lc = localCommand;

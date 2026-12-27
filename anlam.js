@@ -55,6 +55,10 @@
     [/^(risk tara|riskleri goster)$/, _lc => _lc('riskleri tara')],
     [/^(youtube izle|youtubea gir|youtubeu ac)$/, _lc => _lc('youtube aç')]
   ];
+  /* 55.8: KAPSAMA — cümledeki her anlamlı kelimenin komutta karşılığı yoksa komut KENDİLİĞİNDEN çalışmaz (“kamera korkum var” → kamera açılıyordu; “geçen ay gelir” → ay evresi) */
+  const YAN = new Set('ac kapat goster cal oynat soyle yap et ver getir baslat calistir cek bul listele nedir ne nasil simdi su bu o biraz daha tekrar yine'.split(' '));
+  const yakin = (a, b) => { if (a.slice(0, 4) === b.slice(0, 4) || (Math.min(a.length, b.length) === 3 && a.slice(0, 3) === b.slice(0, 3))) return !(a.slice(0, 4) === 'gece' && a[4] !== b[4]); if (Math.min(a.length, b.length) < 4 || a[0] !== b[0]) return false; const g = x => { const s = new Set(); for (let i = 0; i < x.length - 1; i++) s.add(x.slice(i, i + 2)); return s; }, A = g(a), B = g(b); let k = 0; for (const x of A) if (B.has(x)) k++; return 2 * k / (A.size + B.size) >= 0.55; };
+  const kapsar = (q, k) => { const K = norm(k); return norm(q).every(w => YAN.has(w) || w.length < 3 || [...YAN].some(v => w.startsWith(v) && w.length - v.length <= 2) /* “açar mısın” → aca */ || K.some(x => yakin(w, x))); };
   function route(q, _lc) {
     const f = fold(q); if (!f || f.length < 3 || f.split(' ').length > 12) return null;
     for (const [re, fn] of HIZLI) if (re.test(f)) { try { const r = fn(_lc); if (r && typeof r.then === 'function') { stat.run++; r.then(t => bubble('ai', String(t?.text ?? t))).catch(e => bubble('ai', '⚠ ' + e.message)); return '⏳ Hazırlanıyor…'; } if (r != null) { stat.run++; return typeof r === 'string' ? r : String(r.text ?? r); } } catch (e) { return '⚠ ' + e.message; } }
@@ -68,8 +72,8 @@
     const kutup = x => { const g = fold(x); for (const [A, B] of KUTUP) { const b = B.test(g), a = !b && A.test(g); if (a || b) return b ? -1 : 1; } return 0; };
     const zit = (kutup(q) && kutup(best.k) && kutup(q) !== kutup(best.k)) || (!kutup(q) && kutup(best.k) === -1); /* 54.5: fiilsiz cümle (“canlı modu” — üst katman “aç”ı atınca) KAPATMA komutunu kendiliğinden çalıştırmasın */
     if (zit) { stat.zit = (stat.zit || 0) + 1; const C = R.filter(x => kutup(x.k) === kutup(q) && x.s >= ESIK_SOR).slice(0, 3); return C.length ? suggest(q, C) : null; }
-    if (best.s >= ESIK_RUN && gap >= FARK && !risky) { const r = _lc(best.k); if (r != null) { stat.run++; try { logOp('anlam', [q, best.k], 'başarılı', best.s.toFixed(2)); } catch {} return typeof r === 'string' ? `↪ “${best.k}” olarak anladım.\n` + r : r; } }
-    if (best.s >= ESIK_SOR && looksCmd(q)) { const C = R.filter(x => x.s >= ESIK_SOR - 0.05 && fold(x.k) !== f).slice(0, 3); /* cümlenin kendisini önermek işe yaramaz: zaten denendi, karşılanmadı */ if (C.length) return suggest(q, C); }
+    if (best.s >= ESIK_RUN && gap >= FARK && !risky && kapsar(q, best.k) && !window.jarvisDuzCumle?.(q.replace(/(ar|er|ır|ir|ur|ür|r)\s+m[ıiuü]s[ıiuü]n(ız|iz)?$/i, ''))) { const r = _lc(best.k); if (r != null) { stat.run++; try { logOp('anlam', [q, best.k], 'başarılı', best.s.toFixed(2)); } catch {} return typeof r === 'string' ? `↪ “${best.k}” olarak anladım.\n` + r : r; } }
+    if (best.s >= ESIK_SOR && looksCmd(q) && !window.jarvisDuzCumle?.(q)) { const C = R.filter(x => x.s >= ESIK_SOR - 0.05 && fold(x.k) !== f).slice(0, 3); /* cümlenin kendisini önermek işe yaramaz: zaten denendi, karşılanmadı */ if (C.length) return suggest(q, C); }
     return null;
   }
   async function selfTest() {
@@ -81,7 +85,7 @@
   localCommand = t0 => {
     // “… göster” ile biten cümleleri visual.js'nin genel yakalayıcısı görsel aramasına çeviriyordu (ör. “modül durumunu göster”, “gökyüzü haritasını göster”).
     // Güçlü bir komut eşleşmesi varsa önce o komut çalışır; yoksa görsel arama eskisi gibi.
-    if (!guest() && /(goster|gostersene|gosterir misin|gosterebilir misin)$/.test(fold(t0))) { try { const R = score(t0), b = R[0], b2 = R.find(x => b && fold(x.k) !== fold(b.k)); if (b && b.s >= 0.60 && b.s - (b2?.s || 0) >= FARK && !RISK.test(fold(b.k))) { const rr = _lc(b.k); if (rr != null) { stat.run++; return rr; } } } catch {} }
+    if (!guest() && /(goster|gostersene|gosterir misin|gosterebilir misin)$/.test(fold(t0))) { try { const R = score(t0), b = R[0], b2 = R.find(x => b && fold(x.k) !== fold(b.k)); if (b && b.s >= 0.60 && kapsar(t0, b.k) && b.s - (b2?.s || 0) >= FARK && !RISK.test(fold(b.k))) { const rr = _lc(b.k); if (rr != null) { stat.run++; return rr; } } } catch {} }
     const r = _lc(t0); if (r != null || guest()) return r;
     if (bypass && fold(t0) === bypass) { bypass = ''; return r; }
     const f = fold(t0);

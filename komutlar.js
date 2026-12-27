@@ -61,6 +61,7 @@
     const raw = String(text || '').trim(); if (!raw || raw.length > 140 || /^_/.test(raw)) return r; /* “_” ile başlayan: iç sınama komutu */
     { const w1 = raw.toLocaleLowerCase('tr-TR').replace(/[?!.…,]+$/g, '').trim(); if (!/\s/.test(w1) && w1.length >= 5 && ACC(w1) !== w1 && !KAT.some(([k]) => fold(k) === fold(w1))) { const kok = ACC(w1); if (KT.some(c => c.t.includes(stem(fold(kok))))) { inc('yarimCumle'); return `“${raw}”… cümle yarım kaldı galiba — ${kok} ile ne yapayım? (ör. “${kok}${/[aıou][^aeıioöuü]*$/i.test(kok) ? 'yı' : 'yi'} aç”)`; } } } /* bakım: yarım cümleyi emir sayma */
     if (/\b(sorum var|soru soracağım|bir şey soracağım|bir şey sorabilir miyim|sorabilir miyim|konuşabilir miyiz|konuşalım|sohbet edelim|anlatmak istiyorum)\b/i.test(raw)) return r; /* sohbet açılışı: komut sanılıp “sorun taraması”na gidiyordu */
+    if (window.jarvisDuzCumle?.(raw)) return r; /* 55.8: “kamera korkum var”, “pencere açık kalmış” anlatmadır; benzer komut çalıştırılmaz */
     depth++;
     try {
       for (const v of variants(raw)) { if (v === raw.toLocaleLowerCase('tr-TR')) continue; const x = _lc(v); if (x != null) { stat.kurtarilan++; inc('dogalKurtarma'); return x; } }

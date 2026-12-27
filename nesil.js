@@ -146,7 +146,7 @@
       w.postMessage({ y });
     });
   }
-  function ledgerSeries(days = 120) { const L = store.get('ledger', []) || [], m = {}; for (const x of L) if (x.type === 'gelir' || !x.type) m[x.d] = (m[x.d] || 0) + (+x.amt || 0); const out = []; for (let i = days - 1; i >= 0; i--) { const d = new Date(Date.now() - i * DAY).toISOString().slice(0, 10); out.push(m[d] || 0); } return out; }
+  function ledgerSeries(days = 120) { const L = store.get('ledger', []) || [], m = {}; for (const x of L) if (x.type === 'gelir' || !x.type) m[x.d] = (m[x.d] || 0) + (+x.amt || 0); const out = []; for (let i = days - 1; i >= 0; i--) { const d = isoLocal(new Date(Date.now() - i * DAY)).slice(0, 10); out.push(m[d] || 0); } return out; }
   async function evoLab(raw) {
     let y = raw ? String(raw).split(/[\s;,]+/).map(x => +x.replace(',', '.')).filter(Number.isFinite) : ledgerSeries();
     if (y.length < 20 || !y.some(Boolean)) throw Error('En az 20 sayılık seri gerekir (kasa kaydın yeterli değilse: “algoritma yarışı: 12 15 14 …”).');

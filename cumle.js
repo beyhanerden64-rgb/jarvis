@@ -1,0 +1,65 @@
+'use strict';
+/* SATÜRN 55.8 — CÜMLE ÇÖZÜCÜ (cihazda, ağsız). İki iş:
+ *   jarvisGunSaat(söz) → hatırlatma sözündeki gün + saat + iş. “haftaya salı 14:00”, “ayın 5’inde”, “3 gün sonra”, “8 buçukta”… Dönüş: null (saat yok) | { hata } | { at: Date, metin }
+ *   jarvisDuzCumle(söz) → true: anlatma/soru cümlesi (“işe gidiyorum”, “zor mu”), komut değil. */
+(() => {
+  const low = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/[‘`´]/g, '’').replace(/'/g, '’');
+  const GUN = ['pazar', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi'], AY = ['ocak', 'şubat', 'mart', 'nisan', 'mayıs', 'haziran', 'temmuz', 'ağustos', 'eylül', 'ekim', 'kasım', 'aralık'];
+  const SAYI = { bir: 1, iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10, 'on bir': 11, 'on iki': 12 }, SR = 'on bir|on iki|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|bir';
+  const n = s => SAYI[s] ?? +s, B = '(?<![\\p{L}\\p{N}])', S = '(?![\\p{L}\\p{N}])', EK = '(?:\\s?’?\\s?(?:y?[ae]|d[ae]|t[ae]))?', re = s => new RegExp(B + s + S, 'u');
+  const GR = 'pazartesi|cumartesi|salı|çarşamba|perşembe|cuma|pazar', DIL = 'sabah|öğleden sonra|öğlen|öğle|akşam|gece';
+  const gunBasi = (d, k) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + k);
+  /* tarih kalıpları: ilk uyan alınır (“yarın pazar alışverişi”: yarın, güne baskın). f(eşleşme, şimdi) → { g: gün başı, ileri?: saat geçmişse kaç gün ekle, dil? } ya da { hata } */
+  const TARIH = [
+    [re('(\\d{1,2})[./](\\d{1,2})[./](20\\d{2})' + EK), (m) => tam(+m[3], +m[2] - 1, +m[1], m[0])],
+    [re(`(\\d{1,2})\\s+(${AY.join('|')})(?:\\s+(20\\d{2}))?(?:\\s+günü)?` + EK), (m, s) => { const a = AY.indexOf(m[2]); if (m[3]) return tam(+m[3], a, +m[1], m[0]); for (const y of [0, 1, 2, 3, 4]) { const r = tam(s.getFullYear() + y, a, +m[1], m[0]); if (!r.hata && r.g >= gunBasi(s, 0)) return { ...r, yil: true }; } return { hata: `“${m[0].trim()}” diye bir tarih yok.` }; }],
+    [re('(?:bu\\s+|her\\s+)?ayın\\s+(\\d{1,2})(?:\\s?’?\\s?(?:s?[iıuü](?:n?d[ae])?|[iıuü]n[ae]))?(?:\\s+günü)?'), (m, s) => { for (let a = 0; a < 4; a++) { const r = tam(s.getFullYear(), s.getMonth() + a, +m[1], m[0]); if (!r.hata && r.g >= gunBasi(s, 0)) return { ...r, ay: true }; } return { hata: `“${m[0].trim()}” diye bir gün yok.` }; }],
+    [re(`(\\d{1,3}|${SR})\\s+(gün|hafta|ay)\\s+sonra(?:ya|sına|sı)?`), (m, s) => { const k = n(m[1]); if (m[2] !== 'ay') return { g: gunBasi(s, k * (m[2] === 'hafta' ? 7 : 1)) }; const son = new Date(s.getFullYear(), s.getMonth() + k + 1, 0).getDate(); return { g: new Date(s.getFullYear(), s.getMonth() + k, Math.min(s.getDate(), son)) }; }],
+    [re('haftaya\\s+bugün'), (m, s) => ({ g: gunBasi(s, 7) })],
+    [re('(?:öbür|ertesi)\\s+gün|yarından sonra'), (m, s) => ({ g: gunBasi(s, /ertesi/.test(m[0]) ? 1 : 2) })], [re('yarın'), (m, s) => ({ g: gunBasi(s, 1) })],
+    [re('bu\\s+(akşam|gece|sabah)'), (m, s) => ({ g: gunBasi(s, 0), dil: m[1], ileri: m[1] === 'gece' ? 1 : 0, bugun: true })], [re('bugün'), (m, s) => ({ g: gunBasi(s, 0), bugun: true })],
+    [re(`(?:(haftaya|gelecek hafta|önümüzdeki hafta|gelecek|önümüzdeki|bu)\\s+)?(${GR})(?:\\s+günü)?` + EK), (m, s) => { const i = GUN.indexOf(m[2]), d = s.getDay();
+      if (/hafta|^gelecek/.test(m[1] || '')) return { g: gunBasi(s, ((8 - d) % 7 || 7) + (i + 6) % 7) }; /* takvim haftası pazartesi başlar (rotalar.js ile aynı) */
+      const k = (i - d + 7) % 7; return /önümüzdeki/.test(m[1] || '') ? { g: gunBasi(s, k || 7) } : { g: gunBasi(s, k), ileri: 7 }; }],
+    [re('(?:bu\\s+)?hafta\\s*sonu'), (m, s) => ({ g: gunBasi(s, s.getDay() === 0 ? 6 : 6 - s.getDay()), ileri: 7 })],
+    [re('haftaya|gelecek hafta'), (m, s) => ({ g: gunBasi(s, 7) })]
+  ];
+  const tam = (y, a, g, soz) => { const d = new Date(y, a, g); return g < 1 || d.getDate() !== g ? { hata: `“${soz.trim()}” diye bir tarih yok.` } : { g: d }; };
+  function zaman(soz, simdi = new Date()) {
+    const ham = String(soz || '').trim(); let l = low(ham), h = ham; if (l.length !== ham.length) h = l;
+    const at = m => { h = h.slice(0, m.index) + ' ' + h.slice(m.index + m[0].length); l = l.slice(0, m.index) + ' ' + l.slice(m.index + m[0].length); };
+    let m, d = null, z = null;
+    /* “bir buçuk saat sonra”, “2 saat sonra”, “yarım saat sonra” */
+    if ((m = l.match(re(`(yarım|(\\d{1,3}|${SR}|yirmi|otuz|kırk|kırk beş|elli)(\\s+buçuk)?)\\s+(dakika|dk|saat)\\s+(?:sonra|içinde)`)))) {
+      const k = m[1] === 'yarım' ? 0.5 : ({ yirmi: 20, otuz: 30, kırk: 40, 'kırk beş': 45, elli: 50 }[m[2]] ?? n(m[2])) + (m[3] ? 0.5 : 0); at(m); z = new Date(simdi.getTime() + k * (m[4] === 'saat' ? 36e5 : 6e4)); return { at: z, metin: temiz(h) };
+    }
+    for (const [r, f] of TARIH) if ((m = l.match(r))) { d = f(m, simdi); if (d.hata) return d; at(m); break; }
+    /* saat: güçlü biçimden zayıfa. Zayıf biçim (“yarın 9 toplantı”) yalnız gün ya da gün dilimi söylendiyse sayılır. */
+    const ON = `(?:(${DIL})\\s+)?(?:saat\\s+)?`, T = [
+      re(ON + '(\\d{1,2})[:.](\\d{2})' + EK), re(ON + `(\\d{1,2}|${SR})\\s+(buçuk)(?:\\s?’?\\s?(?:t?[ae]))?`), re(`(?:(${DIL})\\s+)?saat\\s+(\\d{1,2}|${SR})()(?:\\s?’?\\s?(?:y?[ae]|d[ae]|t[ae]))?`),
+      re(ON + '(\\d{1,2})()(?:’\\s?|\\s)?(?:y[ae]|d[ae]|t[ae]|(?<=’)[ae])'), re(`(${DIL})\\s+(\\d{1,2}|${SR})()(?:y?[ae]|d[ae]|t[ae])?`)];
+    if (d) T.push(re(`()(\\d{1,2}|${SR})()(?:d[ae]|t[ae])`), re('()(\\d{1,2})()'));
+    for (const r of T) if ((m = l.match(r)) && n(m[2]) <= 23 && (m[3] === 'buçuk' || +(m[3] || 0) <= 59)) break; else m = null;
+    if (!m) return null;
+    let s = n(m[2]); const dk = m[3] === 'buçuk' ? 30 : +(m[3] || 0), dil = m[1] || d?.dil || (l.match(re('(' + DIL + ')')) || [])[1] || '', tamSaat = m[0].trim(); at(m);
+    if (!m[1] && dil && !d?.dil) { const x = l.match(re(dil)); if (x) at(x); }
+    if (dil === 'gece') { if (s === 12) s = 0; else if (s >= 6 && s < 12) s += 12; } else if (/akşam|öğleden/.test(dil)) { if (s < 12) s += 12; } else if (/^öğle/.test(dil)) { if (s < 6) s += 12; } else if (!dil) s = window.jarvisOgle?.(s, String(dk), tamSaat + ' ' + l) ?? s;
+    z = new Date(d ? d.g : gunBasi(simdi, 0)); z.setHours(s, dk, 0, 0);
+    if (z <= simdi) {
+      if (!d) z.setDate(z.getDate() + 1); else if (d.ileri) z.setDate(z.getDate() + d.ileri); else if (d.ay) { const g = z.getDate(); do z.setMonth(z.getMonth() + 1, g); while (z.getDate() !== g); } else if (d.yil) z.setFullYear(z.getFullYear() + 1);
+      else return { hata: `O saat geçti (${z.toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}). İleri bir saat söyle.` };
+    }
+    return { at: z, metin: temiz(h) };
+  }
+  const temiz = s => s.replace(/(^|\s)(bana|beni|lütfen)(?=\s|$)/giu, ' ').replace(/\s*hat[ıi]rlat\S*(\s+m[ıi]s[ıi]n)?\s*/iu, ' ').replace(/\s+/g, ' ').replace(/^[\s,:;-]+|[\s,:;.!?-]+$/g, '').trim();
+
+  /* Anlatma cümlesi: 1. çoğul/tekil kişi ya da şimdiki/gelecek/-miş/-di çekimli fiille ya da “var/yok” ile bitenler; soru ekiyle bitenler. Emir kipi (“aç”, “getir”, “söyle”) hiçbirine uymaz. */
+  const AD = /^(yardım|kendi|şimdi|kedi|hindi|yedi|adı|tadı|reçeteli|gemi|artık|mantık|plastik|estetik|genetik|matematik|robotik|taktik|pratik|otantik|sandık|fıstık|kayıtlı|yatırım|durum|yorum|bakım|programım|bugün|yarım|çalışmam|iletişim|tatil|yemiş|geçmiş|gümüş|kumaş|dönmüş)$/u;
+  const FIIL = /^\p{L}{2,}(?:[ıiuü]yor\p{L}*|[ae]ca(?:k|ğım|ğız|klar|ksın)|[ae]ce(?:k|ğim|ğiz|kler|ksin)|[dt][ıiuü](?:m|k|n|niz|nız|lar|ler)?|m[ıiuü]ş(?:[ıiuü]m|[ıiuü]z|t[ıiuü]|lar|ler)?|[aeıiuü]r(?:[ıiuü]m|[ıiuü]z)|m[ae]m|mal[ıi]y[ıi]m|mel[ıi]y[ıi]m)$/u;
+  const SORU = /(?:^|\s)m[ıiuü](?:y[ıiuü]m|y[ıiuü]z|d[ıiuü]r)?$/u;
+  function duz(soz) {
+    const w = low(soz).replace(/[.!?…]+$/, '').trim(), L = w.split(/\s+/), son = L.at(-1) || ''; if (L.length < 2) return false;
+    return SORU.test(w) || /^(var|yok|değil)$/.test(son) || (FIIL.test(son) && !AD.test(son)) || /^(tahmin et|dur|gel|hadi)\s+bakalım/.test(w);
+  }
+  window.jarvisGunSaat = zaman; window.jarvisDuzCumle = duz;
+})();

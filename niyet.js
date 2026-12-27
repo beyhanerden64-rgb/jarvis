@@ -101,18 +101,13 @@
     }
     /* ---- yerel hatırlatma (yapay zekâ kotası/internet olmadan da çalışır): “yarın 9'da toplantıyı hatırlat”, “hatırlat yarın 14:30 ilaç” ---- */
     if (/hat[ıi]rlat/.test(l) && !/hat[ıi]rlatma\p{L}*\s+(sil|iptal|kaldır|kaldir)|^(sil|iptal|kaldır|kaldir|vazgeç)\s/u.test(l) /* 55.0: “17:00 hatırlatmasını sil” yeni hatırlatma kuruyordu */ && !/^her\s/.test(l) /* “her gün …” tek seferlik değil, tekrarlayan iş (pro.js) */ && !/^hat[ıi]rlatma(lar)?(ım|[ıi]m[ıi]z|[ıi]|y[ıi])?(\s|$)/.test(l) && typeof saveItem === 'function') {
-      const mm = l.match(/(?:^|\s)(?:(bugün|yarın|öbür gün|ertesi gün)\s+)?(?:(sabah|akşam|gece|öğleden sonra|öğlen?)\s+)?(?:saat\s+)?(\d{1,2})(?:[:.](\d{2}))?(?:['’]?(?:y?[ae]|d[ae]|t[ae])|\s(?:d[ae]|t[ae]))?(?=\s|$)/); /* “8 de ilacımı” → “de” metne karışmasın */
-      if (mm && (mm[1] || mm[2] || mm[4] || /saat|['’]|[dt][ae]$/.test(mm[0]))) {
-        let h = +mm[3]; const mi = +(mm[4] || 0); if (/gece/.test(mm[2] || '')) { if (h === 12) h = 0; else if (h >= 6 && h < 12) h += 12; } else if (/akşam|öğleden/.test(mm[2] || '') && h < 12) h += 12; /* 55.0: gece 2 = 02:00 */ else if (!mm[2]) h = window.jarvisOgle?.(h, mm[4], l) ?? h;
-        if (h <= 23 && mi <= 59) {
-          const now = new Date(), at = new Date(now); at.setHours(h, mi, 0, 0);
-          if (/yarın|ertesi/.test(mm[1] || '')) at.setDate(at.getDate() + 1); else if (/öbür/.test(mm[1] || '')) at.setDate(at.getDate() + 2); else if (at <= now) at.setDate(at.getDate() + 1);
-          const txt = l.replace(mm[0], ' ').replace(/(^|\s)(bana|beni|lütfen)(?=\s|$)/g, ' ').replace(/\s*hat[ıi]rlat\S*(\s+m[ıi]s[ıi]n)?\s*/, ' ').replace(/\s+/g, ' ').trim();
-          if (!txt) return '⏰ Neyi hatırlatayım? Örnek: “yarın 9’da toplantıyı hatırlat”.';
-          const due = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
-          saveItem({ kind: 'task', text: txt, due });
-          return `⏰ Hatırlatma kuruldu: ${txt} · ${typeof dueText === 'function' ? dueText(due) : due.replace('T', ' ')}`;
-        }
+      const z = window.jarvisGunSaat?.(String(raw || '').trim().replace(/^(?:hey\s+)?(?:satürn|jarvis)[,\s]+/i, '')); /* 55.8: gün/tarih/saat tek yerde çözülür (cumle.js); “haftaya salı” bugüne kurulmasın */
+      if (z?.hata) return '⏰ Kurmadım: ' + z.hata;
+      if (z) {
+        const at = z.at, txt = z.metin; if (!txt) return '⏰ Neyi hatırlatayım? Örnek: “yarın 9’da toplantıyı hatırlat”.';
+        const due = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
+        saveItem({ kind: 'task', text: txt, due });
+        return `⏰ Hatırlatma kuruldu: ${txt} · ${typeof dueText === 'function' ? dueText(due) : due.replace('T', ' ')}`;
       }
     }
     if ((m = f.match(/^alarm (kur|ayarla|koy)\s+(.{1,40})$/))) return localCommand(m[2] + ' alarm ' + m[1]); /* “alarm kur 7:30” sırası da çalışsın */

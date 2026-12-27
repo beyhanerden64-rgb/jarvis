@@ -342,7 +342,7 @@ for(var i=0;i<T.length;i++){var s=performance.now(),o,ok=true;try{for(var k=0;k<
   }
   // ölçülebilir gelişim: her gün yetenek sayısı, çalışan madde sayısı, öz-test ve başarı oranı kaydı
   function snapshot(force) {
-    const H0 = S.get('growth', []), d = new Date().toISOString().slice(0, 10); if (!force && H0.at(-1)?.d === d) return;
+    const H0 = S.get('growth', []), d = isoLocal(new Date()).slice(0, 10); if (!force && H0.at(-1)?.d === d) return;
     const R = audit(), ops = (typeof opLog !== 'undefined' ? opLog : []), okN = ops.filter(o => o.status === 'başarılı').length, fN = ops.filter(o => /başarısız/.test(o.status)).length, lt = S.get('lastTest', null);
     H0.push({ d, tools: Object.keys(TOOLS).length, ok: R.filter(r => r.st === 'ok' && r.live).length, kismi: R.filter(r => r.st === 'kismi' && r.live).length, agents: CATALOG.length + custom().length, mine: myTools().length, basari: okN + fN ? Math.round(okN / (okN + fN) * 100) : null, test: lt ? `${lt.ok}/${lt.n}` : null });
     S.set('growth', H0.slice(-90));
@@ -745,7 +745,7 @@ YALNIZ JSON: {"icgoruler":[{"metin":"...","dayanak":"..."}],"stratejiler":[{"met
   // 3) haftada bir: hafıza değiştiyse bilgi grafiği sessizce yenilenir · rüya motoru ve gelişim kaydı boştayken
   // Sınırlar: günlük kota (güven 15, ekip 4), acil durdurma, misafir modu, “OMEGA otopilot: kapalı” ayarı.
   const autoOn = () => opt('omegaAuto') !== '0' && !stopped() && !guest();
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = () => isoLocal(new Date()).slice(0, 10);
   const cap = (k, n) => { const c = S.get('cap', {}); const d = today(); if (c.d !== d) { c.d = d; c.n = {}; } if ((c.n[k] || 0) >= n) return false; c.n[k] = (c.n[k] || 0) + 1; S.set('cap', c); return true; };
   const auto = (k, v) => { const L = S.get('autoLog', []); L.push({ t: Date.now(), k, v: String(v).slice(0, 120) }); S.set('autoLog', L.slice(-60)); };
   const hostOf = a => [...document.querySelectorAll('#feed .msg.ai')].reverse().find(m => !m.classList.contains('selfcheck') && m.textContent.includes(String(a).slice(0, 40))) || document.querySelector('#feed .msg.ai:last-child');

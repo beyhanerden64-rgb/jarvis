@@ -191,7 +191,7 @@
     need(cmd, 'ikizde dene');
     const ifr = el('iframe', { src: 'index.html?ikiz=1', title: 'Satürn dijital ikizi', style: 'position:fixed;left:-9999px;top:0;width:900px;height:700px;opacity:0;pointer-events:none', 'aria-hidden': 'true' });
     document.body.append(ifr);
-    const t0 = performance.now();
+    const t0 = performance.now(), gercek0 = { ...localStorage }; /* 55.8: karşılaştırma gerçek ilk hâlle yapılır (önceden değer kendisiyle kıyaslanıyordu) */
     try {
       await new Promise((res, rej) => { const st = Date.now(); const chk = () => { try { const W2 = ifr.contentWindow; if (W2?.__IKIZ && typeof W2.localCommand === 'function' && W2.document.getElementById('feed') && W2.jarvisTarama) return res(); } catch {} if (Date.now() - st > 25000) return rej(Error('İkiz zamanında açılamadı')); setTimeout(chk, 300); }; chk(); });
       const W2 = ifr.contentWindow, errs = []; W2.addEventListener('error', e => errs.push(e.message));
@@ -201,7 +201,7 @@
       await new Promise(r => setTimeout(r, 7000));
       const B = [...W2.document.querySelectorAll('#feed .msg.ai')].slice(n0).map(b => (b.querySelector('span:not(.who)') || b).textContent.trim()).filter(Boolean);
       const after = W2.jarvisTarama.safeScan(), ch = W2.__IKIZ.changed().map(k => k.replace(/^jarvisapp\./, '')).filter(k => !/(log|Log|\.t|At|kmt|oplog|archive|tarama\.|egemen\.onbellek|history|voice|cortex\.)/.test(k));
-      const realSame = ch.every(k => { try { return localStorage.getItem('jarvisapp.' + k) === localStorage.getItem('jarvisapp.' + k); } catch { return true; } });
+      const realSame = ch.every(k => { try { return (gercek0['jarvisapp.' + k] ?? null) === localStorage.getItem('jarvisapp.' + k); } catch { return true; } });
       const L = S.get('ikiz', []); L.push({ t: NOW(), cmd: short(cmd, 80), deg: ch.length, hata: errs.length + after.errs.length }); S.set('ikiz', L.slice(-30));
       return { text: `🧪 DİJİTAL İKİZDE DENENDİ — “${short(cmd, 80)}” (${((performance.now() - t0) / 1000).toFixed(1)} sn)\nGerçek sistem: DOKUNULMADI ✓ (ikiz, verilerinin bellekteki kopyasıydı; dışarıya mesaj/ödeme/yazma istekleri engellendi)\nSONUÇ: ${short(B.join(' | ') || (typeof out === 'string' ? out : ''), 700)}\nDEĞİŞECEK VERİLER (${ch.length}): ${ch.slice(0, 12).join(', ') || 'yok'}\nSağlık: önce ${before.ok ? '✓' : '⚠'} → sonra ${after.ok ? '✓' : '⚠'}${errs.length ? `\n⚠ İkizde hata: ${errs.slice(0, 2).join(' | ')}` : ''}${after.route.length > before.route.length ? '\n⚠ Bu değişiklik bazı komutların yönlendirmesini bozuyor.' : ''}`, buttons: realSame ? [['✓ Gerçekte uygula', () => typedTurn(cmd, false)]] : [] };
     } finally { setTimeout(() => ifr.remove(), 200); }
