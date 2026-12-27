@@ -730,6 +730,7 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
   const pre = turnPre; turnPre = null; let preData = '';
   window.__lastUserMsg = Date.now();
   let local; if (adliKomut) local = localCommand(text); else ({ local } = yerelCoz(text)); /* 54.6: balon ve yapay zekâ kullanıcının kendi sözünü alır; düzeltilmiş metin yalnız yerel komut için */
+  if (text && !/\[KESİN EMİR:/.test(text)) window.jarvisKomuta?.hatirla?.(text, !!local);
   if (!/\[KESİN EMİR:/.test(text || '')) bubble('me', text || '(görsel)', { image: image?.url }); /* iç yeniden deneme kullanıcı sözü gibi görünmesin */
   window.__sonYerel = local ? String(local) : null; if (window.__turSes && local) window.__turSes.yerel = String(local); /* bakım: cevap yerel komuttan mı — ret ağları yerel cevabı “ret” sanmasın */
   if (local) { const b = bubble('ai', local); if (pendingLinks.length) addLinks(b.el, pendingLinks.splice(0)); answerTools(b.el, local); window.jarvisArchive?.(text, local); return local; }

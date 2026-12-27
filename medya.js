@@ -599,6 +599,7 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
   }
   const arsivMetin = r => `🎬 ${r.ad} — Internet Archive (kamu malı / açık lisans)${r.sure ? ' · ' + fmtT(r.sure) : ''}\n${r.ok ? '✓ Ön ekranda oynatılıyor.' : r.blocked ? '⏯ Videodaki ▶’e bir kez dokun.' : '⏳ Film büyük; yükleniyor, birazdan başlar.'}`;
   async function ytFull(q, { dub, alt, kind, oto }) {
+    if (kind !== 'dizi' && !dub && !alt && window.jarvisSinema && /\s1[89]\d\d$/.test(q)) { try { const r = await window.jarvisSinema.bul(q, { yalnizOyna: true }); if (r) return r; } catch {} } /* 56.0.1: yılı belli eski film önce yetkili kaynaktan (Commons, arşiv, resmî kanal) */
     const ek = dub ? ' türkçe dublaj' : alt ? ' türkçe altyazılı' : '', film = kind !== 'dizi';
     const tr = oto && film ? ytSearch(`${q} türkçe dublaj full film`).catch(() => []) : Promise.resolve([]); /* dil söylenmediyse önce Türkçesi, yoksa özgünü */
     const [L0, A] = await Promise.all([ytSearch(`${q}${ek} ${film ? 'full film' : 'bölüm'}`).catch(() => []), film ? arsivAra(q).catch(() => []) : []]), L1 = await tr, L = [...L1, ...L0].filter((x, n, Z) => Z.findIndex(y => y.id === x.id) === n), Q = toks(q), minSec = film ? 60 * 60 : 20 * 60;

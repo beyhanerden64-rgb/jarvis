@@ -18,9 +18,10 @@
   const NOW = () => Date.now();
 
   /* ================= BAĞLAM: “bu / şu” ================= */
-  function lastAi(minLen = 80) { const B = [...document.querySelectorAll('#feed .msg.ai')].map(b => (b.querySelector('span:not(.who)') || b).textContent.trim()).filter(t => t.length >= minLen && !/…$/.test(t)); return B.at(-1) || ''; }
-  function lastUser(skip = 1) { const B = [...document.querySelectorAll('#feed .msg.me')].map(b => (b.querySelector('span:not(.who)') || b).textContent.trim()); return B.at(-1 - skip) || ''; }
-  function ctx() { const w = M()?.cur?.(); return { w, sayfa: w && w.type === 'web' ? { url: w.url, ad: w.title, text: w.text || '' } : null, video: w && w.type === 'yt' ? { id: w.vid, ad: w.title } : null, cevap: lastAi(), soru: lastUser() }; }
+  function lastAi(minLen = 80) { const B = [...document.querySelectorAll('#feed .msg.ai')].map(b => (b.querySelector('span:not(.who)') || b).textContent.trim()).filter(t => t.length >= minLen && !/…$/.test(t) && !/^[⚠🎛]/u.test(t)); return B.at(-1) || ''; }
+  function lastUser(skip = 1) { const B = [...document.querySelectorAll('#feed .msg.me')].map(b => (b.querySelector('span:not(.who)') || b).textContent.trim()); const L = B.slice(0, B.length - skip).filter(t => !META.test(fold(t).replace(/^(jarvis|saturn|ayse)[, ]+/, '')) && !CMDS.some(([, c]) => fold(t).startsWith(fold(c)))); return L.at(-1) || ''; } /* panel düğmeleri konu sayılmaz */
+  const KENDI = /^(komuta|pano)$/;
+  function ctx() { const w = (M()?.W || []).filter(x => !x.closed && !KENDI.test(x.mode || '') && !x.el.classList.contains('min')).sort((a, b) => (b.z || 0) - (a.z || 0))[0] || null; return { w, sayfa: w && w.type === 'web' && w.url ? { url: w.url, ad: w.title, text: w.text || '' } : null, video: w && w.type === 'yt' ? { id: w.vid, ad: w.title } : null, cevap: lastAi(), soru: lastUser() }; }
   function target(arg) { if (arg && arg.trim().length > 2) return arg.trim(); const c = ctx(); if (c.sayfa) return `${c.sayfa.ad} (${c.sayfa.url})`; if (c.video) return `YouTube videosu: ${c.video.ad}`; if (c.soru && !/^jarvis/i.test(c.soru)) return c.soru; return ''; }
   const need = (t, what) => { if (!t) throw Error(`Neyi? “${what}: …” diye söyle ya da önce ilgili sayfayı/konuyu aç.`); return t; };
   const run = cmd => { const r = localCommand(cmd); return typeof r === 'string' ? r : r == null ? (setTimeout(() => typedTurn(cmd, false), 30), '…') : String(r); };
@@ -51,7 +52,7 @@
   /* ================= 7: TEK TUŞ ================= */
   const META = /^(jarvis|tek tus|tek tusa|bu islemi|bunu tek|bu isi|komuta|einstein|tesla|omega|normal mod|platform testi|medya testi|kaldir|kapat|calisma alan|alternatif|islemi prova|bana zaman)/;
   function oneTap(name) {
-    const H0 = HIST().filter(x => NOW() - x.t < 20 * 60e3 && !META.test(fold(x.k).replace(/^jarvis[, ]+/, '')));
+    const H0 = HIST().filter(x => NOW() - x.t < 20 * 60e3 && !META.test(fold(x.k).replace(/^jarvis[, ]+/, '')) && !CMDS.some(([, c]) => fold(x.k).startsWith(fold(c))));
     const loc = H0.filter(x => x.l), H = loc.length >= 2 ? loc : H0, steps = [];
     for (const x of H) if (fold(steps.at(-1) || '') !== fold(x.k)) steps.push(x.k);
     if (steps.length < 2) throw Error('Tek tuşa indirecek bir zincir yok: son 20 dakikada en az 2 işlem yapmış olman gerekir (ya da “kısa yol: ad = iş1; iş2; iş3”).');
@@ -85,18 +86,19 @@
 
   /* ================= 13: CANLI KONTROL PANELİ ================= */
   function dashboard() {
-    const ex = M().W.find(w => !w.closed && w.mode === 'pano'); if (ex) { M().focus(ex); return '🎛 Kontrol paneli zaten açık.'; }
+    const ex = M().W.find(w => !w.closed && w.mode === 'pano'); if (ex) { M().minimize(ex, false); M().focus(ex); return '🎛 Kontrol paneli zaten açık.'; }
     const w = M().openWin({ type: 'web', title: '🎛 SATÜRN kontrol paneli' }); w.mode = 'pano'; w.url = '';
     const grid = el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;padding:12px' });
-    const tile = (ad, val, cmd) => el('button', { type: 'button', style: 'text-align:left;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0e1a26;color:inherit;min-height:84px;cursor:pointer', onclick: () => cmd && typedTurn(cmd, false) }, el('div', { class: 'muted', style: 'font-size:12px' }, ad), el('div', { style: 'font:600 20px var(--f-display,system-ui);margin-top:4px' }, String(val)));
+    const cevap = el('div', { class: 'ksSor', style: 'padding:0 12px' });
+    const tile = (ad, val, cmd, alt = '') => el('button', { type: 'button', style: 'text-align:left;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0e1a26;color:inherit;min-height:84px;cursor:pointer', onclick: () => { if (cmd) burada(w, cevap, ad, cmd); } }, el('div', { class: 'muted', style: 'font-size:12px' }, ad), el('div', { style: 'font:600 20px var(--f-display,system-ui);margin-top:4px' }, String(val)), alt && el('div', { class: 'muted', style: 'font-size:12px;margin-top:4px' }, alt));
     const draw = () => {
       if (w.closed) return clearInterval(w.tick2);
       const tasks = (typeof items !== 'undefined' ? items : []).filter(i => i.kind === 'task' && !i.done), due = tasks.filter(i => i.due && Date.parse(i.due) - NOW() < 864e5), wins = M().W.filter(x => !x.closed).length - 1;
       const algi = store.get('egemen.algi', null), rules = S.get('kurallar', []).filter(r => r.acik !== false), cloud = store.get('platform.bulut', []) || [], q = store.get('medya.kuyruk', []) || [], errs = (window.jarvisGuardian?.errors?.() || []).filter(e => NOW() - e.last < 864e5);
       const mode = S.get('mod', '') || 'normal';
-      grid.replaceChildren(tile('Açık görev', tasks.length, 'ajanda'), tile('24 saat içinde', due.length, 'zaman çizelgesi bugün'), tile('Ön ekran penceresi', wins, 'pencereler'), tile('Medya sırası', q.length, 'sıradakiler'), tile('Olay/sensör kuralı', rules.length, 'kurallarım'), tile('Bulut görevi (7/24)', cloud.length, 'bulut görevleri'), tile('Ortak algı', algi ? (algi.sonuc || [])[0] || 'olağan' : '—', 'duyusal ağ'), tile('Hata (24 sa)', errs.length, 'güvenli tarama'), tile('Zekâ modu', mode, 'komuta merkezi'), tile('Bağlantı', navigator.onLine === false ? 'ÇEVRİMDIŞI' : 'çevrimiçi', 'bağlantı durumu'), tile('Saat', new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), null));
+      grid.replaceChildren(tile('Açık görev', tasks.length, 'ajanda', tasks.length ? '' : 'Görev kaydın yok'), tile('24 saat içinde', due.length, 'zaman çizelgesi bugün', due.length ? '' : 'Yaklaşan iş yok'), tile('Ön ekran penceresi', wins, 'pencereler', wins ? '' : 'Başka pencere açık değil'), tile('Medya sırası', q.length, 'sıradakiler', q.length ? '' : 'Sıra boş'), tile('Olay/sensör kuralı', rules.length, 'kurallarım', rules.length ? '' : 'Kural kurmadın'), tile('Bulut görevi (7/24)', cloud.length, 'bulut görevleri', cloud.length ? '' : 'Bulut görevi eklemedin'), tile('Ortak algı', algi ? (algi.sonuc || [])[0] || 'olağan' : '—', 'duyusal ağ'), tile('Hata (24 sa)', errs.length, 'güvenli tarama', errs.length ? '' : 'Hata yok, sorun değil'), tile('Zekâ modu', mode, 'komuta merkezi'), tile('Bağlantı', navigator.onLine === false ? 'ÇEVRİMDIŞI' : 'çevrimiçi', 'bağlantı durumu'), tile('Saat', new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), null));
     };
-    draw(); w.tick2 = setInterval(draw, 2000); w.body.replaceChildren(grid); w.verified = true; w.text = 'SATÜRN kontrol paneli';
+    draw(); w.tick2 = setInterval(draw, 2000); w.body.replaceChildren(cevap, grid); w.verified = true; w.text = 'SATÜRN kontrol paneli';
     return '🎛 Canlı kontrol paneli ön ekranda — kutular 2 sn’de bir güncellenir, dokununca ilgili işi açar.';
   }
 
@@ -120,6 +122,7 @@
     if (!kosul || !eylem) return null;
     return { id: Math.random().toString(36).slice(2, 8), metin: short(t, 140), kosul, eylem: short(eylem, 200), onayli: RISKY.test(eylem) || RISKY.test(String(eylem).toLocaleLowerCase('tr-TR')), acik: true, t: NOW(), son: null, n: 0 };
   }
+  const pilYok = r => /^(pil|sarj)$/.test(r?.kosul?.tip || '') && !navigator.getBattery ? '🔋 Bu kuralı kuramam: iPhone (Safari) pil ve şarj bilgisini web uygulamalarına vermiyor, kural hiç tetiklenmezdi. Aynısı iPhone’da: Kestirmeler → Otomasyon → “Pil Düzeyi”. İnternet, yeni mesaj ve akıllı ev koşulları burada çalışır: “internet koparsa egemen modu aç”.' : '';
   let lastState = {}, batt = null;
   try { navigator.getBattery?.().then(b => { batt = b; }).catch(() => {}); } catch {}
   async function state() {
@@ -151,7 +154,7 @@
       if (now && !was) { r.n++; r.son = NOW(); fired.push(r);
         if (dry) continue;
         if (r.onayli) { const b = bubble('ai', `⚡ Kural tetiklendi: “${r.metin}”\nEylem onay gerektiriyor: “${r.eylem}”`); b.el.append(el('div', { class: 'tool' }, el('button', { type: 'button', class: 'btn', onclick: e => { e.target.parentElement.remove(); typedTurn(r.eylem, false); } }, '✓ Çalıştır'), el('button', { type: 'button', class: 'btn ghost', onclick: e => e.target.parentElement.remove() }, 'Vazgeç'))); try { window.jarvisPushPhone?.(`⚡ Kural: ${short(r.metin, 80)} — onayın bekleniyor`, { title: 'SATÜRN', user: true }); } catch {} }
-        else { try { note(`⚡ Kural tetiklendi: ${short(r.metin, 80)}`); } catch {} setTimeout(() => { try { const x = localCommand(r.eylem); if (x == null || x === '') typedTurn(r.eylem, false); else bubble('ai', `⚡ (kural) ${typeof x === 'string' ? x : ''}`); } catch {} }, 50); }
+        else { try { note(`⚡ Kural tetiklendi: ${short(r.metin, 80)}`); } catch {} setTimeout(() => { try { const x = window.jarvisYerelCoz ? window.jarvisYerelCoz(r.eylem).local : localCommand(r.eylem); if (x == null || x === '') typedTurn(r.eylem, false); else bubble('ai', `⚡ (kural) ${typeof x === 'string' ? x : ''}`); } catch {} }, 50); }
       }
     }
     S.set('kurallar', R); lastState = s;
@@ -250,22 +253,54 @@
 
   /* ================= KOMUTA PANELİ (elle) ================= */
   const CMDS = [['Tersine analiz', 'tersine analiz et'], ['Zekâyı yoğunlaştır', 'zekâ kapasiteni yoğunlaştır'], ['Prototip', 'prototipe dönüştür'], ['Kararı simüle et', 'kararımı simüle et'], ['Site → işlem merkezi', 'siteyi işlem merkezine dönüştür'], ['Algoritma yaz', 'algoritma yaz'], ['Tek tuş', 'bu işlemi tek tuşa indir'], ['Kendine karşı düşün', 'kendine karşı düşün'], ['Gizli bağlantılar', 'görünmeyen bağlantıları bul'], ['Teknolojileri birleştir', 'bu teknolojileri birleştir'], ['Darboğazlar', 'darboğazları ortadan kaldır'], ['Paralelleştir', 'bu işi paralelleştir'], ['Kontrol paneli', 'kontrol paneli oluştur'], ['Sensörlere bağla', 'sensör kuralı'], ['Olay tabanlı', 'olay kuralı'], ['En verimli rota', 'en verimli rotayı hesapla'], ['Dijital ikiz', 'ikizde dene'], ['Kalıcı modül', 'bunu kalıcı modüle dönüştür'], ['Varsayımlarımı çürüt', 'varsayımlarımı çürüt'], ['Çalışma ortamı', 'çalışma ortamı kur'], ['Canlı araca dönüştür', 'bunu canlı bir araca dönüştür'], ['Ekranları birleştir', 'ekranları birleştir'], ['İşlemi prova et', 'işlemi prova et'], ['Belirsizliği azalt', 'belirsizliği azalt'], ['Zaman kazandır', 'bana zaman kazandır'], ['Koşula bağla', 'bu işi koşula bağla'], ['Alanı dondur', 'çalışma alanımı dondur'], ['Alanı geri getir', 'çalışma alanını geri getir'], ['Veriyi canlandır', 'bu veriyi canlandır'], ['Alternatif hazırla', 'alternatifimi hazırla'], ['Beceri öğret', 'kendine bir beceri öğret']];
+  /* konu isteyen düğmeler: s = soru, o = dokunulabilir örnekler */
+  const KONU = {
+    'Tersine analiz': { s: 'Neyin çalışma mantığını çözeyim?', o: ['TENS cihazı nasıl ağrı keser', 'Instagram Reels önerileri'] }, 'Zekâyı yoğunlaştır': { s: 'Hangi zor işi uzmanlara böleyim?', o: ['Klinik için 3 aylık büyüme planı'] },
+    'Prototip': { s: 'Ne yapayım?', o: ['Egzersiz sayacı', 'Seans ücreti hesaplayıcı'] }, 'Kararı simüle et': { s: 'Hangi kararı sınayayım?', o: ['Seans ücretini %15 artırmak', 'Kliniğe ikinci fizyoterapist almak'] },
+    'Site → işlem merkezi': { s: 'Hangi site?', o: ['sahibinden.com', 'trthaber.com'] }, 'Algoritma yaz': { s: 'Hangi problemi çözsün?', o: ['Randevuları en az boşlukla sırala', 'TC kimlik numarası geçerli mi'] },
+    'Teknolojileri birleştir': { s: 'Hangi iki şeyi birleştireyim?', o: ['Fizyoterapi ve oyun', 'Randevu takvimi ve hava durumu'] }, 'Paralelleştir': { s: 'Hangi işi parçalara böleyim?', o: ['Bel ağrısı için egzersiz, beslenme ve uyku önerileri'] },
+    'Sensörlere bağla': { kural: 1, s: 'Hangi koşulda ne yapayım?', o: ['internet koparsa egemen modu aç', 'yeni mesaj gelirse gelen kutusunu göster'] }, 'Olay tabanlı': { kural: 1, s: 'Hangi olayda ne yapayım?', o: ['internet gelince haberleri göster', 'internet koparsa egemen modu aç'] },
+    'En verimli rota': { s: 'Hangi iş için?', o: ['bugün dolar kaç TL', 'Bel fıtığı için kanıta dayalı egzersizler'] }, 'Dijital ikiz': { kural: 1, s: 'Hangi komutu kopyada deneyeyim?', o: ['yarın 10’a deneme görevi ekle'] },
+    'Varsayımlarımı çürüt': { s: 'Hangi düşünceni sınayayım?', o: ['Bel ağrısında en iyisi yatak istirahatidir'] }, 'Çalışma ortamı': { s: 'Hedefin ne?', o: ['Diz kireçlenmesi için hasta bilgilendirme metni'] },
+    'Canlı araca dönüştür': { s: 'Hangi bilgiyi araca çevireyim?', o: ['Vücut kitle indeksi hesabı'] }, 'İşlemi prova et': { kural: 1, s: 'Hangi işlemi prova edeyim?', o: ['kasa 200 gelir deneme'] },
+    'Belirsizliği azalt': { s: 'Hangi kararda kararsızsın?', o: ['Yeni cihaz almalı mıyım, kiralamalı mıyım'] }, 'Koşula bağla': { kural: 1, s: 'Hangi koşulda ne yapayım?', o: ['internet koparsa egemen modu aç'] },
+    'Veriyi canlandır': { s: 'Hangi veriyi tabloya dökeyim?', o: ['Pazartesi 5, Salı 7, Çarşamba 4 hasta'] }, 'Alternatif hazırla': { kural: 1, s: 'Hangi işlem için yedek hazırlayayım?', o: ['dolar kaç', 'hava nasıl'] },
+    'Beceri öğret': { kural: 1, s: 'Ne yapabilsin?', o: ['TC kimlik numarası geçerli mi kontrol etsin'] }
+  };
+  /* 56.0.1: cevap sohbete yazılıyor, pencere üstünü örtüyordu (iPhone ekranında 31 düğmenin 31’i “çalışmıyor” görünüyordu) → cevap pencerenin içinde de, akarken gösterilir */
+  function burada(w, yer, ad, cmd) {
+    const f = document.getElementById('feed'); w.izle?.disconnect(); if (!f) return typedTurn(cmd, false);
+    const L = el('div', { 'aria-live': 'polite' }, el('p', { class: 'muted' }, '⏳ Çalışıyor…')), n0 = new Set(f.children);
+    yer.replaceChildren(el('div', { class: 'ksSonuc', style: 'margin:10px 0;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0e1a26' }, el('b', {}, ad), L)); w.body.scrollTop = 0;
+    const ciz = () => {
+      if (w.closed) return w.izle?.disconnect(); const B = [...f.children].filter(x => !n0.has(x) && /\bai\b/.test(x.className)); if (!B.length) return;
+      const son = B.length > 1 ? B.filter(b => !/…$/.test((b.querySelector('span:not(.who)')?.textContent || '').trim())) : B; /* ara “yapılıyor…” satırı cevap gelince kalkar */
+      L.replaceChildren(...(son.length ? son : B.slice(-1)).slice(-3).map(b => el('div', { style: 'margin-top:8px;padding-top:8px;border-top:1px solid var(--line)' }, el('div', { style: 'white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5' }, (b.querySelector('span:not(.who)') || b).textContent), ...[...b.querySelectorAll('.tool:not(.ans) .btn, a[href^="http"]')].map(x => el('button', { type: 'button', class: 'btn', style: 'margin:6px 6px 0 0;min-height:44px', onclick: () => x.click() }, x.textContent)))));
+    };
+    w.izle = new MutationObserver(ciz); w.izle.observe(f, { childList: true, subtree: true, characterData: true }); typedTurn(cmd, false);
+  }
   function panel() {
-    const ex = M().W.find(w => !w.closed && w.mode === 'komuta'); if (ex) { M().focus(ex); return '🎛 Komuta merkezi açık.'; }
+    const ex = M().W.find(w => !w.closed && w.mode === 'komuta'); if (ex) { M().minimize(ex, false); M().focus(ex); return '🎛 Komuta merkezi açık.'; }
     const w = M().openWin({ type: 'web', title: '🎛 Komuta merkezi' }); w.mode = 'komuta'; w.url = '';
-    const inp = el('input', { type: 'text', placeholder: 'Konu / hedef / koşul (boş: ön ekrandaki içerik ya da son konu)', style: 'width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0e1a26;color:inherit;font-size:16px' });
-    const go = c => { const v = inp.value.trim(); typedTurn(v ? `${c}: ${v}` : c, false); };
-    const modeBtn = (k, l) => el('button', { type: 'button', class: 'btn' + (S.get('mod', '') === k ? '' : ' ghost'), style: 'margin:3px', onclick: () => { bubble('ai', setMode(S.get('mod', '') === k ? '' : k)); w.el.remove(); w.closed = true; panel(); } }, l);
-    const box = el('div', { class: 'mw-r' }, el('p', { class: 'muted' }, 'Her komut sesle de çalışır (“Jarvis, …”). Kritik işlemlerde onay sende.'), inp,
+    const inp = el('input', { type: 'text', 'aria-label': 'Konu', placeholder: 'Konu yaz, sonra düğmeye bas', style: 'width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0e1a26;color:inherit;font-size:16px' }), sor = el('div', { class: 'ksSor', 'aria-live': 'polite' });
+    const calistir = (c, v) => { inp.value = ''; inp.blur(); burada(w, sor, v ? `${(CMDS.find(x => x[1] === c) || [c])[0]}: ${short(v, 80)}` : (CMDS.find(x => x[1] === c) || [c])[0], v ? `${c}: ${v}` : c); };
+    const go = (l, c) => {
+      const v = inp.value.trim(), K = KONU[l]; if (v || !K) return calistir(c, v);
+      const x = ctx(), bag = K.kural ? '' : x.sayfa ? x.sayfa.ad : x.video ? x.video.ad : x.soru, A = [...(bag ? [bag] : []), ...K.o];
+      sor.replaceChildren(el('div', { style: 'margin:10px 0;padding:12px;border-radius:12px;border:1px solid var(--line)' }, el('b', {}, `${l}: ${K.s}`), el('p', { class: 'muted', style: 'margin:6px 0' }, 'Yukarıya yazıp Başlat’a bas ya da hazır birine dokun:'), ...A.map(o => el('button', { type: 'button', class: 'btn ghost', style: 'display:block;width:100%;text-align:left;margin:6px 0;min-height:44px', onclick: () => calistir(c, o) }, short(o, 90))), el('button', { type: 'button', class: 'btn', style: 'min-height:44px', onclick: () => { const y = inp.value.trim(); if (y) calistir(c, y); else inp.focus(); } }, 'Başlat')));
+      w.body.scrollTop = 0; inp.focus({ preventScroll: true });
+    };
+    const modeBtn = (k, l) => el('button', { type: 'button', class: 'btn' + (S.get('mod', '') === k ? '' : ' ghost'), style: 'margin:3px', onclick: e => { const ac = S.get('mod', '') !== k; bubble('ai', setMode(ac ? k : '')); for (const b of e.currentTarget.parentElement.children) b.classList.add('ghost'); e.currentTarget.classList.toggle('ghost', !ac); sor.replaceChildren(el('p', { style: 'margin:10px 0' }, ac ? `✓ ${MODES[k].ad} modu açık. Yeni soruların bu biçimde cevaplanır.` : '✓ Normal moda dönüldü.')); } }, l);
+    const box = el('div', { class: 'mw-r' }, el('p', { class: 'muted' }, 'Düğmeye bas; sonuç burada çıkar, sohbete de yazılır.'), inp, sor,
       el('div', { style: 'margin:10px 0' }, modeBtn('einstein', '🧠 Einstein'), modeBtn('tesla', '⚙ Tesla'), modeBtn('omega', 'Ω Omega')),
-      el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px' }, ...CMDS.map(([l, c], i) => el('button', { type: 'button', class: 'btn ghost', style: 'text-align:left;min-height:44px', onclick: () => go(c) }, `${i + 1}. ${l}`))));
+      el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px' }, ...CMDS.map(([l, c], i) => el('button', { type: 'button', class: 'btn ghost', style: 'text-align:left;min-height:44px', onclick: () => go(l, c) }, `${i + 1}. ${l}`))));
     w.body.replaceChildren(box); w.verified = true; w.text = 'Komuta merkezi';
     return '🎛 Komuta merkezi ön ekranda — 31 yetenek + 3 mod, dokunarak ya da sesle.';
   }
 
   /* ================= 45.10: ÇALIŞMA ALANINI DONDUR / GERİ GETİR ================= */
   function freeze(name) {
-    const L = M().W.filter(w => !w.closed).map(w => { try { if (w.type === 'yt') M().saveProgress(w); } catch {} const r = w.el.getBoundingClientRect(); return { type: w.type, mode: w.mode || '', title: w.title, url: w.url || '', vid: w.vid || '', t: w.type === 'yt' ? Math.floor(w.yt?.getCurrentTime?.() || 0) : 0, q: w.lastQ || '', y: w.body.scrollTop || 0, max: w.el.classList.contains('max'), pos: innerWidth > 760 ? { l: w.el.style.left, t: w.el.style.top, w: w.el.style.width, h: w.el.style.height } : null }; });
+    const L = M().W.filter(w => !w.closed && w.mode !== 'komuta').map(w => { try { if (w.type === 'yt') M().saveProgress(w); } catch {} const r = w.el.getBoundingClientRect(); return { type: w.type, mode: w.mode || '', title: w.title, url: w.url || '', vid: w.vid || '', t: w.type === 'yt' ? Math.floor(w.yt?.getCurrentTime?.() || 0) : 0, q: w.lastQ || '', y: w.body.scrollTop || 0, max: w.el.classList.contains('max'), pos: innerWidth > 760 ? { l: w.el.style.left, t: w.el.style.top, w: w.el.style.width, h: w.el.style.height } : null }; });
     const tasks = (typeof items !== 'undefined' ? items : []).filter(i => i.kind === 'task' && !i.done).map(i => i.text).slice(0, 20);
     const ad = (name || new Date().toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })).trim().slice(0, 40);
     const A = S.get('alanlar', []).filter(x => fold(x.ad) !== fold(ad)); A.push({ ad, t: NOW(), pencereler: L, gorevler: tasks, mod: S.get('mod', ''), kuyruk: store.get('medya.kuyruk', []) || [], taslak: (document.getElementById('prompt')?.value || '').slice(0, 500) }); S.set('alanlar', A.slice(-15));
@@ -273,7 +308,7 @@
   }
   async function restore(name) {
     const A = S.get('alanlar', []); const x = name ? A.find(a => fold(a.ad).includes(fold(name))) : A.at(-1); if (!x) return A.length ? `“${name}” adlı alan yok. Kayıtlı: ${A.map(a => a.ad).join(', ')}` : 'Dondurulmuş çalışma alanı yok — “çalışma alanımı dondur”.';
-    M().W.filter(w => !w.closed).forEach(w => M().closeWin(w)); const out = [];
+    M().W.filter(w => !w.closed && w.mode !== 'komuta').forEach(w => M().closeWin(w)); const out = [];
     for (const p of x.pencereler) {
       try {
         let w = null;
@@ -298,7 +333,7 @@
   const YEDEK = () => S.get('yedek', {});
   function planB(cmdOrTool) {
     const raw = String(cmdOrTool || '').trim(); if (!raw) throw Error('Hangi işlem için? “alternatifimi hazırla: <komut ya da araç>”');
-    let tool = Object.keys(TOOLS).includes(fold(raw).replace(/\s+/g, '_')) ? fold(raw).replace(/\s+/g, '_') : window.jarvisRefleks?.route?.(raw)?.tool || null;
+    let tool = Object.keys(TOOLS).includes(fold(raw).replace(/\s+/g, '_')) ? fold(raw).replace(/\s+/g, '_') : (r => r && (r.conf ?? 0) >= 4 ? r.tool : null)(window.jarvisRefleks?.route?.(raw));
     const plan = { hedef: short(raw, 120), t: NOW(), adimlar: [] };
     if (tool) {
       const alt = window.jarvisEgemen?.altFor?.(tool); if (alt) plan.adimlar.push({ tur: 'muadil araç', ne: alt });
@@ -335,7 +370,7 @@
   }
 
   Object.assign(TOOLS, {
-    olay_kurali: { d: 'olay_kurali|eğer <koşul> ise <eylem> — sensör/olay tabanlı otomatik işlem (pil, şarj, internet, yeni mesaj, akıllı ev sensörü); riskli eylem onaylı', run: a => { const r = parseRule(String(a?.[0] || '')); if (!r) throw Error('Koşul anlaşılmadı'); const R = S.get('kurallar', []); R.push(r); S.set('kurallar', R.slice(-40)); return `Kural kuruldu: ${r.metin}`; } },
+    olay_kurali: { d: 'olay_kurali|eğer <koşul> ise <eylem> — sensör/olay tabanlı otomatik işlem (pil, şarj, internet, yeni mesaj, akıllı ev sensörü); riskli eylem onaylı', run: a => { const r = parseRule(String(a?.[0] || '')); if (!r) throw Error('Koşul anlaşılmadı'); if (pilYok(r)) return pilYok(r); const R = S.get('kurallar', []); R.push(r); S.set('kurallar', R.slice(-40)); return `Kural kuruldu: ${r.metin}`; } },
     en_verimli_rota: { d: 'en_verimli_rota|görev — zaman/maliyet/doğruluk açısından en iyi yöntemi hesaplar', run: a => routeText(String(a?.[0] || '')).text },
     paralel_yurut: { d: 'paralel_yurut|görev — bağımsız alt görevleri eş zamanlı yürütür ve birleştirir', run: async a => parallel(String(a?.[0] || '')) },
     ikizde_dene: { d: 'ikizde_dene|komut — komutu gerçek sisteme dokunmadan dijital ikizde dener, sonucu ve değişecek verileri gösterir', run: async a => (await twinTest(String(a?.[0] || ''))).text },
@@ -348,7 +383,7 @@
   const HIST = () => S.get('gecmis', []);
   function remember(k, local) { if (!k || k.length > 160) return; const L = HIST(); L.push({ t: NOW(), k, l: !!local }); S.set('gecmis', L.slice(-60)); }
   const _lc0 = localCommand;
-  const _lc = t0 => { const r = _lc0(t0); try { if (Date.now() - (window.__lastUserMsg || 0) < 2500 && !_lc.inner) remember(String(t0 || '').trim(), r != null && r !== ''); } catch {} return r; };
+  const _lc = _lc0; /* 56.0.1: geçmiş app.js think()’te yazılır — yalnız senin sözün (öz testlerin iç komutları karışıyor, sonraki modüllerin yakaladıkları ise hiç yazılmıyordu) */
   localCommand = t0 => {
     if (guest()) return _lc(t0);
     let raw = String(t0 || '').trim().replace(/^(jarvis|satürn|saturn)\s*[,:!]?\s+/i, '');
@@ -372,17 +407,17 @@
     if (has(/darbogazlari (ortadan )?kaldir|darbogazlari bul|verimliligini artir/)) { let a = '', b = ''; try { a = String(localCommand('darboğaz') || ''); } catch {} try { b = String(localCommand('sürtünme analizi') || ''); } catch {} return `${a}\n\n${b}`.trim(); }
     if (has(/paralellestir|es zamanli yurut|paralel yurut/)) { const t = target(colon); return later(() => parallel(need(t, 'bu işi paralelleştir')), '⚡ Alt görevler eş zamanlı yürütülüyor…'); }
     if (has(/kontrol paneli|interaktif panel|canli panel/)) { if (colon) return run('ekran yap: ' + colon + ' — canlı, dokunulabilir kontrol paneli'); return dashboard(); }
-    const ruleLike = /\s(acilirsa|acilinca|kapanirsa|kapaninca|koparsa|kopunca|gelirse|gelince|duserse|dusunce|takilirsa|takilinca|algilanirsa|algilaninca)\s/.test(' ' + f + ' ') && !!parseRule(raw);
+    const ruleLike = !/kosula bagla/.test(f) && /\s(acilirsa|acilinca|kapanirsa|kapaninca|koparsa|kopunca|gelirse|gelince|duserse|dusunce|takilirsa|takilinca|algilanirsa|algilaninca)\s/.test(' ' + f + ' ') && !!parseRule(raw);
     if (/(?:^|\s)(ne olur|ne yapmali\w*|ne yapayim|ne giyeyim|neden|nasil|mi|mu)(?:\s|$)/.test(f) && /^(eger|sayet)\s/.test(f)) return _lc(t0); /* 55.0: “eğer … ne olur?” soru, kural değil */
     if (ruleLike || has(/^(olay kurali|sensor kurali|kural)\s*:/) || /^(eger|sayet)\s/.test(f) || has(/sensorlere bagla|olay tabanli calistir|kosul gerceklestiginde/)) {
       if (/\b(dolar|euro|altin|bitcoin|btc|bist|kur|borsa|ons|gumus)\b/.test(f) && /^(eger|sayet)/.test(f)) return _lc(t0);
       const r = parseRule(/^(olay kurali|sensor kurali|kural)\s*:/.test(f) ? colon : raw); if (!r) return /sensor/.test(f) ? (setTimeout(async () => { try { const x = await window.jarvisEgemen.senseNow(); bubble('ai', `📡 Bağlanabilir algılayıcılar: ${x.Rg.filter(y => y.aktif).map(y => y.ad).join(', ')}\nKural biçimi: “sensör kuralı: eğer pil %20’nin altına düşerse tasarruf moduna geç”, “kapı sensörü açılırsa telefona bildir”.`); } catch {} }, 10), '📡 Sensörler okunuyor…') : rulesText();
-      const R = S.get('kurallar', []); R.push(r); S.set('kurallar', R.slice(-40)); evalRules().catch(() => {});
+      if (pilYok(r)) return pilYok(r); const R = S.get('kurallar', []); r.durum = r.kosul.tip === 'ag' && holds(r.kosul, { ag: navigator.onLine !== false }); /* koşul kurulurken zaten sağlanıyorsa hemen tetiklenmez */ R.push(r); S.set('kurallar', R.slice(-40)); evalRules().catch(() => {});
       return `⚡ KURAL KURULDU: ${r.metin}\nKoşul: ${JSON.stringify(r.kosul).replace(/[{}"]/g, '')} → Eylem: “${r.eylem}”${r.onayli ? '\n🔒 Eylem kritik olduğu için koşul gerçekleşince ÖNCE sana sorulacak.' : ''}\n30 sn’de bir denetlenir; koşul gerçekleştiği AN bir kez çalışır. Liste: “kurallarım”.`;
     }
     // ---- 45.10 komutları ----
     if (has(/canli bir araca donustur|canli araca donustur|etkilesimli uygulama uret|etkilesimli arac/)) { const c = ctx(), t = colon || (c.sayfa ? c.sayfa.ad + ': ' + short(c.sayfa.text, 600) : '') || short(c.cevap, 700) || c.soru; return run('ekran yap: ' + need(t, 'canlı araca dönüştür') + ' — bu bilgiden etkileşimli, elle kullanılabilir araç'); }
-    if (has(/ekranlari birlestir|tek calisma ekraninda topla|uygulamalari tek ekranda/)) { const n = M().W.filter(w => !w.closed).length; if (!n) return '🪟 Birleştirilecek açık ekran yok — önce aç (“Tarkan çal”, “sahibinden.com aç”, “kontrol paneli”).'; if (innerWidth > 760) return M().tile().replace('yan yana dizildi', 'tek çalışma ekranında birleştirildi') + ' Pencerelere dokunarak ya da sesle (“pencere 2”) yönet.'; return `🪟 ${n} ekran tek çalışma alanında — alttaki şeritten geçiş yap (telefon ekranı aynı anda tek pencere gösterir).`; }
+    if (has(/ekranlari birlestir|tek calisma ekraninda topla|uygulamalari tek ekranda/)) { const n = M().W.filter(w => !w.closed && w.mode !== 'komuta').length; if (!n) return '🪟 Birleştirilecek açık ekran yok — önce aç (“Tarkan çal”, “sahibinden.com aç”, “kontrol paneli”).'; if (innerWidth > 760) return M().tile().replace('yan yana dizildi', 'tek çalışma ekranında birleştirildi') + ' Pencerelere dokunarak ya da sesle (“pencere 2”) yönet.'; return `🪟 ${n} ekran tek çalışma alanında — alttaki şeritten geçiş yap (telefon ekranı aynı anda tek pencere gösterir).`; }
     if (has(/islemi prova et|prova et|sanal ortamda sonucunu goster|gercek islemden once/)) { const t = colon || lastUser(); if (!t) return 'Neyi prova edeyim? “işlemi prova et: <komut>”'; return later(() => twinTest(t), '🧪 Prova: dijital ikizde deneniyor (gerçek sistem değişmeyecek)…'); }
     if (has(/belirsizligi azalt|eksik olan en kritik bilgi|kritik bilgiyi bul/)) { const t = target(colon); return run('eksik bilgiyle karar: ' + need(t, 'belirsizliği azalt')); }
     if (has(/bana zaman kazandir|gereksiz islem zincirlerini|zaman kazandir/)) { let a = '', n = 0; try { a = String(localCommand('sürtünme analizi') || ''); n = window.jarvisEgemen.removeFriction(); } catch {} return `${a}\n\n⏱ ${n ? n + ' gereksiz adım kaldırıldı (eş anlamlar ve tek dokunuşla devam)' : 'Kaldırılacak yeni bir zincir bulunmadı'}. Hep art arda yaptığın işleri tek tuşa indirmek için: “bu işlemi tek tuşa indir”.`; }
@@ -405,5 +440,5 @@
     if (has(/calisma ortamini kur|kendi calisma ortamini|dogrulanmis sonuc uret/)) { const t = target(colon); return later(() => workspace(need(t, 'çalışma ortamı kur')), '🏗 Araçlar, ajanlar ve algoritmalar organize ediliyor…'); }
     return _lc(t0);
   };
-  window.jarvisKomuta = { freeze, restore, planB, ctx, target, siteHub, oneTap, selfChallenge, parallel, dashboard, parseRule, evalRules, state, routes, routeText, twinTest, refute, persist, workspace, setMode, panel, selfTest, MODES };
+  window.jarvisKomuta = { hatirla: remember, freeze, restore, planB, ctx, target, siteHub, oneTap, selfChallenge, parallel, dashboard, parseRule, evalRules, state, routes, routeText, twinTest, refute, persist, workspace, setMode, panel, selfTest, MODES };
 })();
