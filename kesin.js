@@ -116,14 +116,14 @@
    * “serbest”: telif süresi dolmuş/kamu malı ya da hak sahibince YouTube’a tam yüklenmiş filmler → ön ekranda tam oynar.
    * “populer”: yalnız “film sitem: x.com” kayıtlıysa o sitede açılır (telifli filmi YouTube’da arayıp sahte sonuç göstermeyiz). */
   const TUR = [
-    ['bilim kurgu', /bilim ?kurgu|sci-?fi|uzay filmi/, ['Metropolis (1927)', 'The Last Man on Earth (1964)', 'A Trip to the Moon (1902)', 'Plan 9 from Outer Space (1957)'], ['Interstellar', 'Inception', 'The Matrix', 'Blade Runner 2049', 'Arrival', 'Dune']],
+    ['bilim kurgu', /bilim ?kurgu|sci-?fi|uzay filmi/, ['Metropolis (1927)', 'The Last Man on Earth (1964)', 'Plan 9 from Outer Space (1957)'], ['Interstellar', 'Inception', 'The Matrix', 'Blade Runner 2049', 'Arrival', 'Dune']],
     ['korku', /korku|horror/, ['Night of the Living Dead (1968)', 'Nosferatu (1922)', 'Carnival of Souls (1962)', 'The Phantom of the Opera (1925)'], ['The Conjuring', 'Hereditary', 'Get Out', 'The Shining', 'A Quiet Place']],
     ['gerilim', /gerilim|thriller|polisiye|suc filmi/, ['Charade (1963)', 'Dr. Jekyll and Mr. Hyde (1920)', 'The Stranger (1946)'], ['Se7en', 'Prisoners', 'Gone Girl', 'Zodiac', 'Shutter Island']],
     ['komedi', /komedi|guldur/, ['The Kid (1921)', 'The General (1926)', 'Safety Last (1923)', 'His Girl Friday (1940)'], ['The Grand Budapest Hotel', 'Superbad', 'The Intouchables', 'Home Alone']],
     ['dram', /\bdram\b|duygusal/, ['The Kid (1921)', 'Battleship Potemkin (1925)', 'Of Human Bondage (1934)'], ['Esaretin Bedeli', 'Forrest Gump', 'Yeşil Yol', 'Schindler’s List']],
     ['aksiyon', /aksiyon|macera|action/, ['The Mark of Zorro (1920)', 'Robin Hood (1922)', 'The Thief of Bagdad (1924)'], ['Mad Max: Fury Road', 'John Wick', 'Gladiator', 'The Dark Knight']],
-    ['western', /western|kovboy/, ['McLintock! (1963)', 'The Great Train Robbery (1903)', 'Angel and the Badman (1947)'], ['İyi, Kötü ve Çirkin', 'Django Unchained', 'True Grit']],
-    ['animasyon', /animasyon|cizgi film|anime/, ['Gulliver’s Travels (1939)', 'Steamboat Willie (1928)'], ['Spirited Away', 'Toy Story', 'Up', 'Coco']],
+    ['western', /western|kovboy/, ['McLintock! (1963)', 'Angel and the Badman (1947)'], ['İyi, Kötü ve Çirkin', 'Django Unchained', 'True Grit']],
+    ['animasyon', /animasyon|cizgi film|anime/, ['Gulliver’s Travels (1939)'], ['Spirited Away', 'Toy Story', 'Up', 'Coco']],
     ['Yeşilçam', /yesilcam|turk filmi|turk komedi|kemal sunal|eski turk/, ['Hababam Sınıfı', 'Kibar Feyzo', 'Çöpçüler Kralı', 'Süt Kardeşler', 'Tosun Paşa'], ['Babam ve Oğlum', 'Eşkıya', 'Kış Uykusu', 'Ayla']],
   ];
   const KS = { get: (k, d) => store.get('kesin.' + k, d ?? null), set: (k, v) => store.set('kesin.' + k, v) };

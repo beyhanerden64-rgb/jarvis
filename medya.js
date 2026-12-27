@@ -262,7 +262,7 @@
     const R = cands.map(c => ({ ...c, s: score(c, q, kind, ctx) })).sort((a, b) => b.s - a.s);
     const [a, b] = R; if (!a) return { best: null, R };
     const close = b && b.s >= a.s * 0.92 && fold(a.ch) !== fold(b.ch) && toks(a.title).filter(x => !toks(b.title).includes(x)).length >= 1;
-    const vague = toks(q).length <= 2 && !(ctx.tercih || []).some(c => fold(a.ch).includes(fold(c)) || fold(b?.ch || '').includes(fold(c)));
+    const vague = toks(q).length <= 2 && !/belgesel|muzig|sesleri|canli/.test(fold(q)) && !(ctx.tercih || []).some(c => fold(a.ch).includes(fold(c)) || fold(b?.ch || '').includes(fold(c)));
     return { best: a, ask: close && vague ? [a, b] : null, R };
   }
   let ytP = null;
