@@ -3,8 +3,8 @@ on: { push: { branches: ['kapi/stt-test'] } }
 permissions: { contents: read }
 jobs:
   stt:
-    strategy: { fail-fast: false, matrix: { kosul: [temiz, gurultu, hizli], istem: ['0', '1'] } }
-    name: ${{ matrix.kosul }}-${{ matrix.istem }}
+    strategy: { fail-fast: false, matrix: { kosul: [temiz, gurultu, hizli], m: ['turbo', 'v3'] } }
+    name: ${{ matrix.kosul }}-${{ matrix.m }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -12,4 +12,4 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
       - run: pip install -q piper-tts faster-whisper numpy pathvalidate && python bg/stt.py
-        env: { KOSUL: '${{ matrix.kosul }}', ISTEM: '${{ matrix.istem }}' }
+        env: { KOSUL: '${{ matrix.kosul }}', ISTEM: '1', MODEL: "${{ matrix.m == 'v3' && 'Systran/faster-whisper-large-v3' || 'deepdml/faster-whisper-large-v3-turbo-ct2' }}" }

@@ -7,7 +7,7 @@ from huggingface_hub import hf_hub_download, list_repo_files
 H=[f for f in list_repo_files('rhasspy/piper-voices') if f.startswith('tr/tr_TR/') and f.endswith('.onnx')];print('SESLER',H)
 V=[]
 for f in H: V.append(hf_hub_download('rhasspy/piper-voices',f)); hf_hub_download('rhasspy/piper-voices',f+'.json')
-M=WhisperModel('deepdml/faster-whisper-large-v3-turbo-ct2',device='cpu',compute_type='int8',cpu_threads=4);rng=np.random.default_rng(1);R=[]
+M=WhisperModel(os.environ['MODEL'],device='cpu',compute_type='int8',cpu_threads=4);rng=np.random.default_rng(1);R=[]
 for i,s in enumerate(S):
     v=V[i%len(V)];w=f'/tmp/{i}.wav'
     subprocess.run([sys.executable,'-m','piper','-m',v,'-f',w,'--length-scale','0.7' if kosul=='hizli' else '1.0'],input=s['t'].encode(),check=True)
