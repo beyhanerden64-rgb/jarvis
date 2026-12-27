@@ -131,6 +131,11 @@
     h.setUint32(24, rate, true); h.setUint32(28, rate * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); w(36, 'data'); h.setUint32(40, pcm.length, true);
     return new Blob([h.buffer, pcm], { type: 'audio/wav' });
   }
+  function sesBekle(value) {
+    if (!value) return 900;
+    const seconds = /^\d+$/.test(value) ? Number(value) : Math.ceil((Date.parse(value) - Date.now()) / 1000);
+    return Number.isFinite(seconds) ? Math.max(1, seconds) : 900;
+  }
   async function geminiTts(text, voice, signal) {
     const v = /^[A-Z][a-z]+$/.test(voice || '') ? voice : setv('ttsVoice') || 'Charon', style = STYLES[setv('ttsStyle')] || STYLES.jarvis;
     let last = null;
@@ -147,7 +152,11 @@
         if (r.status === 400) { last = r; continue; }            // request shape not accepted by this model: try the other shape / model
         report(model, r.status, 0);
         if ([403, 404].includes(r.status)) { last = r; break; } // model not available for this key
-        if (r.status === 429) return json(429, { error: 'Doğal ses kotası doldu; cihaz sesine geçiyorum.', code: 'speech_quota_exceeded', retryAfter: 900 });
+        if (r.status === 429) {
+          const retryAfter = sesBekle(r.headers?.get('Retry-After'));
+          ttsBlockedUntil = Math.max(ttsBlockedUntil, Date.now() + retryAfter * 1000);
+          return json(429, { error: 'Doğal ses sınırına ulaşıldı.', code: 'speech_quota_exceeded', retryAfter });
+        }
         if (!r.ok) { last = r; break; }
         const d = await r.json();
         const part = d.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
@@ -228,9 +237,10 @@
     const key = new Request('https://tts.jarvis/' + encodeURIComponent([voice || setv('ttsVoice') || 'Charon', setv('ttsStyle') || 'jarvis', text.trim()].join('|')));
     const short = text.trim().length <= 160;
     if (short && window.caches) { try { const c = await caches.open(TTS_CACHE); const hit = await c.match(key); if (hit) { const h = new Headers(hit.headers); h.set('X-Jarvis-Speech', (h.get('X-Jarvis-Speech') || 'Gemini') + ' · önbellek'); return new Response(await hit.blob(), { headers: h }); } } catch {} }
-    // kota dolduysa 15 dk boyunca boşuna denemeyip doğrudan canlı hatta geç (gecikme olmasın)
-    let r = Date.now() < ttsBlockedUntil && window.jarvisLiveTts ? json(429, { error: 'kota', code: 'speech_quota_exceeded' }) : await geminiTts(text, voice, signal);
-    if (r.status === 429) ttsBlockedUntil = Math.max(ttsBlockedUntil, Date.now() + 900000);
+    // Yeni bir istek bekleme penceresini ileri taşımaz.
+    let r = Date.now() < ttsBlockedUntil
+      ? json(429, { error: 'kota', code: 'speech_quota_exceeded', retryAfter: Math.ceil((ttsBlockedUntil - Date.now()) / 1000) })
+      : await geminiTts(text, voice, signal);
     if (!r.ok && window.jarvisLiveTts && !signal?.aborted) { // TTS kotası doldu/çalışmadı → canlı ses hattıyla seslendir (ayrı kota)
       try { const o = await window.jarvisLiveTts(text, signal); r = new Response(wav(o.bytes, o.rate), { headers: { 'Content-Type': 'audio/wav', 'X-Jarvis-Speech': 'Gemini canli hat · ' + o.model.replace('gemini-', ''), 'X-Jarvis-Voice': setv('liveVoice') || 'Puck' } }); } catch {}
     }

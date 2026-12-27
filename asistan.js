@@ -9,7 +9,7 @@
  *  3 BUNU KURAL YAP — son verdiğin komutu zamanlı kurala çevirir (“bunu kural yap: her gün 09:00”) → var olan otomasyon motoru
  *  4 SABAH ÖZ-DENETİMİ — her gün ilk açılışta mikrofon sinyali, ses, anahtar, internet, sekme, sürüm sabitlemesi; sorun varsa TEK satır
  *  5 KULLANIM RAPORU — 30 günde hangi modül/araç kullanıldı, hangisi hiç kullanılmadı, hangisi hata verdi (yalnız ölçülen; uyutmayı ÖNERİR, kendi kapatmaz)
- *  6 SESLİ KOMUT BAŞARI ORANI — sesli komutların kaçı anlaşıldı; 25 sn içinde benzer cümleyi tekrar etmen = anlaşılmadı sayılır
+ *  6 SESLİ KOMUT BAŞARI ORANI — yanıt yolu ve hata belirtileri
  *  7 “gelişmiş komutlar” — 13 komutun tek listesi */
 (() => {
   const S = { get: (k, d) => store.get('asistan.' + k, d ?? null), set: (k, v) => store.set('asistan.' + k, v) };
@@ -120,37 +120,66 @@
   const U = () => S.get('kullanim', { mod: {}, arac: {}, yerel: 0, yz: 0, bas: NOW() });
   let saveT = 0, u = null; const bump = f => { u ||= U(); f(u); clearTimeout(saveT); saveT = setTimeout(() => { S.set('kullanim', u); }, 800); };
   let KAT_ = null, katIdx = new Map(); const KATf = () => { if (!KAT_) { KAT_ = window.jarvisKomutlar?.KAT || []; for (const [k, f] of KAT_) katIdx.set(fold(k), f); } return KAT_; };
-  let turn = null;
   const _tt = typedTurn;
-  typedTurn = async (text, voiceTurn = false) => { const q = String(text ?? '').trim(); turn = { q, f: fold(q), v: !!voiceTurn, t: NOW(), local: null }; try { return await _tt(text, voiceTurn); } finally { const tn = turn; turn = null; if (tn && tn.q && !/^bunu (bir )?kural|^bunu her /.test(tn.f)) S.set('sonKomut', tn.q); if (tn && tn.q) { bump(x => { tn.local ? x.yerel++ : x.yz++; }); if (tn.v) voiceRec(tn); } } };
-  const _lc = localCommand;
-  localCommand = text => {
-    const r = _lc(text);
-    try { if (turn && r != null && turn.local == null && fold(text) === turn.f) { turn.local = true; const f = fold(text), mod = katIdx.get(f) || window.jarvisKomutlar?.find?.(text, 1)?.[0]?.f || 'diğer'; bump(x => { const m = x.mod[mod] ||= { n: 0, t: 0 }; m.n++; m.t = NOW(); }); } } catch {}
-    return r;
+  typedTurn = async (text, voiceTurn = false) => {
+    const q = String(text ?? '').trim();
+    if (q && !guest() && !/^bunu (bir )?kural|^bunu her /.test(fold(q))) S.set('sonKomut', q);
+    return _tt(text, voiceTurn);
   };
-  try { const _lo = logOp; logOp = function (tool, args, status, result) { try { if (tool && !/^__/.test(tool)) bump(x => { const a = x.arac[tool] ||= { n: 0, hata: 0, t: 0 }; a.n++; a.t = NOW(); if (status === 'başarısız') a.hata++; }); } catch {} return _lo.apply(this, arguments); }; } catch {}
+  const _asistanThink = think;
+  think = async (text, options = {}) => {
+    if (guest() || !text || options?.olcum || /^\[KESİN EMİR:/.test(text)) return _asistanThink(text, options);
+    const turn = { t: NOW(), yol: 'belirsiz' };
+    let yanit, hata = false;
+    try {
+      yanit = await _asistanThink(text, { ...options, olcum: turn });
+      return yanit;
+    } catch (e) { hata = true; throw e; }
+    finally {
+      try {
+        bump(x => {
+          if (turn.yol === 'yerel') {
+            x.yerel++;
+            const f = fold(text), mod = katIdx.get(f) || window.jarvisKomutlar?.find?.(text, 1)?.[0]?.f || 'diğer';
+            const m = x.mod[mod] ||= {n:0,t:0}; m.n++; m.t = NOW();
+          } else if (turn.yol === 'model') x.yz++;
+          else x.belirsiz = (x.belirsiz || 0) + 1;
+        });
+        if (options?.voiceTurn) voiceRec(turn, hata ? 'hata' : sesDurumu(yanit));
+      } catch {} // Ölçüm arızası yanıtı kesmez.
+    }
+  };
   function usageText() {
     const x = U(), d30 = NOW() - 30 * DAY, gun = Math.max(1, Math.round((NOW() - x.bas) / DAY));
     const mods = Object.entries(x.mod).filter(([, m]) => m.t >= d30).sort((a, b) => b[1].n - a[1].n), tools = Object.entries(x.arac).filter(([, a]) => a.t >= d30).sort((a, b) => b[1].n - a[1].n);
     const allMods = [...new Set(KATf().map(k => k[1]))], unused = allMods.filter(m => !x.mod[m] || x.mod[m].t < d30), bad = tools.filter(([, a]) => a.hata >= 2 && a.hata / a.n >= 0.3);
-    return `📉 KULLANIM RAPORU — ${gun < 30 ? `ölçüm ${gun} gündür sürüyor (30 güne tamamlanınca daha anlamlı)` : 'son 30 gün'} · yalnız ölçülen\n• Komut: ${x.yerel + x.yz} (hazır komut ${x.yerel} · yapay zekâ ${x.yz})\n• En çok kullanılan modüller: ${mods.slice(0, 8).map(([m, v]) => `${m} ${v.n}`).join(', ') || '—'}\n• En çok kullanılan araçlar: ${tools.slice(0, 8).map(([k, v]) => `${k} ${v.n}`).join(', ') || '—'}\n• Hata veren araçlar (≥%30): ${bad.map(([k, v]) => `${k} ${v.hata}/${v.n}`).join(', ') || 'yok'}\n• Hiç kullanılmayan modül: ${unused.length}/${allMods.length}${unused.length ? ' — ' + unused.slice(0, 25).join(', ') + (unused.length > 25 ? '…' : '') : ''}\nÖneri: 30 gün dolunca hiç kullanılmayanları uyutmayı (“modül uyut: ad”) birlikte değerlendirelim — kendiliğinden hiçbir şeyi kapatmam.`;
+    return `📉 KULLANIM RAPORU — ${gun < 30 ? `ölçüm ${gun} gündür sürüyor (30 güne tamamlanınca daha anlamlı)` : 'son 30 gün'} · yalnız ölçülen\n• Komut: ${x.yerel + x.yz + (x.belirsiz || 0)} (hazır komut ${x.yerel} · model yolu ${x.yz} · diğer ${x.belirsiz || 0})\n• En çok kullanılan modüller: ${mods.slice(0, 8).map(([m, v]) => `${m} ${v.n}`).join(', ') || '—'}\n• En çok kullanılan araçlar: ${tools.slice(0, 8).map(([k, v]) => `${k} ${v.n}`).join(', ') || '—'}\n• Hata veren araçlar (≥%30): ${bad.map(([k, v]) => `${k} ${v.hata}/${v.n}`).join(', ') || 'yok'}\n• Hiç kullanılmayan modül: ${unused.length}/${allMods.length}${unused.length ? ' — ' + unused.slice(0, 25).join(', ') + (unused.length > 25 ? '…' : '') : ''}\nÖneri: 30 gün dolunca hiç kullanılmayanları uyutmayı (“modül uyut: ad”) birlikte değerlendirelim — kendiliğinden hiçbir şeyi kapatmam.`;
   }
 
   /* ================= 6 SESLİ KOMUT BAŞARISI ================= */
   const sim = (a, b) => { const A = new Set(a.split(' ').filter(w => w.length > 2)), B = new Set(b.split(' ').filter(w => w.length > 2)); if (!A.size || !B.size) return 0; let i = 0; for (const w of A) if (B.has(w)) i++; return i / Math.min(A.size, B.size); };
-  function voiceRec(tn) {
-    const V = S.get('ses', []); const prev = V.at(-1);
-    if (prev && !prev.fail && tn.t - prev.t < 25e3 && sim(prev.f, tn.f) >= 0.6 && prev.f !== '') prev.fail = true; /* aynı şeyi hemen tekrar söyledi → önceki anlaşılmadı */
-    const ans = [...document.querySelectorAll('#feed .msg.ai')].at(-1)?.textContent || '';
-    V.push({ t: tn.t, q: tn.q.slice(0, 80), f: tn.f.slice(0, 80), local: !!tn.local, fail: /anlayamadım|anlamadım|tekrar eder misin|duyamadım|tanınmadı/i.test(ans) });
-    S.set('ses', V.slice(-300));
+  function sesDurumu(yanit) {
+    const s = String(typeof yanit === 'string' ? yanit : yanit?.text || '').trim();
+    if (!s) return 'bos';
+    return /^(?:⚠|❌)|anlayamadım|anlamadım|tekrar eder misin|duyamadım|tanınmadı|anlaşılmadı|komut(?:u)? (?:bulunamadı|bulamadım|yok|tanımadım)|yanıt alınamadı|başarısız/i.test(s) ? 'hata' : 'yanit';
+  }
+  function voiceRec(turn, durum) {
+    const v = S.get('ses', []);
+    // Yalnız sınıfları sakla. Eski ölçüm ve yeni seri birbirine karışmaz.
+    v.push({ t: turn.t, yol: turn.yol, durum, surum: 2 });
+    S.set('ses', v.slice(-300));
   }
   function voiceText() {
-    const V = (S.get('ses', []) || []).filter(v => v.t >= NOW() - 30 * DAY); if (!V.length) return '🎙 Henüz ölçülmüş sesli komut yok — sesle birkaç komut ver, sonra tekrar sor.';
-    const ok = V.filter(v => !v.fail).length, fails = V.filter(v => v.fail), kilit = (store.get('elsiz.olcum', {}) || {}).kilitRed || 0;
-    const top = {}; for (const f of fails) top[f.q] = (top[f.q] || 0) + 1;
-    return `🎙 SESLİ KOMUT BAŞARISI (son 30 gün, ${V.length} komut)\n• Anlaşılan: %${Math.round(ok / V.length * 100)} (${ok}/${V.length}) · hazır komutla: ${V.filter(v => v.local).length} · yapay zekâyla: ${V.filter(v => !v.local).length}\n• Anlaşılmayan (tekrar ettiğin ya da “anlamadım” denen): ${fails.length}${Object.keys(top).length ? ' — ' + Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([q, n]) => `“${q}”×${n}`).join(', ') : ''}\n• Konuşmacı kilidi reddi: ${kilit}\nÖlçüt: aynı şeyi 25 sn içinde yeniden söylemen = ilki anlaşılmadı.`;
+    const all = S.get('ses', []).filter(v => v.t >= NOW() - 30 * DAY);
+    const v = all.filter(x => x.surum === 2);
+    const n = key => v.filter(x => x.durum === key || x.yol === key).length;
+    return [
+      '🎙 SESLİ KOMUT RAPORU · son 30 gün, en fazla 300 kayıt',
+      'Ölçülen sesli istek: ' + v.length + ' · önceki yöntemle kaydedilen: ' + (all.length-v.length),
+      'Hazır komut: ' + n('yerel') + ' · model yolu: ' + n('model') + ' · diğer: ' + n('belirsiz'),
+      'Yanıt metni: ' + n('yanit') + ' · hata belirtisi: ' + n('hata') + ' · boş veya iptal: ' + n('bos'),
+      'Bu sayılar sesin doğru anlaşıldığını, duyulduğunu veya görevin tamamlandığını doğrulamaz. CANLI modun ayrı işlem yolu bu ölçüme dahil olmayabilir.'
+    ].join('\n');
   }
 
   /* ================= 7 gelişmiş komutlar listesi ================= */
@@ -184,7 +213,7 @@
     await T('ilerleme verisi (ağrı/eklem/postür)', () => { const D = progressData({ ad: '__t', seanslar: [{ t: 1, vas: 7 }, { t: 2, vas: 3 }], olcumler: [{ t: 1, tur: 'gonyometre', eklem: 'diz', aci: 90 }, { t: 2, tur: 'gonyometre', eklem: 'diz', aci: 120 }] }); return { ok: D.vas.length === 2 && D.gon['diz'].length === 2 && !!drawChart(D), k: 'VAS 2 · diz 2 · grafik çizildi' }; });
     await T('kural: otomasyon motoru bağlı', () => ({ ok: typeof TOOLS.otomasyon?.run === 'function', k: 'otomasyon|ekle' }));
     await T('kullanım ölçümü', () => { const t = usageText(); return { ok: /KULLANIM RAPORU/.test(t) && /Hiç kullanılmayan modül/.test(t), k: t.split('\n')[1] }; });
-    await T('sesli başarı: tekrar = anlaşılmadı', () => ({ ok: sim('dunya haritasini ac', 'dunya haritasini acsana') >= 0.6 && sim('kasa raporu', 'hava durumu') < 0.6, k: 'benzerlik ölçütü' }));
+    await T('benzer ifadeleri karşılaştırma', () => ({ ok: sim('dunya haritasini ac', 'dunya haritasini acsana') >= 0.6 && sim('kasa raporu', 'hava durumu') < 0.6, k: 'benzerlik ölçütü' }));
     await T('13 gelişmiş komut', () => ({ ok: ADV.length === 13, k: ADV.filter(a => /^yeni/.test(a[2])).length + ' yeni · ' + ADV.filter(a => a[2] === 'vardı').length + ' vardı' }));
     const ok = R.filter(r => r.ok).length;
     return { R, ok, n: R.length, text: `🚀 GELİŞMİŞ ASİSTAN TESTİ ${ok}/${R.length}\n` + R.map(r => `${r.ok ? '✓' : '✗'} ${r.ad} — ${r.k}`).join('\n') };

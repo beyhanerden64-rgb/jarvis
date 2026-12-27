@@ -36,10 +36,23 @@
     async mic() {
       if (this.stream?.getAudioTracks().some(t => t.readyState === 'live')) return this.stream;
       if (!navigator.mediaDevices?.getUserMedia) throw Error('Bu tarayıcı mikrofona izin vermiyor (Safari/Chrome kullan).');
+      if (this.opening) return this.opening;
+      const ticket = this.ticket = {};
+      const operation = this.acquire(ticket);
+      this.opening = operation;
+      try { return await operation; } finally { if (this.ticket === ticket) this.opening = null; }
+    },
+    async acquire(ticket) {
       this.session('play-and-record');
-      try { this.stream = await this.iste({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
+      let stream;
+      try { stream = await this.iste({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
       catch (e) { this.lastError = e.name; window.jarvisSorun?.yaz('mikrofon açılmadı', e.name); throw Error(e.name === 'ZamanAsimi' ? 'Mikrofon 8 saniyede cevap vermedi (izin var). Fazla SATÜRN sekmelerini ve mikrofonu kullanan programları kapat; düzelmezse Chrome’u tamamen kapatıp aç. O zamana kadar yazarak sorabilirsin.' : e.name === 'NotAllowedError' ? 'Mikrofon izni verilmedi. iPhone: Ayarlar → Safari → Mikrofon → İzin Ver (ana ekrandaki uygulamada ilk açılışta sorulur).' : e.name === 'NotFoundError' ? 'Mikrofon bulunamadı.' : 'Mikrofon açılamadı: ' + e.message); }
-      this.stream.getAudioTracks().forEach(t => { t.onended = () => { this.stream = null; }; });
+      if (this.ticket !== ticket) {
+        stream.getTracks().forEach(t => t.stop());
+        throw new DOMException('Mikrofon isteği iptal edildi.', 'AbortError');
+      }
+      this.stream = stream;
+      stream.getAudioTracks().forEach(t => { t.onended = () => { if (this.stream === stream) this.stream = null; }; });
       this.session('auto'); this.session('play-and-record'); // iPhone: mikrofon açılınca ses yolunu yeniden “dürt” (WebKit 282939)
       return this.stream;
     },
@@ -48,7 +61,7 @@
      * kayıttan önce 'play-and-record', kayıt bitince 'playback' → 'auto' ile ses yolunu hoparlöre geri döndür. */
     session(type) { try { if (navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type; } catch {} },
     toSpeaker() { this.session('playback'); this.session('auto'); },
-    releaseMic() { try { this.stream?.getTracks().forEach(t => t.stop()); } catch {} this.stream = null; this.toSpeaker(); },
+    releaseMic() { this.ticket = null; this.opening = null; try { this.stream?.getTracks().forEach(t => t.stop()); } catch {} this.stream = null; this.toSpeaker(); },
     // PCM yakalama: onFrame(Float32Array, sampleRate) ~85 ms'de bir
     capture(stream, onFrame) {
       this.prime();
