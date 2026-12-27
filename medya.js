@@ -447,6 +447,20 @@
   // Kullanıcının adını verdiği sitede arar, bulunan sayfayı ön ekranda GERÇEK hâliyle (canlı çerçeve) açar; doğrudan video dosyasıysa oynatıcıda.
   // Site çerçevede açılmayı engelliyorsa (birçok platform engeller) ↗ ile gerçek sekme. Site önermez/aramaz: yalnız SÖYLENEN siteye gider.
   const siteAra = (h, q) => { const e = encodeURIComponent(q); return /(^|\.)archive\.org$/.test(h) ? `https://archive.org/search?query=${e}&and%5B%5D=mediatype%3A%22movies%22` : /(^|\.)dailymotion\.com$/.test(h) ? `https://www.dailymotion.com/search/${e}/videos` : /(^|\.)vimeo\.com$/.test(h) ? `https://vimeo.com/search?q=${e}` : `https://${h}/?s=${e}`; };
+  /* 55.9.7: ÜCRETSİZ RESMÎ KANALLAR — “Kanal D’den Arka Sokaklar aç”. Adresler 27.12.2026'da ölçüldü; cer:1 = kendini ön ekranda göstermeye izin veriyor. (“Show TV’den” sözü aramada Costco'yu açıyordu.) */
+  const kisaAd = q => fold(q).replace(/[^a-z0-9 ]/g, ' ').trim().replace(/\s+/g, '-'), basHarf = q => kisaAd(q).split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('-');
+  const KANAL = [[/^kanal ?d$/, 'Kanal D', q => `https://www.kanald.com.tr/${kisaAd(q)}/bolumler`, 1], [/^atv$/, 'atv', q => `https://www.atv.com.tr/${kisaAd(q)}/bolumler`, 1], [/^star( ?tv)?$/, 'Star TV', q => `https://www.startv.com.tr/dizi/${kisaAd(q)}/bolumler`, 1], [/^(now( ?tv)?|fox( ?tv)?)$/, 'NOW', q => `https://www.nowtv.com.tr/${basHarf(q)}/bolumler`, 1],
+    ...[[/^show( ?tv)?$/, 'Show TV', 'showtv.com.tr'], [/^tv ?8$/, 'TV8', 'tv8.com.tr'], [/^trt ?1$/, 'TRT 1', 'trt1.com.tr'], [/^trt ?2$/, 'TRT 2', 'trt2.com.tr'], [/^trt belgesel$/, 'TRT Belgesel', 'trtbelgesel.com.tr'], [/^trt cocuk$/, 'TRT Çocuk', 'trtcocuk.net.tr'], [/^kanal ?7$/, 'Kanal 7', 'kanal7.com'], [/^(teve ?2|tv ?2)$/, 'tv2', 'tv2.com.tr'], [/^beyaz ?tv$/, 'Beyaz TV', 'beyaztv.com.tr']].map(([re, ad, h]) => [re, ad, q => `https://www.google.com/search?hl=tr&q=${encodeURIComponent(q + ' izle site:' + h)}`, 0])];
+  function kanalAc(raw) {
+    const t = String(raw || '').trim().replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,!.\s]+/i, '').replace(/[.!?]+$/, '').replace(/\s+lütfen$/i, '');
+    const m = t.match(/^(kanal ?d|kanal ?7|atv|star(?: ?tv)?|show(?: ?tv)?|now(?: ?tv)?|fox(?: ?tv)?|tv ?8|teve ?2|tv ?2|beyaz ?tv|trt (?:belgesel|çocuk|cocuk)|trt ?[12])\s*['’]?\s*(?:den|dan|ten|tan|de|da)\s+(.{2,60}?)\s+(?:aç|izlet|oynat|göster|başlat)$/i); if (!m) return null;
+    const q = m[2].replace(/\s+(?:son|yeni|ilk)\s+bölüm\S*$/i, '').replace(/\s+(?:dizi|film|program|bölüm)\S*$/i, '').replace(/['’]\S{1,4}$/, '').trim(), K = KANAL.find(([re]) => re.test(fold(m[1]).trim())); if (!K || q.length < 2 || /^(canli|canli yayin)/.test(fold(q))) return null;
+    const url = K[2](q); pendingLinks.push({ url, title: `↗ ${K[1]}: ${short(q, 30)} — gerçek sekmede aç` });
+    if (K[3]) { const w = openWin({ type: 'web', title: `${q} · ${K[1]}` }); liveLoad(w, url); maximize(w, true); verifyLog({ tur: 'kanal', ad: q + ' @ ' + K[1], ok: true, ayrinti: url }); return `📺 ${q} — ${K[1]}’nin kendi ücretsiz bölüm sayfası ön ekranda. İzlemek istediğin bölüme dokun; kapatmak için “kapat” de.`; }
+    let ok = false; try { const a = window.open(url, '_blank'); ok = !!a; try { if (a) a.opener = null; } catch {} } catch {} return `📺 ${q} — ${K[1]} ön ekrana gömülmeye izin vermiyor; bölümleri ${ok ? 'yeni sekmede açıldı' : 'aşağıdaki bağlantıda hazır, dokun'}.`;
+  }
+  /* oynatıcısı gömülebilen siteler: sayfa yerine resmî gömme adresi */
+  const gomAdres = u => { let m; return (m = u.match(/vimeo\.com\/(?:video\/)?(\d{5,})/)) ? `https://player.vimeo.com/video/${m[1]}?autoplay=1` : (m = u.match(/dailymotion\.com\/video\/([a-z0-9]{5,})/i)) ? `https://www.dailymotion.com/embed/video/${m[1]}?autoplay=1` : u; };
   async function filmOnSite(site, q, kind = 'film') {
     if (/archive\.?org|internet ?archive/.test(fold(site)) && kind !== 'dizi') { /* arşivde film varsa arama sayfası değil, filmin kendisi oynar */ try { for (const d of await arsivAra(q)) { try { return arsivMetin(await arsivOynat(d)); } catch {} } } catch {} }
     if (/^(youtube|yt|you tube)$/i.test(fold(site).replace(/\s/g, ''))) return (await playQuery(q, 'film', { ask: false })).text || '▶ YouTube’da açıldı.';
@@ -462,6 +476,7 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
     if (/^[\w-]+(\.[\w-]+)+$/.test(sd)) r = { url: 'https://' + sd + '/' };
     if (!r) { try { r = await resolve(site); } catch {} }
     if (!r) r = { url: `https://${sd.replace(/[^\w-]/g, '')}.com/`, tahmin: true };
+    if (r.how === 'arama + uygunluk') { const h0 = fold(r.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]); if (!toks(site).some(w => w.length > 2 && h0.includes(w))) throw Error(`“${site}” diye bir site bulamadım; adresini söylersen doğrudan açarım (ör. “siteadı.com’dan ${q} aç”).`); } /* alakasız site açılmaz */
     let host = ''; try { host = new URL(r.url).hostname.replace(/^www\./, ''); } catch { throw Error(`“${site}” sitesinin adresi bulunamadı.`); }
     try { S.set('sonSite', host); if (/\./.test(sd0)) { const L = S.get('siteler', {}) || {}; L[sd0.replace(/\..*$/, '')] = host; S.set('siteler', L); } } catch {}
     let best = null, ara = false;
@@ -473,7 +488,7 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
     }
     let w;
     if (/\.(mp4|webm|m4v|mov|m3u8)(\?|$)/i.test(url)) { w = openWin({ type: 'web', title: q }); const v = el('video', { src: url, controls: true, playsinline: true, autoplay: true }); w.body.replaceChildren(v); w.video = v; }
-    else { w = openWin({ type: 'web', title: `${q} · ${host}` }); liveLoad(w, url);
+    else { w = openWin({ type: 'web', title: `${q} · ${host}` }); liveLoad(w, gomAdres(url));
       /* birçok site kendini başka sayfanın içinde göstermeyi yasaklar → çerçeve boş kalır; tarayıcı bunu Satürn’e bildirmez. Tek dokunuşla gerçek sekme: */
       w.el.append(el('a', { href: url, target: '_blank', rel: 'noopener', class: 'mw-snd', style: 'text-decoration:none;pointer-events:auto', onclick: () => setTimeout(() => closeWin(w), 400) }, P().ios ? '↗ Boş görünüyorsa dokun — Safari’de oynat' : '↗ Boş görünüyorsa dokun — gerçek sekmede oynat')); }
     maximize(w, true); pendingLinks.push({ url, title: '↗ ' + short(host, 30) + ' — gerçek sekmede aç' });
@@ -702,6 +717,8 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
     if (guest()) return _lc(t0);
     if (/^bilgisayarda\s/.test(f) || /^tarayicida\s/.test(f) || store.get('set.medyaKaynak', 'youtube') === 'spotify' && /\s(cal|oynat)$/.test(f)) return _lc(t0);
     { const r = openClose(f); if (r) return r; }
+    { const r = kanalAc(raw); if (r) return r; }
+    if ((m = raw.match(/^(dailymotion|vimeo)\s*['’]?\s*(?:den|dan)\s+(.{2,60}?)\s+(?:aç|izlet|oynat|göster)[.!]?$/i))) { const s0 = m[1], q0 = m[2].replace(/\s+(?:film|video|belgesel)(?:i|ini|unu|yu|sini|ni)$/i, ''); return later(() => filmOnSite(s0, q0, 'film'), `🎬 ${s0} sitesinde “${q0}” aranıyor…`); }
     if (/^medya testi$/.test(f)) return later(async () => { const r = await selfTest(); return `🎬 MEDYA VE ÖN EKRAN TESTİ: ${r.ok}/${r.n}\n` + r.R.map(x => `${x.ok ? '✓' : '✗'} ${x.ad} — ${x.k}`).join('\n'); }, '🎬 Sınanıyor…');
     if ((m = raw.match(/^medyay[ıi] aç\s*:\s*(.+)$/i))) return later(() => openHandoff(m[1].trim()), '📲 Aktarılan içerik açılıyor…');
     // seçim cevabı (belirsizlikte sorulan)
