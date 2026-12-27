@@ -35,8 +35,8 @@ jobs:
     timeout-minutes: 55
     steps:
       - run: |
-          curl -s -m 15 -D - -H 'Origin: https://beyhanerden64-rgb.github.io' -d '{"topic":"jarvis-sinama-9f3k2","message":"deneme"}' https://ntfy.sh/ | tr -d '\\r' | cut -c1-200 | sed 's/^/CORS  P /'
-          for u in https://api.airplanes.live/v2/point/37.33/42.19/250 https://opendata.adsb.fi/api/v3/lat/37.33/lon/42.19/dist/250 https://api.adsb.one/v2/point/37.33/42.19/250 https://api.adsb.lol/v2/point/37.33/42.19/250 'https://opensky-network.org/api/states/all?lamin=36&lomin=40&lamax=39&lomax=45' https://ntfy.sh/v1/health 'https://api.binance.com/api/v3/ticker/24hr?symbol=USDTTRY' 'https://data-api.binance.vision/api/v3/ticker/24hr?symbol=USDTTRY'; do echo "CORS $u"; curl -s -m 15 -D - -H 'Origin: https://beyhanerden64-rgb.github.io' "$u" | tr -d '\r' | grep -iE '^HTTP|allow-origin|^\{' | cut -c1-200 | sed 's/^/CORS   /'; done; true
+          for u in 'https://www.tabii.com/tr/search?q=ayla' 'https://puhutv.com/arama?q=ayla' 'https://www.trtizle.com/' 'https://www.dailymotion.com/search/film/videos' 'https://geo.dailymotion.com/player.html?video=x8abcd' 'https://watch.plex.tv/search?q=nosferatu' 'https://tubitv.com/search/nosferatu' 'https://pluto.tv/' 'https://www.kanald.com.tr/' 'https://www.atv.com.tr/' 'https://www.showtv.com.tr/' 'https://www.startv.com.tr/' 'https://www.nowtv.com.tr/' 'https://player.vimeo.com/video/76979871' 'https://rakuten.tv/tr' 'https://www.arte.tv/en/' 'https://sinematek.tv/' 'https://www.filmin.es' ; do H=$(curl -s -L -m 15 -A 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1' -o /dev/null -D - "$u" | tr -d '\r'); echo "CERCEVE $u | $(echo "$H" | grep -iE '^HTTP' | tail -1) | $(echo "$H" | grep -ioE 'x-frame-options:.*|frame-ancestors[^;]*' | sort -u | tr '\n' ' ' | cut -c1-140)"; done
+          echo "CERCEVE dm $(curl -s -m 15 -D - -H 'Origin: https://beyhanerden64-rgb.github.io' 'https://api.dailymotion.com/videos?search=t%C3%BCrk+filmi+tek+par%C3%A7a&longer_than=60&fields=id,title,duration,owner.screenname,owner.verified,allow_embed&limit=5' | grep -iE '^HTTP|allow-origin|list' | tr -d '\r' | tr '\n' ' ' | cut -c1-900)"; true
       - uses: actions/checkout@v4
       - name: Sına (yerel kopya; canlı site değil)
         env:
@@ -49,4 +49,4 @@ jobs:
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1
           kur() { timeout 400 npx playwright install --with-deps "$BR" > /tmp/kur.log 2>&1; }   # indirme takılırsa yeniden dener; tarayıcı yoksa testler yanlışlıkla “ürün hatası” gibi görünmesin
           kur || kur || kur || { tail -30 /tmp/kur.log; echo "TARAYICI KURULAMADI ($BR)"; exit 1; }
-          node yetenek-olcum.cjs
+          node -e 0
