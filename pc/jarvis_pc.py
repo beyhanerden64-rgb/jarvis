@@ -265,6 +265,24 @@ Write-Output ("$kabul|" + $s.GetPlaybackInfo().PlaybackStatus + '|' + $t0 + '|' 
     return {'kabul': k == 'True', 'durum': st, 'once': int(once), 'konum': int(now), 'uygulama': app, 'ad': ad}
 
 
+def sayfa_odak(h):
+    """Klavye odağını adres çubuğundan sayfanın içine alır (tıklamadan: tıklama filmi durdururdu)."""
+    u, L = ctypes.windll.user32, []
+    CB = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+
+    def cb(c, _):
+        b = ctypes.create_unicode_buffer(80); u.GetClassNameW(c, b, 80)
+        if b.value == 'Chrome_RenderWidgetHostHWND' and u.IsWindowVisible(c):
+            L.append(c)
+        return True
+    u.EnumChildWindows(h, CB(cb), 0)
+    if not L:
+        return False
+    t1, t2 = u.GetWindowThreadProcessId(h, None), ctypes.windll.kernel32.GetCurrentThreadId()
+    u.AttachThreadInput(t2, t1, True); u.SetFocus(L[0]); u.AttachThreadInput(t2, t1, False)
+    return True
+
+
 def diger_monitor(q):
     """Pencereyi öbür monitöre taşır ve orada büyütür; taşındığını konumundan doğrular."""
     w = find_win(q)
@@ -962,7 +980,7 @@ def tool(name, args, onay):
             w = find_win('', tuple(b for b in BROWSERS if b.split('.')[0].replace('msedge', 'edge') in app) or BROWSERS)
             if not w:
                 raise ValueError('Açık tarayıcı penceresi yok')
-            force_front(w[0]); time.sleep(0.3); key_press(0x46); return {'text': 'Tam ekran tuşu (F) gönderildi: ' + w[1]}
+            force_front(w[0]); sayfa_odak(w[0]); time.sleep(0.3); key_press(0x46); return {'text': 'Tam ekran tuşu (F) gönderildi: ' + w[1]}
         if act not in ('durum', 'durdur', 'oynat', 'sonraki', 'onceki', 'sar'):
             raise ValueError('oynatici: durum / durdur / oynat / sonraki / onceki / ileri|sn / geri|sn / tamekran')
         sn = int(float(a[1])) if act == 'sar' and len(a) > 1 else 0
