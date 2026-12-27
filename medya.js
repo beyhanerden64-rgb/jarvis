@@ -193,7 +193,7 @@
       const ch = (seg.match(/"ownerText":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/) || [])[1] || '';
       const len = (seg.match(/"lengthText":\{"accessibility":\{"accessibilityData":\{"label":"[^"]*"\}\},"simpleText":"([\d:]+)"/) || seg.match(/"lengthText":\{[^}]*"simpleText":"([\d:]+)"/) || [])[1];
       const views = +(String((seg.match(/"viewCountText":\{"simpleText":"([\d.,]+)/) || [])[1] || '0').replace(/[.,]/g, ''));
-      if (title) out.push({ id, title: JSON.parse('"' + title + '"'), ch: JSON.parse('"' + ch + '"'), sec: dur(len), views, live: !len });
+      if (title) out.push({ id, title: JSON.parse('"' + title + '"'), ch: JSON.parse('"' + ch + '"'), sec: dur(len), views, live: !len, dog: /BADGE_STYLE_TYPE_VERIFIED/.test(seg.split('"videoRenderer"')[1] || seg) });
     }
     if (!out.length) for (const m of String(html).matchAll(/\[([^\]]{3,200})\]\(https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})[^)]*\)/g)) { if (seen.has(m[2])) continue; seen.add(m[2]); out.push({ id: m[2], title: m[1].replace(/\s+\d+:\d+(:\d+)?$/, ''), ch: '', sec: 0, views: 0 }); }
     if (!out.length) for (const m of String(html).matchAll(/watch\?v=([\w-]{11})[^"'<>]*["'][^>]*?title=["']([^"']{3,200})/g)) { if (seen.has(m[1])) continue; seen.add(m[1]); out.push({ id: m[1], title: m[2], ch: '', sec: 0, views: 0 }); }
@@ -225,7 +225,7 @@
     const viaPc = async () => { if (P().mobile || typeof pcLocal === 'undefined' || !pcLocal || typeof pcLocalCall !== 'function') throw Error('yok'); const d = await pcLocalCall('web_al', [u], false); return need(parseYT(d.text || d.data || '')); };
     const viaJina = fmt => jina(u, fmt, 12000).then(t => need(parseYT(t)));
     const viaInv = b => withTimeout(fetch(`${b}/api/v1/search?type=video&q=${encodeURIComponent(q)}`), 9000).then(r => r.json()).then(j => need(Array.isArray(j) ? j.filter(v => v.videoId).slice(0, 15).map(v => ({ id: v.videoId, title: v.title, ch: v.author, sec: v.lengthSeconds, views: v.viewCount })) : []));
-    const viaPiped = b => withTimeout(fetch(`${b}/search?q=${encodeURIComponent(q)}&filter=videos`), 9000).then(r => r.json()).then(j => need((j.items || []).filter(v => /watch\?v=/.test(v.url || '')).slice(0, 15).map(v => ({ id: v.url.split('v=')[1].slice(0, 11), title: v.title, ch: v.uploaderName || '', sec: v.duration > 0 ? v.duration : 0, views: v.views || 0 }))));
+    const viaPiped = b => withTimeout(fetch(`${b}/search?q=${encodeURIComponent(q)}&filter=videos`), 9000).then(r => r.json()).then(j => need((j.items || []).filter(v => /watch\?v=/.test(v.url || '')).slice(0, 15).map(v => ({ id: v.url.split('v=')[1].slice(0, 11), title: v.title, ch: v.uploaderName || '', dog: !!v.uploaderVerified, sec: v.duration > 0 ? v.duration : 0, views: v.views || 0 }))));
     const tag = (ad, pr) => pr.then(r => { mark(ad, true); return r; }, e => { mark(ad, false); throw e; });
     try { return await Promise.any([tag('pc', viaPc()), tag('jina', viaJina('html')), ...PIPED.map(b => tag(b, viaPiped(b))), ...INV.map(b => tag(b, viaInv(b)))]); } catch {}
     try { return await tag('jina-md', viaJina('markdown')); } catch {}
@@ -262,7 +262,7 @@
     const R = cands.map(c => ({ ...c, s: score(c, q, kind, ctx) })).sort((a, b) => b.s - a.s);
     const [a, b] = R; if (!a) return { best: null, R };
     const close = b && b.s >= a.s * 0.92 && fold(a.ch) !== fold(b.ch) && toks(a.title).filter(x => !toks(b.title).includes(x)).length >= 1;
-    const vague = toks(q).length <= 2 && !(ctx.tercih || []).some(c => fold(a.ch).includes(fold(c)) || fold(b?.ch || '').includes(fold(c)));
+    const vague = toks(q).length <= 2 && !/belgesel|muzig|sesleri|canli/.test(fold(q)) && !(ctx.tercih || []).some(c => fold(a.ch).includes(fold(c)) || fold(b?.ch || '').includes(fold(c)));
     return { best: a, ask: close && vague ? [a, b] : null, R };
   }
   let ytP = null;
@@ -368,9 +368,9 @@
   async function resumeLast(i = 0) { const x = resumeList()[i]; if (!x) return 'Yarım kalan video ya da sayfa yok.'; if (x.tur === 'video') { const r = await playYT({ id: x.id, title: x.ad }, { start: x.t }); return `▶ “${x.ad}” ${fmtT(x.t)}’den devam ediyor${r.ok ? ' — doğrulandı' : ''}.`; } const { w } = await openWeb(x.url); setTimeout(() => { (doc(w)?.scrollingElement || w.body).scrollTop = x.y || 0; }, 900); return `📄 “${x.ad}” kaldığın yerden açıldı.`; }
 
   /* ================= FİLM MOTORU (yasal platformlar) ================= */
-  const PLAT = { netflix: ['Netflix', 'https://www.netflix.com/search?q='], prime: ['Prime Video', 'https://www.primevideo.com/search/ref=atv_nb_sug?phrase='], disney: ['Disney+', 'https://www.disneyplus.com/tr-tr?q='], max: ['HBO Max', 'https://www.hbomax.com/search?q='], exxen: ['Exxen', 'https://www.exxen.com/tr/search?q='], tod: ['TOD', 'https://www.tod.tv/arama?q='], gain: ['Gain', 'https://www.gain.tv/arama?q='], mubi: ['MUBI', 'https://mubi.com/tr/search/films?query='], apple: ['Apple TV+', 'https://tv.apple.com/tr/search?term='], tabii: ['tabii (ücretsiz)', 'https://www.tabii.com/tr/search?q='], puhutv: ['puhutv (ücretsiz)', 'https://puhutv.com/arama?q='], youtube: ['YouTube Filmler', 'https://www.youtube.com/results?search_query='] };
+  const PLAT = { netflix: ['Netflix', 'https://www.netflix.com/search?q='], prime: ['Prime Video', 'https://www.primevideo.com/search/ref=atv_nb_sug?phrase='], disney: ['Disney+', 'https://www.disneyplus.com/tr-tr?q='], max: ['HBO Max', 'https://www.hbomax.com/search?q='], exxen: ['Exxen', 'https://www.exxen.com/tr/search?q='], tvplus: ['TV+', 'https://tvplus.com.tr/arama?q='], plex: ['Plex', 'https://watch.plex.tv/tr/search?q='], tod: ['TOD', 'https://www.tod.tv/arama?q='], gain: ['Gain', 'https://www.gain.tv/arama?q='], mubi: ['MUBI', 'https://mubi.com/tr/search/films?query='], apple: ['Apple TV+', 'https://tv.apple.com/tr/search?term='], tabii: ['tabii (ücretsiz)', 'https://www.tabii.com/tr/search?q='], puhutv: ['puhutv (ücretsiz)', 'https://puhutv.com/arama?q='], youtube: ['YouTube Filmler', 'https://www.youtube.com/results?search_query='] };
   const GOMULU = { tabii: 1, puhutv: 1 }; /* 22.12.2026 ölçümü: yalnız bunlar kendini ön ekranda göstermeye izin veriyor (Netflix, Prime, Apple, TOD yasaklıyor; DRM’li yayın gömülemez) */
-  const PNAME = { netflix: /netflix/, prime: /prime|amazon/, disney: /disney/, max: /\bmax\b|blutv|hbo/, exxen: /exxen/, tod: /\btod\b|bein/, gain: /\bgain\b/, mubi: /mubi/, apple: /apple ?tv/, tabii: /tabii|trt ?izle/, puhutv: /puhu/, youtube: /youtube/ };
+  const PNAME = { netflix: /netflix/, prime: /prime|amazon/, disney: /disney/, max: /\bmax\b|blutv|hbo/, exxen: /exxen/, tvplus: /tv ?\+|tv ?plus|turkcell/, plex: /\bplex\b/, tod: /\btod\b|bein/, gain: /\bgain\b/, mubi: /mubi/, apple: /apple ?tv/, tabii: /tabii|trt ?izle/, puhutv: /puhu/, youtube: /youtube/ };
   async function filmFind(q) {
     const subs = S.get('abonelik', []); let where = [];
     try { const h = await jina('https://www.justwatch.com/tr/arama?q=' + encodeURIComponent(q), 'html', 12000), A = [...h.matchAll(/href="(\/tr\/(?:film|dizi)\/[^"#?]+)"/g)], ilk = A.find((x, k) => k && 1) && A[0], son = A.find(x => x[1] !== ilk[1] && x.index > ilk.index), seg = fold([...h.slice(ilk.index, son ? son.index : ilk.index + 60000).matchAll(/alt="([^"]{2,40})"/g)].map(m => m[1]).join(' | ')); for (const [k, re] of Object.entries({ ...PNAME, apple: /apple ?tv|\btv\+/, max: /hbo ?max|\bmax\b|blutv/ })) if (re.test(seg)) where.push(k); } catch {}
@@ -837,5 +837,5 @@ ${ok ? '✓ Platformda arama sonucu açıldı' : '▶ Aşağıdaki bağlantıya 
       else setTimeout(() => bubble('ai', '🎬 Bunu film isteği olarak çözemedim. Şöyle söylersen doğrudan açarım: “SİTEADI’ndan FİLMADI filmini aç” (ör. “sitead’dan Inception filmini aç” ya da “sitead.com’dan Inception aç”).'), 50);
     } } catch {}
     return r; }; } catch {}
-  window.jarvisMedya = { gorunum, sigdir, doc, arsivAra, arsivOynat, gomulur, liveLoad, players: () => calan(), directCmd, openClose, parseFilm, filmLoose, ytFull, filmOnSite, soundFix, ytHome, openWin, closeWin, focus, maximize, minimize, fullscreen, tile, W, cur, openWeb, readerLoad, md2html, clickLink, scroll, parseYT, ytSearch, choose, score, playYT, playQuery, media, duck, enqueue, nextInQueue, saveProgress, resumeList, resumeLast, filmFind, filmOpen, transcript, understand, unzip, officeView, viewFile, resolve, resolveOpen, verifyLog, handoffCmd, handoff, openHandoff, selfTest, takeover, manualNow };
+  window.jarvisMedya = { gorunum, sigdir, doc, arsivAra, arsivOynat, gomulur, liveLoad, players: () => calan(), directCmd, openClose, parseFilm, filmLoose, ytFull, filmOnSite, soundFix, ytHome, openWin, closeWin, focus, maximize, minimize, fullscreen, tile, W, cur, openWeb, readerLoad, md2html, clickLink, scroll, parseYT, ytSearch, choose, score, playYT, playQuery, media, duck, enqueue, nextInQueue, saveProgress, resumeList, resumeLast, filmFind, PLAT, filmOpen, transcript, understand, unzip, officeView, viewFile, resolve, resolveOpen, verifyLog, handoffCmd, handoff, openHandoff, selfTest, takeover, manualNow };
 })();

@@ -6,10 +6,12 @@ listesindeki işlemleri yapar. Tehlikeli işlemler (kapatma, PowerShell, silme, 
 onaylanmadan çalışmaz. Telefon köprüsü açıksa, komutlar şifre anahtarıyla imzalanmış olarak GitHub Gist üzerinden gelir.
 """
 import urllib.parse
+if __import__("os").name == "nt":
+    import ctypes.wintypes
 import base64, ctypes, datetime, hashlib, hmac, json, os, platform, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = '9.7.0'
+VERSION = '9.8.0'
 PORT = 8765
 ORIGINS = {'https://beyhanerden64-rgb.github.io', 'http://localhost:8080', 'http://127.0.0.1:8080'}
 HOME = os.path.expanduser('~')
@@ -209,7 +211,7 @@ def force_front(h):
     u = ctypes.windll.user32
     if u.IsIconic(h):
         u.ShowWindow(h, 9)
-    u.keybd_event(0x12, 0, 0, 0); u.keybd_event(0x12, 0, 2, 0)  # ALT dokunuşu: ön plan kilidini açar
+    u.keybd_event(0xE8, 0, 0, 0); u.keybd_event(0xE8, 0, 2, 0)  # atanmamış tuş: ön plan kilidini açar (ALT tarayıcının “…” menüsünü seçiyor, sonraki tuş sayfaya gitmiyordu)
     fg = u.GetForegroundWindow()
     t1 = u.GetWindowThreadProcessId(fg, None); t2 = ctypes.windll.kernel32.GetCurrentThreadId()
     if t1 and t1 != t2:
@@ -240,6 +242,65 @@ def front_after_open(q='', exes=None, wait=6.0):
             return w[1]
         time.sleep(0.4)
     return ''
+
+
+def oynatici(act, val=0):
+    """Windows'un ortak medya oturumu (Netflix, YouTube, Spotify, VLC... hangi uygulama çalıyorsa): denetler ve SONUCU OKUYARAK doğrular."""
+    call = {'durum': '', 'durdur': '$s.TryPauseAsync()', 'oynat': '$s.TryPlayAsync()', 'sonraki': '$s.TrySkipNextAsync()', 'onceki': '$s.TrySkipPreviousAsync()',
+            'sar': f'$s.TryChangePlaybackPositionAsync([long]([Math]::Max(0, $t0 + {int(val)}) * 10000000))'}[act]
+    out = ps("""Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$as = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+function W($o, $t) { $k = $as.MakeGenericMethod($t).Invoke($null, @($o)); $null = $k.Wait(6000); $k.Result }
+$M = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
+$P = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties,Windows.Media.Control,ContentType=WindowsRuntime]
+$m = W ($M::RequestAsync()) $M; $s = $m.GetCurrentSession(); if (-not $s) { Write-Output 'YOK'; exit }
+function Konum { $l = $s.GetTimelineProperties(); $p = $l.Position.TotalSeconds; if ("$($s.GetPlaybackInfo().PlaybackStatus)" -eq 'Playing' -and $l.LastUpdatedTime.Year -gt 2000) { $p += ([DateTimeOffset]::Now - $l.LastUpdatedTime).TotalSeconds }; [int]$p }
+$t0 = Konum; $kabul = $true
+""" + (f"$kabul = W ({call}) ([bool]); Start-Sleep -Milliseconds 1200\n" if call else '') +
+             """$b = ''; try { $b = (W ($s.TryGetMediaPropertiesAsync()) $P).Title } catch {}
+Write-Output ("$kabul|" + $s.GetPlaybackInfo().PlaybackStatus + '|' + $t0 + '|' + (Konum) + '|' + $s.SourceAppUserModelId + '|' + $b)""", 25)
+    if out.strip() == 'YOK' or out.count('|') < 5:
+        return None
+    k, st, once, now, app, ad = out.strip().splitlines()[-1].split('|', 5)
+    return {'kabul': k == 'True', 'durum': st, 'once': int(once), 'konum': int(now), 'uygulama': app, 'ad': ad}
+
+
+def sayfa_odak(h):
+    """Klavye odağını adres çubuğundan sayfanın içine alır (tıklamadan: tıklama filmi durdururdu)."""
+    u, L = ctypes.windll.user32, []
+    CB = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+
+    def cb(c, _):
+        b = ctypes.create_unicode_buffer(80); u.GetClassNameW(c, b, 80)
+        if b.value == 'Chrome_RenderWidgetHostHWND' and u.IsWindowVisible(c):
+            L.append(c)
+        return True
+    u.EnumChildWindows(h, CB(cb), 0)
+    if not L:
+        return False
+    t1, t2 = u.GetWindowThreadProcessId(h, None), ctypes.windll.kernel32.GetCurrentThreadId()
+    u.AttachThreadInput(t2, t1, True); u.SetFocus(L[0]); u.AttachThreadInput(t2, t1, False)
+    return True
+
+
+def diger_monitor(q):
+    """Pencereyi öbür monitöre taşır ve orada büyütür; taşındığını konumundan doğrular."""
+    w = find_win(q)
+    if not w:
+        raise ValueError(f'“{q}” adlı pencere bulunamadı')
+    u, wt = ctypes.windll.user32, ctypes.wintypes
+    mons = []
+    CB = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(wt.RECT), ctypes.c_void_p)
+    u.EnumDisplayMonitors(None, None, CB(lambda h, d, r, l: mons.append((r.contents.left, r.contents.top, r.contents.right, r.contents.bottom)) or 1), 0)
+    if len(mons) < 2:
+        return {'text': 'Tek monitör bağlı; taşınacak ikinci ekran yok.', 'data': {'monitor': len(mons)}}
+    r = wt.RECT(); u.GetWindowRect(w[0], ctypes.byref(r)); cx, cy = (r.left + r.right) // 2, (r.top + r.bottom) // 2
+    i = next((n for n, m in enumerate(mons) if m[0] <= cx < m[2] and m[1] <= cy < m[3]), 0); m = mons[(i + 1) % len(mons)]
+    u.ShowWindow(w[0], 9); u.MoveWindow(w[0], m[0] + 40, m[1] + 40, 900, 600, True); u.ShowWindow(w[0], 3); force_front(w[0]); time.sleep(0.4)
+    u.GetWindowRect(w[0], ctypes.byref(r)); cx = (r.left + r.right) // 2
+    if not (m[0] <= cx < m[2]):
+        raise RuntimeError('Pencere öbür monitöre geçmedi')
+    return {'text': f'“{w[1]}” öbür monitöre taşındı', 'data': {'monitor': len(mons)}}
 
 
 def close_by_title(q):
@@ -912,6 +973,25 @@ def tool(name, args, onay):
         for _ in range(1 if vk == 0xAD else 5):
             key_press(vk)
         return {'text': 'Ses ayarlandı: ' + a0}
+    if name == 'oynatici':
+        act = fold(a0) or 'durum'; act = {'duraklat': 'durdur', 'devam': 'oynat', 'ileri': 'sar', 'geri': 'sar'}.get(act, act)
+        if act == 'tamekran':
+            d = oynatici('durum'); app = fold((d or {}).get('uygulama', ''))
+            w = find_win('', tuple(b for b in BROWSERS if b.split('.')[0].replace('msedge', 'edge') in app) or BROWSERS)
+            if not w:
+                raise ValueError('Açık tarayıcı penceresi yok')
+            force_front(w[0]); sayfa_odak(w[0]); time.sleep(0.3); key_press(0x46); return {'text': 'Tam ekran tuşu (F) gönderildi: ' + w[1]}
+        if act not in ('durum', 'durdur', 'oynat', 'sonraki', 'onceki', 'sar'):
+            raise ValueError('oynatici: durum / durdur / oynat / sonraki / onceki / ileri|sn / geri|sn / tamekran')
+        sn = int(float(a[1])) if act == 'sar' and len(a) > 1 else 0
+        r = oynatici(act, -sn if fold(a0) == 'geri' else sn)
+        if r is None:
+            return {'text': 'Bilgisayarda çalan bir film ya da müzik görünmüyor.', 'data': {'yok': True}}
+        ok = {'durdur': r['durum'] != 'Playing', 'oynat': r['durum'] == 'Playing', 'sar': r['kabul'] and abs(r['konum'] - r['once']) > max(2, abs(sn) * 0.5)}.get(act, r['kabul'])
+        ad = r['ad'] or r['uygulama']
+        if act == 'durum':
+            return {'text': f"{ad} · {'oynuyor' if r['durum'] == 'Playing' else 'duraklatılmış'} · {r['konum'] // 60} dk", 'data': r}
+        return {'text': (f"{ad}: " + {'durdur': 'duraklatıldı', 'oynat': 'oynuyor', 'sonraki': 'sonrakine geçildi', 'onceki': 'öncekine geçildi', 'sar': f"{r['konum'] // 60}:{r['konum'] % 60:02d} konumuna sarıldı"}[act]) if ok else f'{ad} bu komutu kabul etmedi.', 'data': {**r, 'ok': ok}}
     if name == 'medya':
         vk = {'oynat': 0xB3, 'durdur': 0xB3, 'duraklat': 0xB3, 'sonraki': 0xB0, 'onceki': 0xB1}.get(fold(a0))
         if not vk:
@@ -1062,6 +1142,15 @@ def tool(name, args, onay):
         act, q = fold(a0), (a[1] if len(a) > 1 else '')
         if not q:
             raise ValueError('Biçim: pencere|odakla/küçült/büyüt/kapat|başlıktan bir parça')
+        if act in ('monitor', 'diger_ekran'):
+            if not WIN:
+                raise RuntimeError('Yalnız Windows')
+            return diger_monitor(q)
+        if act == 'odakla' and WIN:  # arka plandan SetForegroundWindow çoğu kez yok sayılır; öne geldiğini ölçerek bildir
+            w = find_win(q)
+            if w:
+                force_front(w[0]); time.sleep(0.2); on = ctypes.windll.user32.GetForegroundWindow() == w[0]
+                return {'text': f'Pencere “{w[1]}” ' + ('önde' if on else 'öne getirilemedi; Windows izin vermedi'), 'on': on}
         code = {'odakla': 9, 'kucult': 6, 'buyut': 3, 'geri': 9}.get(act)
         qq = q.replace("'", "''")
         script = ("Add-Type -Name W -Namespace U -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h,int c); [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(IntPtr h);'; "

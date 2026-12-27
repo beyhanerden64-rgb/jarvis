@@ -99,7 +99,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   const HALF = /( ve| ama| fakat| ancak| cunku| ile| veya| ya da| hem| eger| ayrica| bir de| ondan| sonra da)$/; /* 55.1: “bilmem ki / ne yapayım yani / vardı ya hani / şey / mesela / diye” Türkçede tam cümle — cevapsız kalıyordu */
   const drop = why => { const L = S.drops || (S.drops = []); L.push({ t: Date.now(), why }); if (L.length > 12) L.shift(); };
   function judgeTurn() {
-    const t = ((S.carry ? S.carry + ' ' : '') + (S.turnUser || '')).trim(), f = FN(t), named = LNAME.test(f);
+    const t = window.jarvisAd ? window.jarvisAd(((S.carry ? S.carry + ' ' : '') + (S.turnUser || '')).trim()) : ((S.carry ? S.carry + ' ' : '') + (S.turnUser || '')).trim(), f = FN(t), named = LNAME.test(f);
     if (!S.hush && f.split(' ').length >= 2 && HALF.test(f) && (S.carryN || 0) < 2) { S.carry = t; S.carryN = (S.carryN || 0) + 1; S.halfN = (S.halfN || 0) + 1; return false; }
     if (S.carry && S.turnUser) S.userText = t; S.carry = ''; S.carryN = 0;
     if (speakerOk() === false) { drop('ses imzası uymadı'); S.notMe = (S.notMe || 0) + 1; if (named) note('🔐 Bu ses kayıtlı ses imzana uymadı; konuşmacı kilidi açık olduğu için cevap vermedim.'); return false; }

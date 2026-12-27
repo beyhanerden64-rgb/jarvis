@@ -523,7 +523,7 @@ function phoneCalText() {
 }
 function instructions(voiceTurn) {
   const fmt = arr => arr.map(i => `- [${i.id}] ${i.kind === 'memory' ? '(' + isoLocal(new Date(i.created)).slice(0, 10) + ') ' : ''}${i.text}${i.due ? ' (zaman: ' + i.due + (isLate(i) ? ', GECİKTİ' : '') + ')' : ''}`).join('\n') || '(yok)';
-  return `Sen SATÜRN'sün: Fizyoterapist Beyhan Erden'in kişisel yapay zekâ asistanı. Beyhan, Cizre/Şırnak'ta FİZYOVİTA Fizik Tedavi ve Rehabilitasyon Merkezi'ni işletiyor.
+  return `Sen SATÜRN'sün: Fizyoterapist Beyhan Erden'in kişisel yapay zekâ asistanı. Senin adın Ayşe; çalıştığın sistemin adı SATÜRN. Adın sorulursa “Ayşe” de. Karşındakine gerektiğinde “Beyhan” diye hitap et; “Beyhan Bey” ya da “efendim” deme. Beyhan, Cizre/Şırnak'ta FİZYOVİTA Fizik Tedavi ve Rehabilitasyon Merkezi'ni işletiyor.
 Şu an: ${nowText()} (Türkiye saati, ISO ${isoLocal(now())}).
 Rol: ${setting('persona') === 'tercuman' ? `TERCÜMANSIN. Beyhan (fizyoterapist) ile hastası arasında çeviri yap. Türkçe gelen sözü hastanın diline (${setting('transLang')}) çevir; başka dilde gelen sözü Türkçeye çevir. Yalnızca çeviriyi yaz, yorum veya açıklama ekleme; tıbbi terimleri sade ve doğru çevir. Bu modda eylem işaretleri kullanma.` : PERSONA[setting('persona')] || PERSONA.genel}
 Üslup: doğal, sıcak, akıcı Türkçe; "sen" diye hitap et; önce cevabı ver; gereksiz selam ve kapanış sorusu kullanma; yeri gelince kısa, zekice bir espri. ${LENGTH[setting('length')]} Bilmediğini uydurma. Yapmadığın bir işlemi (mesaj gönderme, telefon araması) yaptım deme.${webSearch.allowed() ? '' : ' İnternete erişimin yok; güncel bilgi gerekiyorsa bunu söyle.'} Kesin tıbbi tanı veya ilaç dozu verme.
@@ -706,6 +706,7 @@ function yerelCoz(t) { /* 55.9.1: söylenen sayı (“beş yüz lira”, “saat
   const r2 = yerelCoz0(d); return r2.local && !/^🤔/.test(String(r2.local)) ? r2 : r;
 }
 function yerelCoz0(t) {
+  if (window.jarvisAd) t = window.jarvisAd(t);
   let text = t ? ciftHarf(onIsle(t)) : t;
   if (text && OLUMSUZ.test(katFold(text).replace(/[!?.,]+/g, '').trim())) return { text, local: '👍 Tamam, yapmıyorum.' };
   { const g = window.__sonGeri; if (text && g && Date.now() - g.t < 3e5 && /^(?:satur?n )?(?:bunu |son islemi |son kaydi )?geri al$/.test(katFold(text).replace(/[!?.,]+/g, '').trim())) { window.__sonGeri = null; g.fn(); return { text, local: '↩ Geri alındı: ' + g.ad }; } } /* 55.9.2: az önce silinen/yazılan kayıt varken “geri al”, açık videoyu geri sarmasın */
@@ -722,6 +723,7 @@ window.jarvisYerelCoz = yerelCoz; window.jarvisHarfDuzelt = harfDuzelt; window.j
 async function think(text, { voiceTurn = false, onDelta = () => {}, image = null } = {}) {
   /* bakım 2026-12-17: adı komutun PARÇASI olan kayıtlı söyleyişler (“hey satürn aç”, “satürn deyince dinle”) hitap sanılıp silinmesin */
   const adliKomut = (() => { try { const f = (typeof fold === 'function' ? fold(text || '') : String(text || '').toLowerCase()).replace(/['’]/g, '').replace(/[?!.,]+/g, '').replace(/\s+/g, ' ').trim(); return /^(hey )?(saturn|jarvis)\b/.test(f) && (window.jarvisKomutlar?.KAT || []).some(([k]) => k === f); } catch { return false; } })();
+  if (text && window.jarvisAd) text = window.jarvisAd(text);
   if (text && !adliKomut) text = text.replace(/^\s*(?:hey\s+)?(?:s[aâ]t[uüıi]r[uüı]?n(?![\s,]*gezegen)|jarvis)\s*[,:!.]?\s+(?=\S)/iu, ''); // “Satürn, …” / “Jarvis, …” → komut
   window.jarvisCurText = text || '';
   window.__turSes = setting('speakOn') === '1' && (voiceTurn || store.get('set.readTyped', true)) ? { t: Date.now(), ep: window.jarvisGec.ep(), yerel: '' } : null;

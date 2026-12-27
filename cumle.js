@@ -102,3 +102,13 @@
   window.jarvisRakam = rakam;
   window.jarvisGunSaat = zaman; window.jarvisDuzCumle = duz; window.jarvisHatirlatOnar = onar;
 })();
+
+/* 56: ASİSTANIN ADI AYŞE. “Ayşe, saat kaç” → “Satürn, saat kaç”: ad tek yerde çevrilir, bütün modüller aynen çalışır. Ayşe adlı bir hastadan söz ediliyorsa dokunulmaz. */
+window.jarvisAd = t0 => {
+  const t = String(t0 ?? ''); if (!/ay[sş]e/iu.test(t)) return t0;
+  const KISI = /^(?:han[ıi]m|teyze|abla|nine|yenge|karde[sş]|\p{Lu}[\p{L}]+(?:['’]|\s+(?:han[ıi]m|randevu|geldi|gelmedi|ara|için|seans|\d|öde|borç))|\d)|\b(?:randevu\S*|seans\S*|ödedi|ödeme\S*|geldi|gelmedi|gelecek|a[gğ]r[ıi]s[ıi]|hasta\S*|borcu\S*|telefonu|numaras[ıi]|do[gğ]um|muayene\S*|tedavi\S*|kontrole)\b/u;
+  let m = t.match(/^\s*(?:hey\s+|canım\s+)?ay[sş]e(?:ci[gğ]im|cim|m)?(\s*[,:!.…]+\s*|\s+|$)([\s\S]*)$/iu);
+  if (m) { const k = m[2].trim(); if (!k) return 'Satürn'; const vir = /[,:!]/.test(m[1]); if (KISI.test(k) || (!vir && /^(?:(?:film|dizi|şarkı|türkü)\S*\s+(?:aç|izlet|oynat|çal|bul)|adında|adlı|isimli|kim|ile|ve|için)/iu.test(k))) return t0; return 'Satürn, ' + k; }
+  m = t.match(/^([\s\S]{3,}?)[,\s]+ay[sş]e(?:ci[gğ]im|cim)?\s*([.!?]*)\s*$/iu); if (m && /,\s*ay[sş]e/iu.test(t) && !KISI.test(m[1])) return 'Satürn, ' + m[1].trim() + m[2];
+  return t0;
+};

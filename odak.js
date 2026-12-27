@@ -56,6 +56,7 @@
   try {
     const G = wake.gate, _acc = G.accept.bind(G);
     G.accept = input => {
+      input = window.jarvisAd?.(input) ?? input; /* “Ayşe, …” de uyandırır */
       const text = String(input || '').trim();
       if (text && !NAME.test(text) && G.clock() >= G.awakeUntil) { try { window.jarvisKulak?.(text, 'klasik'); } catch {} }
       if (!on() || guest() || !text || NAME.test(text) || G.clock() >= G.awakeUntil) return _acc(input);
