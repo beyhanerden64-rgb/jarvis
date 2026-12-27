@@ -34,7 +34,7 @@ const store = {
   set(k, v) {
     if (window.__yedekYuklendi) return false;
     const key = 'jarvisapp.' + k, val = JSON.stringify(v);
-    try { localStorage.setItem(key, val); return true; } catch (e) {
+    try { localStorage.setItem(key, val); if ((k === 'ledger' || k === 'stock') && !this._kasa) { this._kasa = true; try { window.jarvisKasaReload?.(); } finally { this._kasa = false; } } /* 55.9.1: kasa kaydı başka modülden silinince bellekteki eski liste sonraki kayıtta onu geri getiriyordu */ return true; } catch (e) {
       try {
         const CACHE = /^jarvisapp\.(newsTr|newsFeed|ytCache|ytHist|webResHist|pkLast|mktLast|metrics|voiceLog|usageLog|oplog|ultronHist|ultronFaults|pulse)$/;
         Object.keys(localStorage).filter(x => x !== key && CACHE.test(x)).forEach(x => localStorage.removeItem(x));
@@ -217,6 +217,7 @@ function bubble(kind, text, opts = {}) {
   return { el: d, body };
 }
 function note(text, undo) {
+  if (undo) { const fn = undo; let bitti = false; undo = () => { if (bitti) return; bitti = true; if (window.__sonGeri?.fn === undo) window.__sonGeri = null; fn(); }; window.__sonGeri = { t: Date.now(), ad: String(text), fn: undo }; } /* “geri al” sözü de aynı geri almayı çalıştırır (zeki.js) */
   const n = bubble('note', text);
   if (undo) { const b = document.createElement('button'); b.type = 'button'; b.className = 'undo'; b.textContent = 'Geri al'; b.onclick = () => { undo(); b.remove(); n.body.textContent += ' (geri alındı)'; }; n.el.append(b); }
 }
@@ -681,7 +682,11 @@ function harfDuzelt(t) {
     if (!A.length) return w; A.sort((x, y) => y[1] - x[1]); return A.length === 1 || A[0][1] >= 2 * A[1][1] ? uygula(w, f, A[0][0]) : w; }); /* birden çok aday: komutlarda çok daha sık geçen kazanır, yoksa dokunma */
 }
 /* think() ve testler aynı yolu kullanır: ön işle → yazım düzelt → yerel komut */
-function yerelCoz(t) {
+function yerelCoz(t) { /* 55.9.1: söylenen sayı (“beş yüz lira”, “saat onda”) ilk hâliyle tanınmazsa rakamla bir kez daha */
+  const r = yerelCoz0(t); if (!t || (r.local && !/^🤔/.test(String(r.local)))) return r; const d = window.jarvisRakam?.(t); if (!d || d === t) return r;
+  const r2 = yerelCoz0(d); return r2.local && !/^🤔/.test(String(r2.local)) ? r2 : r;
+}
+function yerelCoz0(t) {
   let text = t ? ciftHarf(onIsle(t)) : t;
   if (text && OLUMSUZ.test(katFold(text).replace(/[!?.,]+/g, '').trim())) return { text, local: '👍 Tamam, yapmıyorum.' };
   /* 55.8: anlatma/soru cümlesi (“kamera korkum var”, “… alacak mı”) benzer komuta çevrilmez; yalnız birebir komutsa çalışır */

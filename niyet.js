@@ -179,9 +179,9 @@
     if (/^notlari silmeyi onayliyorum$/.test(f)) { const n = items.filter(i => i.kind === 'note').length; items = items.filter(i => i.kind !== 'note'); persist(); return `🗑 ${n} not silindi.`; }
     if (/^(son notu sil|son notumu sil)$/.test(f)) { const n = items.filter(i => i.kind === 'note').at(-1); if (!n) return 'Silinecek not yok.'; items = items.filter(i => i.id !== n.id); persist(); return '🗑 Son not silindi: ' + short(n.text || n.title, 80); }
     /* görev tamamla / listele */
-    if ((m = l.match(/^(?:görevimi|görevi|işi)\s+(?:tamamladım|bitirdim|yaptım)[:,\s]+(.{2,})$/)) || (m = l.match(/^(.{2,60}?)\s+(?:görevini|işini)\s+(?:tamamladım|bitirdim|yaptım|tamamla)$/)) || (m = l.match(/^(.{2,60}?)\s+(?:tamamlandı|bitti|yapıldı)$/))) {
-      const q = fold(m[1]).replace(/^(bu|su|o)\s+/, ''); const L = items.filter(i => i.kind === 'task' && !i.done); const it = L.find(i => fold(i.text || '').includes(q)) || L.find(i => q.split(' ').filter(w => w.length > 2).some(w => fold(i.text || '').includes(w.slice(0, 5))));
-      if (it) { saveItem({ ...it, done: true }); return `✅ Tamamlandı: ${it.text}`; }
+    if ((m = l.match(/^(?:görevimi|görevi|işi)\s+(?:tamamladım|bitirdim|yaptım)[:,\s]+(.{2,})$/)) || (m = l.match(/^(.{2,60}?)\s+(?:görevini|işini)\s+(?:tamamladım|bitirdim|yaptım|tamamla)$/)) || ((m = l.match(/^(.{2,60}?)\s+(?:tamamlandı|bitti|yapıldı)$/)) && !/seans|tedavi/.test(l) /* 55.9.1: “Ali seans yapıldı” seans kaydıdır; gelecek randevuyu tamamlandı sayıyordu */)) {
+      const q = fold(m[1]).replace(/^(bu|su|o)\s+/, ''); const L = items.filter(i => i.kind === 'task' && !i.done); const it = L.find(i => fold(i.text || '').includes(q)) || L.find(i => { const W = q.split(' ').filter(w => w.length > 2); return W.length && W.every(w => fold(i.text || '').includes(w.slice(0, 5))); });
+      if (it) { saveItem({ ...it, done: true }); try { note('Tamamlandı: ' + it.text, () => saveItem({ ...it, done: false })); } catch {} return `✅ Tamamlandı: ${it.text}`; }
       if (/tamamlandi|bitti|yapildi/.test(f)) return null; return `“${m[1]}” adında açık görev bulamadım. “görevlerim” ile listeye bakabilirsin.`;
     }
     if (/^(yapilacaklarimi goster|gorevlerimi goster|bugun neler yapmam lazim|bugun ne yapmam lazim|yapacaklarim|bekleyen islerim|acik gorevler)$/.test(f)) {

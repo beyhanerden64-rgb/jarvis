@@ -11,7 +11,7 @@
   const P = () => (typeof patients !== 'undefined' ? patients : []), IT = () => (typeof items !== 'undefined' ? items : []);
   const todayK = () => isoLocal(now()).slice(0, 10), hhmm = () => isoLocal(now()).slice(11, 16), hour = () => +hhmm().slice(0, 2);
   const nm = p => (typeof aiName === 'function' ? aiName(p) : p.ad);
-  const tl = v => Math.round(v).toLocaleString('tr-TR') + ' TL';
+  const tl = v => (Math.round(v * 100) / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + ' TL';
   const wa = (tel, text) => `https://wa.me/${String(tel || '').replace(/\D/g, '').replace(/^0/, '90')}?text=${encodeURIComponent(text)}`;
   const first = s => String(s || '').split(/\s+/)[0];
   const go = t => { $id('drawer')?.classList.remove('open'); typedTurn(t, false); };

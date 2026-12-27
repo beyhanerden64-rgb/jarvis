@@ -8,7 +8,7 @@
 (() => {
   const DAY = 86400000, P = () => (typeof patients !== 'undefined' ? patients : []);
   const nm = p => (typeof aiName === 'function' ? aiName(p) : p.ad);
-  const tl = v => Math.round(v).toLocaleString('tr-TR') + ' TL';
+  const tl = v => (Math.round(v * 100) / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + ' TL';
   const ymd = d => isoLocal(d).slice(0, 10);
   const GUN = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
   const sessions = () => P().flatMap(p => (p.seanslar || []).map(s => ({ p, ...s })));

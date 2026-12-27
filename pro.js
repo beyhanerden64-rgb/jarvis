@@ -62,7 +62,7 @@
     if (!isReminder(t) && window.jarvisDuzCumle?.(t)) return null; /* 55.8: “yarın 9’da işe gidiyorum”, “salı 14:00 maç var” anlatmadır; komut diye zamanlanmasın */
     let m;
     if ((m = t.match(new RegExp('^' + NUMRE + '\\s*(saniye|sn|dakika|dk|saat)\\s+sonra\\s+(.{3,})$')))) {
-      if (/^(?:bir\s+)?(?:sayaç|zamanlayıcı|alarm|geri sayım)/.test(m[3])) return null; // sayaç işi eski koda
+      if (/^(?:bir\s+)?(?:sayaç|zamanlayıcı|alarm|geri sayım)|^(?:bana\s+)?(?:haber ver|uyar|seslen)$/.test(m[3])) return null; // sayaç işi eski koda
       const ms = num(m[1]) * UNIT(m[2]); if (!ms) return null;
       return { kind: 'once', at: Date.now() + ms, cmd: cleanCmd(m[3]) };
     }

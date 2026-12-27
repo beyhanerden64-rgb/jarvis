@@ -169,7 +169,11 @@ const openPats = new Set();
 const savePatients = () => { store.set('patients', patients); store.set('updated', updated = Date.now()); renderPatients(); scheduleSync(); };
 const initials = n => String(n).split(/\s+/).filter(Boolean).map(w => w[0].toLocaleUpperCase('tr-TR') + '.').join('');
 const aiName = p => (opt('anonym') === '0' ? p.ad : initials(p.ad));
-const findPatient = q => { const f = fold(q); return patients.find(p => fold(p.ad) === f) || patients.find(p => fold(p.ad).includes(f) || f.includes(fold(p.ad))); };
+/* 55.9.1 YANLIŞ HASTA: “Ali” → listedeki ilk eşleşen (hatta “Halime”) seçiliyordu; para/seans yanlış kişiye yazılabiliyordu. Artık kelime başından eşleşir; birden çok kişi uyarsa seçilmez, sorulur. */
+const findPatient = q => { const f = fold(q).replace(/\s+/g, ' ').trim(); if (!f) return undefined; const tam = patients.find(p => fold(p.ad) === f); if (tam) return tam;
+  let L = patients.filter(p => (' ' + fold(p.ad)).includes(' ' + f)); if (!L.length) L = patients.filter(p => { const a = fold(p.ad); return a && (' ' + f).includes(' ' + a); });
+  if (L.length > 1) { if (!(Date.now() - findPatient.son < 2500)) { findPatient.son = Date.now(); setTimeout(() => { try { note(`👥 “${q}” ${L.length} hastaya uyuyor: ${L.slice(0, 5).map(p => p.ad).join(', ')}. Soyadıyla söyle; hiçbirine işlem yapmadım.`); } catch {} }, 0); } return undefined; }
+  return L[0]; };
 function patientSummary(p, forAI = true) {
   const s = p.seanslar || [];
   return `${forAI ? aiName(p) : p.ad}${p.yas ? ', ' + p.yas + ' yaş' : ''}; tanı/şikâyet: ${p.tani || '-'}; seans: ${s.length}` + (s.length ? `; ağrı (VAS) seyri: ${s.map(x => x.vas ?? '-').join(' → ')}; son seans ${dateTR(s.at(-1).t)}${[s.at(-1).rom && 'EHA ' + s.at(-1).rom, s.at(-1).mmt && 'kas kuvveti ' + s.at(-1).mmt, s.at(-1).egz && 'egzersiz ' + s.at(-1).egz, s.at(-1).olcek && 'ölçek ' + s.at(-1).olcek, s.at(-1).uyum && 'ev programı uyumu ' + s.at(-1).uyum, s.at(-1).not].filter(Boolean).map((x, i) => (i ? '; ' : ': ') + x).join('')}` : '') + (p.notlar ? '; not: ' + p.notlar : '') + (p.program ? '; ev programı VAR (' + dateTR(p.programT) + ')' : '; ev programı YOK');

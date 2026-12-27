@@ -19,12 +19,14 @@
   const stack = [];
   function snap(label) { const s = { label, t: Date.now(), v: {} }; for (const k of KEYS) s.v[k] = localStorage.getItem('jarvisapp.' + k); stack.push(s); if (stack.length > 8) stack.shift(); /* 55.0: dışarıdan (hızlı not, seans serisi, görev) çağrılan snap'ler de “sonra” görüntüsünü alır */ setTimeout(() => { if (!s.after) { s.after = {}; for (const k of KEYS) s.after[k] = localStorage.getItem('jarvisapp.' + k); } }, 0); return s; }
   function undo() {
+    const g = window.__sonGeri; if (g && Date.now() - g.t < 9e5 && !(stack.at(-1)?.t > g.t)) { window.__sonGeri = null; g.fn(); return `↩ Geri alındı: ${g.ad}`; }
     const s = stack.pop(); if (!s) return 'Geri alınacak yakın bir kayıt işlemi yok (yalnız bu oturumdaki son 8 işlem geri alınabilir).';
     /* 55.0: yalnız o işlemin değiştirdiği ve SONRADAN dokunulmamış kayıtlar geri döner (önce tüm hasta/görev/kasa listesi eski hâline dönüyor, sonradan eklenenler siliniyordu) */
     const atla = []; for (const k of KEYS) { const cur = localStorage.getItem('jarvisapp.' + k); if (s.after && s.after[k] === s.v[k]) continue; if (s.after && cur !== s.after[k]) { atla.push(k); continue; } if (s.v[k] == null) localStorage.removeItem('jarvisapp.' + k); else localStorage.setItem('jarvisapp.' + k, s.v[k]); }
     if (s.after && KEYS.every(k => s.after[k] === s.v[k] || atla.includes(k))) { const n = KEYS.filter(k => s.after[k] !== s.v[k]).length; if (!n || atla.length === n) return `“${s.label}” işleminde geri alınacak değişiklik kalmadı${atla.length ? ` (sonradan değişen ${atla.join(', ')} kaydına dokunmadım)` : ''}.`; }
     patients.splice(0, patients.length, ...store.get('patients', []));
     items = store.get('items', []);
+    try { window.jarvisKasaReload?.(); } catch {}
     try { renderItems(); renderPatients(); scheduleSync(); } catch {}
     return `↩ Geri alındı: ${s.label} (${new Date(s.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}).${stack.length ? ` ${stack.length} işlem daha geri alınabilir.` : ''}${atla.length ? ` (Sonradan değişen ${atla.join(', ')} kaydına dokunmadım.)` : ''}`;
   }

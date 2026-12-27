@@ -13,7 +13,7 @@
   const DAY = 86400000, $id = id => document.getElementById(id);
   const P = () => (typeof patients !== 'undefined' ? patients : []), IT = () => (typeof items !== 'undefined' ? items : []);
   const todayK = () => isoLocal(now()).slice(0, 10);
-  const tl = v => Math.round(v).toLocaleString('tr-TR') + ' TL';
+  const tl = v => (Math.round(v * 100) / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + ' TL';
   const nm = p => (typeof aiName === 'function' ? aiName(p) : p.ad);
   const runTool = async (line, show = true) => { const r = await window.jarvisRunTools([line], { voiceTurn: false, say: () => {} }); const t = r.text.replace(/^[a-z_]+(?:\|[^\n:]*)?: (?:BAŞARILI|BAŞARISIZ) — /gm, ''); if (show) bubble('ai', t); return t; };
   const amount = s => { const m = String(s).match(/(\d{1,3}(?:[.\s]\d{3})+|\d+)(?:[,.](\d{1,2}))?\s*(?:(bin|k)(?![a-zçğıöşü]))?/i); /* 55.0: “1500 kartla” → 1.500.000 oluyordu */ if (!m) return NaN; let v = Number(m[1].replace(/[.\s]/g, '') + (m[2] ? '.' + m[2] : '')); if (m[3]) v *= 1000; return v; };
@@ -78,11 +78,12 @@
   document.body.append(el('button', { id: 'satBolt', type: 'button', title: 'Komut paleti (Ctrl+K)', 'aria-label': 'Komut paleti', onclick: () => palette() }, '⚡'));
 
   /* ================= 2) AKILLI HIZLI KAYIT ================= */
-  const patientIn = t => { const f = fold(t); let best = null; for (const p of P()) { const full = fold(p.ad), firstN = full.split(' ')[0]; if (f.includes(full)) return p; if (firstN.length >= 3 && new RegExp('(^|\\s)' + firstN + "('|’)?\\w{0,4}(\\s|$)").test(f) && !best) best = p; } return best; };
+  const patientIn = t => { const f = fold(t), L = []; for (const p of P()) { const full = fold(p.ad), firstN = full.split(' ')[0]; if ((' ' + f).includes(' ' + full)) return p; if (firstN.length >= 3 && new RegExp('(^|\\s)' + firstN + "('|’)?\\w{0,4}(\\s|$)").test(f)) L.push(p); } patientIn.cok = L.length > 1 ? L : null; return L.length === 1 ? L[0] : null; }; /* 55.9.1: aynı adlı iki hasta varsa seçmez, sorar */
   function quickCapture(t0) {
     const t = String(t0 || '').trim(), f = fold(t);
     if (t.length > 120 || /\?$/.test(t)) return null;
-    const p = patientIn(t), a = amount(t);
+    patientIn.cok = null; const p = patientIn(t), a = amount(t);
+    if (!p && patientIn.cok && /(odedi|verdi|yatirdi|borclu|borcu var|veresiye|odemedi|seans (yapildi|yaptik|bitti)|seansi (yapildi|bitti))/.test(f)) return `👥 Hangisi? ${patientIn.cok.map(x => x.ad).join(' mı, ')} mı? Soyadıyla tekrar söyle; henüz hiçbir şey yazmadım.`;
     // hasta ödemesi
     if (p && a > 0 && /(odedi|verdi|yatirdi|getirdi|tahsil|nakit|kartla|eft|havale)/.test(f)) {
       setTimeout(async () => { try { const amt = String(a).replace('.', ','); const R = store.get('receivables', []).filter(r => fold(r.ad) === fold(p.ad) && r.tutar - (r.odenen || []).reduce((s, x) => s + x.amt, 0) > 0); const txt = await runTool(R.length ? `alacak|ode|${p.ad}|${amt}` : `kasa|gelir|${amt}|${p.ad} ödeme`, false); bubble('ai', `⚡ ${nm(p)} → ${tl(a)} kasaya gelir yazıldı${R.length ? ' ve açık alacağından düşüldü' : ''}.\n${txt}`); } catch (e) { note(e.message); } }, 5);

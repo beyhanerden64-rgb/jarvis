@@ -51,7 +51,7 @@
     }
     return { at: z, metin: temiz(h) };
   }
-  const temiz = s => s.replace(/(^|\s)(bana|beni|lütfen)(?=\s|$)/giu, ' ').replace(/\s*hat[ıi]rlat\S*(\s+m[ıi]s[ıi]n)?\s*/iu, ' ').replace(/\s+/g, ' ').replace(/^[\s,:;-]+|[\s,:;.!?-]+$/g, '').trim();
+  const temiz = s => s.replace(/\s+diye(?=\s+hat[ıi]rlat|\s*$)/giu, ' ').replace(/(^|\s)(bana|beni|lütfen)(?=\s|$)/giu, ' ').replace(/\s*hat[ıi]rlat\S*(\s+m[ıi]s[ıi]n)?\s*/iu, ' ').replace(/\s+/g, ' ').replace(/^[\s,:;-]+|[\s,:;.!?-]+$/g, '').trim();
 
   /* Anlatma cümlesi: 1. çoğul/tekil kişi ya da şimdiki/gelecek/-miş/-di çekimli fiille ya da “var/yok” ile bitenler; soru ekiyle bitenler. Emir kipi (“aç”, “getir”, “söyle”) hiçbirine uymaz. */
   /* Ad olan benzerler: “notlarım”, “haftanın özeti”, “parça modu”, “gelecek”. 2. kişi (“ne yapabiliyorsun”) SATÜRN’e sorulur, anlatma sayılmaz. 3. kişi geçmiş zaman yalnız sık fiillerde aranır (-dı/-ti ad tamlamasıyla karışır). */
@@ -78,5 +78,27 @@
     return D.length;
   }
   setTimeout(() => { try { if (!window.jarvisUltra?.guest?.()) onar(); } catch (e) { console.warn('hatırlatma onarımı', e); } }, 3000);
+  /* SÖYLENEN SAYI → RAKAM: ses tanıma “beş yüz lira”, “saat onda”, “ağrısı üç” yazınca komutlar tanınmıyordu. Yalnız komut ilk hâliyle tanınmayınca denenir (app.js yerelCoz).
+   * Tek başına belirsiz sözler (bir, on, altı, yedi, yüz, kırk) ancak yanında birim ya da saat/ağrı/yüzde gibi bir söz varsa çevrilir. */
+  const RK = { sıfır: 0, bir: 1, iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10, yirmi: 20, otuz: 30, kırk: 40, elli: 50, altmış: 60, yetmiş: 70, seksen: 80, doksan: 90, yüz: 100, bin: 1000, milyon: 1e6 };
+  const RKR = new RegExp('^(' + Object.keys(RK).sort((a, b) => b.length - a.length).join('|') + '|dörd)(?:’?((?:y|s|n)?[ıiuüae]|[dt][ae]|n?[ıiuü]n|[dt][ae]n|[ae]r|l[ıiuü]k))?$', 'u');
+  const BRM = /^(lira|tl|dolar|euro|avro|kuruş|saat|dakika|dakikalık|dk|saniye|gün|hafta|ay|yıl|yaş|seans|seanslık|kilo|kg|gram|litre|bardak|adet|kutu|paket|tane|derece|metre|km|kilometre|cm|santim|mil|çarpı|kere|bölü|artı|eksi|üzeri|yüzde|boy|numara|ay|tekrar|set|buçuk)/u, ONC = /^(saat|sabah|akşam|öğlen|öğle|gece|sonra|ağrı|ağrısı|vas|yüzde|çarpı|kere|bölü|artı|eksi|üzeri|kök|karekök|kasa|kasaya|ayın|yarın|bugün|pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar|toplam|fiyatı)$/u;
+  function rakam(soz) {
+    const T = String(soz || '').split(/(\s+)/), out = []; let deg = false;
+    for (let i = 0; i < T.length;) {
+      const L = []; let j = i, ek = '';
+      while (j < T.length) { const m = low(T[j]).replace(/[.,!?]+$/, '').match(RKR); if (!m) break; const k = m[1] === 'dörd' ? 'dört' : m[1], v = RK[k], on = L.at(-1);
+        if (on !== undefined && !((v < 10 && ((on >= 10 && on < 100) || on >= 100)) || (v >= 10 && v < 100 && on >= 100) || (v === 100 && (on < 10 || on >= 1000)) || v >= 1000)) break;
+        L.push(v); ek = m[2] || ''; j += 2; if (ek) break; }
+      if (!L.length) { out.push(T[i++]); continue; }
+      let top = 0, ara = 0; for (const v of L) { if (v >= 1000) { top += (ara || 1) * v; ara = 0; } else if (v === 100) ara = (ara % 100 || 1) * 100 + (ara >= 100 ? ara - ara % 100 : 0); else ara += v; } top += ara;
+      const son = j - 2, sonra = low(T[son + 2] || '').replace(/[.,!?]+$/, ''), once = low((out.filter(x => x.trim()).at(-1) || '')).replace(/’.*$/, '');
+      const bag = BRM.test(sonra) || ONC.test(once), cevir = L.length > 1 || (L[0] === 1 && !ek ? /^(milyon|lira|tl)$/.test(sonra) || /^(ağrısı|ağrı|vas|çarpı|artı|bölü|eksi)$/.test(once) : bag);
+      if (cevir) { out.push(top + (ek ? '’' + ek : '')); deg = true; } else for (let k = i; k <= son; k++) out.push(T[k]);
+      i = son + 1;
+    }
+    return deg ? out.join('') : String(soz || '');
+  }
+  window.jarvisRakam = rakam;
   window.jarvisGunSaat = zaman; window.jarvisDuzCumle = duz; window.jarvisHatirlatOnar = onar;
 })();

@@ -18,7 +18,7 @@
   const pfmt = p => p < 0.0001 ? '< 0,0001' : fmt(p, 4);
   const sig = p => p < 0.001 ? 'ANLAMLI (p < 0,001)' : p < 0.05 ? `ANLAMLI (p = ${fmt(p, 3)} < 0,05)` : `anlamlı DEĞİL (p = ${fmt(p, 3)} ≥ 0,05)`;
   const ci = a => `[${fmt(a[0], 4)} ; ${fmt(a[1], 4)}]`;
-  const tl = v => Math.round(v).toLocaleString('tr-TR') + ' TL';
+  const tl = v => (Math.round(v * 100) / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + ' TL';
 
   /* ---------------- grafik (SVG) ---------------- */
   function frame(xmin, xmax, ymin, ymax, W = 640, H = 400) {

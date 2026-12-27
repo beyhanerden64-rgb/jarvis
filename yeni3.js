@@ -16,7 +16,7 @@
   const DAY = 86400000, show = t => { const b = bubble('ai', t); try { answerTools(b.el, t); } catch {} try { if (pendingLinks.length) addLinks(b.el, pendingLinks.splice(0)); } catch {} return b; }; // geç gelen sonuçta (rota) harita bağlantısı kendi mesajına
   const ask = (s, u, tier = 'default', image) => { if (!window.jarvisResearch?.ask) throw Error('Yapay zekâ bağlı değil'); return window.jarvisResearch.ask(s, u, tier, false, image); };
   const getJ = async (u, ms = 12000, o) => { const r = await withTimeout(fetch(u, o), ms, 'zaman aşımı'); if (!r.ok) throw Error('HTTP ' + r.status); return r.json(); };
-  const tl = v => Math.round(v).toLocaleString('tr-TR') + ' TL';
+  const tl = v => (Math.round(v * 100) / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + ' TL';
   const todayK = () => isoLocal(now()).slice(0, 10), hm = () => isoLocal(now()).slice(11, 16);
   const speakTR = t => { try { const u = new SpeechSynthesisUtterance(t); u.lang = 'tr-TR'; const v = speechSynthesis.getVoices().find(v => /^tr/i.test(v.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch {} };
   const alertUser = (msg, title = 'SATÜRN') => { note(msg); speakTR(msg.replace(/[^\p{L}\p{N}\s.,:]/gu, '')); try { navigator.vibrate?.([300, 120, 300]); } catch {} if (opt('ntfyOn') === '1') window.jarvisPushPhone?.(msg, { title })?.catch?.(() => {}); };

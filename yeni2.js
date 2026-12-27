@@ -242,7 +242,7 @@
     const drop = started.filter(p => p.seanslar.length < 3 && now0 - p.seanslar.at(-1).t > 21 * DAY);
     const back = ps.filter(p => { const s = (p.seanslar || []).map(x => x.t).sort(); for (let i = 1; i < s.length; i++) if (s[i] - s[i - 1] > 60 * DAY) return true; return false; });
     const avgS = ps.length ? ps.reduce((a, p) => a + (p.seanslar || []).length, 0) / ps.length : 0;
-    const tl = v => Math.round(v).toLocaleString('tr-TR') + ' TL';
+    const tl = v => (Math.round(v * 100) / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + ' TL';
     const trend = ms.length >= 2 ? (months[ms.at(-1)].g - months[ms.at(-2)].g) / (months[ms.at(-2)].g || 1) * 100 : null;
     const tips = [];
     if (drop.length && started.length && drop.length / started.length > 0.2) tips.push(`Bırakma oranı yüksek (%${Math.round(drop.length / started.length * 100)}): ilk 3 seansta ev programı + 48 saat sonra WhatsApp kontrol mesajı (“takip listesi”) ekle.`);
