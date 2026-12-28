@@ -20,7 +20,7 @@ const {open,BR}=require('./ortak.cjs'),assert=require('node:assert/strict');
   });
   console.log(BR,values,h.errs);
   assert.equal(values.silent,true);assert.equal(values.screen,true);
-  assert.equal(values.spoken,0);assert.match(values.cancel,/işleme almadım/);
+  assert.equal(values.spoken,0);assert.match(values.cancel,/yapmıyorum/);
   assert.equal(values.question,'HAYIR');assert.equal(h.errs.length,0);
  }finally{await h.b.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

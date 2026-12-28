@@ -170,6 +170,7 @@
   if(silentOnly(t))return true;
   if(/^(?:baslatma|calistirma|gonderme|oynatma|silme|paylasma|yayinlama|yapma|devam etme)(?: once (?:benden )?onay bekle)?$/.test(f))return true;
   const action=normalize(fold(t).replace(/^(?:hey\s+)?(?:saturn|ayse|jarvis)[\s,:]+/,'').split(/[,;]/)[0]).replace(/^(?:lutfen|sakin|simdi) /,'').replace(/ lutfen$/,'').replace(/ (?:sonra|once|simdilik|ben soyleyene kadar|onay verene kadar|vazgectim|iptal et|once (?:benden )?onay bekle)$/,'');
+  if(/^(?:video|belge|dosya|muzik|sarki|resim|fotograf|uygulama) (?:indirme|yukleme|arama)$/.test(action))return false;
   return negativeVerb.test(action)&&/\b(?:bunu|sunu|onu|oncekini|sonrakini|hicbir seyi|mesaj|dosya|uygulama|video|kamera|mikrofon|muzik|isik|ekran|telefon|bilgisayar|gorev|resim|ses|alarm|kayit|islem|komut|sarki|belge|e posta|postayi|fotograf|kapi|pencere|tv|televizyon|oynatici|interneti)\w*\b/.test(action);
  };
  function localFact(q){
@@ -308,7 +309,7 @@
    stop();
    W.jarvisMerkez?.videoIptal?.();
    W.jarvisYurut?.stop?.();
-   return silentOnly(t)?'Bu yanıtı sadece ekranda gösteriyorum.':'Bu isteği işleme almadım.';
+   return silentOnly(t)?'Bu yanıtı sadece ekranda gösteriyorum.':'👍 Tamam, yapmıyorum.';
   }
   const a=intent(t);
   if(!a){if(t){lastCity=null;context++}return null}

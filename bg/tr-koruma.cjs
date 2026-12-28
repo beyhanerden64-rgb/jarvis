@@ -25,9 +25,9 @@ async function suite(){
  let attempts=0;
  browser.pcLocalCall=async()=>{attempts++;throw Error('unexpected call')};
  for(const q of ['Işıkları yakma, açık kalsın demedim.','Ekranı kapatma','Bana sesli yanıt verme.','Mikrofonu açma','Dosyayı silme','Videoyu oynatma','Öncekini başlatma','Bu mesajı gönderme','Başlatma, önce benden onay bekle','Satürn, kamerayı açma','Fotoğrafı paylaşma!']){
-   assert.match(core.route(q)||'',/işleme almadım|ekranda/,q)
+   assert.match(core.route(q)||'',/yapmıyorum|ekranda/,q)
  }
- for(const q of ['Mesajı gönder','Dosya silme işlemi nasıl yapılır?','Ekran kapatma süresini değiştir','Kamera açma izni nerede?','Konuşma bozukluğu nedir?','Işığı yak','Hafızayı silme hakkında bilgi ver']){
+ for(const q of ['Mesajı gönder','video indirme','görsel arama','görev ekleme','Dosya silme işlemi nasıl yapılır?','Ekran kapatma süresini değiştir','Kamera açma izni nerede?','Konuşma bozukluğu nedir?','Işığı yak','Hafızayı silme hakkında bilgi ver']){
    assert.equal(core.route(q),null,q);
  }
  assert(core.silentOnly('Ayşe, sesli cevap verme!'));
@@ -51,7 +51,7 @@ async function suite(){
  assert.match(await core.run('local',{q:'Bir dosya seç',review:'plan'}),/dosya yolu doğrulanmadı/);
  ui.lock={hidden:false};await assert.rejects(core.run('local',{q:additional[0][0]}));ui.lock.hidden=true;
  assert(!JSON.stringify(state.get('core.log')).includes('Yükleme sınırı'));
- console.log('PASS runtime denials 11, unaffected 7, independent questions 12, output filters, locked mode');
+ console.log('PASS runtime denials 11, unaffected 10, independent questions 12, output filters, locked mode');
 }
 async function replay(){
  const rows=JSON.parse(fs.readFileSync(0,'utf8'));
