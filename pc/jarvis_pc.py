@@ -853,8 +853,10 @@ def local_model(question, call=None):
     fits = [m for m in models if m['size'] <= limit]
     if not fits:
         raise ValueError('Boş bellek yeterli değil veya ölçülemedi')
-    model = sorted(fits, key=lambda m: m['size'])[-1 if len(question)>170 else 0]['name']
-    data = call('/api/generate', {'model':model,'prompt':question,'stream':False,'options':{'num_predict':192},'keep_alive':'1m'})
+    # Küçük Qwen sürümleri Türkçe denemede yanlış yanıt verdi. Uygun alternatif varsa önceliği ona ver.
+    preferred = [m for m in fits if m['name'].lower() not in {'qwen2.5:0.5b', 'qwen2.5:3b'}]
+    model = sorted(preferred or fits, key=lambda m: m['size'])[-1 if len(question)>170 else 0]['name']
+    data = call('/api/generate', {'model':model,'prompt':question,'stream':False,'options':{'num_predict':192,'temperature':0,'num_ctx':2048},'keep_alive':'1m'})
     answer = str(data.get('response') or '').strip()
     if data.get('done') is not True or not answer:
         raise ValueError('Yerel model yanıtı eksik')

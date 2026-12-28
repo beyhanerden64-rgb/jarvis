@@ -10,6 +10,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for i in range(2):
         t=time.monotonic()
         answer=pc.tool('yerel_model',['Türkiye’nin başkenti hangi şehirdir? Türkçe tek kelimeyle yanıtla.'],False)
-        assert 'qwen2.5:3b'==answer['data']['model']
+        assert 'qwen2.5:7b'==answer['data']['model']
+        print('Kontrol cevabı',repr(answer['text'][:60]))
         assert answer['text'].strip(' .!\n').casefold()=='ankara', 'Türkçe kontrol yanıtı doğrulanamadı'
         print('PASS Yerel Türkçe yanıt',i+1,answer['data']['model'],round((time.monotonic()-t)*1000),'ms')
