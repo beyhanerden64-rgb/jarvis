@@ -16,6 +16,10 @@ const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => set
 
 /* ================= işlem kaydı (her araç: başarılı / başarısız / beklemede / iptal) ================= */
 let opLog = store.get('oplog', []);
+// Deneme araçlarının bilinçli hatalarını işlem geçmişinde tut, kullanıcı istatistiklerine katma.
+const isProbeOp = o => /^__(?:oz_doviz|tst_kur_[ab]|tst_mesaj_gonder|bk_ana|bk_yedek|bq_doviz|ev_[ab]|idemT2|idemTest|k_ana|k_yedek|kanitTest|oztest_yaz|ikiz_t)$/.test(o.tool);
+const usageOps = () => opLog.filter(o => !isProbeOp(o));
+let refreshOpMetrics;
 function logOp(tool, args, status, result = '') {
   const red = /(?:parola|şifre|sifre|password|authorization|bearer|cookie|token|api[_ -]?key|oturum|https?:\/\/[^\s]+[?@]|sk-|AIza|ghp_)/i;
   const kapali = /^(?:pc\b|posta|mesaj|kestirme|telefon|whatsapp|e.?posta)/i.test(tool) || red.test([...(args||[]),result].join(' '));
@@ -28,13 +32,16 @@ const activeAgents = new Map();
 function renderOps() {
   const box = $('opsList'); if (!box) return;
   box.replaceChildren(...opLog.slice(-60).reverse().map(o => el('li', { class: 'op ' + ({ 'başarılı': 'ok', 'başarısız': 'bad', 'beklemede': 'wait', 'iptal': 'off' }[o.status] || '') },
-    el('div', {}, el('b', {}, o.tool), el('small', {}, ' · ' + dateTR(o.t) + ' · ' + o.status.toLocaleUpperCase('tr-TR'))),
+    el('div', {}, el('b', {}, (isProbeOp(o) ? 'Öz test · ' : '') + o.tool), el('small', {}, ' · ' + dateTR(o.t) + ' · ' + o.status.toLocaleUpperCase('tr-TR'))),
     o.args ? el('div', { class: 'muted' }, o.args) : null, o.result ? el('div', {}, o.result) : null)));
   $('opsEmpty').hidden = opLog.length > 0;
   const ag = [...activeAgents.values()];
   $('hAgents').textContent = ag.length ? ag.join(' · ') : 'boşta';
-  const fails = opLog.slice(-20).filter(o => o.status === 'başarısız').length;
-  $('hOps').textContent = opLog.length ? `${opLog.filter(o => o.status === 'başarılı').length} başarılı${fails ? ' · ' + fails + ' hata' : ''}` : '—';
+  const recent = usageOps().slice(-20);
+  const fails = recent.filter(o => o.status === 'başarısız').length;
+  $('hOps').textContent = recent.length ? `${recent.filter(o => o.status === 'başarılı').length} başarılı${fails ? ' · '  + fails + ' hata' : ''}` : '—';
+  $('hOps').title = 'Son 20 işlem · otomatik deneme araçları hariç';
+  refreshOpMetrics?.();
 }
 
 /* ================= onay (tehlikeli işlemlerden önce) ================= */

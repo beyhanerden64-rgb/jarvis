@@ -102,6 +102,40 @@ const labels=['Haberler','Döviz · altın','Hava','Egzersiz programı','Hasta m
    window.__audit=[];store.set('guest',true);tap('Yedeği indir');tap('Sohbeti indir');await pause(180);
    tests.guest=!window.__audit.some(t=>t.startsWith('indir:'))&&$('feed').textContent.includes('misafir modunda kapalı');
    store.set('guest',false);
+   // Bu geçici tarayıcıda yapay arıza ile gerçek arızayı ayır. Günlüğün kendisi korunmalı.
+   const original=opLog;
+   opLog=[{tool:'__oz_doviz',status:'başarısız'},{tool:'__tst_kur_a',status:'başarısız'},{tool:'hava',status:'başarılı'},{tool:'namaz',status:'başarısız'}].map(t=>({...t,t:Date.now()}));
+   renderOps();
+   tests.metrics=$('metrics').textContent.includes('1/2')&&$('metrics').textContent.includes('namaz (1)')&&!$('metrics').textContent.includes('__')&&$('hOps').textContent.includes('1 hata')&&$('opsList').children.length===4;
+   opLog=original;renderOps();
+   // Yapay CANLI bağlantısı. Kameranın geciken izni ve eski ses oturumunun yeni konuşmaya müdahalesi.
+   const sockets=[];
+   window.WebSocket=class {constructor(){sockets.push(this)} close(){} send(){}};
+   const mic=AudioHub.mic,capture=AudioHub.capture;
+   AudioHub.capture=()=>({stop(){}});
+   let rejectOld;
+   AudioHub.mic=()=>new Promise((_,no)=>{rejectOld=no});
+   const old=jarvisLive.start();jarvisLive.stop();
+   AudioHub.mic=async()=>({});
+   await jarvisLive.start();
+   rejectOld(new Error('eski mikrofon'));await old;
+   tests.micSession=jarvisLive.active();
+   if(!jarvisLive.active())await jarvisLive.start();
+   sockets.at(-1).onmessage({data:JSON.stringify({setupComplete:{}})});
+   const late=jarvisLive.camStart('camera');tap('Acil dur');await pause(170);finish();
+   try{await late}catch{}
+   tests.liveCamera=stopped===3&&!jarvisLive.cam()&&!jarvisLive.active();
+   $('talkMode').value='canli';
+   const count=sockets.length;$('mic').click();
+   const started=jarvisLive.active()&&sockets.length>count;
+   $('estop').click();let restarted=0;
+   document.addEventListener('click',e=>{if(e.target===$('mic')){restarted++;e.stopImmediatePropagation()}},true);
+   await pause(1250);
+   tests.noRestart=started&&!restarted&&!jarvisLive.active();
+   dispatchEvent(new CustomEvent('jarvis-live-ariza',{detail:{oturumdaydi:true,msg:'geçici kesinti'}}));
+   $('estop').click();await pause(800);
+   tests.noDelayedRestart=!restarted;
+   AudioHub.mic=mic;AudioHub.capture=capture;
    return tests;
  });
  console.log('PALET ek',JSON.stringify(checks));

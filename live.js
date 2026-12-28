@@ -48,10 +48,11 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   const explain = a => {
     const r = String(a?.reason || '');
     if (/insecure|SecurityError/i.test(r)) return 'tarayıcı güvenlik kuralı bağlantıyı engelledi (uygulamayı güncelle)';
-    if (/api key not valid|API_KEY_INVALID|permission|PERMISSION_DENIED|unregistered callers/i.test(r) || a?.code === 1008) return 'anahtar bu özelliğe izin vermiyor';
-    if (/quota|exhaust|RESOURCE_EXHAUSTED|429|rate/i.test(r)) return 'ücretsiz canlı ses kotası doldu';
+    if (/api key not valid|API_KEY_INVALID|permission|PERMISSION_DENIED|unregistered callers/i.test(r)) return 'anahtar bu özelliğe izin vermiyor';
+    if (/quota|exhaust|RESOURCE_EXHAUSTED|429|rate[ _-]?limit/i.test(r)) return 'ücretsiz canlı ses kotası doldu';
     if (/not found|not supported|NOT_FOUND|is not found/i.test(r)) return 'model bu anahtarda yok';
     if (/invalid|unknown name|Cannot find field|INVALID_ARGUMENT/i.test(r) || a?.code === 1007) return 'istek biçimi kabul edilmedi';
+    if (a?.code === 1008) return 'sunucu bağlantı isteğini reddetti (1008)';
     if (a?.code === 'timeout') return 'sunucu cevap vermedi';
     if (a?.code === 1006) return 'bağlantı kurulamadı (ağ/engel)';
     return r ? short(r, 80) : 'kod ' + a?.code;
@@ -120,11 +121,12 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
 
   /* ---------- mikrofon (16 kHz PCM) ---------- */
   async function startMic() {
+    const session = S;
     const stream = await AudioHub.mic();
-    if (!S) return;
+    if (S !== session) return;
     try { window.jarvisDenoise?.streamReset?.(); window.jarvisVAD?.reset?.(); } catch {}
     S.cap = AudioHub.capture(stream, (f0, rate) => {
-      if (!S?.ready || S.muted) return;
+      if (S !== session || !S?.ready || S.muted) return;
       S.lastFrame = Date.now();
       /* 52.44: önce sinirsel gürültü temizleme (RNNoise), sonra sinirsel konuşma algılama (Silero) — klima/uğultu Gemini'ye gitmez, insan sesi seçilir */
       const f = window.jarvisDenoise?.ready ? window.jarvisDenoise.stream(f0, rate) : f0; const VD = window.jarvisVAD; try { VD?.push?.(f, rate); } catch {}
@@ -202,8 +204,10 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   const flushAi = () => { if (S?.aiText.trim()) { const t = S.aiText.trim(); bubble('ai', t); try { window.jarvisIz?.yanit?.(t); } catch {} try { archiveTurn(S.lastUser || '(sesli)', t); } catch {} } if (S) S.aiText = ''; window.jarvisSekil?.canliSon(); };
 
   async function onMessage(ev) {
+    const ws = S?.ws;
     let m; try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : await ev.data.text()); } catch { return; }
-    if (m.setupComplete) { const wasUp = !!S.everReady; /* 55.1: atamadan ÖNCE okunmalı (ilk bağlantıda “geri geldi” diyordu) */ S.ready = S.everReady = true; S.readyAt = Date.now(); S.okModel = S.model; store.set('liveModel', S.model); S.everReady = true; S.outageT = 0; S.backoff = 0;
+    if (!S || S.ws !== ws) return;
+    if (m.setupComplete) { clearTimeout(S.dog); const wasUp = !!S.everReady; /* 55.1: atamadan ÖNCE okunmalı (ilk bağlantıda “geri geldi” diyordu) */ S.ready = S.everReady = true; S.readyAt = Date.now(); S.okModel = S.model; store.set('liveModel', S.model); S.everReady = true; S.outageT = 0; S.backoff = 0;
       if (wasUp) { setPhase('listening', 'Canlı · bağlantı geri geldi — dinliyorum'); if (!S.sentHandle || Date.now() - (S.goAwayAt || 0) > 60000) note(S.sentHandle ? '🔌 Canlı bağlantı geri geldi; kaldığımız yerden devam.' : '🔌 Canlı bağlantı geri geldi (yeni oturum — az önceki konuşmanın ayrıntısını hatırlamayabilirim).'); return; } /* 55.2: süre yenilemesinde sessiz geçiş, gerçek kopmada doğru bilgi */
       setPhase('listening', 'Canlı · dinliyorum — konuşabilirsin'); note('Canlı mod açık (' + S.model.replace(/^gemini-/, '') + ' · ' + (opt('liveVoice') || 'Puck') + '). Doğal konuş; istediğinde sözümü kesebilirsin. Kapatmak için CANLI düğmesi ya da “canlı modu kapat”.'); return; }
     const sc = m.serverContent;
@@ -276,8 +280,8 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       if (/model bu anahtarda yok|bağlantı kurulamadı/.test(why)) return connect(mi + 1, 0); // bu model yok → sonraki model
       return connect(mi, shape + 1); };
     S.dog = setTimeout(() => next({ code: 'timeout', reason: 'setupComplete gelmedi' }), 9000);
-    ws.onopen = () => { try { const sm = setupMsg(S.model, shape); S.sentHandle = sm.setup?.sessionResumption?.handle || ''; ws.send(JSON.stringify(sm)); } catch {} };
-    ws.onmessage = ev => { if (S && S.ws === ws) { if (!S.ready) clearTimeout(S.dog); onMessage(ev); } };
+    ws.onopen = () => { if (!S || S.ws !== ws) return; try { const sm = setupMsg(S.model, shape); S.sentHandle = sm.setup?.sessionResumption?.handle || ''; ws.send(JSON.stringify(sm)); } catch {} };
+    ws.onmessage = ev => { if (S && S.ws === ws) onMessage(ev); };
     ws.onclose = e => {
       if (!S || S.ws !== ws) return;
       if (!S.ready) return next({ code: e.code, reason: e.reason });
@@ -343,10 +347,11 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     AudioHub.prime(); S.out = AudioHub.ctx; // dokunuş anında uyandırılmış tek ses bağlamı (iPhone kuralı)
     document.body.classList.add('live-on'); $('liveBtn')?.setAttribute('aria-pressed', 'true');
     setPhase('thinking', 'Canlı bağlantı kuruluyor…');
-    connect(); // bağlantı mikrofon izniyle paralel kurulur (daha hızlı)
-    try { await withTimeout(startMic(), 15000, 'mikrofon'); } catch (e) { stop(/cevap vermedi|bulunamadı/.test(e.message) ? e.message : /mikrofon/.test(e.message) ? 'Mikrofon açılamadı (izin penceresi cevaplanmadı).' : 'Mikrofon izni verilmedi. iPhone: Ayarlar → Safari → Mikrofon → İzin Ver.'); return; }
+    const session = S;
+    connect(); if (S !== session) return; // bağlantı mikrofon izniyle paralel kurulur (daha hızlı)
+    try { await withTimeout(startMic(), 15000, 'mikrofon'); } catch (e) { if (S !== session) return; stop(/cevap vermedi|bulunamadı/.test(e.message) ? e.message : /mikrofon/.test(e.message) ? 'Mikrofon açılamadı (izin penceresi cevaplanmadı).' : 'Mikrofon izni verilmedi. iPhone: Ayarlar → Safari → Mikrofon → İzin Ver.'); return; }
     // bağlandıktan sonra 4 sn içinde mikrofondan ses gelmezse sessizce beklemek yerine söyle
-    setTimeout(() => { if (S?.ready && !S.lastFrame) { AudioHub.ctx?.resume?.().catch(() => {}); note('Mikrofondan ses gelmiyor; CANLI düğmesine bir kez dokun.'); } }, 6000);
+    setTimeout(() => { if (S === session && S?.ready && !S.lastFrame) { AudioHub.ctx?.resume?.().catch(() => {}); note('Mikrofondan ses gelmiyor; CANLI düğmesine bir kez dokun.'); } }, 6000);
   }
   function stop(msg, neden) {
     if (!S) return; const ariza = neden === 'kota' || neden === 'ariza';
@@ -354,7 +359,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     try { s.ws?.close(); } catch {}
     for (const x of s.sources) { try { x.stop(); } catch {} }
     try { s.cap?.stop(); } catch {}
-    if(!ariza)window.jarvisSohbet?.canliBitti?.();
+    if (!ariza) { dispatchEvent(new Event('jarvis-live-ended')); window.jarvisSohbet?.canliBitti?.(); }
     try { AudioHub.releaseMic(); } catch {} // ortak ses bağlamı kapatılmaz
     camStop();
     AudioHub.toSpeaker?.(); // canlı bitince ses yolu hoparlöre dönsün (iPhone ahizede bırakıyordu)
@@ -371,12 +376,15 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   const btn = el('button', { type: 'button', class: 'livebtn', id: 'liveBtn', 'aria-pressed': 'false', title: 'Canlı sohbet (Gemini Live): akıcı, doğal ses; sözünü kesebilirsin', onclick: () => { window.jarvisUnlock?.(); AudioHub.prime(); if (S && !S.ready) return stop('Canlı mod iptal edildi.'); if (S && S.ready && !S.lastFrame && !S.woke) { S.woke = 1; AudioHub.ctx?.resume?.().catch(() => {}); note('Mikrofon sesi uyandırıldı — konuşabilirsin. Kapatmak için bir kez daha dokun.'); return; } S ? stop('Canlı mod kapandı.') : start(); } }, el('span', { class: 'dot' }), 'CANLI');
   $('mic')?.after(btn);
   /* ---------- CANLI KAMERA (Gemini Live görüntü girişi): saniyede 1 kare, 640 px JPEG ---------- */
-  let cam = null;
+  let cam = null, camTicket = 0;
   async function camStart(kind = 'camera') {
     const screen = kind === 'screen';
     if (!S?.ready) { note(`Önce CANLI’yı aç, sonra ${screen ? '🖥' : '📷'}’a dokun.`); return false; }
     if (cam) { if (cam.kind === kind) return true; camStop(); }
+    const ticket = ++camTicket, session = S;
     let stream;
+    const stale = () => S !== session || !S?.ready || ticket !== camTicket;
+    const release = () => stream.getTracks().forEach(t => t.stop());
     if (screen) {
       if (!navigator.mediaDevices?.getDisplayMedia) { note('Bu cihaz ekran paylaşımını desteklemiyor (telefon tarayıcıları izin vermez). Bilgisayarda Chrome/Edge ile dene.'); return false; }
       try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 5 }, audio: false }); }
@@ -386,21 +394,25 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: store.get('set.camFacing', 'environment'), width: { ideal: 1280 } }, audio: false }); }
       catch (e) { note(e.name === 'NotAllowedError' ? 'Kamera izni verilmedi (Ayarlar → Safari → Kamera → İzin Ver).' : 'Kamera açılamadı: ' + e.message); return false; }
     }
+    if (stale()) { release(); return false; }
     const v = el('video', { autoplay: '', muted: '', playsinline: '', id: 'liveCamView', style: 'position:fixed;right:12px;top:calc(70px + env(safe-area-inset-top));width:120px;border-radius:12px;border:2px solid #57d3ff;z-index:60;background:#000' });
-    v.srcObject = stream; document.body.append(v); try { await v.play(); } catch {}
+    const preview = cam = { stream, v, n: 0, kind };
+    try { v.srcObject = stream; document.body.append(v); await v.play(); } catch {}
+    if (cam !== preview) return false;
+    if (stale()) { camStop(); return false; }
     const cv = document.createElement('canvas');
-    cam = { stream, v, n: 0, iv: setInterval(() => {
+    preview.iv = setInterval(() => {
       if (!S?.ready || !S.ws || v.readyState < 2) return;
       const s = Math.min(1, (screen ? 1280 : 640) / (v.videoWidth || 640)); cv.width = Math.round((v.videoWidth || 640) * s); cv.height = Math.round((v.videoHeight || 480) * s);
       cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
       const data = cv.toDataURL('image/jpeg', screen ? 0.7 : 0.6).split(',')[1];
       try { S.ws.send(JSON.stringify({ realtimeInput: { video: { data, mimeType: 'image/jpeg' } } })); cam.n++; } catch {}
-    }, screen ? 1500 : 1000), kind };
+    }, screen ? 1500 : 1000);
     (screen ? scrBtn : camBtn).setAttribute('aria-pressed', 'true');
     note(screen ? '🖥 Satürn artık ekranını görüyor — “bu hata ne?”, “bu tabloyu yorumla”, “bu e-postaya ne cevap yazayım?” diyebilirsin. Paylaşımı durdurmak için 🖥’a tekrar dokun.' : '📷 Satürn artık kameranı görüyor — “bu ne?”, “bunu oku”, “bu hareketi doğru mu yapıyorum?” diyebilirsin.');
     return true;
   }
-  function camStop() { if (!cam) return; clearInterval(cam.iv); try { cam.stream.getTracks().forEach(t => t.stop()); } catch {} cam.v.remove(); cam = null; camBtn?.setAttribute('aria-pressed', 'false'); scrBtn?.setAttribute('aria-pressed', 'false'); }
+  function camStop() { ++camTicket; if (!cam) return; clearInterval(cam.iv); try { cam.stream.getTracks().forEach(t => t.stop()); } catch {} cam.v.remove(); cam = null; camBtn?.setAttribute('aria-pressed', 'false'); scrBtn?.setAttribute('aria-pressed', 'false'); }
   const camBtn = el('button', { type: 'button', class: 'livebtn', id: 'liveCam', 'aria-pressed': 'false', title: 'CANLI’da kamerayı göster (Gemini görür)', onclick: () => { cam?.kind === 'camera' ? camStop() : camStart('camera'); } }, '📷');
   btn.after(camBtn);
   const scrBtn = el('button', { type: 'button', class: 'livebtn', id: 'liveScreen', 'aria-pressed': 'false', title: 'CANLI’da ekranını paylaş (Gemini görür)', onclick: () => { cam?.kind === 'screen' ? camStop() : camStart('screen'); } }, '🖥');
