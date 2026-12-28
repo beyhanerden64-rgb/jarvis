@@ -111,10 +111,26 @@
   const RESMI = /^(arzu film|fanatik film( yerli| yabanci)?|besiktas kultur merkezi( bkm)?|bkm( .*)?|trt( .*)?|kanal d|atv|star tv|show tv|now( tv)?|puhutv|mosfilm.*|blender( studio)?|korean classic film|dw documentary|dw belgesel|national geographic( turkiye)?|filmrise( .*)?|popcornflix( .*)?)$/;
   const resmi = v => !!v.dog && RESMI.test(F(v.ch));
   const PARCA = /fragman|trailer|teaser|inceleme|analiz|ozet|recap|sahne|klip|kamera arkasi|roportaj|review|reaction|explained|canli yayin/;
+  const turkce = dil => /^(?:tr|tur)(?:[-_]|$)/i.test(String(dil || ''));
+  const filmPuani = v => {
+    const t = F(v.title);
+    return (/turkce dublaj|turkish dub/.test(t) ? 8 : /turkce alt ?yazi|turkish sub/.test(t) ? 5 : 0)
+      + (/1080p?|full hd/.test(t) ? 2 : 0);
+  };
+  function oynaticiBilgi(w, altyaziTercihi) {
+    let tr = false, h = 0;
+    try { h = Number(w.video?.videoHeight) || ({hd1080:1080,hd720:720,hd1440:1440,hd2160:2160,large:480,medium:360})[w.yt?.getPlaybackQuality?.()] || 0; } catch {}
+    try {
+      const A = Array.from(w.video?.audioTracks || []), a = A.find(x=>turkce(x.language));
+      if (a && !altyaziTercihi && !a.enabled) { a.enabled = true; if (a.enabled) for (const t of A) if (t!==a) t.enabled=false; }
+      tr = !!a?.enabled || turkce(w.yt?.getAudioTrack?.()?.languageCode);
+    } catch {}
+    return {tr, bilgi:(h ? h+'p' : 'Çözünürlük doğrulanamadı')+(tr ? ' · Türkçe ses' : '')};
+  }
   async function ytBul(k, dub) {
-    const S1 = [...new Set([`${k.ad} ${k.tur === 'dizi' ? '1. bölüm' : 'full film'}${dub ? ' türkçe dublaj' : ''}`, k.orj && F(k.orj) !== F(k.ad) ? `${k.orj} full movie` : null].filter(Boolean))];
+    const S1 = [...new Set([`${k.ad} ${k.tur === 'dizi' ? '1. bölüm' : 'full film'}${dub ? ' türkçe dublaj' : ''}`, k.orj && F(k.orj) !== F(k.ad) ? `${k.orj} full movie` : null, k.tur === 'dizi' ? null : k.ad + (dub ? ' full film' : ' full film türkçe dublaj')].filter(Boolean))];
     const L = (await Promise.allSettled(S1.map(q => M().ytSearch(q)))).flatMap(x => x.value || []), g = new Set();
-    return L.filter(v => !g.has(v.id) && g.add(v.id) && !PARCA.test(F(v.title)) && kapsar(v.title, k.adlar) >= 0.99 && uygunSure(v.sec || 0, k) && (k.tur !== 'dizi' || /bolum/.test(F(v.title)) && !/\bfilm/.test(F(v.title)))).map(v => ({ ...v, resmi: resmi(v) }));
+    return L.filter(v => !g.has(v.id) && g.add(v.id) && !PARCA.test(F(v.title)) && kapsar(v.title, k.adlar) >= 0.99 && uygunSure(v.sec || 0, k) && (k.tur !== 'dizi' || /bolum/.test(F(v.title)) && !/\bfilm/.test(F(v.title)))).map(v => ({ ...v, resmi: resmi(v) })).sort((a,b)=>filmPuani(b)-filmPuani(a));
   }
   async function ytOynat(v, k, etiket) {
     const m = M(); const r = await m.playYT(v, { kind: 'film', list: [], q: '' }), w = r.w; if (!w) throw Error('YouTube oynatıcısı açılmadı');
@@ -128,17 +144,17 @@
   }
   async function commonsBilgi(dosya) {
     const d = await J('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=videoinfo&viprop=derivatives|url|size|timedtext&titles=' + encodeURIComponent('File:' + dosya)), vi = Object.values(d.query?.pages || {})[0]?.videoinfo?.[0]; if (!vi) throw Error('Commons dosyası bulunamadı');
-    const test = document.createElement('video'), en = mobil() ? 720 : 1080, V = (vi.derivatives || []).filter(x => /^video\//.test(x.type) && !/mpegurl|dash/.test(x.type) && test.canPlayType(x.type)).map(x => ({ url: x.src, h: x.height || +(x.transcodekey?.match(/(\d+)p/) || [])[1] || 0 })).filter(x => x.h <= en).sort((a, b) => b.h - a.h);
+    const test = document.createElement('video'), en = 1080, V = (vi.derivatives || []).filter(x => /^video\//.test(x.type) && !/mpegurl|dash/.test(x.type) && test.canPlayType(x.type)).map(x => ({ url: x.src, h: x.height || +(x.transcodekey?.match(/(\d+)p/) || [])[1] || 0 })).filter(x => x.h <= en).sort((a, b) => b.h - a.h);
     if (!V.length) throw Error('bu tarayıcı Commons video biçimini desteklemiyor');
     const alt = (vi.timedtext || []).filter(x => /vtt/.test(x.type || x.src)).map(x => ({ dil: x.srclang, ad: x.label || x.srclang, url: x.src })).sort((a, b) => (b.dil === 'tr') - (a.dil === 'tr'));
     return { url: V[0].url, h: V[0].h, sure: vi.duration, alt };
   }
   async function arsivBilgi(id) {
     const j = await J('https://archive.org/metadata/' + encodeURIComponent(id), 12000); if (j.is_dark || !j.files) throw Error('arşivde kapalı');
-    const sn = x => /^\d+(\.\d+)?$/.test(String(x || '')) ? +x : String(x || '').split(':').reduce((a, b) => a * 60 + (+b || 0), 0), en = mobil() ? 720 : 1080;
+    const sn = x => /^\d+(\.\d+)?$/.test(String(x || '')) ? +x : String(x || '').split(':').reduce((a, b) => a * 60 + (+b || 0), 0), en = 1080;
     const V = j.files.filter(x => /\.(mp4|m4v|webm)$/i.test(x.name) && !/trailer|sample|clip/i.test(x.name)).map(x => ({ n: x.name, s: sn(x.length), h: +x.height || 0, b: +x.size || 0 })).filter(x => (!x.s || x.s > 1200) && x.b < 4e9).sort((a, b) => (b.h <= en) - (a.h <= en) || b.h - a.h || Math.abs(a.b - 6e8) - Math.abs(b.b - 6e8)); if (!V.length) throw Error('arşivde oynatılabilir tam film bulunamadı');
     const yol = n => n.split('/').map(encodeURIComponent).join('/'), alt = [];
-    for (const f of j.files.filter(x => /\.(srt|vtt)$/i.test(x.name)).sort((a, b) => /(^|[._ -])(tr|tur|turkish|turkce)([._ -]|$)/i.test(b.name) - /(^|[._ -])(tr|tur|turkish|turkce)([._ -]|$)/i.test(a.name)).slice(0, 4)) { try { const t = await (await sure(fetch(`https://cors.archive.org/cors/${encodeURIComponent(id)}/${yol(f.name)}`), 8000, 'altyazı')).text(); if (!/-->/.test(t)) continue; const dil = (f.name.match(/[._ -](tr|tur|en|eng|de|fr|es|ar)[._ -]/i) || [, /turk/i.test(f.name) ? 'tr' : 'en'])[1].slice(0, 2).toLowerCase(); alt.push({ dil, ad: dil === 'tr' ? 'Türkçe' : dil, url: URL.createObjectURL(new Blob([srtVtt(t)], { type: 'text/vtt' })) }); } catch {} }
+    for (const f of j.files.filter(x => /\.(srt|vtt)$/i.test(x.name)).sort((a, b) => /(^|[._ -])(tr|tur|turkish|turkce)([._ -]|$)/i.test(b.name) - /(^|[._ -])(tr|tur|turkish|turkce)([._ -]|$)/i.test(a.name)).slice(0, 4)) { try { const t = await (await sure(fetch(`https://cors.archive.org/cors/${encodeURIComponent(id)}/${yol(f.name)}`), 8000, 'altyazı')).text(); if (!/-->/.test(t)) continue; const dil = /(^|[._ -])(tr|tur|turkish|turkce|türkçe)([._ -]|$)/i.test(f.name) ? 'tr' : (f.name.match(/[._ -](tr|tur|en|eng|de|fr|es|ar)[._ -]/i) || [, /turk/i.test(f.name) ? 'tr' : 'en'])[1].slice(0, 2).toLowerCase(); alt.push({ dil, ad: dil === 'tr' ? 'Türkçe' : dil, url: URL.createObjectURL(new Blob([srtVtt(t)], { type: 'text/vtt' })) }); } catch {} }
     const m = j.metadata || {}; return { url: `https://archive.org/download/${encodeURIComponent(id)}/${yol(V[0].n)}`, h: V[0].h, alt, lisans: String(m.licenseurl || ''), koleksiyon: [].concat(m.collection || []).join(' '), yil: +String(m.year || m.date || '').slice(0, 4) || 0 };
   }
 
@@ -183,7 +199,7 @@
   async function pcFilmAc(yol) { await pcCall('ac', [yol], false); try { await pcCall('pencere', ['büyüt', yol.split('\\').pop().replace(/\.\w+$/, '')], false); } catch {} return { ok: false, yari: true, dur: true, hata: 'oynatma bilgisayarın kendi oynatıcısında', metin: `💻 Bilgisayarındaki film açıldı: ${kisa(yol.split('\\').pop(), 60)}. Başladığını buradan doğrulayamam.` }; }
 
   /* ================= ANA İŞ: BUL VE OYNAT ================= */
-  async function bul(q, { dizi = false, dub = false, haric = [], kimlik = null, yalnizUcretsiz = false, yalnizOyna = false } = {}) {
+  async function bul(q, { dizi = false, dub = false, altIste = false, haric = [], kimlik = null, yalnizUcretsiz = true, yalnizOyna = false } = {}) {
     const n = ++nesil, liste = listeNo; calisan = q; const son = () => { if (n === nesil) calisan = null; };
     const k = kimlik || await tani(q, dizi); if (n !== nesil) return null;
     if (!kimlik && !dizi && !k.commons.length && !k.arsiv.length && /\s/.test(q)) { const L = await kisiFilmleri(q).catch(() => []); if (n !== nesil) return null; if (L.length) { if (liste !== listeNo) { son(); return null; } return turAc([k.ad, null, '', ''], L); } }
@@ -191,15 +207,18 @@
     const enAz = k.sure ? Math.max(1200, k.sure * 0.6) : 1200;
     const [yt, ars, ner, jl, pf] = await Promise.all([ytBul(k, dub).catch(() => []), k.tur === 'dizi' ? [] : M().arsivAra(`${k.orj || k.ad} ${k.yil || ''}`.trim()).then(async L => L.length || F(k.orj) === F(k.ad) ? L : await M().arsivAra(k.ad)).catch(() => []), neredeIzlenir(k).catch(() => { k.kor = true; return []; }).then(async L => { if (L.length) return L; try { const F2 = await M().filmFind(k.ad); return F2.where.map(p => { const [ad, u] = M().PLAT[p]; return { ad: ad.replace(/\s*\(.*/, ''), url: u + encodeURIComponent(k.ad), fiyat: 0, tur: p === 'tabii' ? 'uye' : p === 'puhutv' ? 'ucretsiz' : 'abone' }; }); } catch { return []; } }), jf() ? jfAra(k.ad).catch(() => []) : [], pc().then(v => v ? pcFilm(k.ad) : []).catch(() => [])]);
     if (n !== nesil) return null;
-    for (const c of dub ? [] : k.commons.slice(0, 2)) ek('commons', 1, 'Wikimedia Commons', async durdu => { const b = await commonsBilgi(c); if (b.sure && b.sure < enAz) return { ok: false, hata: `tam film değil, ${saat(b.sure)} süreli kısa parça` }; return oynat({ url: b.url, ad, kaynakUrl: 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(c), alt: b.alt, anahtar: 'commons:' + c, enAz, durdu }); });
-    const AR = dub ? [] : [...new Set([...ars.map(x => x.identifier), ...k.arsiv])].slice(0, 4); for (const id of AR) ek('arsiv', 1, 'Internet Archive', async durdu => { const b = await arsivBilgi(id); if (!yetkili(k, id, b)) return { ok: false, hata: 'telif durumu açık değil; kullanmadım' }; return oynat({ url: b.url, ad, kaynakUrl: 'https://archive.org/details/' + id, alt: b.alt, anahtar: 'arsiv:' + id, enAz, durdu }); });
-    const res = yt.filter(v => v.resmi); for (const v of res.slice(0, 2)) ek('youtube', dub ? 0 : 1, `${v.ch} (resmî YouTube)`, () => ytOynat(v, k, `${v.title} — ${v.ch}`), 30000);
+    for (const c of k.commons.slice(0, 2)) ek('commons', 1, 'Wikimedia Commons', async durdu => { const b = await commonsBilgi(c); if (b.sure && b.sure < enAz) return { ok: false, hata: `tam film değil, ${saat(b.sure)} süreli kısa parça` }; return oynat({ url: b.url, ad, kaynakUrl: 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(c), alt: b.alt, anahtar: 'commons:' + c, enAz, durdu }); });
+    const AR = [...new Set([...ars.map(x => x.identifier), ...k.arsiv])].slice(0, 4); for (const id of AR) ek('arsiv', 1, 'Internet Archive', async durdu => { const b = await arsivBilgi(id); if (!yetkili(k, id, b)) return { ok: false, hata: 'telif durumu açık değil; kullanmadım' }; return oynat({ url: b.url, ad, kaynakUrl: 'https://archive.org/details/' + id, alt: b.alt, anahtar: 'arsiv:' + id, enAz, durdu }); });
+    const res = yt.filter(v => v.resmi); for (const v of res.slice(0, 2)) ek('youtube', filmPuani(v) >= 5 ? 0 : 1, `${v.ch} (resmî YouTube)`, () => ytOynat(v, k, `${v.title} — ${v.ch}`), 30000);
     const uc = ner.filter(o => o.tur === 'ucretsiz' && !/justwatch/i.test(o.ad)), uy = ner.filter(o => o.tur === 'uye'), ab = ner.filter(o => o.tur === 'abone' && aboneMi(o.ad));
     for (const o of uc) ek(o.ad, 2, o.ad, async () => sayfa(o, k, false)); for (const o of uy) ek(o.ad, 3, o.ad, async () => sayfa(o, k, true)); if (!yalnizUcretsiz) for (const o of ab) ek(o.ad, 4, o.ad, async () => sayfa(o, k, true));
     const ji = jl.find(x => kapsar(x.Name, k.adlar) >= 0.99); if (ji) ek('jellyfin', 5, 'Jellyfin arşivin', d => jfOynat(ji, d)); if (pf[0]) ek('pc', 5, 'Bilgisayarındaki arşiv', () => pcFilmAc(pf[0]));
     const r = await dongu(q, Y, n); if (r.iptal) return null; son();
     S.set('son', { q, dizi, dub, kaynak: r.ok ? [...haric, r.y.kaynak] : r.yari ? [...haric, r.yari.y.kaynak] : haric, at: Date.now() });
-    if (r.ok) { const w = r.r.w; if (w.sinema) Object.assign(w.sinema, { ad, q }); const alt = dub ? '' : await altyazi('tr', w, true).catch(() => ''); return { text: `🎬 ${ad} — ${r.y.ad}${r.r.sure ? ' · ' + saat(r.r.sure) : ''}\n✓ Oynuyor (sürenin ilerlediğini ölçtüm).${r.r.bas ? ` Kaldığın yerden: ${saat(r.r.bas)}.` : ''}${alt ? ' ' + alt : ''}`, links: [] }; }
+    if (r.ok) { const w = r.r.w; if (w.sinema) Object.assign(w.sinema, { ad, q }); const {tr, bilgi} = oynaticiBilgi(w, altIste);
+      const alt = tr && !altIste ? '' : await altyazi('tr', w, true).catch(() => '');
+      if (w.closed || n !== nesil) return null;
+      const dil = !tr && !alt ? 'Türkçe ses veya altyazı doğrulanamadı.' : altIste && !alt ? 'Türkçe altyazı doğrulanamadı.' : alt; return { text: `🎬 ${ad} — ${r.y.ad}${r.r.sure ? ' · ' + saat(r.r.sure) : ''}\n✓ Oynuyor (sürenin ilerlediğini ölçtüm).${r.r.bas ? ` Kaldığın yerden: ${saat(r.r.bas)}.` : ''}${' '+bilgi+'.'}${dil ? ' ' + dil : ''}`, links: [] }; }
     if (yalnizOyna) return null;
     if (r.yari) return { text: r.yari.r.metin, links: r.yari.r.links || [] };
     /* hiçbiri olmadı: kısa ve dürüst */
@@ -249,13 +268,13 @@
   /* ================= ALTYAZI VE DUBLAJ ================= */
   async function altyazi(is, w = acik(), sessiz = false) {
     if (!w) return sessiz ? '' : '💬 Ön ekranda açık video yok.';
-    if (w.video) { const L = [...w.video.textTracks].filter(t => /subtitles|captions/.test(t.kind)); if (!L.length) return sessiz ? '' : '💬 Bu filmde altyazı dosyası yok.'; const i = L.findIndex(t => t.mode === 'showing'); L.forEach(t => { t.mode = 'disabled'; }); if (is === 'kapat') return '💬 Altyazı kapatıldı.'; const h = is === 'degistir' ? L[(i + 1) % L.length] : L.find(t => t.language === 'tr') || (sessiz ? null : L[0]); if (!h) return ''; h.mode = 'showing'; return `💬 Altyazı: ${String(h.label || h.language).replace(/[\u200e-\u202e]/g, '')}${is === 'tr' && h.language !== 'tr' ? ' (Türkçesi yok)' : ''}.`; }
+    if (w.video) { const L = [...w.video.textTracks].filter(t => /subtitles|captions/.test(t.kind)); if (!L.length) return sessiz ? '' : '💬 Bu filmde altyazı dosyası yok.'; const i = L.findIndex(t => t.mode === 'showing'); L.forEach(t => { t.mode = 'disabled'; }); if (is === 'kapat') return '💬 Altyazı kapatıldı.'; const h = is === 'degistir' ? L[(i + 1) % L.length] : L.find(t => turkce(t.language)) || (sessiz ? null : L[0]); if (!h) return ''; h.mode = 'showing'; return `💬 Altyazı: ${String(h.label || h.language).replace(/[\u200e-\u202e]/g, '')}${is === 'tr' && !turkce(h.language) ? ' (Türkçesi yok)' : ''}.`; }
     const y = w.yt; if (!y?.setOption) return sessiz ? '' : '💬 Bu oynatıcı altyazı denetimine izin vermiyor.';
     try {
       if (is === 'kapat') { y.unloadModule('captions'); return '💬 Altyazı kapatıldı.'; }
       y.loadModule('captions'); let L = []; for (let i = 0; i < 8 && !L.length; i++) { await new Promise(r => setTimeout(r, 400)); L = y.getOption('captions', 'tracklist') || []; }
       if (!L.length) return sessiz ? '' : '💬 Bu videoda altyazı yok.'; const cur = y.getOption('captions', 'track')?.languageCode, tr = L.find(x => /^tr/.test(x.languageCode)), h = is === 'degistir' ? L[(L.findIndex(x => x.languageCode === cur) + 1) % L.length] : tr || L[0];
-      y.setOption('captions', 'track', tr || is === 'degistir' ? { languageCode: h.languageCode } : { languageCode: h.languageCode, translationLanguage: { languageCode: 'tr', languageName: 'Türkçe' } }); await new Promise(r => setTimeout(r, 500)); const s = y.getOption('captions', 'track'); if (!s?.languageCode) return sessiz ? '' : '💬 Altyazıyı değiştiremedim; oynatıcı kabul etmedi.'; return `💬 Altyazı: ${h.displayName || h.languageName || h.languageCode}${tr || is === 'degistir' ? '' : ' (Türkçeye otomatik çeviri istendi)'}.`;
+      y.setOption('captions', 'track', tr || is === 'degistir' ? { languageCode: h.languageCode } : { languageCode: h.languageCode, translationLanguage: { languageCode: 'tr', languageName: 'Türkçe' } }); await new Promise(r => setTimeout(r, 500)); const s = y.getOption('captions', 'track'); if (!s?.languageCode || (tr && is==='tr' && !turkce(s.languageCode))) return sessiz ? '' : '💬 Altyazıyı değiştiremedim; oynatıcı kabul etmedi.'; return `💬 Altyazı: ${h.displayName || h.languageName || h.languageCode}${tr || is === 'degistir' ? '' : ' (Türkçeye otomatik çeviri istendi)'}.`;
     } catch (e) { return sessiz ? '' : '💬 ' + neden(e.message).metin; }
   }
   async function dublaj(dil = 'tr') { const w = acik(); if (!w) return '🔊 Ön ekranda açık film yok. “X filmini Türkçe dublaj aç” diyebilirsin.'; const A = w.video?.audioTracks; if (A?.length > 1) { const t = [...A].find(x => x.language.startsWith(dil)); if (t) { for (const x of A) x.enabled = x === t; return '🔊 Türkçe ses açıldı.'; } } try { const L = w.yt?.getAvailableAudioTracks?.() || [], t = L.find(x => JSON.stringify(x).toLowerCase().includes(`"${dil}`)); if (t) { w.yt.setAudioTrack(t); return '🔊 Türkçe ses seçildi.'; } } catch {} const q = w.sinema?.q || S.get('son', {})?.q; if (!q) return '🔊 Bu videoda Türkçe ses seçeneği yok.'; const r = await bul(q, { dub: true }); return r && /✓ Oynuyor/.test(r.text) ? r : { text: '🔊 Bu filmin yetkili ve ücretsiz Türkçe dublajını bulamadım. ' + await altyazi('tr'), links: [] }; }
@@ -354,6 +373,18 @@
       } finally { w.seciliyor=false; }
     }, '▶ '+kisa(v.title)+' hazırlanıyor…');
   }
+  function serbestFilm(g) {
+    const t = turAl(F(g || 'bilim kurgu')) || TUR[0];
+    const kalan = izlenmemis(sabit(t));
+    const adaylar = kalan.length ? kalan : sabit(t);
+    const secim = adaylar.find(x=>!gosterilen.includes(F(x.ad))) || adaylar[0];
+    if (!secim) return later(()=>turAc(t), '🎬 Ücretsiz film aranıyor…');
+    return later(async()=>{
+      const r=await oneriAc(secim);
+      if (r?.text?.includes('✓ Oynuyor')) gosterilen.push(F(secim.ad));
+      return r;
+    }, '🎬 Ücretsiz film aranıyor. Seçimim '+secim.ad+' ('+secim.yil+').');
+  }
   function komut(t0) {
     const istek = belgeselIstek(t0); if (istek) return belgeselIsle(istek);
     const t = R(window.jarvisAd?.(t0) ?? t0).trim().replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,!.:\s]+/i, '').replace(/[.!?]+$/, '').replace(/^(?:lütfen|hadi|bana bir iyilik yap)\s+/i, '').replace(/[,\s]+(?:lütfen|satürn|saturn|jarvis|tamam mı|hadi)$/i, '').trim(), f = F(t); let m; if (!f || f.length > 140) return null;
@@ -387,7 +418,7 @@
     m = t.match(new RegExp(`^(.{2,70}?)\\s+(?:adlı\\s+|isimli\\s+)?(film|dizi|belgesel|animasyon)(?:i|in|ini|yi|sini|nin|sinin|inin|ı)?(?:\\s+(?:ücretsiz|bedava|full|tam|tek parça|türkçe dublaj(?:lı)?|türkçe altyazı(?:lı)?|internetten|ön ekranda|ekranda|benim için|bana|hemen))*\\s+${FIIL}$`, 'i')) || (/ücretsiz|bedava|üyeliksiz/i.test(t) && t.match(new RegExp(`^(.{2,70}?)()\\s+${FIIL}$`, 'i'))) || t.match(/^(film|dizi)\s+(?:aç|izlet|oynat|bul)\s*[:,]\s*(.{2,70})$/i);
     if (m) {
       const bas = /^(film|dizi)$/i.test(m[1]) && m[2] && !/^(film|dizi|belgesel|animasyon)$/i.test(m[2]), q = temizAd(bas ? m[2] : m[1]), dizi = /dizi/i.test(bas ? m[1] : m[2] || ''); if (q.length < 2 || M()?.filmLoose?.(t)?.site || /^(bu|şu|o|son|dün\S*|sonraki|önceki|kaldığım\S*|yarım\S*|kendi|arşiv\S*|bilgisayar\S*|bir|başka\S*)( |$)/i.test(q) || /['’](?:den|dan|ten|tan)\s/i.test(q)) return null;
-      return later(() => bul(q, { dizi, dub: /dublaj/i.test(t) }), `🎬 “${kisa(q, 50)}” için ücretsiz ve yetkili kaynaklar aranıyor…`);
+      return later(() => bul(q, { dizi, dub: /dublaj/i.test(t), altIste:/altyaz/i.test(t) && !/dublaj/i.test(t) }), `🎬 “${kisa(q, 50)}” için ücretsiz ve yetkili kaynaklar aranıyor…`);
     }
     return null;
   }
@@ -407,5 +438,5 @@
 
   const _lc = localCommand;
   localCommand = t => { if (window.jarvisUltra?.guest?.()) return _lc(t); let r = null; try { r = komut(t); } catch (e) { console.warn('[sinema]', e); } if (r != null) return r; const s = String(t || ''); if (/araştır/i.test(s) && s.length < 200 && !/devam/i.test(s)) S.set('arastirma', { q: s.replace(/^(?:satürn|saturn|jarvis)[,\s]+/i, '').replace(/\b(hakkında|konusunu|konusunda|lütfen|bana|internette|araştır\S*)(?=\s|$)/gi, ' ').replace(/\s+/g, ' ').trim(), at: Date.now() }); return _lc(t); };
-  window.jarvisSinema = { belgeselMi: t => !!belgeselIstek(t), kisiFilmleri, neredeIzlenir, tani, tani, bul, nerede, neden, dongu, iptal, komut, teklifOku, turListe, altyazi, oynat, jfGiris, jfAra, jfOynat, neredeIzlenir, commonsBilgi, arsivBilgi, resmi, gecmis: () => S.get('gecmis', []), calisan: () => calisan, _S: S };
+  window.jarvisSinema = { serbestFilm, belgeselMi: t => !!belgeselIstek(t), kisiFilmleri, neredeIzlenir, tani, tani, bul, nerede, neden, dongu, iptal, komut, teklifOku, turListe, altyazi, oynat, jfGiris, jfAra, jfOynat, neredeIzlenir, commonsBilgi, arsivBilgi, resmi, gecmis: () => S.get('gecmis', []), calisan: () => calisan, _S: S };
 })();
