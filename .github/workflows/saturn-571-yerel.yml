@@ -46,7 +46,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python -m pip install --only-binary=:all: "cryptography>=42"
+      - run: |
+          python -m pip install --only-binary=:all: "cryptography>=42"
       - run: python -X utf8 -B bg/imza-prova.py
   model:
     runs-on: ubuntu-latest
