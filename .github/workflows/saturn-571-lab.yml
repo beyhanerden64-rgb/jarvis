@@ -26,8 +26,33 @@ jobs:
       - name: Yerel model ve yardımcı
         run: |
           set -euo pipefail
-          docker run --detach --name saturn-ollama --rm --memory=5g --cpus=2 --cap-drop ALL --security-opt=no-new-privileges -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 ollama/ollama:0.40.26
+          docker run --detach --name saturn-ollama --rm --memory=5g --cpus=3 --cap-drop ALL --security-opt=no-new-privileges -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 ollama/ollama:0.40.26
           trap 'docker stop saturn-ollama >/dev/null || true' EXIT
           curl --silent --show-error --retry 20 --retry-all-errors --max-time 5 --retry-delay 2 --fail http://127.0.0.1:11434/api/version
-          docker exec saturn-ollama ollama pull qwen2.5:0.5b > /tmp/model-pull.log 2>&1 || { tail -c 350 /tmp/model-pull.log; exit 1; }
+          docker exec saturn-ollama ollama pull qwen2.5:3b > /tmp/model-pull.log 2>&1 || { tail -c 350 /tmp/model-pull.log; exit 1; }
           python3 -B bg/model-live.py
+  reading:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd bg
+          npm install --no-audit --no-fund --ignore-scripts playwright@1
+          npx playwright install chromium
+      - run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -sf --retry 4 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/ >/dev/null
+          SATURN_URL=http://localhost:8000/ node bg/saha-live.cjs
+  system:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -X utf8 -B bg/saha-windows.py
