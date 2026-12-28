@@ -20,6 +20,16 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
   await p.setViewportSize({width:390,height:844});
   const size=await p.evaluate(()=>{const e=document.getElementById('deskPane');return [e.clientWidth,e.scrollWidth]});
   a.ok(size[0]>120&&size[1]-size[0]<2,JSON.stringify(size));
+  const extra=await p.evaluate(async()=>{
+   const key=SaturnDesk.learn('pusula','yerel hata ozeti');
+   const v=jarvisMerkez.canli('Kontrolüm pusula');SaturnDesk.cancel();SaturnDesk.forget(key);
+   const gone=jarvisYerelCoz('Kontrolüm pusula').local;
+   let hit=0;
+   TOOLS.deneme_572={run:async()=>{hit++;return 'Ölçüm'}};
+   try{await jarvisRunTools(['deneme_572|1','deneme_572|1'],{})}finally{delete TOOLS.deneme_572}
+   return [v,gone,hit,SaturnDesk.daily()];
+  });
+  a.match(extra[0],/kontrol ediliyor/);a.match(extra[1],/liste/);a.equal(extra[2],1);a.match(extra[3],/24 saat/);
   const ret=await p.evaluate(()=>{
    const r=[];
    for(const v of ['cihaz hazırlık raporu','sabah kontrol listesi','yerel hata özeti','piyasa veri kontrolü','sistem sağlığı ve hata analizi']){

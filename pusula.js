@@ -265,7 +265,15 @@
   if(r.scope==='ağ'&&navigator.onLine===false)return Promise.reject(Error('Çevrimdışı. Bu ağ işi kendiliğinden gönderilmeyecek.'));
   const key=JSON.stringify([id,a.q,a.day,a.city,a.lang,...(a.review?[a.review]:[])]);
   if(parent?.aborted)return Promise.reject(new DOMException('İptal','AbortError'));
-  if(pending.has(key))return pending.get(key).promise;
+  const same=pending.get(key);
+  if(same&&!same.controller.signal.aborted){
+   if(!parent)return same.promise;
+   return new Promise((resolve,reject)=>{
+    const end=()=>reject(parent.reason||new DOMException('İptal','AbortError'));
+    parent.addEventListener('abort',end,{once:true});
+    same.promise.then(resolve,reject).finally(()=>parent.removeEventListener('abort',end));
+   });
+  }
   const b=breakers.get(id)||{n:0,until:0};
   if(b.until>now())return Promise.reject(Error('Bağlantı beklemede. Bir dakika sonra yeniden dene.'));
   const controller=new AbortController(),signal=controller.signal,start=performance.now();

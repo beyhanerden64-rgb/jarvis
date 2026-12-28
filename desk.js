@@ -18,11 +18,97 @@
     'yerel hata ozeti':['health','debug','security'],
     'piyasa veri kontrolu':['finance','radar','news']};
   const preset=k=>packs[k]?.map(id=>({id,...(id==='hava'?{city:'Cizre',day:0}:{})}));
+  // Kullanıcı seçerse yalnız dört sabit salt-okunur liste için ad öğrenilir.
+  const keys=Object.keys(packs);
+  const aliases=()=>{const a=store.get('desk.shortcuts',[]);return Array.isArray(a)?a.filter(r=>r&&validName(r.key)&&keys.includes(r.pack)).slice(0,12):[]};
+  const validName=k=>typeof k==='string'&&/^[a-z]{3,14}( [a-z]{3,14})?$/.test(k)&&!/hasta|sifre|parola|mesaj|pin|token|acil|durdur|sil|iptal|yapma|gonder|paylas|kaydet|kapat/.test(k);
+  function learn(text,pack){
+    const key=normalize(text);
+    if(core.restricted()||!validName(key)||!keys.includes(pack)||!store.get('core.memory',true))throw Error('Kısa, kişisel bilgi içermeyen bir ad seç. Yerel hafıza açık olmalı.');
+    const previous=aliases();
+    if(previous.some(x=>x.key===key))throw Error('Bu ad zaten var. Önce eski kaydı kaldır.');
+    if(previous.length>=12)throw Error('Önce kullanılmayan bir adı kaldır.');
+    if(store.set('desk.shortcuts',[...previous,{key,pack}])===false)throw Error('Kayıt başarısız.');
+    return key;
+  }
+  function forget(key){
+    if(core.restricted())return;
+    const next=aliases().filter(r=>r.key!==key);
+    if(store.set('desk.shortcuts',next)===false)throw Error('Silinemedi.');
+  }
+  function alias(f){
+    const m=f.match(/^kontrolum (.+)$/);
+    if(!m||core.restricted()||!store.get('core.memory',true))return null;
+    const a=aliases().find(r=>r.key===m[1]);
+    return a?preset(a.pack):null;
+  }
+  function usage(){
+    if(core.restricted()||!store.get('core.memory',true))return 'Kullanım önerileri kapalı.';
+    const hour=t=>new Date(t).getHours();
+    const n=hour(date());
+    const bucket=h=>h<6?'gece':h<12?'sabah':h<18?'öğleden sonra':'akşam';
+    const logs=store.get('core.log',[]);
+    const freq=new Map();
+    for(const rec of logs){
+      if(!rec||!role(rec.id)||rec.state!=='sonuç alındı'||rec.t>date()||rec.t<date()-7*86400000||bucket(hour(rec.t))!==bucket(n))continue;
+      if(!freq.has(rec.id))freq.set(rec.id,new Set());
+      freq.get(rec.id).add(new Date(rec.t).toDateString());
+    }
+    const common=[...freq].sort((a,b)=>b[1].size-a[1].size).filter(x=>x[1].size>=2).slice(0,3);
+    return common.length?'Bu saat diliminde en az iki ayrı gün kullandığın araçlar · '+bucket(n)+'\n'+common.map(([id,days])=>name(id)+' · '+days.size+' gün').join('\n'):'Öneri için iki ayrı günde aynı saat diliminde sonuç gerekli.';
+  }
+  function timeline(){
+    if(core.restricted()||!store.get('core.memory',true))return '';
+    const rows=store.get('core.log',[]).filter(r=>r&&role(r.id)&&r.t>0&&r.t<=date()&&Number.isFinite(r.ms)&&['sonuç alındı','iptal','zaman aşımı','veri alınamadı','eksik'].includes(r.state)).slice(-15).reverse();
+    const lines=rows.map(r=>new Date(r.t).toLocaleString('tr-TR')+' · '+name(r.id)+' · '+r.state+' · '+r.ms+' ms');
+    return [usage(),'Son işlemler',...lines].join('\n');
+  }
+  function audit(){
+    if(core.restricted())return '';
+    const samples=store.get('core.log',[]).filter(r=>r&&role(r.id)&&r.t<=date()&&r.t>date()-900000&&r.state!=='çalışıyor'&&r.state!=='iptal');
+    const last=samples.at(-1);
+    return last&&samples.filter(x=>x.id===last.id).slice(-3).filter(r=>['zaman aşımı','veri alınamadı','eksik'].includes(r.state)).length===3
+      ?name(last.id)+' art arda üç kez sonuç vermedi. Bağlantı ve izinleri kontrol et.':'';
+  }
+
+  function daily(){
+    if(core.restricted())return '';
+    const log=store.get('core.log',[]);
+    const selected=Array.isArray(log)?log.filter(r=>r&&role(r.id)&&r.t<=date()&&r.t>date()-86400000&&Number.isFinite(r.ms)&&r.ms>=0&&r.state!=='çalışıyor'):[];
+    const done=selected.filter(r=>r.state==='sonuç alındı');
+    const cancelled=selected.filter(r=>r.state==='iptal');
+    const errors=selected.filter(r=>!done.includes(r)&&!cancelled.includes(r));
+    const groups=new Map();
+    for(const r of errors)groups.set(r.id,(groups.get(r.id)||0)+1);
+    const ms=done.map(r=>r.ms).sort((a,b)=>a-b);
+    return ['Son 24 saat · en çok 80 günlük satırı',selected.length+' biten adım. '+done.length+' sonuç, '+errors.length+' sorun, '+cancelled.length+' iptal.',
+      ms.length?'Sonuç verenlerin %95’i '+ms[Math.ceil(ms.length*.95)-1]+' ms içinde.':'Yeterli süre ölçümü yok.',
+      ...[...groups].map(([id,n])=>name(id)+' · '+n+' sorun'),
+      'Sayılar yalnız bu tarayıcıdaki çekirdek adımlarına aittir.'].join('\n');
+  }
+  function literature(data){
+    if(core.restricted()||data?.schema!=='saturn.literature.1'||!['yuruyus','egzersiz','ses','astronomi'].includes(data.topic)||!Array.isArray(data.rows)||data.rows.length>24)throw Error('Biçim');
+    const sources=['Europe PMC','Crossref'];
+    const usable=s=>sources.includes(s)&&Number.isSafeInteger(data.sources?.[s])&&data.sources[s]*1000<=date()&&date()-data.sources[s]*1000<86400000;
+    const seen=new Set();
+    const rows=data.rows.map(r=>{
+      if(!Array.isArray(r.sources)||!r.sources.length||!r.sources.every(usable)||!Array.isArray(r.conflicts)||typeof r.title!=='string'||r.title.length>320||typeof r.doi!=='string'||!/^10\.\d{4,9}\/[-a-z0-9._;()/+:]{1,190}$/.test(r.doi)||seen.has(r.doi)||!/^\d{4}-\d\d-\d\d$/.test(r.date)||!(Date.parse(r.date)<=date())||date()-Date.parse(r.date)>367*86400000)throw Error('Kayıt');
+      seen.add(r.doi);
+      const count=new Set(r.sources).size;
+      return r.date+' · '+count+' dizin'+(r.conflicts.length?' · künye uyuşmuyor':'')+'\n'+r.title.replace(/[\u0000-\u001F\u202a-\u202e\u2066-\u2069]/g,' ')+'\nDOI '+r.doi;
+    });
+    return [sources.filter(usable).length+'/2 son 24 saatte sorgulanan dizin · '+rows.length+' yayın','Yerel dosyanın beyanıdır. Tam metin ve bilimsel sonuç doğrulanmadı.',...rows].join('\n\n');
+  }
+  let pendingOnline=false;
+  const recheck=()=>{if(!pendingOnline||document.hidden||!navigator.onLine||core.restricted()||active||!opt('recover',false)||!visible())return;
+    pendingOnline=false;const list=pending();if(list?.every(s=>['health','debug','browser','voice','security','finance','hava','news'].includes(s.id)))launch(list)};
+
   function plan(text){
     if(typeof text!=='string'||text.length>220||/[\n\r]/.test(text))return null;
     const f=normalize(text);
     if(Object.hasOwn(packs,f))return preset(f);
     if(core.denied(text))return null;
+    if(f.startsWith('kontrolum '))return alias(f);
     const parts=f.split(/ (?:ve sonra|ardindan|sonra|ve) /).map(s=>s.replace(/^once /,'').trim());
     if(parts.length<2||parts.length>5)return null;
     const out=[];
@@ -40,13 +126,14 @@
   let active=null, timer=0, refresh=()=>{}, view=()=>{}, captured=null;
   const pending=()=>{const m=store.get(pendingKey,null);return m&&m.at<=date()&&m.at>date()-1800000&&valid(m.steps)?m.steps:null};
   function cancel(keep=false){
+    pendingOnline=false;
     if(active)active.controller.abort();
     active=null;if(!keep)store.set(pendingKey,null);
     refresh();
   }
   function remember(steps){store.set(pendingKey,steps.length?{at:date(),steps}:null)}
   async function execute(steps,write){
-    if(!valid(steps)||core.restricted())throw Error('Plan izni veya girdisi uygun değil');
+    if(!valid(steps)||core.restricted()||typeof write!=='function')throw Error('Plan izni veya girdisi uygun değil');
     steps=steps.map(s=>({...s}));
     const signature=JSON.stringify(steps);
     if(active?.signature===signature)return active.task;
@@ -67,6 +154,7 @@
           }catch(err){
             check();
             const msg=err.name==='TimeoutError'?'Süre doldu':navigator.onLine===false?'Çevrimdışı':id==='computer'?'Bilgisayar yardımcısını kontrol et':id==='news'?'Gündem akışını yenile':id==='radar'?'Güncel Radar kaydı gerekli':'Sonuç doğrulanamadı';
+            if(navigator.onLine===false&&opt('recover',false))pendingOnline=true;
             lines.push('○ '+name(id)+' · '+msg);retry.push(steps[i]);
           }
           check();remember([...retry,...steps.slice(i+1)]);
@@ -74,7 +162,7 @@
         check();
         const out=(steps.length-retry.length)+'/'+steps.length+' adım sonuç verdi · '+Math.round(performance.now()-begin)+' ms\n'+lines.join('\n\n');
         write(out);return out;
-      }finally{if(active===op)active=null;refresh()}
+      }finally{if(active===op)active=null;refresh();if(pendingOnline&&navigator.onLine)queueMicrotask(recheck)}
     };
     op.task=action();return op.task;
   }
@@ -85,6 +173,7 @@
     if(f==='kontrol listesini iptal et'){cancel();return 'Kontrol listesi iptal edildi.'}
     const resume=f==='yarim kalan kontrolleri surdur';
     const steps=resume?pending():plan(t);
+    if(!steps&&f.startsWith('kontrolum '))return 'Bu adla açık bir kontrol listesi yok.';
     if(!steps)return resume?'Son yarım saatte bekleyen kontrol yok.':null;
     const turn=W.jarvisGec?.al?.();
     const emit=value=>{
@@ -110,8 +199,8 @@
   const spectrum=()=>performance.now()-stamp<280?bands.slice():[0,0,0,0];
   let settings=store.get('desk.prefs',{})||{};
   const prefs=()=>settings;
-  const opt=(k,d)=>prefs()[k]??d;
-  const save=(k,v)=>{settings={...settings,[k]:v};store.set('desk.prefs',settings)};
+  const opt=(k,d)=>typeof d==='boolean'?(prefs()[k]===true):prefs()[k]??d;
+  const save=(k,v)=>{const next={...settings,[k]:v};if(store.set('desk.prefs',next)===false){show('Tercih kaydedilemedi.');return}settings=next};
   function style(){
     const hr=new Date().getHours(),night=hr>=20||hr<7;
     const ph=typeof phase==='string'?phase:'idle';
@@ -151,7 +240,7 @@
       throw Error(failed?'Geri dönüş eksik. Yedeği koru ve kayıtlara bak.':'İçe aktarma durdu. Yazılan kayıtlar geri alındı.');
     }
   }
-  W.SaturnDesk=Object.freeze({route,plan,execute,cancel,pending,style,meter,spectrum,validateBackup,applyBackup});
+  W.SaturnDesk=Object.freeze({route,plan,execute,cancel,pending,style,meter,spectrum,validateBackup,applyBackup,learn,forget,daily,literature,usage,timeline,audit});
   if(!$id('p-system'))return;
   const pane=document.createElement('details');
   pane.id='deskPane';
@@ -189,6 +278,7 @@
    <div class="hero"><div class="chip">SATURN　/　CANLI DURUM</div>
     <div class="unit"><b id="deskStatus"></b><span id="deskPC"></span></div>
     <canvas id="deskGraph" width="660" height="210" aria-label="Son adımlar ve mikrofonun dört frekans aralığı"></canvas>
+    <output id="deskWarn" role="alert"></output>
     <output id="deskProgress" aria-live="polite"></output>
     <div id="deskTiming" class="chip"></div>
    </div>
@@ -196,6 +286,21 @@
    <select id="deskPlan"><option value="cihaz hazirlik raporu">Cihaz ve ses</option><option value="sabah kontrol listesi">Sabah · plan, hava, haber, döviz</option><option value="yerel hata ozeti">Hatalar ve izinler</option><option value="piyasa veri kontrolu">Piyasa ve veri güncelliği</option></select>
    <div class="twins"><button class="solid" id="deskStart">Çalıştır</button><button id="deskStop">İptal et</button><button id="deskResume">Kalanı sürdür</button><button id="deskReady">15 ön koşulu gör</button></div>
    <output id="deskOutput" aria-live="polite"></output>
+   <label><input type="checkbox" data-pref="recover">Ağ geri gelince açık panelde kalan uygun adımları bir kez dene</label>
+   <details class="node"><summary>Kendi sesli kısayollarım</summary>
+    <p>Yukarıdaki listeye kişisel bilgi içermeyen bir ad ver. Örneğin “Kontrolüm pusula”. Bu cihazda kalır. Adım ekleme veya dış işlem yapma yetkisi vermez.</p>
+    <input id="deskKey" type="text" autocomplete="off" maxlength="29" aria-label="Kısayol adı" placeholder="pusula">
+    <button id="deskLearn">Seçili listeye ad ver</button>
+    <div id="deskAliases"></div><output id="deskAliasState"></output>
+   </details>
+   <details class="node"><summary>Günlük durum ve yayınlar</summary>
+    <button id="deskDay">Son 24 saati özetle</button>
+    <output id="deskReport"></output>
+    <button id="deskRecent">Zaman çizelgesi ve kullanım önerileri</button><output id="deskHistory"></output>
+    <p>Masaüstü araştırma aracının son bir gün içinde ürettiği JSON dosyasını seç. Dosya sunucuya yüklenmez.</p>
+    <input type="file" aria-label="Araştırma JSON" id="deskLiterature" accept=".json,application/json">
+    <output id="deskArticles"></output>
+   </details>
    <details class="node"><summary>Görevler ve süreler</summary>
      <p>Son 80 adım. Bir sonuç dönmesi, dış işlemin gerçekleştiğini tek başına göstermez.</p>
      <div id="deskRoles"></div>
@@ -238,6 +343,34 @@
     }catch{}
     e.target.value='';ui('Check').textContent=core.restricted()?'':text;
   };
+  function renderAliases(){
+    const list=ui('Aliases');list.replaceChildren();
+    if(core.restricted()||!store.get('core.memory',true))return;
+    for(const {key,pack} of aliases()){
+      const row=document.createElement('div');row.className='unit';
+      const label=document.createElement('span');label.textContent='Kontrolüm '+key+' → '+pack;
+      const b=document.createElement('button');b.type='button';b.textContent='Kaldır';
+      b.onclick=()=>{try{forget(key);renderAliases();ui('AliasState').textContent=''}catch{ui('AliasState').textContent='Kaldırılamadı.'}};
+      row.append(label,b);list.append(row);
+    }
+  }
+  ui('Learn').onclick=()=>{
+    if(core.restricted())return;
+    try{const key=learn(ui('Key').value,ui('Plan').value);ui('Key').value='';ui('AliasState').textContent='Kontrolüm '+key;renderAliases()}
+    catch(e){ui('AliasState').textContent=e.message}
+  };
+  ui('Recent').onclick=()=>ui('History').textContent=timeline();
+  ui('Day').onclick=()=>ui('Report').textContent=daily();
+  ui('Literature').onchange=async e=>{
+    const f=e.target.files?.[0];e.target.value='';ui('Articles').textContent='';
+    if(core.restricted()||!f)return;
+    try{
+      if(f.size>120000)throw Error('Boyut');
+      ui('Articles').textContent=literature(JSON.parse(await f.text()))
+    }catch{ui('Articles').textContent=core.restricted()?'':'Dosya eski, eksik veya biçim uygun değil.'}
+  };
+  $id('coreMemory')?.addEventListener('change',()=>{ui('AliasState').textContent='';ui('History').textContent='';renderAliases()});
+  pane.addEventListener('toggle',renderAliases);
   const panels=['Görev','Hafıza','Proje','Araştırma','Bağlantı','İşlem'];
   const pins=()=>{const p=opt('pins',[]);return [...new Set([...(Array.isArray(p)?p:[]),...panels])].filter(x=>panels.includes(x))};
   function order(){
@@ -316,13 +449,15 @@
     clearTimeout(timer);
     const locked=core.restricted();
     if(locked){
+      ui('Articles').textContent='';ui('Report').textContent='';ui('Warn').textContent='';ui('History').textContent='';ui('Key').value='';ui('AliasState').textContent='';ui('Aliases').replaceChildren();
       show('');ui('Check').textContent='';ui('Progress').textContent='';ui('Timing').textContent='';ui('PC').textContent='';ui('Status').textContent='';
       rows.forEach(el=>el.textContent='');if(g)g.clearRect(0,0,660,210);return;
     }
     if(!visible())return;
     ui('Status').textContent=navigator.onLine?'Ağ sinyali var':'Çevrimdışı';
-    ui('PC').textContent=typeof pcLocal!=='undefined'&&pcLocal?'Windows bağlı':'Yerel bağlantı yok';
+    ui('PC').textContent=typeof pcLocal!=='undefined'&&pcLocal?'Windows · son kontrolde bağlı':'Yerel bağlantı yok';
     ui('Timing').textContent=core.stats();
+    const warning=audit();if(ui('Warn').textContent!==warning)ui('Warn').textContent=warning;
     ui('Progress').textContent=active?(active.idx+1)+' / '+active.steps.length+' · '+name(active.steps[active.idx].id):pending()?'Yarım kalan kontroller var.':'Yeni bir liste seçebilirsin.';
     ui('Start').disabled=!!active;ui('Stop').disabled=!active&&!pending();ui('Resume').disabled=!!active||!pending();
     const logs=store.get('core.log',[]);
@@ -338,7 +473,8 @@
   const observer=new MutationObserver(()=>{if(core.restricted()&&active)cancel();refresh()});
   for(const id of ['drawer','p-system','lock'])if($id(id))observer.observe($id(id),{attributes:true,attributeFilter:['class','hidden']});
   core.onStep(()=>{if(visible())refresh()});
-  for(const event of ['online','offline','visibilitychange'])document.addEventListener(event,refresh);
+  W.addEventListener('online',()=>{refresh();recheck()});W.addEventListener('offline',refresh);
+  document.addEventListener('visibilitychange',()=>{refresh();recheck()});
   W.addEventListener('pagehide',()=>{if(active)cancel(true);clearTimeout(timer)});
   W.addEventListener('pageshow',refresh);
   $id('estop')?.addEventListener('click',()=>{cancel();show('Durduruldu.')});
