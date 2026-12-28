@@ -54,7 +54,7 @@
   }
   function plan(raw) {
     if(typeof raw!=='string'||!raw.trim()||raw.length>240||window.jarvisUltra?.guest?.())return null;
-    let t=String(window.jarvisAd?.(raw)??raw).trim().replace(/^(?:hey\s+)?(?:ayşe|ayse|satürn|saturn|jarvis)[,!.:\s]+/iu,'')
+    let t=String(window.jarvisAd?.(raw)??raw).trim().replace(/^(?:hey\s+)?(?:ayşe|ayse|sat[uü]rn(?!\s+(?:gezegen|halka|uydu|hakkında|yörünge|belgesel|fotoğraf|resmi|videosu|ile ilgili))|jarvis)[,!.:\s]+/iu,'')
       .replace(/^(?:(?:bir zahmet|rica etsem|hemen|hadi|şimdi|lütfen)[, ]+)+/iu,'').replace(/(?:\s+lütfen)?[.!?]*$/iu,'').trim();
     let f=F(t);
     if(/\b(?:sonra|iptal|sakin|istemiyorum|acma|yapma|kapatma|sil|gonderme|durdurma|arama|oynatma|vazgectim)\b/.test(f))return null;
@@ -75,7 +75,10 @@
       return null;
     }
     if(/^(?:arastirmayi surdur|arastirmaya devam et|sonraki kaynaklari getir|diger kaynaklari da goster)$/.test(f))return {kind:'resume'};
-    m=t.match(/^(?:bana )?(?:[iİ]nternetten|[iİ]nternette|[wW]eb['’]?de|google['’]?da|bing['’]?de)\s+(.{2,154}?)\s+(?:araştır|ara|bul|araştırıp|bulup)(?:\s+(?:ve )?(?:kaynakları karşılaştır|karşılaştır|önüme koy|ön ekrana (?:getir|yansıt)|ön ekranda göster|kaynaklarıyla göster|özetle))?$/iu);
+    // Açık araştırma isteğini aynı iptal edilebilir kaynak taramasına yönlendir.
+    const soru=t.replace(/(?:araştırır|araştırabilir|arar|arayabilir|bulur|bulabilir)\s+(?:m[ıi]s[ıi]n(?:[ıi]z)?|musun(?:uz)?)$/iu,'araştır')
+      .replace(/^(?:bana )?(.+?)\s+([iİ]nternetten|[iİ]nternette|web['’]?de)\s+(araştır|ara|bul)$/iu,'$2 $1 $3');
+    m=soru.match(/^(?:bana )?(?:[iİ]nternetten|[iİ]nternette|[wW]eb['’]?de|google['’]?da|bing['’]?de)\s+(.{2,154}?)\s+(?:araştır|ara|bul|araştırıp|bulup)(?:\s+(?:ve )?(?:kaynakları karşılaştır|karşılaştır|önüme koy|ön ekrana (?:getir|yansıt)|ön ekranda göster|kaynaklarıyla göster|özetle))?$/iu);
     if(m && !/\b(?:film\w*|dizi\w*|belgesel\w*|muzik|sarki|video\w*|gorsel\w*|fotograf\w*|resim\w*)\b/.test(f))return hassas(m[1])?{kind:'private'}:{kind:'web',value:m[1]};
     m=t.match(/^(?:bana )?youtube['’]?da (?:bir )?([\p{L}0-9 -]{2,52}?) belgesel(?:i|ini)? (?:aç|izlet|oynat|başlat)$/iu);
     if(m&&!hassas(m[1]))return {kind:'youtube',value:m[1]+' belgeseli'};
@@ -197,7 +200,7 @@
       return eski(x.value);
     }
     if(aktif)stop();
-    if(x.kind==='youtube')window.jarvisSinema?.iptal?.();
+    if(x.kind==='youtube'){window.jarvisMerkez?.videoIptal?.();window.jarvisSinema?.iptal?.();}
     const ad=({web:'Araştırma',resume:'Kaynak taraması',site:'Sayfa',youtube:'Belgesel',pcvolume:'Windows sesi',pcurl:'Windows tarayıcısı',miracast:'Kablosuz ekran'})[x.kind];
     const j=aktif={ad,ctl:new AbortController(),gk:window.jarvisGec?.al?.()};
     Promise.resolve().then(()=>calis(x,j)).catch(e=>{
@@ -216,5 +219,5 @@
     const x=plan(t); if(!x)return eski(t);
     return basla(x);
   };
-  window.jarvisYurut={plan,publicUrl,unique,domain,stop,disArac,disIcerik,izinliOkuma};
+  window.jarvisYurut={plan,hassas,publicUrl,unique,domain,stop,disArac,disIcerik,izinliOkuma};
 })();

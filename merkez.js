@@ -32,22 +32,31 @@
   /* ---------- video / belgesel: bul, listele, aç, doğrula ---------- */
   const oynatici = () => (M()?.W || []).filter(w => !w.closed && (w.type === 'yt' || w.video)).sort((a, b) => (b.z || 0) - (a.z || 0))[0] || null;
   const sureAd = s => s ? `${Math.floor(s / 60)} dk` : '';
+  let videoSira = 0;
+  const videoIptal = () => { videoSira++; };
   async function videoBul(s) {
     const q = [s.konu, s.tur === 'belgesel' ? 'belgeseli' : s.konu ? 'videosu' : '', s.turkce ? 'Türkçe' : ''].filter(Boolean).join(' '), R = await M().ytSearch(q), K = F(s.konu).split(' ').filter(x => x.length > 2);
     const p = v => { const T = F(v.title); return K.filter(k => T.includes(k.slice(0, Math.max(3, k.length - 2)))).length / Math.max(1, K.length) * 10 + (s.tur === 'belgesel' ? (/belgesel/.test(T) ? 4 : 0) + (v.sec > 900 ? 3 : v.sec && v.sec < 300 ? -5 : 0) : 0) + (/[çğışöü]/i.test(v.title) || /turkce|belgesel/.test(T) ? 3 : 0) + Math.min(3, Math.log10((v.views || 0) + 1) / 2) - (/#shorts?|\bshorts\b/i.test(v.title) || (v.sec && v.sec < 61) ? 6 : 0) - (v.live ? 2 : 0); };
-    const L = R.map(v => ({ ...v, _p: p(v) })).filter(v => !K.length || K.some(k => F(v.title).includes(k.slice(0, Math.max(3, k.length - 2))))).sort((a, b) => b._p - a._p); return { q, L: L.length ? L : R };
+    const L = R.map(v => ({ ...v, _p: p(v) })).filter(v => !K.length || K.some(k => F(v.title).includes(k.slice(0, Math.max(3, k.length - 2))))).sort((a, b) => b._p - a._p); return { q, L };
   }
-  async function videoAc(v, L, tam, on = '') {
-    const r = await M().playYT(v, { kind: 'video', list: L, q: D.liste?.konu || v.title, w: D.liste?.w && !D.liste.w.closed ? D.liste.w : null }), w = r.w; let ek = '';
+  async function videoAc(v, L, tam, no) {
+    if (no !== videoSira || guest()) return;
+    const r = await M().playYT(v, { kind: 'video', list: L, q: D.liste?.konu || v.title, w: D.liste?.w && !D.liste.w.closed ? D.liste.w : null }), w = r.w; if (no !== videoSira || guest()) return; let ek = '';
     if (tam && w) { try { M().fullscreen(w, true); await new Promise(r => setTimeout(r, 500)); ek = document.fullscreenElement ? '\n✓ Tam ekran.' : w.el?.classList.contains('max') ? '\n⛶ Pencereyi ekranı kaplayacak kadar büyüttüm; gerçek tam ekran için tarayıcı bir dokunuş istiyor.' : '\n⚠ Tam ekran yapılamadı.'; } catch { ek = '\n⚠ Tam ekran yapılamadı.'; } }
+    if (no !== videoSira || guest()) return;
     if (D.liste) D.liste.i = D.liste.L.findIndex(x => x.id === (w?.vid || v.id));
-    window.jarvisMedyaKomut = Date.now(); const ad = w?.title || v.title; return { text: `${on}▶ ${kisa(ad, 90)}${v.ch ? ' — ' + v.ch : ''}\n${r.ok ? '✓ Oynuyor (sürenin ilerlediğini ölçtüm).' : r.err ? '⚠ YouTube bu videonun burada oynatılmasına izin vermedi. Bağlantıya dokun ya da “diğerini aç” de.' : r.blocked ? '⏯ Ekranda; başlaması için bir kez dokun.' : '▶ Ekranda açıldı ama oynadığını doğrulayamadım.'}${ek}`, links: r.ok ? [] : [{ url: 'https://www.youtube.com/watch?v=' + v.id, title: '▶ YouTube’da aç' }] };
+    window.jarvisMedyaKomut = Date.now(); const ad = w?.title || v.title; return { text: `▶ ${kisa(ad, 90)}${v.ch ? ' — ' + v.ch : ''}\n${r.ok ? '✓ Oynuyor (sürenin ilerlediğini ölçtüm).' : r.err ? '⚠ YouTube bu videonun burada oynatılmasına izin vermedi. Bağlantıya dokun ya da “diğerini aç” de.' : r.blocked ? '⏯ Ekranda; başlaması için bir kez dokun.' : '▶ Ekranda açıldı ama oynadığını doğrulayamadım.'}${ek}`, links: r.ok ? [] : [{ url: 'https://www.youtube.com/watch?v=' + v.id, title: '▶ YouTube’da aç' }] };
   }
-  const video = s => later(async () => {
-    const { q, L } = await videoBul(s); if (!L.length) return `🔎 “${q}” için video bulamadım.`; D.liste = { tur: 'video', konu: s.konu, L: L.slice(0, 8), i: -1, t: Date.now() };
+  const video = s => {
+    const no = ++videoSira;
+    D.liste = null;
+    return later(async () => {
+    if (no !== videoSira || guest()) return;
+    const { q, L } = await videoBul(s); if (no !== videoSira || guest()) return; if (!L.length) return `🔎 “${q}” için video bulamadım.`; D.liste = { tur: 'video', konu: s.konu, L: L.slice(0, 8), i: -1, t: Date.now() };
     if (s.kip === 'liste') { const e = M().cur?.(), w = M().ytHome('', e && !e.closed && e.belgesel ? e : null); if (w && !w.closed) { w.goster(D.liste.L, q); w.belgesel = true; D.liste.w = w; M().focus(w); M().maximize(w, true); } /* 56.0.3 isteği: sonuçlar ön ekranda */ const U = L.slice(0, 3); return `🎬 ${U.length} ${s.tur === 'belgesel' ? 'belgesel' : 'video'} buldum:\n${U.map((v, i) => `${i + 1}. ${kisa(v.title, 80)} — ${v.ch || 'YouTube'}${v.sec ? ' (' + sureAd(v.sec) + ')' : ''}`).join('\n')}\n“İkincisini aç” diyebilirsin.`; }
-    return videoAc(L[0], L, s.tam);
+    return videoAc(L[0], L, s.tam, no);
   }, s.kip === 'liste' ? `🔎 ${s.konu ? '“' + kisa(s.konu, 40) + '” ' : ''}${s.tur} aranıyor…` : `🎬 ${s.konu ? '“' + kisa(s.konu, 40) + '” ' : ''}${s.tur} açılıyor…`);
+  };
 
   /* ---------- ARAYÜZ KÖPRÜSÜ: her düğmenin adı söylenince AYNI düğme çalışır (28 Ara ölçümü: 448 düğmenin 346’sının sözlü karşılığı yoktu) ---------- */
   const ad = b => (b.getAttribute('aria-label') || b.textContent || b.title || '').replace(/\([^)]*\)/g, ' ').replace(/[^\p{L}\p{N}\s%’'&.-]/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -81,7 +90,7 @@
   const K = [
     { id: 'youtube.ac', once: 1, arac: 'medya', bekl: 'YouTube açılır', t: f => /\byoutube\w*\b/.test(f) && (ACRE.test(f) || /\b(lazim|istiyorum)\b/.test(f)) && !f.replace(/\byoutube\w*\b/g, '').replace(ACRE, '').replace(/\b(u|yi|yu|i|a|e|ya|ye|da|de|misin|musun|bir|mi|istiyorum|lazim|on|ekranda|kanal\w*)\b/g, '').trim() && !/kanal/.test(f) ? {} : null, k: () => 'youtube aç' },
     { id: 'medya.liste.sec', once: 1, arac: 'medya', baglam: 1, bekl: 'Listeden seçilen oynar', t: f => { const n = sirala(f); if (n == null) return null; const o = window.jarvisSinema?._S?.get?.('oneri', null), l = D.liste && Date.now() - D.liste.t < 40 * 6e4 ? D.liste : null, w = oynatici(); if (o?.at && (!l || o.at > l.t) && Date.now() - o.at < 15 * 6e4 && typeof n === 'number' && n > 0) return null; if (l) return { n }; if (n === 'sonraki' && w?.cands?.length) return { n, w: 1 }; return null; },
-      is: s => { const l = D.liste, w = oynatici(), L = s.w ? w.cands : l.L; let i = s.n === 'sonraki' ? (Math.max(-1, s.w || l.i < 0 ? L.findIndex(v => v.id === w?.vid) : l.i) + 1) % L.length : s.n === -1 ? Math.min(2, L.length - 1) : s.n - 1; if (!L[i]) return `🎬 Listede ${L.length} sonuç var; “birincisini aç” gibi söyle.`; return later(() => videoAc(L[i], L, false), `🎬 ${kisa(L[i].title, 70)} açılıyor…`); } },
+      is: s => { const l = D.liste, w = oynatici(), L = s.w ? w.cands : l.L; let i = s.n === 'sonraki' ? (Math.max(-1, s.w || l.i < 0 ? L.findIndex(v => v.id === w?.vid) : l.i) + 1) % L.length : s.n === -1 ? Math.min(2, L.length - 1) : s.n - 1; if (!L[i]) return `🎬 Listede ${L.length} sonuç var; “birincisini aç” gibi söyle.`; const no = ++videoSira; return later(() => videoAc(L[i], L, false, no), `🎬 ${kisa(L[i].title, 70)} açılıyor…`); } },
     { id: 'medya.video', once: 1, arac: 'medya', bekl: 'İstenen konuda video oynar ya da liste gelir', t: (f, t) => {
       const g = f.replace(/\btam ekran( yap| ac)?\b/g, '').replace(/\bon ekran\w*\b/g, ''); if (!/\b(video\w*|belgesel\w*)\b/.test(g) || URET.test(g) || /\bses(i|ini)?\b|videolarim|\byoutube\w* \w* ?ac ve\b|fragman|\bfilm\w*\b|dizi|hasta|goruntulu|sitesin|\bcom\b|son izle|izledig|\bdun\b/.test(g) || window.jarvisOtoCekirdek?.yakala?.(t) || /^(bu|su|acik|son|o) (video|belgesel)|^video\w* (ac|oynat|izle)$|^videoyu/.test(g)) return null;
       const bul = BUL.test(g), ac = ACRE.test(g) || IZLE.test(g); if (!bul && !ac) return null; const tur = /belgesel/.test(g) ? 'belgesel' : 'video', k = konu(t.replace(/tam ekran\s*(yap|aç)?/gi, '').replace(/ön ekran\S*/gi, '')); if (!k && tur === 'video') return { yt: 1 };
@@ -165,6 +174,12 @@
   function cevapla(t, f) {
     const b = D.bekle; if (!b) return null; D.bekle = null; if (Date.now() - b.t > 90000 || !f || /^(vazgec\w*|bosver|iptal|hayir|yok|gerek yok|tamam|sagol\w*)$/.test(f)) return /^(vazgec\w*|bosver|iptal|gerek yok)$/.test(f) ? '👍 Tamam.' : null;
     if (f.split(' ').length > 14) return null; const s = sade(t);
+    if (b.soru === 'arastir' || b.soru === 'rota') {
+      if (/^(dur|sus|kes|iptal et|devam et|vazgectim|kapat|sil|geri al|yeter|bos ver)$/.test(f) ||
+          /\b(ac|acar misin|oynat|baslat|kapat|gonder|sil|hatirlat|ekle|kaydet|iptal et|arastir|saat kac|hava nasil)$/.test(f) ||
+          window.jarvisYurut?.plan?.(t) || window.jarvisIstek?.sec?.(t) || tam(t)) return null;
+      if (b.soru === 'arastir' && (window.jarvisYurut?.hassas?.(s) || window.jarvisNet?.hastaVar?.(s))) return 'Kişisel bilgi içeren sorguyu dışarı göndermedim.';
+    }
     if (b.soru === 'arastir') return cal(`araştır: ${s}`); if (b.soru === 'rota') return cal(`${s.replace(/['’]?(?:ya|ye|a|e)$/i, m => /['’]/.test(m) ? '' : m)} yol tarifi`);
     if (b.soru === 'hatirlat') { const z = zamanAl(s); return z?.metin ? cal(`${z.gun} ${z.saat} hatırlat: ${z.metin}`) : null; }
     if (b.soru === 'hatirlatAd') { if (_deneme(t)) return null; const i = typeof items !== 'undefined' && items.find(x => x.id === b.id); if (!i || ACRE.test(f) || /\b(kac|nasil|nedir|goster|dur|devam)\b/.test(f)) return null; saveItem({ ...i, text: s }); return `✏ Hatırlatmanın adı: ${s}.`; }
@@ -194,7 +209,7 @@
     if (/^(ogrettiklerim|ogrettigim sozler|ogrettiklerimi goster)$/.test(f)) { const L = Object.entries(ogr()); return L.length ? '🎓 ÖĞRETTİKLERİN\n' + L.map(([a, b]) => `• ${a} → ${b}`).join('\n') : 'Henüz öğrettiğin bir söz yok. Örnek: “mola dediğimde müzik çal”.'; }
     return null;
   }
-  let sesli = false; const _tt = typedTurn; typedTurn = function (x, v, ...a) { sesli = !!v; return _tt.call(this, x, v, ...a); };
+  let sesli = false;
 
   /* ---------- karar ve yürütme ---------- */
   let ic = 0; const cal = c => { ic++; try { const r = _lc(c); return r && !/^🤔/.test(String(r)) ? r : null; } finally { ic--; } };
@@ -211,6 +226,10 @@
   const ana = t0 => {
     if (ic || guest() || !t0 || String(t0).length > 220 || /\n/.test(String(t0))) return _lc(t0);
     const t = yazim(String(t0)), f = F(sade(t)); if (!f) return _lc(t0);
+    if (/^(dur|sus|kes|yeter|iptal|iptal et|vazgectim|kapat|bunu kapat|videoyu kapat|videoyu durdur)$/.test(f)) videoIptal();
+    if (/\b(?:arastirma|arastirma yapma|arama yapma|acma|oynatma|izletme|baslatma)$/.test(f) && /\b(internetten|internette|youtube|belgesel\w*|video\w*)\b/.test(f) && !/^(internetten|internette) arastirma$/.test(f)) {
+      D.bekle = null; videoIptal(); return '👍 Tamam, yapmıyorum.';
+    }
     { const c = cevapla(t, f); if (c) return c; } { const o = ogret(t, f); if (o) return o; const y = ogr()[f]; if (y && F(y) !== f) { const r = cal(y) || (ic === 0 ? denk(y) : null); if (r) return r; } }
 const anlati = ANLATI(f) && !tam(t); /* “dün video izledim”, “müzik dinlemeyi severim” anlatıdır, istek değil */
     if (anlati && /\b(video|muzik|haber|belgesel)\w*\b/.test(f) && f.split(' ').length >= 3) return null;
@@ -237,9 +256,12 @@ const anlati = ANLATI(f) && !tam(t); /* “dün video izledim”, “müzik dinl
   };
 
   /* ---------- CANLI: aynı motor. Dönüş: null = model cevaplasın ---------- */
-  function canli(t) { window.jarvisAracTuru?.(); sesli = true;
+  function canli(t) { window.jarvisAracTuru?.();
+    const onceki = sesli;
+    try { sesli = true;
     const s = String(t || '').trim(); if (!s || s.length > 220) return null; window.jarvisCurText = s; window.__lastUserMsg = Date.now(); let r = null; try { r = window.jarvisYerelCoz(s).local; } catch (e) { try { window.jarvisSorun?.yaz('canlı komut', e.message); } catch {} return null; }
-    if (!r || /^🤔/.test(String(r))) return null; return typeof r === 'string' ? r : r.text || '✓';
+    if (!r || /^🤔/.test(String(r))) return null; return typeof r === 'string' ? r : r.text || null;
+    } finally { sesli = onceki; }
   }
 
   /* ---------- YETENEK SİCİLİ (gerçek koddan; durum bu cihazda ölçülür) ---------- */
@@ -268,5 +290,7 @@ const anlati = ANLATI(f) && !tam(t); /* “dün video izledim”, “müzik dinl
 
   /* yapay zekâya da aynı bağlam: “bu/diğeri” ne demek bilsin */
   try { const _i = instructions; instructions = v => { const s = _i(v); if (guest()) return s; const w = oynatici(), e = [D.liste && Date.now() - D.liste.t < 40 * 6e4 ? `Son video listesi: ${D.liste.L.slice(0, 3).map((x, i) => `${i + 1}) ${kisa(x.title, 50)}`).join(' ')}` : '', w ? `Açık oynatıcı: ${kisa(w.title, 60)}` : ''].filter(Boolean); return e.length ? s + '\nGÜNCEL BAĞLAM: ' + e.join('. ') + '.' : s; }; } catch {}
-  window.jarvisMerkez = { onar, sesli: v => { sesli = !!v; }, tam, gecBul, dugmeler, dugmeBul, TEHLIKE, DOSYA, K, D, canli, yazim, sade, konu, F, zamanAl, yetenekler, sayilar, DURUM, coz: t => { const f = F(sade(yazim(t))); for (const o of [true, false]) for (const r of K) if (!!r.once === o) { let s = null; try { s = r.t(f, yazim(t)); } catch {} if (s) return { ...karar(r, s), arguments: { komut: r.k?.(s) || '' } }; } return null; } };
+  window.jarvisMerkez = { videoIptal, kip(v, fn) {
+    const onceki = sesli; try { sesli = !!v; return fn(); } finally { sesli = onceki; }
+  }, onar, sesli: v => { sesli = !!v; }, tam, gecBul, dugmeler, dugmeBul, TEHLIKE, DOSYA, K, D, canli, yazim, sade, konu, F, zamanAl, yetenekler, sayilar, DURUM, coz: t => { const f = F(sade(yazim(t))); for (const o of [true, false]) for (const r of K) if (!!r.once === o) { let s = null; try { s = r.t(f, yazim(t)); } catch {} if (s) return { ...karar(r, s), arguments: { komut: r.k?.(s) || '' } }; } return null; } };
 })();

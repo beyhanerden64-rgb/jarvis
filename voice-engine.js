@@ -168,20 +168,25 @@ class JarvisVoice {
       }
     };
     r.onresult = event => {
-      if (!this.active || generation !== this.generation || submitted) return;
-      let final = '',
-        interim = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        if (event.results[i].isFinal) final += event.results[i][0].transcript;
-        else interim += event.results[i][0].transcript;
+      if (!this.active || generation !== this.generation || submitted || this.recognition !== r) return;
+      // resultIndex yalnız değişen ilk parçadır. Kesin öneki kaybetmeden tüm listeyi oku.
+      const parts = [];
+      let pending = false;
+      for (const result of Array.from(event.results)) {
+        const part = result[0]?.transcript?.trim();
+        if (!part) continue;
+        parts.push(part);
+        if (!result.isFinal) pending = true;
       }
-      if (interim.trim() || final.trim()) heard = true;
-      if (!final.trim()) {
-        lastInterim = interim.trim();
-        this.onTranscript(interim, false);
+      const text = parts.join(' ');
+      if (!text) return;
+      heard = true;
+      if (pending) {
+        lastInterim = text;
+        this.onTranscript(text, false);
         return;
       }
-      submit(final.trim());
+      submit(text);
     };
     // Shared by a final result and by an end-of-speech that only produced interim text (iOS Safari often
     // ends the session without ever marking the last result final; dropping it would lose the sentence).
@@ -203,7 +208,7 @@ class JarvisVoice {
         r.abort();
       } catch {}
       this.recognition = null;
-      if (/^((?:jarvis|sat[uü]rn)[ ,]*)?(dur|sus|sesli modu kapat|konuşmayı bitir)[.!?]*$/i.test(text)) {
+      if (/^((?:jarvis|sat[uü]rn|ay[sş]e)[ ,]*)?(dur|sus|sesli modu kapat|konuşmayı bitir)[.!?]*$/i.test(text)) {
         this.stop();
         return;
       }
