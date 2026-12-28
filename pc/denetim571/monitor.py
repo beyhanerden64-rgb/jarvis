@@ -1,5 +1,5 @@
 """Saturn 57.1.0 • Ayrı WebKit ve Chromium oturumları. Canlı sürümü değiştirmez."""
-import argparse, ctypes, hashlib, importlib.util, json, os, platform, sys, tempfile
+import argparse, re, ctypes, hashlib, importlib.util, json, os, platform, sys, tempfile
 import threading, time, uuid, multiprocessing as mp, shutil, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -107,7 +107,7 @@ if(window.top!==window || !location.href.startsWith("http://127.0.0.1:"))return;
 const opt={'set.karsilamaAcilis':'0','set.speakOn':'0','set.autoListen':'0','set.continuous':false,
  'set.openGreet':'0','set.talkMode':'klasik','set.eodOn':'0','set.omegaAuto':'0','set.proLevel':'kapali',
  'isimSarti.v1':true,'gelisim.v1':true,'sade.on':false,'refleks.otoKapali':true,'gunaydin.oto':false,
- 'canli.v1':true,'teklif.acik':false,'set.voice':'device','key':'AIza'+'x'.repeat(35)};
+ 'lastBrief':new Date().toISOString().slice(0,10),'proLastContent':Date.now(),'canli.v1':true,'teklif.acik':false,'set.voice':'device','key':'AIza'+'x'.repeat(35)};
 for(const [k,v] of Object.entries(opt))localStorage.setItem('jarvisapp.'+k,JSON.stringify(v));
 sessionStorage.setItem('jarvis.booted','1');
 }"""
@@ -140,6 +140,9 @@ def worker(lane,log,short,stop):
     from playwright.sync_api import sync_playwright
     def trace(stage):
         if short:print(lane,stage,utc(),flush=True)
+    if short:
+        import faulthandler
+        faulthandler.dump_traceback_later(35,repeat=False)
     trace("init")
     with fixture() as (url,pc),sync_playwright() as api:
         trace("launch")
@@ -147,9 +150,11 @@ def worker(lane,log,short,stop):
         try:
             ctx=b.new_context(locale='tr-TR',timezone_id='Europe/Istanbul',service_workers='block',
                 viewport={'width':390,'height':844} if lane=='webkit' else {'width':1280,'height':800})
-            ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
+            trace("context")
+            ctx.route(re.compile('^https?://(?!'+re.escape(url[7:])+')'),lambda r:r.abort())
             ctx.route_web_socket('**/*',lambda w:w.close())
             ctx.add_init_script('('+INIT+')()')
+            trace("new_page")
             page=ctx.new_page()
             errors=[]
             page.on('pageerror',lambda e:errors.append(type(e).__name__))
@@ -157,7 +162,8 @@ def worker(lane,log,short,stop):
             trace("navigate")
             page.goto(url,wait_until='domcontentloaded')
             trace("loaded")
-            page.wait_for_function('()=>window.SaturnCore && window.jarvisMerkez && window.jarvisBelge')
+            page.wait_for_function('()=>!!(window.SaturnCore && window.jarvisMerkez && window.jarvisBelge)')
+            trace("bound")
             page.wait_for_timeout(2500)
             origin=page.evaluate('performance.timeOrigin')
             page.on('framenavigated',lambda f:errors.append('RELOAD') if f==page.main_frame else None)
@@ -173,7 +179,6 @@ def worker(lane,log,short,stop):
                 trace("probe"+str(index))
                 try: row=page.evaluate(PROBE,index)
                 except Exception as exc:
-                    import re
                     tag=re.search('SATURN_[A-Z_]+',str(exc))
                     raise ValueError(tag.group() if tag else 'PAGE_PROBE') from exc
                 require(not errors and row['origin']==origin,'PAGE_ERROR_OR_RELOAD')
@@ -297,7 +302,7 @@ def supervise(folder,trial=False,lanes=None):
                         kids[k]=(p,log,when,current)
                     last=latest(log)
                     status[k]=dict(log=log.name,result='RUNNING',last=last)
-                    hung=time.monotonic()-when>(130 if size else 210)
+                    hung=time.monotonic()-when>(65 if trial else (130 if size else 210))
                     if p.is_alive() and not hung:continue
                     if p.is_alive():p.terminate()
                     p.join(10)
@@ -325,7 +330,7 @@ def supervise(folder,trial=False,lanes=None):
         return int(any(s['result'] not in ('PASS','TRIAL_OK') for s in status.values()))
 
 if __name__=='__main__':
-    if (ROOT.parent/'browsers').exists():os.environ['PLAYWRIGHT_BROWSERS_PATH']=str(ROOT.parent/'browsers')
+    if (ROOT.parent/'browsers').exists() and ROOT.name=='app':os.environ['PLAYWRIGHT_BROWSERS_PATH']=str(ROOT.parent/'browsers')
     mp.freeze_support()
     args=argparse.ArgumentParser()
     args.add_argument('--trial',choices=list(RUNS))
