@@ -64,6 +64,7 @@
     let m=t.match(/^(https:\/\/[^\s]+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,12}(?:\/\S*)?)\s+(?:adresini |sitesini )?(?:ön ekranda |ön ekrana )?(?:aç|göster|getir|yansıt)$/iu);
     if(m){const u=publicUrl(/^https:/i.test(m[1])?m[1]:'https://'+m[1]);return u?{kind:pc?'pcurl':'site',value:u}:{kind:'private'};}
     const kontrol=medya(f);
+    if(pc&&kontrol?.startsWith('sesi '))return {kind:'pcvolume',value:Number(kontrol.split(' ')[1])};
     if(kontrol)return local((pc?'bilgisayarda ':'')+kontrol);
     if(pc){
       if(/^(?:filmi durdur|tam ekran yap|filme devam et|sonraki bolumu ac)$/.test(f))return local('bilgisayarda '+t);
@@ -168,11 +169,16 @@
       }
       return sonuc(j,'Oynatma doğrulanamadı. Oynatıcıya dokunabilir veya YouTube’da açabilirsin.','kısmi',list.slice(0,3).map(v=>({url:'https://www.youtube.com/watch?v='+v.id,title:v.title})));
     }
-    if(x.kind==='pcurl'||x.kind==='miracast'){
+    if(x.kind==='pcurl'||x.kind==='miracast'||x.kind==='pcvolume'){
       if(typeof pcCall!=='function')throw Error('Bilgisayar yardımcısı kurulu değil');
       if(typeof opt==='function'&& (opt('dryRun')==='1'||opt('autonomy')==='0')||window.jarvisPolicy?.('pc')==='engelle')return sonuc(j,'Bilgisayar komutu mevcut otomasyon ayarında gönderilmedi.','engellendi');
       if(window.jarvisPolicy?.('pc')==='sor'&&!(await confirmAction('Bilgisayara '+j.ad+' komutu gönderilsin mi?')))return sonuc(j,'İptal edildi.','iptal');
       if(!gecerli(j))return;
+      if(x.kind==='pcvolume'){
+        const r=await pcCall('ses_ayarla',[String(q)],false);
+        if(r?.ok!==true)throw Error('Bilgisayar yanıt vermedi');
+        return sonuc(j,'Windows’a %'+q+' için ses komutu gönderildi. Son seviye doğrulanamadı.','kısmi');
+      }
       const r=await (x.kind==='pcurl'?pcCall('url',[q],false):pcCall('kisayol',['win+k'],false));
       if(r?.ok!==true)throw Error('Bilgisayar yanıt vermedi');
       const ok=x.kind==='pcurl'&&r.on===true;
@@ -189,7 +195,7 @@
     }
     if(aktif)stop();
     if(x.kind==='youtube')window.jarvisSinema?.iptal?.();
-    const ad=({web:'Araştırma',resume:'Kaynak taraması',site:'Sayfa',youtube:'Belgesel',pcurl:'Windows tarayıcısı',miracast:'Kablosuz ekran'})[x.kind];
+    const ad=({web:'Araştırma',resume:'Kaynak taraması',site:'Sayfa',youtube:'Belgesel',pcvolume:'Windows sesi',pcurl:'Windows tarayıcısı',miracast:'Kablosuz ekran'})[x.kind];
     const j=aktif={ad,ctl:new AbortController(),gk:window.jarvisGec?.al?.()};
     Promise.resolve().then(()=>calis(x,j)).catch(e=>{
       if(!gecerli(j))return;

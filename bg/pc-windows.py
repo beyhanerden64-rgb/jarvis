@@ -15,7 +15,8 @@ V = os.path.join(J.HOME, 'Videos'); os.makedirs(V, exist_ok=True); open(os.path.
 dogrula=J.run_logged('dosya_ara',['interstellar'],False)
 ok('Yardımcı doğrulanmış arşiv sonucunu taşır',dogrula.get('ok') is True and 'Interstellar 2014.mkv' in dogrula.get('text',''))
 with open(os.path.join(J.WORK,'islem-kaydi.txt'),encoding='utf-8') as f:
-    ok('Son işlem kaydı sorguyu içermez','interstellar' not in f.readlines()[-1].lower())
+    son=f.readlines()[-1].lower()
+    ok('Son işlem kaydı sorguyu içermez','dosya_ara' in son and 'interstellar' not in son)
 r = T('dosya_ara', 'interstellar'); ok('kişisel arşivde film bulunur', 'Interstellar 2014.mkv' in r['text'], r['text'])
 H = os.path.join(J.WORK, 'film.html'); os.makedirs(J.WORK, exist_ok=True)
 open(H, 'w', encoding='utf-8').write('<!doctype html><meta charset=utf-8><title>SaturnFilm</title><video id=v controls autoplay width=800></video><script>fetch("ses.wav").then(r=>r.blob()).then(b=>{v.src=URL.createObjectURL(b);v.play()});onkeydown=e=>{if(e.key==="f")document.title="SaturnFilm TAMEKRAN"};navigator.mediaSession.metadata=new MediaMetadata({title:"Nosferatu"})</script>')

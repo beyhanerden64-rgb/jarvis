@@ -1,13 +1,24 @@
 // CI'da dış ağın sağlığını ayrı raporla. Dış kaynağın durumu ürün testi olarak sayılmaz.
-const {chromium}=require('playwright');
+const engine=process.env.BR||'chromium',br=require('playwright')[engine];
 const assert=require('node:assert/strict');
 (async()=>{
- if(process.env.BR!=='chromium'||!process.env.CI)return;
- const b=await chromium.launch();
+ if(!process.env.CI)return;
+ const b=await br.launch();
  try{
   const p=await b.newPage({serviceWorkers:'block'});
   await p.goto('http://localhost:8000/',{waitUntil:'domcontentloaded'});
   assert(await p.evaluate(()=>!!window.jarvisYurut && !!window.jarvisNet?.karsilastir));
+  const ifadeler=require('./ifadeler.cjs');
+  const hatalar=await p.evaluate(L=>{
+    const once=localCommand;
+    try {
+      // Gerçek yerel giriş ve karar katmanı. Aygıta gönderme adımını ölçüme dahil etme.
+      localCommand=t=>window.jarvisYurut.plan(t)?.value||'';
+      return L.filter(([t,s])=>window.jarvisYerelCoz(t).local!==s);
+    } finally {localCommand=once}
+  },ifadeler);
+  assert.deepEqual(hatalar,[]);console.log('PASS 130 tarayıcı yönlendirmesi',engine);
+  if(engine!=='chromium')return;
   const results=await p.evaluate(async()=>{
     const r=await window.jarvisNet.karsilastir('Satürn gezegeni');
     return {domains:r.rows.map(x=>x.h),read:r.rows.filter(x=>x.read).length};

@@ -186,7 +186,7 @@
   }
   const jina = async (u, ms = 14000) => { const r = await sure(fetch('https://r.jina.ai/' + u, { headers: { 'X-Return-Format': 'html' } }), ms, 'okuma geçidi'); if (!r.ok) throw Error('okuma geçidi HTTP ' + r.status); return r.text(); };
   async function neredeIzlenir(k) { /* sitenin arama sayfası sonucu sonradan yüklüyor (hep aynı popüler liste geliyor); sayfa adresi filmin adından kurulur, yıl ve adla doğrulanır */
-    const O = S.get('nerede', {}), an = k.id || F(k.ad); if (O[an] && Date.now() - O[an].at < 2 * 864e5) return O[an].L;
+    const O = S.get('nerede', {}), an = k.id || F(k.ad); if (O[an] && Date.now() - O[an].at < 2 * 864e5) return O[an].L.filter(o=>yayinci(o.ad,o.url));
     const tip = k.tur === 'dizi' ? 'dizi' : 'film', adres = a => T(a).join('-'), kok = [...new Set([k.ad, k.orj, ...k.adlar].filter(Boolean).slice(0, 4).map(adres).filter(x => x.length > 1))], X = [...new Set([...kok.slice(0, 2), ...(k.yil ? [`${kok[0]}-${k.yil}`] : []), ...kok.slice(0, 2).map(x => x.replace(/([a-z])\1/g, '$1'))])].slice(0, 5);
     let hata = null; const al = async yol => { const L = teklifOku(await jina('https://www.justwatch.com' + yol)); if (!L.ad || (k.yil && L.yil && Math.abs(L.yil - k.yil) > 1) || Math.max(...[L.ad, L.orj].filter(Boolean).map(a => kapsar(a, k.adlar))) < 0.6) return null; return [...L].filter((x, i, A) => A.findIndex(y => y.ad === x.ad && y.tur === x.tur) === i); };
     const R = (await Promise.allSettled(X.map(x => al(`/tr/${tip}/${x}`)))); let D = null; for (const r of R) { if (r.status === 'rejected') hata = r.reason; else if (r.value && (!D || r.value.length > D.length)) D = r.value; }
@@ -288,16 +288,31 @@
   /* ================= ALTYAZI VE DUBLAJ ================= */
   async function altyazi(is, w = acik(), sessiz = false) {
     if (!w) return sessiz ? '' : '💬 Ön ekranda açık video yok.';
-    if (w.video) { const L = [...w.video.textTracks].filter(t => /subtitles|captions/.test(t.kind)); if (!L.length) return sessiz ? '' : '💬 Bu filmde altyazı dosyası yok.'; const i = L.findIndex(t => t.mode === 'showing'); L.forEach(t => { t.mode = 'disabled'; }); if (is === 'kapat') return '💬 Altyazı kapatıldı.'; const h = is === 'degistir' ? L[(i + 1) % L.length] : L.find(t => turkce(t.language)) || (sessiz ? null : L[0]); if (!h) return ''; h.mode = 'showing'; return `💬 Altyazı: ${String(h.label || h.language).replace(/[\u200e-\u202e]/g, '')}${is === 'tr' && !turkce(h.language) ? ' (Türkçesi yok)' : ''}.`; }
+    if (w.video) { const L = [...w.video.textTracks].filter(t => /subtitles|captions/.test(t.kind)); if (!L.length) return sessiz ? '' : '💬 Bu filmde altyazı dosyası yok.'; const i = L.findIndex(t => t.mode === 'showing'); L.forEach(t => { t.mode = 'disabled'; }); if (is === 'kapat') return '💬 Altyazı kapatıldı.'; const h = is === 'degistir' ? L[(i + 1) % L.length] : L.find(t => turkce(t.language)) || (sessiz ? null : L[0]); if (!h) return ''; h.mode = 'showing'; if(h.mode!=='showing')return sessiz?'':'💬 Oynatıcı altyazıyı etkinleştirmedi.'; return `💬 Altyazı: ${String(h.label || h.language).replace(/[\u200e-\u202e]/g, '')}${is === 'tr' && !turkce(h.language) ? ' (Türkçesi yok)' : ''}.`; }
     const y = w.yt; if (!y?.setOption) return sessiz ? '' : '💬 Bu oynatıcı altyazı denetimine izin vermiyor.';
     try {
       if (is === 'kapat') { y.unloadModule('captions'); return '💬 Altyazı kapatıldı.'; }
       y.loadModule('captions'); let L = []; for (let i = 0; i < 8 && !L.length; i++) { await new Promise(r => setTimeout(r, 400)); L = y.getOption('captions', 'tracklist') || []; }
       if (!L.length) return sessiz ? '' : '💬 Bu videoda altyazı yok.'; const cur = y.getOption('captions', 'track')?.languageCode, tr = L.find(x => /^tr/.test(x.languageCode)), h = is === 'degistir' ? L[(L.findIndex(x => x.languageCode === cur) + 1) % L.length] : tr || L[0];
-      y.setOption('captions', 'track', tr || is === 'degistir' ? { languageCode: h.languageCode } : { languageCode: h.languageCode, translationLanguage: { languageCode: 'tr', languageName: 'Türkçe' } }); await new Promise(r => setTimeout(r, 500)); const s = y.getOption('captions', 'track'); if (!s?.languageCode || (tr && is==='tr' && !turkce(s.languageCode))) return sessiz ? '' : '💬 Altyazıyı değiştiremedim; oynatıcı kabul etmedi.'; return `💬 Altyazı: ${h.displayName || h.languageName || h.languageCode}${tr || is === 'degistir' ? '' : ' (Türkçeye otomatik çeviri istendi)'}.`;
+      y.setOption('captions', 'track', tr || is === 'degistir' ? { languageCode: h.languageCode } : { languageCode: h.languageCode, translationLanguage: { languageCode: 'tr', languageName: 'Türkçe' } }); await new Promise(r => setTimeout(r, 500)); const s = y.getOption('captions', 'track'); if (!s?.languageCode || s.languageCode!==h.languageCode || (is==='tr' && !turkce(s.languageCode) && !turkce(s.translationLanguage?.languageCode))) return sessiz ? '' : '💬 Altyazıyı değiştiremedim; oynatıcı kabul etmedi.'; return `💬 Altyazı: ${h.displayName || h.languageName || h.languageCode}${tr || is === 'degistir' ? '' : ' (Türkçeye otomatik çeviri istendi)'}.`;
     } catch (e) { return sessiz ? '' : '💬 ' + neden(e.message).metin; }
   }
-  async function dublaj(dil = 'tr') { const w = acik(); if (!w) return '🔊 Ön ekranda açık film yok. “X filmini Türkçe dublaj aç” diyebilirsin.'; const A = w.video?.audioTracks; if (A?.length > 1) { const t = [...A].find(x => x.language.startsWith(dil)); if (t) { for (const x of A) x.enabled = x === t; return '🔊 Türkçe ses açıldı.'; } } try { const L = w.yt?.getAvailableAudioTracks?.() || [], t = L.find(x => JSON.stringify(x).toLowerCase().includes(`"${dil}`)); if (t) { w.yt.setAudioTrack(t); return '🔊 Türkçe ses seçildi.'; } } catch {} const q = w.sinema?.q || S.get('son', {})?.q; if (!q) return '🔊 Bu videoda Türkçe ses seçeneği yok.'; const r = await bul(q, { dub: true }); return r && /✓ Oynuyor/.test(r.text) ? r : { text: '🔊 Bu filmin yetkili ve ücretsiz Türkçe dublajını bulamadım. ' + await altyazi('tr'), links: [] }; }
+  async function dublaj(dil = 'tr') {
+    const w=acik();if(!w)return '🔊 Ön ekranda açık film yok.';
+    const ses=oynaticiBilgi(w,false);
+    if(ses.tr)return '🔊 Türkçe ses açık.';
+    try{
+      const y=w.yt, t=y?.getAvailableAudioTracks?.()?.find(a=>turkce(a.languageCode||a.language));
+      if(t&&y?.setAudioTrack){
+        y.setAudioTrack(t);await new Promise(r=>setTimeout(r,450));
+        if(w.closed||w!==acik())return null;
+        if(turkce(y.getAudioTrack?.()?.languageCode))return '🔊 Türkçe ses açık.';
+      }
+    }catch{}
+    const alt=await altyazi('tr',w,true).catch(()=>'');
+    if(w.closed||w!==acik())return null;
+    if(alt)return 'Türkçe ses doğrulanamadı. '+alt;
+     const q = w.sinema?.q || S.get('son', {})?.q; if (!q) return '🔊 Bu videoda Türkçe ses seçeneği yok.'; const r = await bul(q, { dub: true }); return r && /✓ Oynuyor/.test(r.text) ? r : { text: '🔊 Bu filmin yetkili ve ücretsiz Türkçe dublajını bulamadım. ' + await altyazi('tr'), links: [] }; }
 
   /* ================= TELEVİZYON VE İKİNCİ EKRAN ================= */
   function tv() {

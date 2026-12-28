@@ -11,6 +11,8 @@ async function main(){
  assert.equal(teklif('Netflix','https://netflix.com.example.org/watch/1').length,0);
  assert.equal(teklif('Netflix','https://www.netflix.com/watch/1').length,1);
  assert.equal(teklif('Netflix','https://www.youtube.com/watch/1').length,0);
+ const sabit={kind:'subtitles',language:'tr',get mode(){return 'disabled'},set mode(v){}};
+ const t=await c.window.jarvisSinema.altyazi('tr',{video:{textTracks:[sabit]}},true);assert.equal(t,'');
  const x={P:()=>({ios:false}),players:()=>[x.w],acikVideo:()=>[],v:0};x.w={yt:{getPlayerState:()=>1,getVolume:()=>x.v,setVolume:v=>x.v=v}};
  vm.runInNewContext(media.slice(media.indexOf('let ducked ='),media.indexOf('try { const _st = voiceSession')),x);
  x.duck(true);assert.equal(x.v,0);x.duck(false);

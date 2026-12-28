@@ -9,29 +9,17 @@ const c={URL,AbortController,DOMException,Promise,setTimeout,clearTimeout,consol
   bubble:(_,s)=>{said.push(s);return {el:{}}},addLinks(){},document:{createElement:()=>({style:{}})}};
 const plus=read('plus.js'),ad=read('cumle.js');
 vm.runInNewContext(plus.slice(plus.indexOf('const trLower ='),plus.indexOf('const short ='))+ad.slice(ad.indexOf('window.jarvisAd =')),c);
-const cases=[
- ['filmi biraz duraklat','filmi durdur'],['izlediğim videoyu beklemeye al','filmi durdur'],['filmi duraklatır mısın','filmi durdur'],
- ['oynatmaya devam eder misin','filme devam et'],['kaldığım noktadan sürdür','kaldığım yerden devam et'],
- ['on dakika ileriye sar','10 dakika ileri al'],['beş dakika geriye dön','5 dakika geri sar'],['iki dakika atla','2 dakika ileri al'],
- ['sesi yüzde elliye getir','sesi 50 yap'],['filmin sesini yarıya indir','sesi 50 yap'],
- ['şu filmi tam ekrana al','tam ekran yap'],['oynatıcıyı ekranı kaplayacak şekilde büyüt','tam ekran yap'],
- ['Türkçe seslendirmeyi seç','Türkçe dublaj aç'],['Türkçe yazıları aç','Türkçe altyazı aç'],['bir sonraki altyazıya geç','altyazıyı değiştir'],
- ['filmi televizyona aktar','filmi televizyona yansıt'],['videoyu TV’ye gönder','filmi televizyona yansıt'],
- ['bir sonraki bölüme geç','sonraki bölümü aç'],['farklı bir sağlayıcıda ara','başka bir platformda bul'],
- ['oynatıcıyı kapat','bu filmi kapat'],['dünkü filme geri dön','dün izlediğim filme devam et'],
- ['filmi ön plana çıkar','filmi öne getir'],['oynatıcıyı ikinci monitöre gönder','filmi ikinci ekrana taşı'],
- ['PC’de videoyu duraklat','bilgisayarda filmi durdur'],['Windows’ta beş dakika geriye sar','bilgisayarda 5 dakika geri sar'],
- ['bilgisayarımdaki videoya devam et','bilgisayarda filme devam et']
-];
 vm.runInNewContext(read('yonet.js'),c);
 const y=c.window.jarvisYurut;
 let n=0;
-for(const [q,s] of cases)for(const t of [q,'Ayşe, '+q,'Satürn '+q+' lütfen','Jarvis, hemen '+q+'!','Bir zahmet '+q+'.']){
+for(const [t,s] of require('./ifadeler.cjs')){
   assert.equal(c.localCommand(t),s,t);n++;
 }
 for(const q of ['filmi durdurma','filmi kapatma','nasıl film açarım','sil ve oynat','Ayşe Yılmaz için randevu','altyazı nasıl hazırlanır','kredi kartımı gönder','filmi kapat sonra videoyu aç','ses yüzde 180 olsun']) assert.equal(c.localCommand(q),q,q);
 for(const u of ['file:///a','https://127.0.0.1','https://host.local','https://u:p@example.org','https://example.org/?token=abc','javascript:alert(1)','http://192.168.0.1','https://[::1]/']) assert(!y.publicUrl(u));
 assert(y.publicUrl('https://www.example.org/foo'));
+assert.equal(y.plan('Windows’ta sesi yüzde elliye getir').kind,'pcvolume');
+assert.equal(y.plan('Windows’ta sesi yüzde elliye getir').value,50);
 assert.equal(y.plan('Ayşe, Interstellar filmini aç.').value,'Interstellar filmini aç');
 assert.equal(y.plan('YouTube’da uzay belgeseli aç').kind,'youtube');
 assert.equal(y.plan('Ayşe, bilgisayarımda https://www.example.org aç').kind,'pcurl');

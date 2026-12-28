@@ -5,6 +5,7 @@ Yalnız bu bilgisayardan (127.0.0.1) erişilebilir. JARVIS web uygulaması komut
 listesindeki işlemleri yapar. Tehlikeli işlemler (kapatma, PowerShell, silme, tarama, yedek, klavye) uygulamada
 onaylanmadan çalışmaz. Telefon köprüsü açıksa, komutlar şifre anahtarıyla imzalanmış olarak GitHub Gist üzerinden gelir.
 """
+import re
 import urllib.parse
 if __import__("os").name == "nt":
     import ctypes.wintypes
@@ -986,7 +987,7 @@ def tool(name, args, onay):
         sn = int(float(a[1])) if act == 'sar' and len(a) > 1 else 0
         r = oynatici(act, -sn if fold(a0) == 'geri' else sn)
         if r is None:
-            return {'text': 'Bilgisayarda çalan bir film ya da müzik görünmüyor.', 'data': {'yok': True}}
+            return {'text': 'Bilgisayarda çalan bir film ya da müzik görünmüyor.', 'data': {'yok': True,'ok':act=='durum'}}
         ok = {'durdur': r['durum'] != 'Playing', 'oynat': r['durum'] == 'Playing', 'sar': r['kabul'] and abs(r['konum'] - r['once']) > max(2, abs(sn) * 0.5)}.get(act, r['kabul'])
         ad = r['ad'] or r['uygulama']
         if act == 'durum':
@@ -1186,7 +1187,7 @@ def tool(name, args, onay):
             key_press(0xAE)
         for _ in range(round(lvl / 2)):
             key_press(0xAF)
-        return {'text': f'Ses yaklaşık %{lvl} yapıldı'}
+        return {'text': f'%{lvl} için ses tuşları gönderildi. Son düzey doğrulanamadı.', 'verified':False}
     if name == 'parlaklik':
         lvl = max(0, min(100, int(float(a0))))
         ps(f"(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods).WmiSetBrightness(1,{lvl})", 15)
@@ -1383,8 +1384,8 @@ def run_logged(name, args, onay):
         with open(os.path.join(WORK, 'islem-kaydi.txt'), 'a', encoding='utf-8') as f:
             label = name if re.fullmatch(r'[a-z_]{1,45}', str(name)) else 'islem'
             f.write(f"{stamp}\t{'OK' if ok else 'HATA'}\t{label}\n")
-    except Exception:
-        pass
+    except OSError:
+        out['log_error'] = True
     out['ok'] = ok
     return out
 
@@ -2410,7 +2411,11 @@ def main():
 
 
 if __name__ == '__main__':
-    if '--kod' in sys.argv:
+    if '--kodu-yenile' in sys.argv:
+        cfg['kod'] = '-'.join(secrets.token_hex(3).upper() for _ in range(2))
+        save_cfg(cfg)
+        print('Yeni kod kaydedildi. Yardımcıyı yeniden başlat ve Bağlantı ekranından eşleştir.')
+    elif '--kod' in sys.argv:
         print(cfg['kod'])
     elif '--test' in sys.argv:
         print(json.dumps(run_logged(sys.argv[2], sys.argv[3:], True), ensure_ascii=False))

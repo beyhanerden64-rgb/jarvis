@@ -712,6 +712,10 @@ function yerelCoz0(t) {
   let text = t ? ciftHarf(onIsle(t)) : t;
   if (text && OLUMSUZ.test(katFold(text).replace(/[!?.,]+/g, '').trim())) return { text, local: '👍 Tamam, yapmıyorum.' };
   { const g = window.__sonGeri; if (text && g && Date.now() - g.t < 3e5 && /^(?:satur?n )?(?:bunu |son islemi |son kaydi )?geri al$/.test(katFold(text).replace(/[!?.,]+/g, '').trim())) { window.__sonGeri = null; g.fn(); return { text, local: '↩ Geri alındı: ' + g.ad }; } } /* 55.9.2: az önce silinen/yazılan kayıt varken “geri al”, açık videoyu geri sarmasın */
+  // Tam görev eşleşmesi önce gelir. Özellikle adresler ve süreler yaklaşık sözcük düzeltmesiyle değişmemeli.
+  if(t && window.jarvisYurut?.plan?.(t)){
+    const direct=localCommand(t); if(direct!=null)return {text:t,local:direct};
+  }
   /* 55.8: anlatma/soru cümlesi (“kamera korkum var”, “… alacak mı”) benzer komuta çevrilmez; yalnız birebir komutsa çalışır */
   if (text && !(katSoz && window.jarvisKomutlar?.KAT.some(([k]) => k === katFold(text).replace(/[!?.,]+/g, '').trim())) && window.jarvisDuzCumle?.(text)) return { text, local: /^(?:tahmin et|test edelim) bakal|^unut gitsin/.test(katFold(text)) ? null : localCommand(text) };
   if (text) { const e = esle(text, true); if (e) text = e; }
