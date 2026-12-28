@@ -1,0 +1,33 @@
+name: saturn-571-lab
+on:
+  push:
+    branches: ['lab/57.1.0-pusula']
+permissions:
+  contents: read
+jobs:
+  services:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Hazır paket kontrolü
+        run: python3 -B baslat.py --kontrol
+      - name: Sabit örnekler ve genel kaynaklar
+        run: node bg/servis-live.cjs
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Yerel model ve yardımcı
+        run: |
+          set -euo pipefail
+          docker run --detach --name saturn-ollama --rm --memory=5g --cpus=2 --cap-drop ALL --security-opt=no-new-privileges -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 ollama/ollama:0.40.26
+          trap 'docker stop saturn-ollama >/dev/null || true' EXIT
+          curl --silent --show-error --retry 10 --retry-connrefused --retry-delay 2 --fail http://127.0.0.1:11434/api/version
+          docker exec saturn-ollama ollama pull qwen2.5:0.5b > /dev/null 2>&1
+          python3 -B bg/model-live.py
