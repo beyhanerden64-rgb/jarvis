@@ -1,7 +1,7 @@
 // CI (55.3.0): “bir cevap veriyor, bir vermiyor” — 24.12'de Beyhan'ın Windows Chrome'unda ölçüldü: ses tanıma HİÇ BAŞLAMADAN kapanıyor (onstart yok, hata yok, ~1 sn sonra end),
 // getUserMedia izin olduğu hâlde hiç yanıt vermiyor, iki SATÜRN sekmesi aynı mikrofon için yarışıyor. SAHTE tanıma/mikrofon.
 // Yeni yerel kontroller iki tarayıcı işinde de zorunlu.
-for (const test of ['canli-hitap-test.cjs','ses-dogruluk.cjs','belgesel-secim.cjs','istek-test.cjs']) {
+for (const test of ['canli-hitap-test.cjs','ses-dogruluk.cjs','belgesel-secim.cjs','istek-test.cjs','yurut-test.cjs','geribildirim-test.cjs','ag-olcum.cjs']) {
   require('node:child_process').execFileSync(process.execPath, [require('node:path').join(__dirname,test)], {cwd: require('node:path').resolve(__dirname,'..'), stdio:'inherit'});
 }
 const { open } = require('./ortak.cjs');

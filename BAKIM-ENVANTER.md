@@ -290,5 +290,6 @@ Not: 42 bin satırlık birinci taraf kod SATIR SATIR elle okunmadı; elle incele
 | sorun.js | birinci taraf (yeni, 2026-12-25, 55.5.0) | SORUN GÜNLÜĞÜ: cevap/ses/dinleme aksamaları cihazda kalıcı tutulur (konuşma metni yazılmaz); test: bg/cevap-ariza-e2e.cjs |
 | cumle.js | birinci taraf (yeni, 2026-12-27, 55.8.0) | CÜMLE ÇÖZÜCÜ: hatırlatma günü/saati (jarvisGunSaat) + anlatma cümlesi ayrımı (jarvisDuzCumle); test: bg/hatirlat-tarih-e2e.cjs |
 | istek.js | birinci taraf (2026-12-28, 56.0.6) | Yazılı ve sesli istekleri mevcut film, web, tasarım ve cihaz işlevlerine yönlendirir. Misafir ve iptal kontrolleri bg/istek-test.cjs ile sınanır. |
+| yonet.js | birinci taraf (2026-12-28, 56.1.0) | Türkçe niyet, medya ve cihaz yönlendirmesi, araştırmayı sürdürebilme ve iptal. bg/yurut-test.cjs ve bg/geribildirim-test.cjs. |
 | iz.js | birinci taraf (yeni, 2026-12-28, 57.0.0) | İZ: her isteğe trace_id + 14 aşama, teşhis ekranı, sürüm kimliği, sağlayıcı sınaması (söz metni ve anahtar kaydedilmez); test: bg/niyet-e2e.cjs, bg/canli-komut-e2e.cjs |
 | merkez.js | birinci taraf (yeni, 2026-12-28, 57.0.0) | MERKEZ: doğal cümle → doğrulanan araç (yazılı, sesli, CANLI aynı motor), bağlam, eksik bilgi, düğme köprüsü, ses onarımı, yetenek sicili; test: bg/niyet-e2e.cjs (söz listesi bg/niyet-sozler.json) |

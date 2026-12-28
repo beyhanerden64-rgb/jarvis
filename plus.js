@@ -17,10 +17,13 @@ const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => set
 /* ================= işlem kaydı (her araç: başarılı / başarısız / beklemede / iptal) ================= */
 let opLog = store.get('oplog', []);
 function logOp(tool, args, status, result = '') {
-  const e = { id: uid('o'), t: Date.now(), tool, args: short((args || []).join(' | '), 160), status, result: short(result, 400) };
+  const red = /(?:parola|şifre|sifre|password|authorization|bearer|cookie|token|api[_ -]?key|oturum|https?:\/\/[^\s]+[?@]|sk-|AIza|ghp_)/i;
+  const kapali = /^(?:pc\b|posta|mesaj|kestirme|telefon|whatsapp|e.?posta)/i.test(tool) || red.test([...(args||[]),result].join(' '));
+  if (kapali) { args = []; result = ''; }
+  const e = { kapali, id: uid('o'), t: Date.now(), tool, args: short((args || []).join(' | '), 160), status, result: short(result, 400) };
   opLog.push(e); opLog = opLog.slice(-200); store.set('oplog', opLog); renderOps(); return e;
 }
-function updateOp(e, status, result) { e.status = status; if (result !== undefined) e.result = short(result, 400); store.set('oplog', opLog); renderOps(); }
+function updateOp(e, status, result) { e.status = status; if (result !== undefined) e.result = e.kapali || /parola|şifre|sifre|password|authorization|bearer|cookie|token|api[_ -]?key|oturum|https?:\/\/[^\s]+[?@]|sk-|AIza|ghp_/i.test(result) ? '' : short(result, 400); store.set('oplog', opLog); renderOps(); }
 const activeAgents = new Map();
 function renderOps() {
   const box = $('opsList'); if (!box) return;
@@ -328,9 +331,9 @@ let pcLocal = false;
 async function pcLocalCall(tool, args, onay) {
   const r = await withTimeout(fetch(PC + '/run', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jarvis-Token': opt('pcToken') || '' }, body: JSON.stringify({ tool, args, onay }) }), tool === 'powershell' || tool === 'tarama' ? 70000 : 30000, 'Bilgisayar yanıt vermedi');
   const d = await r.json().catch(() => ({}));
-  if (!r.ok || d.ok === false) {
+  if (!r.ok || d.ok !== true || d.data?.ok === false) {
     if (/Bilinmeyen işlem/i.test(d.error || '')) { pcOutdated(); throw Error((d.error || '') + ' — bilgisayar yardımcısı eski sürüm; güncelleme öneriyorum.'); }
-    throw Error(d.error || 'Bilgisayar işlemi başarısız');
+    throw Error(d.error || d.text || 'Bilgisayar işlemi doğrulanamadı');
   }
   return d;
 }
@@ -366,16 +369,34 @@ async function pcPair() { // give the helper the sync settings so the phone can 
   try { await fetch(PC + '/eslestir', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jarvis-Token': opt('pcToken') || '' }, body: JSON.stringify({ token: opt('ghToken'), gist: sync.gistId, anahtar: await sync.hmacKeyHex(), ntfy: opt('ntfyTopic') || undefined }) }); store.set('pcPaired', sync.gistId + '|' + opt('pcToken') + '|' + opt('ntfyTopic')); note('Bilgisayar yardımcısı telefon köprüsüne bağlandı.'); } catch {}
 }
 async function pcRemoteCall(tool, args, onay) {
-  if (!sync.ready()) throw Error('Bilgisayar bu cihazdan görünmüyor. Bilgisayarda SATÜRN yardımcısını çalıştır; telefondan kullanmak için Bağlantı → Eşitleme kur.');
-  const id = uid('c'), ts = Date.now(), sig = await sync.sign(id + tool + JSON.stringify(args) + ts);
-  await sync.writeFile('pc-komut.json', JSON.stringify({ komutlar: [{ id, tool, args, onay, ts, sig }] }));
-  for (let i = 0; i < 16; i++) {
-    await sleep(2500);
-    const res = JSON.parse(await sync.readFile('pc-sonuc.json').catch(() => '{}') || '{}');
-    const r = res[id]; if (r) { if (!r.ok) throw Error(r.error || 'Bilgisayar işlemi başarısız'); return r; }
-  }
-  throw Error('Bilgisayar 40 saniyede yanıt vermedi (kapalı veya yardımcı çalışmıyor olabilir). İşlem BEKLEMEDE sayılmadı; tekrar denemen gerek.');
+  // Tek telefonun art arda verdiği komutlar birbirini ezmesin. Aynı kökenden açık sekmeler de kilidi paylaşır.
+  const ep = pcRemoteCall.epoch || 0;
+  const check = () => { if ((pcRemoteCall.epoch || 0) !== ep) throw Error('Bekleyen bilgisayar komutu iptal edildi.'); };
+  const run = async () => {
+    check();
+    if (!sync.ready()) throw Error('Bilgisayar yardımcısı bağlı değil. Bağlantı bölümünde eşitlemeyi kur.');
+    const id = uid('c'), ts = Date.now(), proof = id + tool + JSON.stringify(args) + ts;
+    const sig = await sync.sign(proof), izin = !!onay;
+    const sig2 = await sync.sign(JSON.stringify([id,tool,args,ts,izin]));
+    check();
+    await sync.writeFile('pc-komut.json', JSON.stringify({ komutlar: [{ id, tool, args, onay:izin, ts, sig, sig2 }] }));
+    for (let i=0;i<16;i++) {
+      await sleep(2500);
+      let res;
+      try { res = JSON.parse(await sync.readFile('pc-sonuc.json') || '{}'); } catch { continue; }
+      if (!Object.prototype.hasOwnProperty.call(res||{},id)) continue;
+      const r=res[id];
+      if (r?.ok!==true || r?.data?.ok===false) throw Error(r?.error || r?.text || 'Bilgisayar işlemi doğrulanamadı.');
+      return r;
+    }
+    throw Error('Bilgisayardan 40 saniyede doğrulama gelmedi. İşlem gerçekleşmiş olabilir. Tekrar göndermeden önce durumu kontrol et.');
+  };
+  const once = () => navigator.locks?.request ? navigator.locks.request('saturn-pc-komut',run) : run();
+  const job=(pcRemoteCall.tail||Promise.resolve()).then(once);
+  pcRemoteCall.tail=job.catch(()=>{});
+  return job;
 }
+pcRemoteCall.cancelQueued=()=>{pcRemoteCall.epoch=(pcRemoteCall.epoch||0)+1;};
 async function pcCall(tool, args, onay) { return (pcLocal || await pcPing()) ? pcLocalCall(tool, args, onay) : pcRemoteCall(tool, args, onay); }
 
 /* ================= Home Assistant (isteğe bağlı) ================= */
@@ -513,8 +534,9 @@ window.jarvisRunTools = async (calls, ctx) => {
       let text, image;
       for (let attempt = 0; ; attempt++) {
         try {
+          if (ctx?.signal?.aborted) throw Error('İşlem iptal edildi.');
           if (name === 'pc') {
-            const d = await pcCall(sub, args.slice(1), onay); text = d.text || 'tamam';
+            const d = await pcCall(sub, args.slice(1), onay); text = d.text || (d.image||d.file ? 'Dosya alındı.' : '');
             if (d.image) image = { mediaType: d.mime || 'image/jpeg', data: d.image };
             if (d.screen) window.jarvisLastScreen = d.screen;
             if (d.file) { const bytes = Uint8Array.from(atob(d.file.data), c => c.charCodeAt(0)); pendingLinks.push({ url: URL.createObjectURL(new Blob([bytes])), title: '⬇ ' + d.file.name, download: d.file.name }); text += ' — indirme bağlantısı hazır'; }
@@ -528,9 +550,13 @@ window.jarvisRunTools = async (calls, ctx) => {
           await sleep(1200);
         }
       }
-      updateOp(op, tool.pending ? 'beklemede' : 'başarılı', text);
+      const yanit = String(text ?? '').trim();
+      if (!yanit && !tool.pending) throw Error('Araç boş yanıt verdi, sonuç doğrulanamadı.');
+      if (/^(?:❌|BAŞARISIZ|HATA\b|komut bulunamadı|böyle bir komut yok|işlem başarısız|yanıt alınamadı)/i.test(yanit)) throw Error(yanit.slice(0,300));
+      const bekliyor = tool.pending || /(?:…|\.\.\.)$|doğrula(?:na)?madı|dokunman gerekiyor|onay gerekiyor/i.test(yanit);
+      updateOp(op, bekliyor ? 'beklemede' : 'başarılı', text);
       try { window.jarvisBreaker?.ok(name); } catch {}
-      return { text: `${name0}: ${tool.pending ? 'HAZIR (Beyhan dokunmalı)' : 'BAŞARILI'} — ${String(text).slice(0, 7000)}`, image };
+      return { text: `${name0}: ${tool.pending ? 'HAZIR (Beyhan dokunmalı)' : bekliyor ? 'BEKLEMEDE' : 'BAŞARILI'} — ${String(text).slice(0, 7000)}`, image };
     } catch (e) {
       updateOp(op, 'başarısız', e.message);
       let fz = ''; try { if (name !== 'pc') fz = window.jarvisBreaker?.fail(name, e, tool) || ''; } catch {}

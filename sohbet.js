@@ -103,7 +103,13 @@
   /* ================= 4) SÖZ KESME (klasik mod) ================= */
   const BI = { acik: false, cap: null, floor: 0.004, ses: 0, bas: 0 };
   const konusuyor = () => { try { return (player.speaking || !!window.speechSynthesis?.speaking) && !window.jarvisLive?.active?.(); } catch { return false; } };
-  const sozKesmeAcik = () => S.get('sozKesme', IOS ? '0' : '1') === '1' && !window.__micKapali && !document.hidden;
+  let canliSonu=0;
+  function canliBitti(){
+    // Kapanan CANLI oturumun kuyruğunda kalan ses, klasik mikrofonu tekrar açmasın.
+    canliSonu=NOW()+1500;
+    if(BI.acik)bargeBitir(false);
+  }
+  const sozKesmeAcik = () => NOW()>=canliSonu && S.get('sozKesme', IOS ? '0' : '1') === '1' && !window.__micKapali && !document.hidden;
   async function bargeBasla() {
     if (BI.acik || recorder.active) return; BI.acik = true; BI.bas = NOW(); BI.ses = 0; BI.floor = 0.004;
     let stream; try { stream = await AudioHub.mic(); } catch { BI.acik = false; return; }
@@ -174,5 +180,5 @@
     if (/^(sohbet durumu|ses durumu)$/.test(f)) { const d = durum(); return `🎙 SES DURUMU: ${d ? d[1] : 'hazır (dinlemiyor)'}\n• Mikrofon izni: ${izin.mikrofon}\n• Mod: ${mod()}\n• Söz kesme (klasik): ${sozKesmeAcik() ? 'açık' : 'kapalı'}${IOS ? ' — iPhone’da CANLI modda çalışır' : ''} · bugüne dek ${S.get('sozKesme.say', 0) || 0} kez\n• Ham ses kaydı: YOK (konuşma yalnız yazıya çevrilir)\n• “Baktım” uyarısı: ${S.get('baktimUyari', 0) || 0} kez düşüldü`; }
     return _lc(t0);
   };
-  window.jarvisSohbet = { durum, ayikla, susTam, mikKapat, barge: BI, blok, izin };
+  window.jarvisSohbet = { canliBitti, durum, ayikla, susTam, mikKapat, barge: BI, blok, izin };
 })();

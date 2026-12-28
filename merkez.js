@@ -214,7 +214,7 @@
     { const c = cevapla(t, f); if (c) return c; } { const o = ogret(t, f); if (o) return o; const y = ogr()[f]; if (y && F(y) !== f) { const r = cal(y) || (ic === 0 ? denk(y) : null); if (r) return r; } }
 const anlati = ANLATI(f) && !tam(t); /* “dün video izledim”, “müzik dinlemeyi severim” anlatıdır, istek değil */
     if (anlati && /\b(video|muzik|haber|belgesel)\w*\b/.test(f) && f.split(' ').length >= 3) return null;
-    if (window.jarvisIstek?.sec?.(t0)) return _lc(t0); /* 56.0.5 istek modülünün açıkça tanıdığı söz onun işidir */
+    if (window.jarvisYurut?.plan?.(t0) || window.jarvisIstek?.sec?.(t0)) return _lc(t0); /* 56.0.5 istek ve 56.1 yönet modüllerinin açıkça tanıdığı söz onun işidir */
     if (BILGI(f)) return /\b(video|muzik|haber|belgesel)\w*\b/.test(f) ? null : _lc(t0);
     if (!anlati) { const o = dene(t, f, true); if (o != null) return o; }
     if (!/ /.test(f) && tam(t)) { const y = dugmeYol(f); if (y) return y; } /* tek sözcüklük düğme adı (“gelişmeyenler”) benzer komuta çevrilmez */

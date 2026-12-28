@@ -5,13 +5,14 @@ Yalnız bu bilgisayardan (127.0.0.1) erişilebilir. JARVIS web uygulaması komut
 listesindeki işlemleri yapar. Tehlikeli işlemler (kapatma, PowerShell, silme, tarama, yedek, klavye) uygulamada
 onaylanmadan çalışmaz. Telefon köprüsü açıksa, komutlar şifre anahtarıyla imzalanmış olarak GitHub Gist üzerinden gelir.
 """
+import re
 import urllib.parse
 if __import__("os").name == "nt":
     import ctypes.wintypes
 import base64, ctypes, datetime, hashlib, hmac, json, os, platform, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = '9.8.0'
+VERSION = '9.8.1'
 PORT = 8765
 ORIGINS = {'https://beyhanerden64-rgb.github.io', 'http://localhost:8080', 'http://127.0.0.1:8080'}
 HOME = os.path.expanduser('~')
@@ -986,7 +987,7 @@ def tool(name, args, onay):
         sn = int(float(a[1])) if act == 'sar' and len(a) > 1 else 0
         r = oynatici(act, -sn if fold(a0) == 'geri' else sn)
         if r is None:
-            return {'text': 'Bilgisayarda çalan bir film ya da müzik görünmüyor.', 'data': {'yok': True}}
+            return {'text': 'Bilgisayarda çalan bir film ya da müzik görünmüyor.', 'data': {'yok': True,'ok':act=='durum'}}
         ok = {'durdur': r['durum'] != 'Playing', 'oynat': r['durum'] == 'Playing', 'sar': r['kabul'] and abs(r['konum'] - r['once']) > max(2, abs(sn) * 0.5)}.get(act, r['kabul'])
         ad = r['ad'] or r['uygulama']
         if act == 'durum':
@@ -1186,7 +1187,7 @@ def tool(name, args, onay):
             key_press(0xAE)
         for _ in range(round(lvl / 2)):
             key_press(0xAF)
-        return {'text': f'Ses yaklaşık %{lvl} yapıldı'}
+        return {'text': f'%{lvl} için ses tuşları gönderildi. Son düzey doğrulanamadı.', 'verified':False}
     if name == 'parlaklik':
         lvl = max(0, min(100, int(float(a0))))
         ps(f"(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods).WmiSetBrightness(1,{lvl})", 15)
@@ -1372,15 +1373,19 @@ def proc_running(exe):
 def run_logged(name, args, onay):
     stamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     try:
-        out = tool(name, args, onay); ok = True
+        out = tool(name, args, onay)
+        ok = out.get('ok') is not False and not (isinstance(out.get('data'), dict) and out['data'].get('ok') is False)
+        if not ok:
+            out.setdefault('error', out.get('text') or 'İşlem doğrulanamadı')
     except Exception as e:  # her hata kullanıcıya açıkça bildirilir
         out = {'error': str(e) or e.__class__.__name__}; ok = False
     try:
         os.makedirs(WORK, exist_ok=True)
         with open(os.path.join(WORK, 'islem-kaydi.txt'), 'a', encoding='utf-8') as f:
-            f.write(f"{stamp}\t{'OK' if ok else 'HATA'}\t{name}\t{' | '.join(map(str, args or []))[:200]}\t{(out.get('text') or out.get('error') or '')[:200]}\n")
-    except Exception:
-        pass
+            label = name if re.fullmatch(r'[a-z_]{1,45}', str(name)) else 'islem'
+            f.write(f"{stamp}\t{'OK' if ok else 'HATA'}\t{label}\n")
+    except OSError:
+        out['log_error'] = True
     out['ok'] = ok
     return out
 
@@ -1483,11 +1488,16 @@ def relay_loop():
                 seen.add(cid)
                 msg = f"{cid}{c.get('tool')}{json.dumps(c.get('args'), ensure_ascii=False, separators=(',', ':'))}{c.get('ts')}"
                 good = hmac.compare_digest(hmac.new(bytes.fromhex(cfg['anahtar']), msg.encode('utf-8'), hashlib.sha256).hexdigest(), str(c.get('sig')))
-                fresh = abs(time.time() * 1000 - float(c.get('ts') or 0)) < 300_000
+                # Onay gerektiren işlemde onayın aynı komuta ait olduğu da doğrulanır.
+                if c.get('sig2') or c.get('onay'):
+                    signed = json.dumps([cid, c.get('tool'), c.get('args'), c.get('ts'), bool(c.get('onay'))], ensure_ascii=False, separators=(',', ':'))
+                    expected = hmac.new(bytes.fromhex(cfg['anahtar']), signed.encode('utf-8'), hashlib.sha256).hexdigest()
+                    good = good and hmac.compare_digest(expected, str(c.get('sig2', '')))
+                fresh = abs(time.time() * 1000 - float(c.get('ts') or 0)) < 40_000
                 if not good or not fresh:
                     results[cid] = {'ok': False, 'error': 'İmza veya zaman geçersiz; komut reddedildi'}
                 else:
-                    print('Telefondan komut:', c.get('tool'), c.get('args'))
+                    print('Telefondan doğrulanmış komut alındı.')
                     out = run_logged(fold(c.get('tool')).replace(' ', '_'), c.get('args') or [], bool(c.get('onay')))
                     out.pop('image', None) if len(out.get('image', '')) > 600_000 else None
                     if len(json.dumps(out.get('file', ''))) > 700_000:
@@ -2401,7 +2411,11 @@ def main():
 
 
 if __name__ == '__main__':
-    if '--kod' in sys.argv:
+    if '--kodu-yenile' in sys.argv:
+        cfg['kod'] = '-'.join(secrets.token_hex(3).upper() for _ in range(2))
+        save_cfg(cfg)
+        print('Yeni kod kaydedildi. Yardımcıyı yeniden başlat ve Bağlantı ekranından eşleştir.')
+    elif '--kod' in sys.argv:
         print(cfg['kod'])
     elif '--test' in sys.argv:
         print(json.dumps(run_logged(sys.argv[2], sys.argv[3:], True), ensure_ascii=False))

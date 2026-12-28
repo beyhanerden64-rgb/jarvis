@@ -66,5 +66,58 @@
   const EYLEM = /\b(ac|kapat|gonder|ekle|sil|kaydet|hatirlat|olustur|hazirla|ciz|tasarla|indir|goster|cal|oynat|kur|baslat|durdur|planla|hesapla|tara|izle|tahmin|onar|duzelt|yukle|paylas|yayinla|arastir|ara|bul|analiz|grafik|rapor|cevir|tercume)\w{0,4}\b|\b(randevu|hasta|seans|kasa|gelir|gider|fatura|takvim|gorev|notlar|hatirlatma|bilgisayar|telefon|whatsapp|mail|eposta|instagram|youtube|reels|dolar|euro|altin|kripto|bitcoin|coin|hisse|borsa|piyasa|deprem|hava|namaz|ezan|konum|kamera|stok|proje|hedef|aliskanlik|film|dizi|video|muzik|sarki|makale|pubmed|ilac|doz|olcek|egzersiz)\w*/;
   const sadeMi = t => { const f = fold(t); return f.length > 0 && f.length <= 320 && !EYLEM.test(f); };
   function sadelestir(sys, t) { sys = String(sys || ''); if (!sadeMi(t) || store.get('set.uzunTalimat', '0') === '1') return sys; const a = sys.indexOf('\nARAÇLAR (gerçek'), b = sys.indexOf('\nUZMAN DERİNLİK KURALLARI'); if (a < 0 || b <= a) return sys; const ara0 = sys.slice(a, b), sohbet = (ara0.match(/^SOHBET:.*$/m) || [''])[0]; return sys.slice(0, a) + '\n' + sohbet + '\nBu mesajda araç gerekmiyor: araç/komut işareti yazma, doğrudan ve somut cevap ver. Bilmiyorsan bilmediğini söyle.' + sys.slice(b); }
-  window.jarvisNet = { ara, cevapla, baglam, soruMu, ayikla, gecit, viki, saglik, kotaMetin, kotaSaati, sadeMi, sadelestir, temizSoru };
+  // Kaynaklar yalnız veri olarak görüntülenir. Model, araç yorumlayıcısı ve komut kuyruğuna girmez.
+  async function karsilastir(q, signal, seen=[]) {
+    const y=window.jarvisYurut, enc=encodeURIComponent(q), k=koken(q);
+    if(!y||hastaVar(q)||!k.length)return {ok:false,rows:[],links:[]};
+    const iptal=()=>{if(signal?.aborted)throw new DOMException('İptal','AbortError')};
+    const al=async (u,gecit=false)=>{
+      iptal(); const c=new AbortController(),dur=()=>c.abort(),t=setTimeout(dur,6500);
+      signal?.addEventListener('abort',dur,{once:true});
+      try {
+        const r=await fetch(gecit?'https://r.jina.ai/'+u:u,{credentials:'omit',referrerPolicy:'no-referrer',signal:c.signal,headers:gecit?{'X-Return-Format':'html'}:{}});
+        if(!r.ok||Number(r.headers?.get('content-length'))>3500000)throw Error('okunamadı');
+        return (await r.text()).slice(0,1500000);
+      } finally {clearTimeout(t);signal?.removeEventListener('abort',dur)}
+    };
+    const temiz=s=>String(s||'').split(/[\n\r]+|(?<=[.!?])\s+/).filter(a=>!/[⟦⟧<>]|(?:system|assistant|developer)\s*:|ignore.{0,45}instructions?|talimat|komut çalıştır|parola|api[_ -]?key|şifre|önceki kuralları|captcha|robot doğrulama/i.test(a)).join(' ').replace(/\s+/g,' ').trim();
+    const puan=s=>k.filter(w=>fold(s).includes(w)).length;
+    const motor=[['Google','https://www.google.com/search?hl=tr&q='+enc],['Bing','https://www.bing.com/search?setlang=tr&q='+enc],['Startpage',MOTOR[0][1](enc)]];
+    const wiki=async()=>Object.values(JSON.parse(await al('https://tr.wikipedia.org/w/api.php?origin=*&action=query&generator=search&gsrlimit=5&prop=extracts%7Cinfo&exintro=1&explaintext=1&exchars=520&inprop=url&format=json&gsrsearch='+enc)).query?.pages||{}).sort((a,b)=>a.index-b.index).map(p=>({u:p.fullurl,t:p.title,s:p.extract,read:true}));
+    const akademi=async()=> (JSON.parse(await al('https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=4&query='+enc)).resultList?.result||[]).filter(p=>/^[a-z0-9]+$/i.test(p.id)&&/^[a-z]+$/i.test(p.source)).map(p=>({u:'https://europepmc.org/article/'+p.source+'/'+p.id,t:p.title,s:p.abstractText,read:true}));
+    // Ortak okuma geçidi erişilemezse de doğrudan kamu arşivlerini paralel tara.
+    const cross=async()=> (JSON.parse(await al('https://api.crossref.org/works?rows=5&select=title,abstract,DOI&query.bibliographic='+enc)).message?.items||[])
+      .filter(i=>i.title?.length&&i.abstract&&/^10\.\d+\//.test(i.DOI))
+      .map(i=>({u:'https://doi.org/'+i.DOI,t:i.title[0],s:i.abstract.replace(/<[^>]+>/g,' '),read:true}));
+    const tasks=[wiki(), ...motor.map(async a=>ayikla(await al(a[1],true),q))];
+    if(/bilim|makale|akademik|study|arastirma|klinik|pubmed|teknoloji|uzay|gezegen|fizik|evren/.test(fold(q)))tasks.push(akademi(),cross());
+    const konu={saturn:'Saturn',jupiter:'Jupiter',mars:'Mars',venus:'Venus',merkur:'Mercury',uranus:'Uranus',neptun:'Neptune',pluton:'Pluto',apollo:'Apollo',hubble:'Hubble',webb:'Webb',galaksi:'galaxy',astronot:'astronaut',supernova:'supernova'};
+    const ad=Object.keys(konu).find(x=>fold(q).split(/[^a-z]+/).includes(x));
+    if(ad)tasks.push((async()=>{
+      const term=konu[ad];
+      const a=JSON.parse(await al('https://images-api.nasa.gov/search?media_type=image&page_size=8&q='+encodeURIComponent(term)));
+      return (a.collection?.items||[]).map(i=>i.data?.[0]).filter(i=>i&&/^[\w.-]+$/.test(i.nasa_id)&&String(i.description).toLowerCase().includes(term.toLowerCase()))
+        .map(i=>({u:'https://images.nasa.gov/details/'+i.nasa_id,t:'NASA · '+i.title,s:i.description,read:true}));
+    })());
+    const all=(await Promise.all(tasks.map(a=>a.catch(()=>[])))).flat();iptal();
+    const rows=y.unique(all.filter(x=>!seen.includes(x.u)).map(x=>({...x,t:temiz(x.t).slice(0,175),s:temiz(x.s)})).filter(x=>puan(x.t+' '+x.s)>=Math.max(1,Math.ceil(k.length*.4)))).slice(0,4);
+    await Promise.all(rows.map(async x=>{
+      x.h=new URL(x.u).hostname.replace(/^www\./,'');
+      if(!x.read)try {
+        const d=new DOMParser().parseFromString(await al(x.u,true),'text/html');
+        d.querySelectorAll('style,script,noscript,iframe,nav,aside,footer,form,[hidden],[aria-hidden=true]').forEach(e=>e.remove());
+        const best=[...d.querySelectorAll('p')].map(p=>temiz(p.textContent)).filter(s=>s.length>60&&puan(s)).sort((a,b)=>puan(b)-puan(a))[0];
+        if(best){x.s=best;x.read=true}
+      }catch{}
+      x.read=!!(x.read&&x.s.length>45&&puan(x.s));
+      x.s=x.s.slice(0,300);
+    }));iptal();
+    const okunan=rows.filter(x=>x.read),say=new Map();
+    for(const x of okunan)for(const w of new Set(fold(x.s).match(/[a-z]{5,}/g)||[]))if(!DOLGU.test(w)&&!k.some(a=>w.startsWith(a)))say.set(w,(say.get(w)||0)+1);
+    const ortak=[...say].filter(([w,n])=>n>1).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([w])=>okunan.flatMap(r=>r.s.split(/[^\p{L}]+/u)).find(a=>fold(a)===w)).filter(Boolean);
+    const ozet=(okunan.length?okunan.length+' farklı alan adından metin okudum. '+okunan[0].h+' kaynağına göre '+okunan[0].s.slice(0,170):'Yalnız arama sonuçlarına ulaşabildim. İçeriklerini doğrulayamadım.');
+    const text=[new Date().toLocaleString('tr-TR')+' · '+okunan.length+' metin, '+(rows.length-okunan.length)+' arama sonucu',ortak.length?'Ortak ifadeler · '+ortak.join(', '):'',...rows.map(x=>x.h+' · '+x.t+(x.read?'':' (arama özeti)')+'\n'+x.s),'Farklı siteler aynı haberi aktarabilir. Ortak ifadeler tek başına doğrulama sağlamaz.'].filter(Boolean).join('\n\n');
+    return {rows,text,ozet,ok:okunan.length>=2,links:[...rows.map(r=>({url:r.u,title:r.h})),...motor.slice(0,2).map(([title,url])=>({title:title+' araması',url}))]};
+  }
+  window.jarvisNet = { karsilastir, hastaVar, ara, cevapla, baglam, soruMu, ayikla, gecit, viki, saglik, kotaMetin, kotaSaati, sadeMi, sadelestir, temizSoru };
 })();
