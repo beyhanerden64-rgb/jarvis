@@ -45,7 +45,7 @@
   function dongu(now) {
     raf = requestAnimationFrame(dongu);
     if (!SAHNE.test(oku())) { durdur(); return; } /* başka görünüm seçildi */
-    if (document.hidden || !prog || gal || document.querySelector('.mw.max:not(.min)') || (innerWidth <= 760 && document.querySelector('.mw:not(.min)'))) { kareT = 0; return; }
+    if (document.hidden || (innerWidth <= 420 && document.querySelector("#drawer.open")) || !prog || gal || document.querySelector('.mw.max:not(.min)') || (innerWidth <= 760 && document.querySelector('.mw:not(.min)'))) { kareT = 0; return; }
     const ux=window.SaturnDesk?.style?.();
     const ara = window.jarvisEco || ux?.eco ? 100 : 32; const sabit=azalt.matches || hiz===0 || ux?.still;
     if(!yenile && (sabit || now-son<ara))return;

@@ -50,7 +50,7 @@
   let uClr = false;
   function frame() {
     requestAnimationFrame(frame);
-    if (document.hidden) return;
+    if (document.hidden || (innerWidth <= 420 && document.querySelector("#drawer.open"))) return;
     if (window.jarvisEco && (ecoSkip = !ecoSkip)) return;
     { const n = performance.now(); if (n - (frame.son || 0) < 30) return; frame.son = n; if (document.querySelector('.mw.max:not(.min), #arkaGal') || (innerWidth <= 760 && document.querySelector('.mw:not(.min)'))) return; } /* 53.1: 30 kare/sn; film/sayfa ekranı kaplarken arkada çizim YOK (telefonda donma/ısınma) */
     t += reduce ? 0.004 : 0.016; /* kare yarıya indi, hareket hızı aynı */

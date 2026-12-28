@@ -1,25 +1,44 @@
-// Kontrollü tarayıcı oturumunda gerçek süre geçer. Sahte mikrofon, sahte sağlayıcılar.
+// Süre boyunca tek tarayıcı oturumu. Hesapsız test; ses ve dış sağlayıcılar taklit edilir.
+// Örnek: SATURN_BUILD_SHA=<tam commit> node bg/dayaniklilik.cjs 24 ./24s.jsonl
 'use strict';
-const {open}=require('./ortak.cjs'),assert=require('node:assert/strict');
+const {open}=require('./ortak.cjs'),assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto'),{performance}=require('node:perf_hooks'),{inspect}=require('./dayaniklilik-kanit.cjs');
+const hours=Number(process.argv[2]||24),filename=process.argv[3],sha=process.env.SATURN_BUILD_SHA;
+assert([24,72].includes(hours));assert(filename,'Benzersiz JSONL kayıt yolu gerekli');assert.match(sha??'',/^[0-9a-f]{40}$/);
+const session=crypto.randomUUID(),rows=[];
+let fd;
+const record=(status,fields={})=>{
+ const r={at:new Date().toISOString(),session,hours,status,...fields};
+ fs.writeSync(fd,JSON.stringify(r)+'\n');fs.fsyncSync(fd);rows.push(r);console.log(JSON.stringify(r));
+};
 (async()=>{
- const hours=Number(process.argv[2]||24);assert([24,72].includes(hours));
+ fd=fs.openSync(filename,'wx'); // eski bir oturumun üzerine asla yazma
  const h=await open({setup:async ctx=>{
-  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1:18571\/|localhost:8000\/)/,r=>r.abort());
+  await ctx.route(/^https?:\/\/(?!localhost:8000\/)/,r=>r.abort());
   await ctx.routeWebSocket(/.*/,()=>{});
  }});
- const start=Date.now(), samples=[];
+ const start=performance.now();let previous=start,n=0,baseHeap=null,baseNodes=null;
+ record('START',{sha,scope:'tek tarayıcı, taklit ses ve dış kaynaklar'});
  try{
   for(;;){
+   const began=performance.now(),gap=began-previous,elapsed=began-start;
+   assert(gap<=105000,'ölçüm kesintisi');
    const m=await h.p.evaluate(async()=>{
-    const a=await window.SaturnCore.diagnose();
-    if(!a.includes('Yüklenen bileşen'))throw Error('Tanı kesildi');
-    return {size:performance.memory?.usedJSHeapSize||null,log:store.get('core.log',[]).length,n:document.querySelectorAll('*').length};
+    const result=await window.SaturnCore.diagnose();if(!result.includes('Yüklenen bileşen'))throw Error('Tanı kesildi');
+    return {heap:performance.memory?.usedJSHeapSize||null,log:store.get('core.log',[]).length,nodes:document.querySelectorAll('*').length};
    });
-   samples.push(m);console.log(JSON.stringify({t:Date.now(),...m}));
-   assert(m.log<=80);assert(!h.errs.length);
-   if(Date.now()-start>=hours*3600000)break;
-   await h.wait(60000);
+   assert(m.log<=80);assert(!h.errs.length,JSON.stringify(h.errs.slice(0,3)));
+   if(n===30){baseHeap=m.heap;baseNodes=m.nodes;}
+   // Sürekli aşırı büyümeyi saklama; GC nedeniyle tek sıçramayı bellek sızıntısı sayma.
+   assert(baseNodes===null||m.nodes<=baseNodes+2500,'DOM büyümesi');
+   assert(baseHeap===null||m.heap===null||m.heap<baseHeap+256*1024*1024,'bellek üst sınırı');
+   record('SAMPLE',{n:n++,elapsed:Math.round(elapsed),gap:Math.round(gap),ms:Math.round(performance.now()-began),...m,ok:true});previous=began;
+   if(elapsed>=hours*3600000){
+    record('END',{sha,samples:n,elapsed:Math.round(elapsed),result:'PASS'});
+    const r=inspect(rows,{hours,sha});assert(r.pass,JSON.stringify(r));console.log('PASS gerçek süre',hours,'saat, örnek',n);break;
+   }
+   // Başlangıç zamanına göre 60 saniye hedefi; işlemin süresi aralıkta sayılır.
+   const next=Math.max(0,60000-(performance.now()-began));await h.wait(next);
   }
-  console.log('PASS süre',hours,'saat, ölçüm',samples.length);
- } finally{await h.b.close()}
-})().catch(e=>{console.error(e);process.exitCode=1});
+ }catch(e){record('FAIL',{sha,error:String(e.message).slice(0,200)});throw e}
+ finally{await h.b.close();fs.closeSync(fd);fd=undefined}
+})().catch(e=>{if(fd!==undefined){try{fs.closeSync(fd)}catch{}}console.error(e);process.exitCode=1});

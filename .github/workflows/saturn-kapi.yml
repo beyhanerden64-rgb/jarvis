@@ -37,7 +37,7 @@ jobs:
           - { ad: katalog-3, br: chromium, dev: '', L: 'komut-katalog-e2e.cjs', parca: '2/4' }
           - { ad: katalog-4, br: chromium, dev: '', L: 'komut-katalog-e2e.cjs', parca: '3/4' }
     name: ${{ matrix.ad }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.br == 'webkit' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4

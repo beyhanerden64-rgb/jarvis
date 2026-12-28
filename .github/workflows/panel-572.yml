@@ -1,0 +1,23 @@
+name: Saturn 57.2.0 mobil panel çizim regresyonu
+on:
+  push:
+    branches: ['panel/57.2.0-29aralik']
+permissions: {contents: read}
+jobs:
+  panel:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env: {BR: webkit, DEV: 'iPhone 13'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: |
+          python3 bg/derle-572.py
+          npm install --no-audit --no-fund --ignore-scripts playwright@1
+          npx playwright install --with-deps webkit
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/server.log 2>&1 &
+          trap 'kill $!' EXIT
+          sleep 1
+          for i in 1 2 3 4 5; do echo "PANEL $i"; timeout 60s node bg/pusula-probe-572.cjs || exit 1; done
+          node bg/dayaniklilik-kanit-test.cjs
