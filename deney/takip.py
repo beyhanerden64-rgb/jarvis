@@ -115,6 +115,8 @@ def report(path,data):
     os.replace(stage,path)
 
 if __name__=='__main__':
+    import sys
+    if hasattr(sys.stdout,'reconfigure'):sys.stdout.reconfigure(encoding='utf-8',errors='replace')
     p=argparse.ArgumentParser(description='İki kaynaklı yayın takibi. Sadece yayın künyesi ve başlık-özet sözcük örtüşmesi.')
     p.add_argument('konu',choices=TOPICS)
     p.add_argument('--izle',action='store_true',help='Kapatılana dek yerel izleme')

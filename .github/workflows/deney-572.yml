@@ -1,19 +1,10 @@
-name: Saturn 572 iOS ve araştırma
+name: Saturn 572 araştırma doğrulama
 on:
   push:
-    branches: ['cihaz/57.2.0-*']
+    branches: ['takip/57.2.0-*']
 permissions:
   contents: read
 jobs:
-  ios:
-    if: github.event.repository.private == false
-    runs-on: macos-15
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - run: bash ios/test.sh
   literature:
     if: github.event.repository.private == false
     strategy:
