@@ -14,7 +14,14 @@ async function main(){
   ok('22 araç kaydı',await p.evaluate(()=>SaturnCore.roles.length===22));
   await p.evaluate(()=>openDrawer('system'));
   const panel=p.locator('#corePanel');
-  await panel.locator('summary').first().click({timeout:6000});
+  try{await panel.locator('summary').first().click({timeout:6000})}
+  catch(e){
+    const state=await panel.evaluate(el=>{
+      const q=el.querySelector('summary'),r=q.getBoundingClientRect();
+      return {x:r.x,y:r.y,w:r.width,h:r.height,hidden:document.hidden,ancestors:[el,el.parentElement,el.parentElement.parentElement].map(a=>[a.id,getComputedStyle(a).display]),elements:document.elementsFromPoint(r.x+5,r.y+6).slice(0,5).map(a=>a.id||a.tagName)}
+    });
+    console.log('LAYOUT',JSON.stringify(state));throw e;
+  }
   ok('sistem denetimi açıldı',await p.locator('#coreRun').isVisible());
   await p.locator('#coreRun').click({timeout:6000});
   await p.waitForFunction(()=>!document.getElementById('coreRun').disabled,null,{timeout:16000});

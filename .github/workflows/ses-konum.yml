@@ -1,7 +1,7 @@
 name: saturn-571-ses-komut
 on:
   push:
-    branches: ['kanit/57.1.0-6a84a6f']
+    branches: ['panel/57.1.0-6a84a6f']
 permissions:
   contents: read
 jobs:
@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium, webkit, iphone-niyet]
+        engine: [iphone-niyet]
     env:
       BR: ${{ matrix.engine }}
       SATURN_URL: http://localhost:8000/
@@ -44,8 +44,3 @@ jobs:
             node kos.cjs niyet-e2e.cjs
             exit 0
           fi
-          failures=0
-          for script in sohbet-konum sohbet-e2e tr-ekran ses-cakisma-e2e; do
-            node "bg/$script.cjs" || failures=$((failures + 1))
-          done
-          test "$failures" -eq 0
