@@ -243,17 +243,44 @@
   async function weatherCheck(manual) {
     const c = store.get('wxAlarm', { on: false }); if (!c.on && !manual) return '';
     const [lat, lon] = [37.33, 42.19];
-    const [f, aq] = await Promise.all([getJ(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=precipitation_probability,precipitation,wind_gusts_10m,temperature_2m,weather_code&forecast_hours=12&timezone=Europe%2FIstanbul`, 12000), getJ(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&hourly=dust,pm10&forecast_hours=12&timezone=Europe%2FIstanbul`, 12000).catch(() => null)]);
-    const H = f?.hourly; if (!H?.time || !H.precipitation) throw Error('Hava durumu verisi alınamadı');
-    const out = [], at = i => H.time[i].slice(11, 16);
-    const rainI = H.precipitation.findIndex((p, i) => p >= 2 || (H.precipitation_probability[i] >= 70 && p >= 0.5)); if (rainI >= 0) out.push(['yagis', `🌧 Yağış bekleniyor: ${at(rainI)} civarı (${H.precipitation[rainI]} mm, olasılık %${H.precipitation_probability[rainI]}) — şemsiye al.`]);
-    if (H.weather_code.some(w => w >= 95)) out.push(['firtina', `⛈ Gök gürültülü fırtına olasılığı (${at(H.weather_code.findIndex(w => w >= 95))}).`]);
-    const g = Math.max(...H.wind_gusts_10m); if (g >= 50) out.push(['ruzgar', `💨 Kuvvetli rüzgâr: ${Math.round(g)} km/s’ye varan hamleler.`]);
-    const tx = Math.max(...H.temperature_2m), tn = Math.min(...H.temperature_2m); if (tx >= 40) out.push(['sicak', `🔥 Aşırı sıcak: ${Math.round(tx)}°C — öğle saatlerinde dışarı çıkma, bol su iç.`]); if (tn <= -2) out.push(['don', `🧊 Don/buzlanma: ${Math.round(tn)}°C — yollar kayabilir.`]);
-    if (aq?.hourly) { const dmax = Math.max(...aq.hourly.dust.filter(x => x != null)), pm = Math.max(...aq.hourly.pm10.filter(x => x != null)); if (dmax >= 100 || pm >= 150) out.push(['toz', `🌫 Toz taşınımı: toz ${Math.round(dmax)} µg/m³, PM10 ${Math.round(pm)} µg/m³ — astım/KOAH hastaları ve yaşlılar dışarıda maske kullansın, pencere kapalı.`]); }
+    // İki sağlayıcı bağımsızdır: birinin kesintisi diğerinin geçerli uyarısını gizlememeli.
+    const [meteo, air] = await Promise.allSettled([getJ(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=precipitation_probability,precipitation,wind_gusts_10m,temperature_2m,weather_code&wind_speed_unit=kmh&forecast_hours=12&timezone=Europe%2FIstanbul`, 12000), getJ(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&hourly=dust,pm10&forecast_hours=12&timezone=Europe%2FIstanbul`, 12000)]);
+    const hourly = r => r.status === 'fulfilled' ? r.value?.hourly : null;
+    const H = hourly(meteo), A = hourly(air);
+    const timeOk = h => Array.isArray(h?.time) && h.time.length === 12 &&
+      h.time.every((t,i) => typeof t === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(t) && Number.isFinite(Date.parse(t)) && (!i || Date.parse(t)-Date.parse(h.time[i-1])===3600000));
+    const values = (h,k,lo=-Infinity,hi=Infinity) => timeOk(h) && Array.isArray(h[k]) &&
+      h[k].length === h.time.length && h[k].every(v => typeof v==='number' && Number.isFinite(v) && v>=lo && v<=hi) ? h[k] : null;
+    const rain=values(H,'precipitation',0), chance=values(H,'precipitation_probability',0,100),
+          code=values(H,'weather_code',0,99), gust=values(H,'wind_gusts_10m',0), temp=values(H,'temperature_2m'),
+          dust=values(A,'dust',0), pm10=values(A,'pm10',0);
+    const out = [], missing = [], summary = [], at = i => H.time[i].slice(11, 16);
+    if (rain && chance) {
+      const i=rain.findIndex((p,i)=>p>=2||(chance[i]>=70&&p>=0.5));
+      if (i>=0) out.push(['yagis',`🌧 Yağış bekleniyor: ${at(i)} civarı (${rain[i]} mm, olasılık %${chance[i]}) — şemsiye al.`]);
+    }
+    if (code?.some(w=>w>=95)) out.push(['firtina',`⛈ Gök gürültülü fırtına olasılığı (${at(code.findIndex(w=>w>=95))}).`]);
+    if (gust) {
+      const g=Math.max(...gust);summary.push(`en güçlü rüzgâr ${Math.round(g)} km/sa`);
+      if(g>=50)out.push(['ruzgar',`💨 Kuvvetli rüzgâr: ${Math.round(g)} km/sa'ye varan hamleler.`]);
+    }
+    if (temp) {
+      const tn=Math.min(...temp),tx=Math.max(...temp);summary.unshift(`${Math.round(tn)}–${Math.round(tx)}°C`);
+      if(tx>=40)out.push(['sicak',`🔥 Aşırı sıcak: ${Math.round(tx)}°C — öğle saatlerinde dışarı çıkma, bol su iç.`]);
+      if(tn<=-2)out.push(['don',`🧊 Don/buzlanma: ${Math.round(tn)}°C — yollar kayabilir.`]);
+    }
+    if(!rain||!chance||!code||!gust||!temp)missing.push('Hava ölçümünün tamamı doğrulanamadı.');
+    if(dust||pm10){
+      const dmax=dust?Math.max(...dust):null,pmax=pm10?Math.max(...pm10):null;
+      const m=[dmax===null?null:`Toz ${Math.round(dmax)} µg/m³`,pmax===null?null:`PM10 ${Math.round(pmax)} µg/m³`].filter(Boolean).join(', ');
+      summary.push(m);
+      if((dmax!==null&&dmax>=100)||(pmax!==null&&pmax>=150))out.push(['toz','🌫 Toz taşınımı: '+m+' — hava kalitesi uyarılarını takip et.']);
+    }
+    if(!dust||!pm10)missing.push('Toz/PM10 ölçümünün tamamı doğrulanamadı; risk yok denemez.');
     const d = todayK(), fired = store.get('wxFired', {}); const fresh = out.filter(([k]) => !fired[d + k]);
     if (!manual) { for (const [k, m] of fresh) { fired[d + k] = 1; alertUser(m, 'Hava uyarısı'); } store.set('wxFired', Object.fromEntries(Object.entries(fired).filter(([k]) => k.startsWith(d)))); }
-    return out.length ? '⚠ CİZRE · önümüzdeki 12 saat\n' + out.map(x => x[1]).join('\n') : `✓ Cizre’de önümüzdeki 12 saat için olağan dışı hava yok (${Math.round(tn)}–${Math.round(tx)}°C, en güçlü rüzgâr ${Math.round(g)} km/s).`;
+    const head=out.length?'⚠ CİZRE · önümüzdeki 12 saat':missing.length?'CİZRE · hava kontrolü kısmi':'✓ Cizre’de önümüzdeki 12 saat için olağan dışı hava yok';
+    return [head,...out.map(x=>x[1]),summary.length?summary.join(' · '):null,...missing,'Kaynak: Open-Meteo · 12 saatlik tahmin'].filter(Boolean).join('\n');
   }
 
   /* ================= 18) YOUTUBE STÜDYOSU ================= */

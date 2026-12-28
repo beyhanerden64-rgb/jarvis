@@ -52,10 +52,14 @@ struct SaturnShortcuts: AppShortcutsProvider {
     var input: SFSpeechAudioBufferRecognitionRequest?
     var task: SFSpeechRecognitionTask?
     var tapped = false, counter = 0
+    private var audioActive = false
+    private var pendingFocusID: String?
     let notify = UNUserNotificationCenter.current()
     let timerKey = "saturn.focus.v1"
+    private let timerIDKey = "saturn.focus.notificationID.v2"
 
     init() {
+        speaker.usesApplicationAudioSession = false
         monitor.pathUpdateHandler = { [weak self] path in
             let status = path.status != .satisfied ? "Ağ yok" : path.usesInterfaceType(.wifi) ? "Wi-Fi" : path.usesInterfaceType(.cellular) ? "Mobil veri" : "Bağlantı var"
             Task { @MainActor in self?.network = status }
@@ -72,11 +76,18 @@ struct SaturnShortcuts: AppShortcutsProvider {
     }
     func stop() {
         counter += 1
+        if let id = pendingFocusID {
+            notify.removePendingNotificationRequests(withIdentifiers: [id])
+            pendingFocusID = nil
+        }
         if tapped { engine.inputNode.removeTap(onBus: 0); tapped = false }
         engine.stop()
         input?.endAudio(); task?.cancel(); task = nil; input = nil
         speaker.stopSpeaking(at: .immediate)
-        if listening || working { try? session.setActive(false, options: .notifyOthersOnDeactivation) }
+        if audioActive {
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+            audioActive = false
+        }
         listening = false; working = false
     }
     func listen() async {
@@ -99,6 +110,7 @@ struct SaturnShortcuts: AppShortcutsProvider {
         do {
             try session.setCategory(.playAndRecord, mode: .measurement, options: [.allowBluetooth, .defaultToSpeaker])
             try session.setActive(true)
+            audioActive = true
             let req = SFSpeechAudioBufferRecognitionRequest()
             req.requiresOnDeviceRecognition = true
             req.shouldReportPartialResults = true
@@ -138,12 +150,20 @@ struct SaturnShortcuts: AppShortcutsProvider {
         case .status: update(); result = network + " · " + route + (ProcessInfo.processInfo.isLowPowerModeEnabled ? " · Düşük güç" : "")
         case .stop: result = "Ses durdu."
         case .cancel:
-            notify.removePendingNotificationRequests(withIdentifiers: [timerKey])
+            let activeID = UserDefaults.standard.string(forKey: timerIDKey) ?? timerKey
+            notify.removePendingNotificationRequests(withIdentifiers: [activeID])
+            UserDefaults.standard.removeObject(forKey: timerIDKey)
             UserDefaults.standard.removeObject(forKey: timerKey); update(); result = "Odak iptal edildi."
         case .focus:
             if UserDefaults.standard.double(forKey: timerKey) > Date().timeIntervalSince1970 { result = "Odak zaten açık."; return }
             working = true; let ticket = counter
-            defer { if ticket == counter { working = false } }
+            // Her girişimin ayrı kimliği: iptal edilmiş eski istek yeni odağı silemez.
+            let requestID = timerKey + "." + UUID().uuidString
+            pendingFocusID = requestID
+            defer {
+                if pendingFocusID == requestID { pendingFocusID = nil }
+                if ticket == counter { working = false }
+            }
             do {
                 let allowed = try await notify.requestAuthorization(options: [.alert, .sound])
                 guard ticket == counter else { return }
@@ -151,17 +171,21 @@ struct SaturnShortcuts: AppShortcutsProvider {
                 let note = UNMutableNotificationContent()
                 note.title = "Saturn"; note.body = "Odak süresi doldu."; note.sound = .default
                 let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1500, repeats: false)
-                try await notify.add(UNNotificationRequest(identifier: timerKey, content: note, trigger: trigger))
-                guard ticket == counter else { notify.removePendingNotificationRequests(withIdentifiers: [timerKey]); return }
+                try await notify.add(UNNotificationRequest(identifier: requestID, content: note, trigger: trigger))
+                guard ticket == counter else { notify.removePendingNotificationRequests(withIdentifiers: [requestID]); return }
                 let pending = await notify.pendingNotificationRequests()
-                guard ticket == counter else { notify.removePendingNotificationRequests(withIdentifiers: [timerKey]); return }
-                guard let match = pending.first(where: { $0.identifier == timerKey }),
+                guard ticket == counter else { notify.removePendingNotificationRequests(withIdentifiers: [requestID]); return }
+                guard let match = pending.first(where: { $0.identifier == requestID }),
                       let end = (match.trigger as? UNTimeIntervalNotificationTrigger)?.nextTriggerDate() else {
-                    notify.removePendingNotificationRequests(withIdentifiers: [timerKey]); result = "Zamanlama doğrulanamadı."; return
+                    notify.removePendingNotificationRequests(withIdentifiers: [requestID]); result = "Zamanlama doğrulanamadı."; return
                 }
+                UserDefaults.standard.set(requestID, forKey: timerIDKey)
                 UserDefaults.standard.set(end.timeIntervalSince1970, forKey: timerKey)
                 result = "Odak zamanlandı. Bildirim teslimi bekleniyor."; update()
-            } catch { if ticket == counter { result = "Bildirim zamanlanamadı." } }
+            } catch {
+                notify.removePendingNotificationRequests(withIdentifiers: [requestID])
+                if ticket == counter { result = "Bildirim zamanlanamadı." }
+            }
         }
     }
     func speak() {
@@ -220,10 +244,14 @@ struct Dashboard: View {
                 precondition(Request.parse("Hey Satürn, saat kaç?") == .clock)
                 precondition(Request.parse("odak 25 dakika") == .focus)
                 precondition(Request.parse("dosya sil") == nil && Request.parse("odak başlatma") == nil)
+                precondition(Request.parse("Satürn, odağı iptal et!") == .cancel)
+                precondition(Request.parse("Dur!") == .stop && Request.parse("Durdurma!") == nil)
                 box.line = "Cihaz durumu"; await box.run()
                 precondition(!box.result.isEmpty && !box.route.isEmpty)
                 box.line = "Saat kaç"; await box.run()
-                precondition(box.result.contains(":"))
+                precondition(!box.result.isEmpty && box.result != "Bu komut yerel listede yok. İşlem yapılmadı.")
+                box.line = "Odağı iptal et"; await box.run()
+                precondition(box.result == "Odak iptal edildi." && box.progress == "Odak kapalı")
                 box.line = "Dur"; await box.run()
                 precondition(!box.listening && !box.working)
                 let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
