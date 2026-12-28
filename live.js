@@ -72,7 +72,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     if (phase !== 'speaking') setPhase('speaking', 'Canlı · konuşuyor');
   }
   /* 52.55 “BİR DAKİKA DUR → DEVAM ET”: kesilen sesin ÇALINMAMIŞ kısmı (ve o ana kadar söylenen metin) saklanır; devam edince aynı yerden çalınır. */
-  const kalanAl = () => { if (!S?.out || !S.sources?.size) return null; const now = S.out.currentTime; const parts = [...S.sources].filter(s => s.buffer).sort((a, b) => (a.__at || 0) - (b.__at || 0)).map(s => ({ buf: s.buffer, off: Math.max(0, now - (s.__at || now)) })).filter(p => p.off < p.buf.duration - 0.02); return parts.length ? { parts, metin: S.aiText || '', tam: !!S.turnTamam, t: Date.now() } : null; };
+  const kalanAl = () => { if (!S?.out || !S.sources?.size) return null; const now = S.out.currentTime; const parts = [...S.sources].filter(s => s.buffer).sort((a, b) => (a.__at || 0) - (b.__at || 0)).map(s => ({ buf: s.buffer, off: Math.max(s.__resumeOffset ?? 0, now - (s.__at ?? now)) })).filter(p => p.off < p.buf.duration); return parts.length ? { parts, metin: S.aiText || '', tam: !!S.turnTamam, t: Date.now() } : null; };
   const stopPlayback = () => { try { const k = kalanAl(); if (k && S) S.sonKesilen = k; } catch {} for (const s of S?.sources || []) { try { s.stop(); } catch {} } S?.sources.clear(); window.jarvisMedya?.duck?.(false); if (S) S.playAt = 0; window.jarvisAvatarLevel?.(0); };
 
   /* ---------- 52.11 SES DENETİMİ: gürültü kapısı + “sus” kipi + yönelik-olmayan konuşmayı yok sayma ----------
@@ -510,10 +510,11 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   function devamEt() {
     const k = S?.duraklat; if (!S || !k) return false; S.duraklat = null; /* filmGuard sürer: modelin “devam et” sözüne kendi cevabı çalınmaz */
     const ctx = S.out; let at = Math.max(ctx.currentTime + 0.05, S.playAt || 0);
-    if (k.parts[0]) k.parts[0] = { ...k.parts[0], off: Math.max(0, k.parts[0].off - 0.6) }; /* bakım: kesilen yerden ~0,6 sn geri — kelime ortasından değil, son ifade başından duyulsun */
-    for (const p of k.parts) { const src = ctx.createBufferSource(); src.buffer = p.buf; src.connect(window.jarvisSesFx?.input(ctx) || ctx.destination); src.start(at, p.off); src.__at = at - p.off; at += p.buf.duration - p.off; S.sources.add(src); src.onended = () => { S?.sources.delete(src); if (S && !S.sources.size) { if (S.ready) setPhase('listening', 'Canlı · dinliyorum'); window.jarvisAvatarLevel?.(0); } }; }
+    // Konumu ses saatinden al. Yeniden başlamadan bir kez daha durdurulursa kayıtlı konum korunur.
+    const session=S;
+    for (const p of k.parts) { const src = ctx.createBufferSource(); src.buffer = p.buf; src.connect(window.jarvisSesFx?.input(ctx) || ctx.destination); src.start(at, p.off); src.__at = at - p.off; src.__resumeOffset = p.off; at += p.buf.duration - p.off; S.sources.add(src); src.onended = () => { S?.sources.delete(src); if (S && !S.sources.size) { if (S.ready) setPhase('listening', 'Canlı · dinliyorum'); window.jarvisAvatarLevel?.(0); } }; }
     S.playAt = at; if (k.parts.length) setPhase('speaking', 'Canlı · konuşuyor');
-    if (!k.tam && k.metin) { const bekle = Math.max(0, (at - ctx.currentTime) * 1000); setTimeout(() => { if (S && !S.duraklat) { S.filmGuard = 0; } if (S && !S.duraklat) context(`Sözün yarıda kesilmişti. En son şunu söylemiştin: «${k.metin.slice(-300)}». BAŞTAN BAŞLAMA, tekrar etme; tam bu noktadan cümleni tamamlayıp kalanını söyle.`, true); }, bekle + 150); }
+    if (!k.tam && k.metin) { const bekle = Math.max(0, (at - ctx.currentTime) * 1000); setTimeout(() => { if (S!==session || S.duraklat) return; S.filmGuard = 0; context(`Sözün yarıda kesilmişti. En son şunu söylemiştin: «${k.metin.slice(-300)}». BAŞTAN BAŞLAMA, tekrar etme; tam bu noktadan cümleni tamamlayıp kalanını söyle.`, true); }, bekle + 150); }
     return { saniye: k.parts.reduce((a, p) => a + p.buf.duration - p.off, 0), tam: k.tam };
   }
   window.jarvisLive = { duraklat, devamEt, duraklatildi: () => !!S?.duraklat, hush: hushApi, context, busy, diag, start, stop, camStart, camStop, screenStart: () => camStart('screen'), cam: () => cam && { frames: cam.n, kind: cam.kind }, active: () => !!S, state: () => S && { model: S.model, ready: S.ready, koptuAt: S.koptuAt || 0, shape: S.shape, attempts: (S.attempts || []).slice(-6), drops: (S.drops || []).map(d => d.why), okAgo: Date.now() - (S.lastOk || 0), floor: S.gate?.floor, hush: !!S.hush, half: S.halfN || 0, ignored: S.ignored || 0, notMe: S.notMe || 0, sim: S.lastSim, gate: S.gate && { floor: +S.gate.floor.toFixed(5), opened: S.gate.opened, shut: S.gate.shut } }, _re: { FN, LNAME, LSTOP }, _noisy: v => { if (S) S.forceNoisy = v; } };

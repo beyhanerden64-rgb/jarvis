@@ -1,0 +1,38 @@
+name: saturn-571-ses-konum
+on:
+  push:
+    branches: ['ses-denetim/57.1.0-3317376']
+permissions:
+  contents: read
+jobs:
+  screen:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      BR: ${{ matrix.engine }}
+      SATURN_URL: http://localhost:8000/
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd bg
+          npm install --no-audit --no-fund --ignore-scripts playwright@1
+          npx playwright install --with-deps chromium webkit
+      - run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -sf --retry 4 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/ >/dev/null
+          set -eo pipefail
+          if [ "$BR" = webkit ]; then export DEV='iPhone 13'; fi
+          python3 -B baslat.py --kontrol
+          node bg/sohbet-e2e.cjs
+          node bg/sohbet-konum.cjs
+          node bg/tr-ekran.cjs
+          node bg/ses-cakisma-e2e.cjs
