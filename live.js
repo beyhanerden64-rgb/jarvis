@@ -145,7 +145,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
 
   /* ---------- sohbet balonları ---------- */
   const filmReq = t => { try { const pf = window.jarvisMedya?.parseFilm?.(t) || window.jarvisMedya?.filmLoose?.(t); return pf && !/film önerisi|film öner|ne izlesem/iu.test(t) ? pf : null; } catch { return null; } };
-  const directReq = t => { try { return !!window.jarvisSinema?.belgeselMi?.(t) || !!window.jarvisMedya?.directCmd?.(t); } catch { return false; } };
+  const directReq = t => { try { return !!window.jarvisIstek?.sec?.(t) || !!window.jarvisSinema?.belgeselMi?.(t) || !!window.jarvisMedya?.directCmd?.(t); } catch { return false; } };
   const yerelDeneme = t => {
     // Bir komutun seçilmesi, işlemin tamamlandığını göstermez.
     S.filmGuard = 0;
@@ -230,7 +230,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
           responses.push({ id: fc.id, name: fc.name, response: { result: 'HATA: Yerel işlem sonucu belirsiz. Tekrarlama, tamamlandığını söyleme.' } });
           continue;
         }
-        if (S.filmGuard && Date.now() - S.filmGuard < 20000 && (/^komut\s*\|/i.test(kc) && (filmReq(kt) || directReq(kt)) || directReq(S.lastUser || '') && /youtube|video|medya|film|muzik|müzik|^pc\||kapat|on_ekran|ac\|/i.test(kc))) { responses.push({ id: fc.id, name: fc.name, response: { result: 'İstek yerel işleyiciye iletildi. Tekrarlama, sonucu doğrulamadan başarı bildirme.' } }); continue; }
+        if (S.filmGuard && Date.now() - S.filmGuard < 20000 && (/^komut\s*\|/i.test(kc) && (filmReq(kt) || directReq(kt)) || directReq(S.lastUser || '') && /youtube|video|medya|film|muzik|müzik|^pc\||kapat|on_ekran|ac\||tasar|gorsel|internet|web_|arama|arastir|cihaz_testi/i.test(kc))) { responses.push({ id: fc.id, name: fc.name, response: { result: 'İstek yerel işleyiciye iletildi. Tekrarlama, sonucu doğrulamadan başarı bildirme.' } }); continue; }
         try { const is = window.jarvisRunTools([kc], { say: false, canli: true }); const riskli = /onay|sil|gonder|gönder|odeme|ödeme|whatsapp|telegram|eposta|paylas|paylaş|kasa|pc|ev\|/i.test(kc); /* riskli işte bekleme sınırı yok: zaman aşımı sonrası onaylanırsa model “başarısız” sanıp tekrarlayabilirdi */ const r = riskli ? await is : await Promise.race([is, new Promise((_, j) => setTimeout(() => j(Error('ZAMAN AŞIMI — araç 45 sn içinde bitmedi; arka planda sürüyor olabilir, TEKRAR ÇAĞIRMA, Beyhan’a söyle')), 45000))]); result = String(r?.text ?? '').trim() || 'HATA: Araç sonuç döndürmedi. Tekrar çağırma, işlem doğrulanamadı.'; } catch (e) { result = 'HATA: ' + e.message; } /* 55.1: takılan araç canlı modeli sonsuza dek bekletiyordu */
         responses.push({ id: fc.id, name: fc.name, response: { result: short(result, 4000) } });
         logOp('canlı araç', [fc.args?.komut || ''], /BAŞARISIZ|HATA/.test(result) ? 'başarısız' : 'başarılı', short(result, 200));
