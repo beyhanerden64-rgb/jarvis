@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        probe: [pusula-e2e]
+        probe: [sohbet-konum]
     env:
       SATURN_URL: http://localhost:8000/
       BR: webkit
@@ -25,31 +25,12 @@ jobs:
       - run: |
           npm install --no-audit --no-fund --ignore-scripts playwright@1
           npx playwright install --with-deps webkit
-      - name: Panel yerleşimi ve görüntüleme hızı
+      - name: Yalnızca işaretli konuşma parçalarının gerçek ses saati
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path('bg/pusula-e2e.cjs')
-          s=p.read_text().replace("  await p.evaluate(()=>openDrawer('system'));","""  await p.evaluate(()=>{
-            window.__frames=[];
-            const sample=t=>{
-              const a=document.querySelector('#corePanel summary'),b=a.getBoundingClientRect();
-              const pane=document.querySelector('#p-system');
-              window.__frames.push([Math.round(t),Math.round(b.x),Math.round(b.y),Math.round(b.width),pane.hidden,document.querySelector('#drawer').className,document.visibilityState]);
-              if(window.__frames.length<240) requestAnimationFrame(sample);
-            };
-            openDrawer('system');sample(performance.now());
-          });""")
-          s=s.replace("  await panel.locator('summary').first().click({timeout:6000});","""  try {await panel.locator('summary').first().click({timeout:6000})}
-            finally{
-              console.log('POSITION',JSON.stringify(await p.evaluate(()=>({n:__frames.length,first:__frames.slice(0,2),last:__frames.slice(-3),tab:document.querySelector('.tabs button[aria-selected=true]')?.dataset.p}))));
-            }""")
-          p.write_text(s)
-          PY
           python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
           sleep 1
           failed=0
-          for i in 1 2 3 4 5; do
+          for i in 1 2 3; do
             echo "TRIAL $i"
             timeout 100s node "bg/$PROBE.cjs" || failed=1
           done
