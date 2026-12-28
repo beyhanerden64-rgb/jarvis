@@ -712,7 +712,7 @@ function yerelCoz0(t) {
   { const g = window.__sonGeri; if (text && g && Date.now() - g.t < 3e5 && /^(?:satur?n )?(?:bunu |son islemi |son kaydi )?geri al$/.test(katFold(text).replace(/[!?.,]+/g, '').trim())) { window.__sonGeri = null; g.fn(); return { text, local: '↩ Geri alındı: ' + g.ad }; } } /* 55.9.2: az önce silinen/yazılan kayıt varken “geri al”, açık videoyu geri sarmasın */
   /* 55.8: anlatma/soru cümlesi (“kamera korkum var”, “… alacak mı”) benzer komuta çevrilmez; yalnız birebir komutsa çalışır */
   if (text && !(katSoz && window.jarvisKomutlar?.KAT.some(([k]) => k === katFold(text).replace(/[!?.,]+/g, '').trim())) && window.jarvisDuzCumle?.(text)) return { text, local: /^(?:tahmin et|test edelim) bakal|^unut gitsin/.test(katFold(text)) ? null : localCommand(text) };
-  if (text) { const e = esle(text, true); if (e) text = e; }
+  if (text && !window.jarvisMerkez?.tam?.(text)) { const e = esle(text, true); if (e) text = e; } /* 57.0: ekrandaki düğmenin tam adı yazım hatası sayılmaz (“gelişmeyenler” → “gelişim”) */
   let local = localCommand(text);
   if (text && (!local || /^🤔/.test(String(local)))) { const e = esle(text); if (e && typeof e === 'object') return { text, local: e.soz }; if (e) { const l2 = localCommand(e); if (l2 && !/^🤔/.test(String(l2))) { local = l2; text = e; } } }
   if (text && (!local || /^🤔/.test(String(local)))) { const d = String(text).replace(/\p{L}+/gu, w => (katSoz && katSoz.has(katFold(w))) ? w : w.replace(/(\p{L})\1+/gu, '$1')); /* 54.5: bilinen kelimeye dokunma (“hakkında” → “hakında” olunca bilgi isteği site aramasına düşüyordu) */ if (d !== text) { try { const l2 = localCommand(d); if (l2 && !/^🤔/.test(String(l2))) { local = l2; text = d; } } catch {} } } /* yedek: hiç eşleşme yoksa tüm çift harfleri teke indirip bir kez dene */
@@ -724,16 +724,18 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
   /* bakım 2026-12-17: adı komutun PARÇASI olan kayıtlı söyleyişler (“hey satürn aç”, “satürn deyince dinle”) hitap sanılıp silinmesin */
   const adliKomut = (() => { try { const f = (typeof fold === 'function' ? fold(text || '') : String(text || '').toLowerCase()).replace(/['’]/g, '').replace(/[?!.,]+/g, '').replace(/\s+/g, ' ').trim(); return /^(hey )?(saturn|jarvis)\b/.test(f) && (window.jarvisKomutlar?.KAT || []).some(([k]) => k === f); } catch { return false; } })();
   if (text && window.jarvisAd) text = window.jarvisAd(text);
-  if (text && !adliKomut) text = text.replace(/^\s*(?:hey\s+)?(?:s[aâ]t[uüıi]r[uüı]?n(?![\s,]*gezegen)|jarvis)\s*[,:!.]?\s+(?=\S)/iu, ''); // “Satürn, …” / “Jarvis, …” → komut
+  if (text && !adliKomut) text = text.replace(/^\s*(?:hey\s+)?(?:s[aâ]t[uüıi]r[uüı]?n(?![\s,]*(?:gezegen|halka|uydu|hakkında|ile ilgili|belgesel|nedir|nerede|kaç uydu|fotoğraf|resmi|resim|görüntü|videosu|yörünge))|jarvis)\s*[,:!.]?\s+(?=\S)/iu, ''); // “Satürn, …” / “Jarvis, …” → komut
   window.jarvisCurText = text || '';
   window.__turSes = setting('speakOn') === '1' && (voiceTurn || store.get('set.readTyped', true)) ? { t: Date.now(), ep: window.jarvisGec.ep(), yerel: '' } : null;
   const pre = turnPre; turnPre = null; let preData = '';
   window.__lastUserMsg = Date.now();
-  let local; if (adliKomut) local = localCommand(text); else ({ local } = yerelCoz(text)); /* 54.6: balon ve yapay zekâ kullanıcının kendi sözünü alır; düzeltilmiş metin yalnız yerel komut için */
+  try { window.jarvisIz?.basla(text, voiceTurn ? 'ses' : 'yazı'); } catch {} const izT = performance.now(); let izM = text;
+  let local; if (adliKomut) local = localCommand(text); else ({ local, text: izM } = yerelCoz(text));
+  try { window.jarvisIz?.yerel(text, izM, local, Math.round(performance.now() - izT)); } catch {} /* 54.6 */ /* 54.6: balon ve yapay zekâ kullanıcının kendi sözünü alır; düzeltilmiş metin yalnız yerel komut için */
   if (text && !/\[KESİN EMİR:/.test(text)) window.jarvisKomuta?.hatirla?.(text, !!local);
   if (!/\[KESİN EMİR:/.test(text || '')) bubble('me', text || '(görsel)', { image: image?.url }); /* iç yeniden deneme kullanıcı sözü gibi görünmesin */
   window.__sonYerel = local ? String(local) : null; if (window.__turSes && local) window.__turSes.yerel = String(local); /* bakım: cevap yerel komuttan mı — ret ağları yerel cevabı “ret” sanmasın */
-  if (local) { const b = bubble('ai', local); if (pendingLinks.length) addLinks(b.el, pendingLinks.splice(0)); answerTools(b.el, local); window.jarvisArchive?.(text, local); return local; }
+  if (local) { const b = bubble('ai', local); try { window.jarvisIz?.yanit(local); } catch {} if (pendingLinks.length) addLinks(b.el, pendingLinks.splice(0)); answerTools(b.el, local); window.jarvisArchive?.(text, local); return local; }
   const messages = chat.messages.slice(-12).map(m => ({ role: m.role, content: m.content }));
   while (messages.length && messages[0].role !== 'user') messages.shift();
   messages.push({ role: 'user', content: text || 'Bu görseli incele; ne gördüğünü ve varsa önemli noktaları söyle.' });
@@ -953,8 +955,8 @@ const recorder = {
     setPhase('thinking', 'Sözlerini yazıya çeviriyorum…');
     try {
       const b64 = await blobToBase64(blob);
-      const r = await api('/api/stt', { method: 'POST', body: JSON.stringify({ mimeType: 'audio/wav', data: b64 }) });
-      let d = {}; try { d = await r.json(); } catch {}
+      const st0 = Date.now(), r = await api('/api/stt', { method: 'POST', body: JSON.stringify({ mimeType: 'audio/wav', data: b64 }) });
+      let d = {}; try { d = await r.json(); } catch {} try { window.jarvisSesAgi?.ev('stt', { m: d.model || '', ms: Date.now() - st0, d: d.text ? 'tamam' : d.error || 'boş' }); } catch {}
       if (!r.ok || !d.text) { this.sttFail = (this.sttFail || 0) + 1; setPhase('idle', 'Hazır.'); if (!r.ok && r.status !== 429 && continuous && !document.hidden && this.sttFail < 3) { const k = this.iptalAt || 0; setTimeout(() => { if (!this.active && (this.iptalAt || 0) === k && continuous) this.start(); }, 600); } /* 55.1: tek sunucu/ağ hatası sürekli sohbeti bitirmesin (kota 429'da denemez; kullanıcı durdurduysa açmaz) */ if (!r.ok || this.sttFail >= 3) note((d.error || 'Konuşma anlaşılamadı.') + (r.status === 429 ? ' (yazıya çevirme kotası doldu — Groq anahtarı varsa o kullanılır.)' : '')); else setPhase('idle', d.error || 'Anlaşılamadı, tekrar söyle.'); if (continuous && !document.hidden && r.ok && this.sttFail < 3) this.start(); return; }
       this.sttFail = 0;
       /* 52.55 CÜMLE ORTASI DURAKLAMA: söz “ve / ama / çünkü / yani / şey…” ile bitiyorsa konuşma bitmemiştir → 4 sn daha dinle, birleştir */

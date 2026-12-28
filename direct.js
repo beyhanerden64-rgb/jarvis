@@ -174,7 +174,11 @@
       return wav(new Uint8Array(out.buffer), rate);
     } finally { ctx.close?.().catch?.(() => {}); }
   }
-  let sttGroqDinlen = 0;
+  let sttGroqDinlen = 0; const sttModelDinlen = {}; /* model başına ayrı kota */
+  /* 57.0 KİŞİSEL SÖZLÜK: sık kullanılan özel adlar (hasta adı GÖNDERİLMEZ). “sözlüğe ekle: …” ile genişler. */
+  const sttAdlar = () => { let ek = []; try { ek = JSON.parse(localStorage.getItem('jarvisapp.ses.sozluk') || '[]'); } catch {} return ['Satürn', 'Ayşe', 'Jarvis', 'Beyhan', 'Fizyovita', 'Cizre', 'Şırnak', 'YouTube', 'WhatsApp', 'Instagram', 'Kripto Radar', ...ek].slice(0, 40); };
+  const sttSozluk = () => `Satürn, YouTube'u aç. Cizre'de hava nasıl? ${sttAdlar().join(', ')}.`;
+  const sttYanki = t => { const n = s => s.toLocaleLowerCase('tr-TR').replace(/[^\p{L} ]/gu, '').trim(); return n(t).split(' ').length > 5 && n(sttSozluk()).includes(n(t)); }; /* sessizlikte istem metninin geri okunması */
   async function geminiStt(options) {
     const body = JSON.parse(options.body || '{}'), raw = b64bytes(body.data || '');
     if (raw.length < 1500) return json(400, { error: 'Ses algılanmadı.' });
@@ -185,24 +189,26 @@
     const lang = ({ 'ar-SA': 'Arapça', 'en-US': 'İngilizce', 'ku': 'Kürtçe' })[setv('listenLang')] || 'Türkçe';
     /* 52.53 KALICI ÇÖZÜM: yazıya çevirme artık YALNIZ Gemini'ye bağlı değil. Groq Whisper (whisper-large-v3-turbo, ayrı ve bol ücretsiz kota, ~0,3 sn) önce;
      * Gemini kotası dolunca iPhone'da “dinliyor ama anlamıyor / mikrofon gidip geliyor” döngüsü buydu. Groq yoksa ya da hata verirse Gemini aynen denenir. */
-    const gk = xKey('groqKey');
-    if (gk && !(Date.now() < (sttGroqDinlen || 0))) {
+    let sttIlk = null; const gk = xKey('groqKey');
+    /* 57.0: 28 Ara ölçümü (102 yeni Türkçe söz, 3 koşul): large-v3 her koşulda turbo’dan az hata yaptı → önce o; kotası dolunca turbo */
+    for (const sttModel of gk && !(Date.now() < (sttGroqDinlen || 0)) ? ['whisper-large-v3', 'whisper-large-v3-turbo'].filter(m => !(Date.now() < (sttModelDinlen[m] || 0))) : []) {
       const t0 = performance.now();
       try {
         const bin = b64bytes(data), fd = new FormData();
         fd.append('file', new Blob([bin], { type: mime }), 'ses.' + (mime.split('/')[1] || 'wav').replace('mpeg', 'mp3'));
-        fd.append('model', 'whisper-large-v3-turbo'); fd.append('language', ({ 'ar-SA': 'ar', 'en-US': 'en' })[setv('listenLang')] || 'tr'); fd.append('temperature', '0'); fd.append('response_format', 'json');
+        fd.append('model', sttModel); fd.append('language', ({ 'ar-SA': 'ar', 'en-US': 'en' })[setv('listenLang')] || 'tr'); fd.append('temperature', '0'); fd.append('response_format', 'verbose_json'); if ((setv('listenLang') || 'tr').startsWith('tr')) fd.append('prompt', sttSozluk()); /* 57.0: özel adlar için bağlam */
         const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', signal: options.signal, headers: { Authorization: 'Bearer ' + gk }, body: fd });
         report('groq-whisper', r.status, performance.now() - t0);
         if (r.ok) {
-          const d = await r.json(); const text = String(d.text || '').trim();
-          if (!text || (typeof JarvisHandsFree !== 'undefined' && JarvisHandsFree.hallucination(text))) return json(200, { text: '', error: 'Konuşma anlaşılamadı, tekrar söyler misin?', model: 'groq-whisper' });
-          return json(200, { text, model: 'groq-whisper' });
+          const d = await r.json(), text = String(d.text || '').trim(), G = d.segments || [], zayif = G.length && (G.reduce((a, x) => a + (x.avg_logprob ?? 0), 0) / G.length < -0.9 || G.every(x => (x.no_speech_prob ?? 0) > 0.7));
+          const bos = !text || sttYanki(text) || (typeof JarvisHandsFree !== 'undefined' && JarvisHandsFree.hallucination(text));
+          if (!bos && !zayif) return json(200, { text, model: 'groq-whisper' });
+          sttIlk = bos ? '' : text; /* 57.0: boş ya da güvensiz sonuç → AYNI kayıt ikinci yöntemle (Gemini) bir kez daha değerlendirilir */
         }
-        if (r.status === 429) sttGroqDinlen = Date.now() + 60000; else if (r.status === 401 || r.status === 403) sttGroqDinlen = Date.now() + 3600e3;
-      } catch (e) { if (options.signal?.aborted) throw e; }
+        if (r.ok) break; if (r.status === 401 || r.status === 403) { sttGroqDinlen = Date.now() + 3600e3; break; } sttModelDinlen[sttModel] = Date.now() + 60000;
+      } catch (e) { if (options.signal?.aborted) throw e; break; }
     }
-    const req = { contents: [{ role: 'user', parts: [{ inlineData: { mimeType: mime, data } }, { text: `Bu ses kaydındaki konuşmayı ${lang} olarak kelimesi kelimesine yazıya dök. Yalnızca söylenen metni yaz; yorum, açıklama, tırnak ekleme. Konuşma yoksa veya anlaşılmıyorsa tek kelime yaz: BOŞ` }] }], generationConfig: { temperature: 0, maxOutputTokens: 400 } };
+    const req = { contents: [{ role: 'user', parts: [{ inlineData: { mimeType: mime, data } }, { text: `Bu ses kaydındaki konuşmayı ${lang} olarak kelimesi kelimesine yazıya dök. Yalnızca söylenen metni yaz; yorum, açıklama, tırnak ekleme. Geçebilecek özel adlar: ${sttAdlar().join(', ')} (yalnız gerçekten söylendiyse yaz). Konuşma yoksa veya anlaşılmıyorsa tek kelime yaz: BOŞ` }] }], generationConfig: { temperature: 0, maxOutputTokens: 400 } };
     let last = null; const sttBas = performance.now();
     for (const model of routed(alive(['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-latest', 'gemini-3.8-flash', 'gemini-3.5-flash']), 'quick')) {
       const t0 = performance.now(), kalan = 28000 - (t0 - sttBas); if (kalan < 1500) break; /* 55.3.1: yazıya çevirme sonsuza dek beklemesin (model başına 12 sn, toplam 28 sn) */
@@ -213,10 +219,11 @@
         if (!r.ok) { last = r.status; continue; }
         const d = await r.json();
         const text = (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim().replace(/^["“]|["”]$/g, '');
-        if (!text || /^BOŞ\.?$/i.test(text)) return json(200, { text: '', error: 'Konuşma anlaşılamadı, tekrar söyler misin?' });
+        if (!text || /^BOŞ\.?$/i.test(text)) return json(200, sttIlk ? { text: sttIlk, model: 'groq-whisper (düşük güven)' } : { text: '', error: 'Konuşma anlaşılamadı, tekrar söyler misin?' });
         return json(200, { text, model });
       } catch (e) { if (options.signal?.aborted) throw e; last = ac.signal.aborted ? 'zaman aşımı' : e.message; } finally { clearTimeout(zt); options.signal?.removeEventListener('abort', kes); }
     }
+    if (sttIlk != null) return json(200, sttIlk ? { text: sttIlk, model: 'groq-whisper (düşük güven)' } : { text: '', error: 'Konuşma anlaşılamadı, tekrar söyler misin?' });
     return json(503, { error: 'Ses yazıya çevrilemedi (' + last + ').' });
   }
   const blobToB64 = blob => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(blob); });

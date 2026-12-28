@@ -21,6 +21,7 @@
   const canon = c => { const [n, ...a] = String(c).split('|'); return fold(n) + '|' + a.map(x => fold(x)).join('|'); };
   const turn = { key: '', n: 0, steps: [], t: 0, card: null };
   const reset = () => { turn.key = ''; turn.n = 0; turn.steps = []; turn.card = null; turn.t = NOW(); };
+  window.jarvisAracTuru = reset; /* 57.0: CANLI’da her yeni kullanıcı sözü yeni turdur; koruma modelin kendi döngüsü içindir */
   const _tt = typedTurn; typedTurn = async (text, v) => { reset(); return _tt(text, v); };
   function card() {
     if (turn.steps.length < 2) return;
