@@ -71,8 +71,9 @@
     for (const m of ms) { m.pm = B.sensitivity(r.lm, W, H, view, m.k); m.kar = stab[m.k]; m.guvenilmez = (m.kar != null && (m.birim === '°' ? m.kar > 3 : m.kar > 4)) || m.v < 0.5; }
     return { lm: r.lm, world: r.world, ms, js, j3: joints3D(r.world) };
   }
+  let examClose=null;
   function examPanel() {
-    if(typeof window.jarvisBeden2?._examClose==='function')window.jarvisBeden2._examClose();else document.querySelector('.bd2ov')?.remove();
+    if(examClose)examClose();else document.querySelector('.bd2ov')?.remove();
     const st = { stream: null, live: false, step: 0, res: [], hist: [], okSince: 0, cd: 0, seq:0, closed:false };
     const box = el('div', { class: 'camera bd2ov', style: 'z-index:61;overflow:auto' }), card = el('div', { class: 'sfcard', style: 'width:min(96vw,860px);max-height:94vh;overflow:auto;background:var(--glass-2);border:1px solid var(--line-2);padding:12px' });
     const vid = el('video', { playsInline: true, muted: true, autoplay: true, style: 'display:none' }), cv = el('canvas', { id: 'bd2Cv', style: 'max-width:100%;max-height:58vh;display:block;margin:0 auto' });
@@ -85,7 +86,7 @@
     const current = seq => !st.closed && st.seq===seq && box.isConnected;
     const stop = () => { if(st.closed)return; ++st.seq; st.live = false; release(st.stream); st.stream = null; try { vid.srcObject=null; } catch {} stopLevel(); };
     let detachWatch=null;
-    const close = () => { if(st.closed)return; stop(); st.closed=true; detachWatch?.disconnect(); removeEventListener('pagehide',close); box.remove(); };
+    const close = () => { if(st.closed)return; stop(); st.closed=true; if(examClose===close)examClose=null; detachWatch?.disconnect(); removeEventListener('pagehide',close); box.remove(); };
     addEventListener('pagehide',close);
     camSel.onchange = () => B.S.set('kamera', camSel.value); modSel.onchange = () => B.S.set('model', modSel.value);
     async function start() {
@@ -139,7 +140,7 @@
     box.append(card); document.body.append(box);
     // Diğer panel/elsiz gezinme yolları DOM'u doğrudan kaldırabilir; kamera mutlaka serbest kalır.
     if(typeof MutationObserver==='function'){detachWatch=new MutationObserver(()=>{if(!box.isConnected)close();});detachWatch.observe(document.body,{childList:true});}
-    window.jarvisBeden2._exam = st; window.jarvisBeden2._examClose=close; return box;
+    window.jarvisBeden2._exam = st; examClose=close; return box;
   }
   function examReport(res) {
     const L = [`📋 TAM POSTÜR MUAYENESİ — ${new Date().toLocaleString('tr-TR')} · ${B.info?.().motor || ''} [2B KAMERA ÖLÇÜMÜ]`];

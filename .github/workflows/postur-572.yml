@@ -28,8 +28,9 @@ jobs:
           python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/server.log 2>&1 &
           trap 'kill $!' EXIT
           sleep 1
-          a=0; b=0
+          a=0; b=0; c=0
           node bg/postur-572-e2e.cjs || a=$?
           node bg/sensor-572-e2e.cjs || b=$?
-          echo "POSTUR=$a SENSOR=$b"
-          test "$a" -eq 0 && test "$b" -eq 0
+          if [[ "$BR" == chromium ]]; then node bg/baglanti-e2e.cjs || c=$?; fi
+          echo "POSTUR=$a SENSOR=$b BAGLANTI=$c"
+          test "$a" -eq 0 && test "$b" -eq 0 && test "$c" -eq 0
