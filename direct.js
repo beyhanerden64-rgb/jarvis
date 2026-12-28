@@ -358,8 +358,6 @@
       // Missing model, its free quota used up, or the model is overloaded: try the next one.
       if (r.status === 400 && body.search) { body = { ...body, search: false }; return gemini(body, signal); } // model without search tool support
       report(model, r.status, performance.now() - t0);
-      if (r.status === 404 && /no longer available|not found/i.test(await r.clone().text())) { markGone(model); last = r; continue; }
-      if ([404, 429, 500, 503].includes(r.status) || (r.status === 400 && /model/i.test(await r.clone().text()))) { last = r; if (r.status === 503) busy.push(model); continue; }
       if(body.tier==='complex' && tercih()===model) {
         if(r.ok)bilgi.textContent=model+' bağlantısı kuruldu.';
         else if([400,403,404,429,500,503].includes(r.status)) {
@@ -367,6 +365,8 @@
           last=r;continue;
         }
       }
+      if (r.status === 404 && /no longer available|not found/i.test(await r.clone().text())) { markGone(model); last = r; continue; }
+      if ([404, 429, 500, 503].includes(r.status) || (r.status === 400 && /model/i.test(await r.clone().text()))) { last = r; if (r.status === 503) busy.push(model); continue; }
       if (r.ok && tercih()!==model && !/^gemma/.test(model)) localStorage.setItem(body.tier === 'complex' ? 'jarvisapp.geminiModelC' : 'jarvisapp.geminiModel', model);
       if (r.ok) window.jarvisLastModel = model;
       return r;
