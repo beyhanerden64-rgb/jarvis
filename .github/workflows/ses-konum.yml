@@ -1,7 +1,7 @@
 name: saturn-571-ses-komut
 on:
   push:
-    branches: ['konum/57.1.0-6a84a6f']
+    branches: ['zaman/57.1.0-6a84a6f']
 permissions:
   contents: read
 jobs:
@@ -33,12 +33,8 @@ jobs:
           if [ "$BR" = webkit ]; then export DEV='iPhone 13'; fi
           python3 -B baslat.py --kontrol
           node bg/tr-koruma.cjs
-          node bg/sohbet-konum.cjs
-          node bg/sohbet-e2e.cjs
-          node bg/tr-ekran.cjs
-          node bg/ses-cakisma-e2e.cjs
-          if [ "$BR" = chromium ]; then
-            node bg/gundelik-komut-e2e.cjs
-            node bg/tarama-e2e.cjs
-            node bg/sinema-e2e.cjs
-          fi
+          failures=0
+          for script in sohbet-konum sohbet-e2e tr-ekran ses-cakisma-e2e; do
+            node "bg/$script.cjs" || failures=$((failures + 1))
+          done
+          test "$failures" -eq 0

@@ -35,7 +35,7 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   S({ inputTranscription: { text: 'Satürn kahvenin tarihini anlat' } }); await p.waitForTimeout(150);
   for (let i = 1; i <= 8; i++) ws().send(chunk(i)); S({ outputTranscription: { text: 'Kahve Etiyopya’da keşfedildi, sonra Yemen’e geçti ve' } });
   // Ek ölçümde duvar saati yerine gerçek ses işaretini bekle. Özgün sınama ayrıca çalışır.
-  await p.waitForFunction(()=>window.__starts.some(x=>x.m===8) && !!window.__firstContext && window.__firstContext.currentTime-window.__firstPlay>=1.18,null,{timeout:5500});
+  await p.waitForFunction(()=>window.__starts.some(x=>x.m===8) && !!window.__firstContext && window.__firstContext.currentTime-window.__firstPlay>=1.18,null,{timeout:5500,polling:10});
   // kullanıcı söze girer: sunucu “interrupted” + sözü yazıya döker, model “Tamam” diye cevap başlatır
   S({ interrupted: true }); S({ inputTranscription: { text: 'bi dakika dur' } }); await p.waitForTimeout(100);
   ws().send(chunk(99)); S({ outputTranscription: { text: 'Tamam, bekliyorum.' } }); await p.waitForTimeout(200); S({ turnComplete: true });
@@ -54,6 +54,7 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   const played=await p.evaluate(()=>window.__played);
   const resumed=(ilk?.m-1)*0.5+ilk?.off;
   console.log('OFFSET',BR,JSON.stringify({played,resumed,diff:Math.abs(played-resumed)}));
+  ok('Kalan süre ses saatine göre 40 ms içinde',Math.abs(4-played-a.dd?.saniye)<=0.04);
   ok('Ses konumu 40 ms içinde korunur',played>1.1&&Math.abs(played-resumed)<=0.04, JSON.stringify({played,resumed}));
   ok('“devam et” → kesildiği parçanın İÇİNDEN (aynı saniyeden) sürdü, baştan değil', ilk && ilk.m >= 2 && ilk.m <= 4 && !yeni.some(x => x.m === 1), JSON.stringify(yeni.slice(0, 4)));
   ok('kalan parçalar sırayla sona kadar çalındı; modelin “peki” sesi çalınmadı', yeni.map(x => x.m).join() === Array.from({ length: 9 - ilk?.m }, (_, i) => ilk.m + i).join() && !yeni.some(x => x.m === 98), JSON.stringify(yeni.map(x => x.m)) + ' ' + JSON.stringify(yeni.filter(x => x.m === 0).map(x => x.y)));
