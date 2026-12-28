@@ -92,13 +92,13 @@
     return Object.keys(data).length;
   }
   async function restore(file) {
+    if(file.size>16*1024*1024)throw Error('Dosya çok büyük');
     const j = JSON.parse(await file.text());
+    window.SaturnDesk.validateBackup(j);
     if (j?.jarvis !== 'yedek' || typeof j.veri !== 'object') throw Error('Bu bir SATÜRN yedeği değil');
     if (!(await confirmAction(`${dateTR(j.tarih)} tarihli yedek geri yüklensin mi? Bu cihazdaki şimdiki veriler yedektekilerle değiştirilir (önce otomatik yedek alınır).`))) return;
     backup(false);
-    const eski = {}; for (const k of Object.keys(j.veri)) if (k.startsWith('jarvisapp.')) eski[k] = localStorage.getItem(k);
-    try { for (const [k, v] of Object.entries(j.veri)) if (k.startsWith('jarvisapp.') && typeof v === 'string') localStorage.setItem(k, v); }
-    catch { for (const [k, v] of Object.entries(eski)) try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} throw Error('Telefon hafızası yetmedi; hiçbir şey değiştirilmedi'); } /* yarım yükleme kalmasın */
+    window.SaturnDesk.applyBackup(j,localStorage);
     window.__yedekYuklendi = true; /* bellekteki eski kayıtlar yeniden başlayana dek yenilerin üstüne yazılmasın (store.set durur) */
     note('Yedek geri yüklendi; SATÜRN yeniden başlıyor…'); setTimeout(() => location.reload(), 1500);
   }

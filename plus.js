@@ -334,7 +334,8 @@ function linkChip(url, title) { pendingLinks.push({ url, title }); }
 /* ================= bilgisayar yardımcısı (Windows) ================= */
 const PC = 'http://127.0.0.1:8765';
 const PC_RISKY = new Set(['klasor_duzenle', 'klasor_geri_al', 'servis', 'kapat', 'powershell', 'temizlik_sil', 'tarama', 'yaz', 'yedekle', 'dosya_olustur', 'word_olustur', 'excel_olustur', 'donustur', 'tikla', 'kur', 'yazdir', 'surec_kapat', 'guc', 'dosya_tasi', 'dosya_kopyala', 'dosya_sil', 'dosya_kaydet']);
-let pcLocal = false;
+let pcLocal = false, pcEpoch=0, lastInbox=0;
+window.saturnMailReady=()=>pcLocal && lastInbox>0 && Date.now()-lastInbox<300000;
 async function pcLocalCall(tool, args, onay) {
   const r = await withTimeout(fetch(PC + '/run', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jarvis-Token': opt('pcToken') || '' }, body: JSON.stringify({ tool, args, onay }) }), tool === 'powershell' || tool === 'tarama' ? 70000 : 30000, 'Bilgisayar yanıt vermedi');
   const d = await r.json().catch(() => ({}));
@@ -366,9 +367,10 @@ async function pcUpgrade() {
   return d.text || 'Yardımcı güncelleniyor; 15 sn içinde yeniden bağlanır.';
 }
 async function pcPing() {
+  const ping=++pcEpoch;
   if (!opt('pcToken') || /android|iphone|ipad|ipod/i.test(navigator.userAgent)) { pcLocal = false; $('pcState').textContent = opt('pcToken') ? 'telefon: bilgisayara eşitleme köprüsüyle ulaşılır' : 'bağlı değil · erişim kodu girilmedi'; return false; }
-  try { const r = await withTimeout(fetch(PC + '/durum', { headers: { 'X-Jarvis-Token': opt('pcToken') || '' } }), 2500); pcLocal = r.ok; if (r.ok) { const d = await r.json(); $('pcState').textContent = 'bağlı · ' + (d.pc || 'bilgisayar') + (d.version ? ' · yardımcı ' + d.version : '') + (d.relay ? ' · telefondan komut açık' : ''); pcPair(); if (verLt(d.version, PC_MIN)) pcOutdated(d.version); } }
-  catch { pcLocal = false; $('pcState').textContent = sync.ready() ? 'bu cihazdan doğrudan yok · telefon köprüsü ile denenir' : 'bağlı değil'; }
+  try { const r = await withTimeout(fetch(PC + '/durum', { headers: { 'X-Jarvis-Token': opt('pcToken') || '' } }), 2500); if(ping!==pcEpoch)return pcLocal; if(!r.ok)throw Error('Yardımcı yanıt vermedi'); const d=await r.json();if(ping!==pcEpoch)return pcLocal; if(d?.ok!==true||typeof d.version!=='string')throw Error('Geçersiz yanıt');pcLocal=true;{ $('pcState').textContent = 'bağlı · ' + (d.pc || 'bilgisayar') + (d.version ? ' · yardımcı ' + d.version : '') + (d.relay ? ' · telefondan komut açık' : ''); pcPair(); if (verLt(d.version, PC_MIN)) pcOutdated(d.version); } }
+  catch { if(ping!==pcEpoch)return pcLocal;lastInbox=0;pcLocal = false; $('pcState').textContent = sync.ready() ? 'bu cihazdan doğrudan yok · telefon köprüsü ile denenir' : 'bağlı değil'; }
   return pcLocal;
 }
 async function pcPair() { // give the helper the sync settings so the phone can send commands through the gist
@@ -513,7 +515,9 @@ ${isIOS ? 'Beyhan şu an iPhone kullanıyor: uygulama açmak için ac veya kesti
 const WRITE_TOOLS = new Set(['pc', 'ev', 'hasta_ekle', 'seans_ekle', 'program_kaydet', 'kasa', 'envanter', 'portfoy', 'izle']);
 const PC_READONLY = new Set(['klasor_analiz', 'sistem', 'sistem_ozet', 'baslangic', 'dosya_ara', 'dosya_oku', 'gunluk', 'temizlik', 'yazici', 'monitor', 'pano_al', 'durum', 'ekran', 'pencereler', 'surecler', 'wifi', 'pil', 'klasor_listele', 'son_dosyalar', 'dosya_al', 'programlar', 'servisler', 'ag_bilgi', 'suruculer', 'posta_oku', 'uyandirma']);
 window.jarvisRunTools = async (calls, ctx) => {
-  const results = await Promise.all(calls.map(async raw => {
+  // Aynı istekte tekrar edilen araç satırını bir kez çalıştır. Farklı turları birleştirme.
+  const distinct = [...new Set(calls.map(v=>v.trim()))];
+  const results = await Promise.all(distinct.map(async raw => {
     const [name0, ...args] = raw.split('|').map(s => s.trim());
     const name = fold(name0);
     const tool = TOOLS[name];
@@ -553,11 +557,13 @@ window.jarvisRunTools = async (calls, ctx) => {
           break;
         } catch (e) {
           // automatic retry once, only for read-only work and network-type failures
-          if (attempt || writes || risky || !/zaman aşımı|failed to fetch|network|yanıt vermedi|load failed/i.test(e.message)) throw e;
+          if (attempt || writes || risky || ctx?.signal?.aborted || !/^(?:hava_tahmini|fiyat|kapalicarsi|haber|namaz|deprem|vikipedi|kripto|web_ara|youtube_bilgi)$/.test(name) || !/zaman aşımı|failed to fetch|network|yanıt vermedi|load failed/i.test(e.message)) throw e;
           await sleep(1200);
         }
       }
+      if(ctx?.signal?.aborted)throw new DOMException('İptal','AbortError');
       const yanit = String(text ?? '').trim();
+      if(name==='pc' && pcLocal && /^(posta_oku|posta|eposta|gelen_kutusu)$/.test(sub) && /^(GELEN KUTUSU|OUTLOOK)/i.test(yanit) && !/hesap yok|okunamadı|boş ya da/i.test(yanit))lastInbox=Date.now();
       if (!yanit && !tool.pending) throw Error('Araç boş yanıt verdi, sonuç doğrulanamadı.');
       if (/^(?:❌|BAŞARISIZ|HATA\b|komut bulunamadı|böyle bir komut yok|işlem başarısız|yanıt alınamadı)/i.test(yanit)) throw Error(yanit.slice(0,300));
       const bekliyor = tool.pending || /(?:…|\.\.\.)$|doğrula(?:na)?madı|dokunman gerekiyor|onay gerekiyor/i.test(yanit);
@@ -565,6 +571,7 @@ window.jarvisRunTools = async (calls, ctx) => {
       try { window.jarvisBreaker?.ok(name); } catch {}
       return { text: `${name0}: ${tool.pending ? 'HAZIR (Beyhan dokunmalı)' : bekliyor ? 'BEKLEMEDE' : 'BAŞARILI'} — ${String(text).slice(0, 7000)}`, image };
     } catch (e) {
+      if(ctx?.signal?.aborted||e.name==='AbortError'){updateOp(op,'iptal','Bekleme iptal edildi.');return {text:name0+': İPTAL — bitmiş işlemler geri alınmaz.'}}
       updateOp(op, 'başarısız', e.message);
       let fz = ''; try { if (name !== 'pc') fz = window.jarvisBreaker?.fail(name, e, tool) || ''; } catch {}
       return { text: `${name0}: BAŞARISIZ — ${e.message} (doğru kullanım: ${tool.d})${fz ? ' · ' + fz : ''}` };

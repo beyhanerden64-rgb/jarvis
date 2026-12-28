@@ -133,7 +133,7 @@
  role('health','Sistem sağlığı','yerel',health,v=>v.includes('Yüklenen bileşen'));
  role('memory','Kayıt arama','kişisel',a=>recall(a.q||''),nonempty);
  role('personal','Günlük plan','kişisel',a=>tasks(a.day),nonempty);
- role('debug','Hata analizi','yerel',()=>{const bad=opLog.filter(o=>o.status==='başarısız');const table=new Map();for(const x of bad){const k=/^[\p{L}_ .-]{1,32}$/u.test(x.tool)&&!sensitive(x.tool)?x.tool:'diğer';table.set(k,(table.get(k)||0)+1)}return bad.length+' başarısız işlem\n'+[...table].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,n])=>k+' × '+n).join('\n')},v=>v.includes('başarısız işlem'));
+ role('debug','Hata analizi','yerel',()=>{const bad=(typeof usageOps==='function'?usageOps():opLog).filter(o=>o.status==='başarısız');const table=new Map();for(const x of bad){const k=/^[\p{L}_ .-]{1,32}$/u.test(x.tool)&&!sensitive(x.tool)?x.tool:'diğer';table.set(k,(table.get(k)||0)+1)}return bad.length+' başarısız işlem\n'+[...table].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,n])=>k+' × '+n).join('\n')},v=>v.includes('başarısız işlem'));
  role('security','İzin denetimi','yerel',async()=>[...(await permissions()),'Güvenli bağlam '+(W.isSecureContext?'evet':'hayır')].join('\n'),v=>v.includes('microphone'));
  role('voice','Ses girişi','yerel',async()=>{const devices=await navigator.mediaDevices?.enumerateDevices?.();return (await permissions())[0]+' · Ses girişi '+(devices?.filter(x=>x.kind==='audioinput').length??'?')+' · Sistem sesleri '+voices()},v=>v.includes('Ses girişi'));
  role('browser','Tarayıcı denetimi','yerel',()=>['Çevrimiçi sinyali '+(navigator.onLine?'var':'yok'),'Çevrimdışı önbellek denetleyicisi '+(navigator.serviceWorker?.controller?'bağlı':'bağlı değil'),'Betik sayısı '+document.scripts.length].join('\n'),v=>v.includes('Betik sayısı'));
@@ -248,6 +248,7 @@
   bus.dispatchEvent(new CustomEvent('step',{detail:r}));
  }
  function stop(){
+  W.SaturnDesk?.cancel();
   ++epoch;context++;lastCity=null;
   for(const p of pending.values())p.controller.abort();
   pending.clear();
@@ -263,6 +264,7 @@
   if(id==='hava'&&(!cityList.includes(a.city)||![0,1,2].includes(a.day)))return Promise.reject(Error('Yer veya tarih geçersiz'));
   if(r.scope==='ağ'&&navigator.onLine===false)return Promise.reject(Error('Çevrimdışı. Bu ağ işi kendiliğinden gönderilmeyecek.'));
   const key=JSON.stringify([id,a.q,a.day,a.city,a.lang,...(a.review?[a.review]:[])]);
+  if(parent?.aborted)return Promise.reject(new DOMException('İptal','AbortError'));
   if(pending.has(key))return pending.get(key).promise;
   const b=breakers.get(id)||{n:0,until:0};
   if(b.until>now())return Promise.reject(Error('Bağlantı beklemede. Bir dakika sonra yeniden dene.'));
@@ -299,6 +301,7 @@
  const issue=e=>/^[\p{L}\s.0-9,?·-]{1,120}$/u.test(e?.message||'')?e.message:'Araç yanıtı alınamadı.';
  function route(t){
   if(restricted())return null;
+  const answer=W.SaturnDesk?.route(t);if(answer){context++;lastCity=null;return answer}
   if(typeof t==='string'&&t.length<=220&&/[?.!]/.test(t)&&!sensitive(t)){
    const fact=localFact(t);
    if(fact){lastCity=null;context++;return fact}
@@ -339,7 +342,7 @@
   const quant=q=>l[Math.ceil(q*l.length)-1];
   return l.length+' adım · Ort. '+Math.round(l.reduce((a,b)=>a+b,0)/l.length)+' ms · Medyan '+quant(.5)+' ms · P95 '+quant(.95)+' ms';
  };
- W.SaturnCore=Object.freeze({intent,route,run,stop,stats,diagnose,silentOnly,roles:[...roles.values()].map(({id,label,scope,timeout,cost})=>({id,label,scope,timeout,cost}))});
+ W.SaturnCore=Object.freeze({intent,route,run,stop,stats,diagnose,silentOnly,restricted,denied,onStep:fn=>{bus.addEventListener('step',fn);return ()=>bus.removeEventListener('step',fn)},roles:[...roles.values()].map(({id,label,scope,timeout,cost})=>({id,label,scope,timeout,cost}))});
  const panel=document.getElementById?.('corePanel');
  if(!panel)return;
  const ui=id=>document.getElementById('core'+id);

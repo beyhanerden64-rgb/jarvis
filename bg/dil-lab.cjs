@@ -28,3 +28,4 @@ for(const [q,want] of examples){
 }
 times.sort((a,b)=>a-b);console.log(JSON.stringify({total:examples.size,passed:examples.size-errors.length,mean:times.reduce((a,b)=>a+b)/times.length,median:times[times.length>>1],p95:times[Math.ceil(times.length*.95)-1],examples:errors.slice(0,6)}));
 if(!process.env.BASE)assert(!errors.length&&examples.size>=1000);
+if(!process.env.BASE)console.log('PASS Türkçe örnekler',examples.size);

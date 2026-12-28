@@ -1,5 +1,5 @@
 'use strict';
-/* SATÜRN 53 — ARKA PLAN YÖNETİCİSİ. “Hey Satürn, arka planını değiştir” → sıradaki sahne. 27 özgün 3B/gölgelendirici sahne (sahneler.js) + iki eski görünüm.
+/* SATÜRN 53 — ARKA PLAN YÖNETİCİSİ. “Hey Satürn, arka planını değiştir” → sıradaki sahne. 31 özgün 3B/gölgelendirici sahne (sahneler.js) + iki eski görünüm.
  * Mimari: yönetici (bu dosya, küçük) ↔ sahne tanımları (sahneler.js, ilk kullanımda yüklenir) ↔ tek WebGL tuvali. Seçim cihazda saklanır (set.bgMode = "sahne:<id>").
  * Pil: 30 kare/sn sınırı, ölçüme göre çözünürlük ayarı, sayfa gizliyken/tasarrufta durma, “hareketi azalt” açıksa tek kare. Ölçülen kare hızı durum() ile okunur. */
 (() => {
@@ -10,8 +10,8 @@
   let S = null, yuk = null, cv = null, gl = null, tampon = null, prog = null, U = {}, aktif = null, raf = 0, olcek = 0.75, son = 0, zaman = 12, kare = 0, kareT = 0, fps = 0, duzey = 0, imlec = [0, 0], im2 = [0, 0], hata = '', yavas = 0, parlak = 0.85;
   try { parlak = Math.min(1, Math.max(0.3, +JSON.parse(localStorage.getItem('jarvisapp.set.bgParlak') || '0.85') || 0.85)); } catch {}
 
-  const paletler = ['Özgün', 'Kızıl', 'Altın', 'Limon', 'Zümrüt', 'Turkuaz', 'Mavi', 'Mor', 'Pembe'];
-  const renkler = ['linear-gradient(115deg,#4ceaf7,#9850fe,#ff8970)', '#ff6759','#ffc14b','#b8ec46','#21e69d','#3ae7f1','#4888ff','#a473ff','#ff65bd'];
+  const paletler = ['Özgün', 'Kızıl', 'Altın', 'Limon', 'Zümrüt', 'Turkuaz', 'Mavi', 'Mor', 'Pembe','Platin','Neon'];
+  const renkler = ['linear-gradient(115deg,#4ceaf7,#9850fe,#ff8970)', '#ff6759','#ffc14b','#b8ec46','#21e69d','#3ae7f1','#4888ff','#a473ff','#ff65bd','#c6dbf7','linear-gradient(115deg,#16ffe8,#ff25b0)'];
   let palet=0, hiz=1, yenile=true;
   const hizlar = [0, .5, 1, 1.5];
   try {
@@ -29,8 +29,8 @@
   function yukle() { if (window.jarvisSahneler) return Promise.resolve(S = window.jarvisSahneler); return yuk ||= new Promise((ok, no) => { const s = document.createElement('script'), v = (document.querySelector('script[src*="arkaplan.js"]')?.src.split('?')[1]) || ''; s.src = 'sahneler.js' + (v ? '?' + v : ''); s.onload = () => (S = window.jarvisSahneler) ? ok(S) : no(Error('sahne dosyası boş')); s.onerror = () => { yuk = null; no(Error('sahne dosyası yüklenemedi (bağlantı)')); }; document.head.append(s); }); }
   function derle(g, sah) { const mk = (t, x) => { const h = g.createShader(t); g.shaderSource(h, x); g.compileShader(h); return h; }; const v = mk(g.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'), f = mk(g.FRAGMENT_SHADER, S.kaynak(sah)), P = g.createProgram(); g.attachShader(P, v); g.attachShader(P, f); g.bindAttribLocation(P, 0, 'a'); g.linkProgram(P); const ok = g.getProgramParameter(P, g.LINK_STATUS), log = ok ? '' : (g.getShaderInfoLog(f) || g.getProgramInfoLog(P) || 'bağlanamadı'); g.deleteShader(v); g.deleteShader(f); if (!ok) { g.deleteProgram(P); throw Error(`“${sah.ad}” bu ekran kartında çizilemedi${log ? ' (' + String(log).slice(0, 80) + ')' : ''}`); } return P; }
   function hazirla(g) { const b = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, b); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); return b; }
-  const yerler = (g, P) => Object.fromEntries(['R', 'M', 'T', 'S', 'K', 'PICK'].map(n => [n, g.getUniformLocation(P, n)]));
-  function ciz(g, u, w, h, t, s, m, k, renk=0) { g.viewport(0, 0, w, h); g.uniform2f(u.R, w, h); g.uniform2f(u.M, m[0], m[1]); g.uniform1f(u.T, t); g.uniform1f(u.S, s); g.uniform1f(u.K, k); g.uniform1f(u.PICK, renk); g.drawArrays(g.TRIANGLES, 0, 3); }
+  const yerler = (g, P) => Object.fromEntries(['R', 'M', 'T', 'S', 'K', 'PICK','BANDS'].map(n => [n, g.getUniformLocation(P, n)]));
+  function ciz(g, u, w, h, t, s, m, k, renk=0, bands=[0,0,0,0]) { g.viewport(0, 0, w, h); g.uniform2f(u.R, w, h); g.uniform2f(u.M, m[0], m[1]); g.uniform1f(u.T, t); g.uniform1f(u.S, s); g.uniform1f(u.K, k); g.uniform1f(u.PICK, renk); if(u.BANDS)g.uniform4fv(u.BANDS,bands); g.drawArrays(g.TRIANGLES, 0, 3); }
 
   function tuval() {
     if (cv) return cv; cv = document.createElement('canvas'); cv.id = 'arkaCv'; cv.setAttribute('aria-hidden', 'true'); cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100%;z-index:0;pointer-events:none;opacity:0;transition:opacity .7s ease';
@@ -46,14 +46,15 @@
     raf = requestAnimationFrame(dongu);
     if (!SAHNE.test(oku())) { durdur(); return; } /* başka görünüm seçildi */
     if (document.hidden || !prog || gal || document.querySelector('.mw.max:not(.min)') || (innerWidth <= 760 && document.querySelector('.mw:not(.min)'))) { kareT = 0; return; }
-    const ara = window.jarvisEco ? 100 : 32; const sabit=azalt.matches || hiz===0;
+    const ux=window.SaturnDesk?.style?.();
+    const ara = window.jarvisEco || ux?.eco ? 100 : 32; const sabit=azalt.matches || hiz===0 || ux?.still;
     if(!yenile && (sabit || now-son<ara))return;
     yenile=false;
     const dt = Math.min(0.1, (now - son) / 1000); son = now;
     if(!sabit) zaman += dt*hiz;
     const ph = (typeof phase === 'string' ? phase : 'idle'), T = zaman, hedef = ph === 'speaking' ? 0.55 + 0.45 * Math.abs(Math.sin(T * 7.3) * Math.sin(T * 3.1)) : ph === 'thinking' ? 0.6 : ph === 'listening' ? 0.4 : 0;
     duzey += (hedef - duzey) * Math.min(1, dt * 5); im2[0] += (imlec[0] - im2[0]) * 0.06; im2[1] += (imlec[1] - im2[1]) * 0.06;
-    boy(); ciz(gl, U, cv.width, cv.height, T, sabit ? 0 : duzey, sabit ? [0,0] : im2, parlak, palet); kare++;
+    boy(); ciz(gl, U, cv.width, cv.height, T, sabit ? 0 : Math.max(duzey,...(ux?.spectrum||[0])), sabit ? [0,0] : im2, parlak, ux?.palette||palet,sabit?undefined:ux?.spectrum); kare++;
     if(sabit){fps=0;kareT=0;return;}
     if (!kareT) { kareT = now; kareN = 0; } else if (++kareN && now - kareT > 3000) { fps = kareN / ((now - kareT) / 1000); kareT = now; kareN = 0; if (!window.jarvisEco) { if (fps < 20 && olcek > 0.3) { olcek = Math.max(0.3, olcek * 0.75); } else if (fps > 28 && olcek < 0.75 && ++yavas > 6) { olcek = Math.min(0.75, olcek * 1.15); yavas = 0; } } } /* yavaş cihazda çözünürlük kendiliğinden düşer */
   }
@@ -174,7 +175,7 @@
   R.ekle({ id: 'arka.oto', grup: 'Arka plan', ornek: ['arka plan 5 dakikada bir değişsin', 'arka plan otomatik değişmesin'], kalip: [new RegExp(`^${A} (?:her )?(\\d{1,3}) (?:dk|dakika)(?:da bir)? (?:degissin|degistir)$`), new RegExp(`^${A} (otomatik|kendiliginden) (degissin|degismesin)$`)], is: m => { const kapa = m[2] === 'degismesin', dk = kapa ? 0 : /^\d/.test(m[1]) ? Math.max(1, +m[1]) : 10; otoKur(dk); return dk ? `🔁 Arka plan ${dk} dakikada bir değişecek. Durdurmak: “arka plan otomatik değişmesin”.` : '🔁 Arka plan artık kendiliğinden değişmeyecek.'; } });
   R.ekle({ id: 'arka.eski', grup: 'Arka plan', ornek: ['arka planı eski haline getir', 'arka planı kapat'], kalip: new RegExp(`^${A} (?:eski haline (?:getir|dondur)|eski hali|varsayilan(?: yap)?|sifirla|normale? (?:yap|don|dondur)|kapat|kaldir)$`), is: () => { eski('ikili'); return '🌌 Arka plan: İkili Yıldız (ilk görünüm).'; } });
   R.ekle({id:'arka.stil',grup:'Arka plan',ornek:['arka plan rengini mor yap','arka plan hareketini durdur'],
-    kalip:[/^arka ?plan rengini (ozgun|kizil|altin|limon|zumrut|turkuaz|mavi|mor|pembe)(?: yap| sec)?$/, /^arka ?plan hareketini (durdur|yavaslat|hizlandir|baslat)$/],
+    kalip:[/^arka ?plan rengini (ozgun|kizil|altin|limon|zumrut|turkuaz|mavi|mor|pembe|platin|neon)(?: yap| sec)?$/, /^arka ?plan hareketini (durdur|yavaslat|hizlandir|baslat)$/],
     is:m=>{const i=paletler.findIndex(x=>fold(x)===m[1]);
       stil(i<0?palet:i,i<0?({durdur:0,yavaslat:.5,hizlandir:1.5,baslat:1})[m[1]]:hiz);
       if(!SAHNE.test(oku()))return 'Ayar kaydedildi. Uygulamak için “arka planlar” deyip hareketli bir sahne seç.';
@@ -184,10 +185,10 @@
   if(kisayol)kisayol.onclick=()=>galeri().catch(e=>bubble('ai',e.message));
   R.ekle({ id: 'arka.sec', grup: 'Arka plan', ornek: ['arka planı kara delik yap', 'arka plan kuzey ışıkları', 'neon şehir arka planı'], kalip: [new RegExp(`^${A} (?:olarak )?(.{3,30}?)(?: (?:yap|olsun|ac|koy|sec|sahnesi yap))?$`), /^(.{3,30}?) arka ?plan(?:i|ini)?(?: (?:yap|ac|koy|sec|olsun))?$/], kosul: m => !!bulOn(m[1]), is: m => { const q = m[1]; return sonra(gec(async () => { await yukle(); const x = bul(q); if (!x) throw Error('Bu adda arka plan bulamadım; “arka planlar” de.'); return S.liste.includes(x) ? ac(x.id) : eski(x.id); }), '🌌 Arka plan hazırlanıyor…'); } });
   /* sahne dosyası yüklenmeden de adı tanıyabilmek için söz listesi (testte sahneler.js ile eşleştiği denetlenir) */
-  const SOZ = 'kara delik|olay ufku|kuzey isiklari|aurora|kutup isiklari|bulutsu|nebula|isik hizi|hiper uzay|yildiz gecidi|warp|neon sehir|siber sehir|siberpunk|cyberpunk|gelecek sehri|retro|neon gun batimi|synthwave|neon izgara|halkali dev|halkali gezegen|saturn|dev gezegen|dna|dna sarmali|genom|noral ag|sinir agi|yapay zeka agi|beyin agi|petek|hologram petek|altigen|hexagon|reaktor|enerji reaktoru|enerji cekirdegi|hud|zaman tuneli|solucan deligi|tunel|dijital yagmur|kod yagmuru|matris|matrix|derin okyanus|okyanus|deniz alti|biyoluminesans|kristal|kristal evren|kaleydoskop|fraktal|gunes|gunes firtinasi|yildiz yuzeyi|kuantum|kuantum alani|parcacik denizi|ikili yildiz|yildiz sistemi|ultron|ultron kuresi|mavi tutulma|tutulma|sivi krom|krom|akiskan metal|kizil atlas|kizil harita|topografya|foton ipegi|foton|isik lifleri|plazma simidi|plazma|manyetik halka|altin devre|altin cip|devre karti|mor gecit|prizma gecidi|neon koridor|zumrut vadi|zumrut|sayisal vadi|yildiz pusulasi|pusula|yorunge saati|kutupsal dalga|ses halkalari|spektrum'.split('|');
+  const SOZ = 'kara delik|olay ufku|kuzey isiklari|aurora|kutup isiklari|bulutsu|nebula|isik hizi|hiper uzay|yildiz gecidi|warp|neon sehir|siber sehir|siberpunk|cyberpunk|gelecek sehri|retro|neon gun batimi|synthwave|neon izgara|halkali dev|halkali gezegen|saturn|dev gezegen|dna|dna sarmali|genom|noral ag|sinir agi|yapay zeka agi|beyin agi|petek|hologram petek|altigen|hexagon|reaktor|enerji reaktoru|enerji cekirdegi|hud|zaman tuneli|solucan deligi|tunel|dijital yagmur|kod yagmuru|matris|matrix|derin okyanus|okyanus|deniz alti|biyoluminesans|kristal|kristal evren|kaleydoskop|fraktal|gunes|gunes firtinasi|yildiz yuzeyi|kuantum|kuantum alani|parcacik denizi|ikili yildiz|yildiz sistemi|ultron|ultron kuresi|mavi tutulma|tutulma|sivi krom|krom|akiskan metal|kizil atlas|kizil harita|topografya|foton ipegi|foton|isik lifleri|plazma simidi|plazma|manyetik halka|altin devre|altin cip|devre karti|mor gecit|prizma gecidi|neon koridor|zumrut vadi|zumrut|sayisal vadi|yildiz pusulasi|pusula|yorunge saati|kutupsal dalga|ses halkalari|spektrum|kehribar saturn|kehribar gezegen|prizma akintisi|neon akinti|veri kuresi|islem kuresi|ses taci|ses spektrumu'.split('|');
   const bulOn = q => SOZ.includes(q);
 
-  window.jarvisArka = { degistir, rastgele, sec: id => gec(async () => { await yukle(); return ESKI.some(x => x.id === id) ? eski(id) : ac(id); }), galeri, galKapat, yukle, SOZ, durum: () => ({ secili: simdiki(), calisiyor: !!raf, kare, fps: Math.round(fps * 10) / 10, olcek, cozunurluk: cv ? [cv.width, cv.height] : null, parlak, palet:paletler[palet], hiz, sabit:azalt.matches||!hiz, oto: !!oto, hata }) };
+  window.jarvisArka = { refresh:()=>{yenile=true}, degistir, rastgele, sec: id => gec(async () => { await yukle(); return ESKI.some(x => x.id === id) ? eski(id) : ac(id); }), galeri, galKapat, yukle, SOZ, durum: () => ({ secili: simdiki(), calisiyor: !!raf, kare, fps: Math.round(fps * 10) / 10, olcek, cozunurluk: cv ? [cv.width, cv.height] : null, parlak, palet:paletler[palet], hiz, sabit:azalt.matches||!hiz, oto: !!oto, hata }) };
   /* telefon: ⚡ düğmesi yazının üstüne biniyordu → düğme sırasına alınır */
   const simsek = () => { const b = document.getElementById('satBolt'), c = document.getElementById('composer'); if (!b || !c) return; const dar = innerWidth <= 760; if (dar && b.parentElement !== c) { b.type = 'button'; c.insertBefore(b, document.getElementById('send')); } else if (!dar && b.parentElement === c) document.body.append(b); }; setTimeout(simsek, 1500); addEventListener('resize', simsek);
   if (SAHNE.test(oku())) setTimeout(() => ac(simdiki()).catch(e => { hata = e.message; yaz('ikili'); }), 400);

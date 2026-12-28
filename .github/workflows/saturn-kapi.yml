@@ -40,10 +40,11 @@ jobs:
           PARCA: ${{ matrix.parca }}
           SATURN_URL: http://localhost:8000/
         run: |
+          python3 bg/derle-572.py && python3 bg/pc-paket.py
           python3 -m http.server 8000 >/dev/null 2>&1 &
           cd bg && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1 >/dev/null 2>&1
           kur() { timeout 400 npx playwright install --with-deps "$BR" > /tmp/kur.log 2>&1; }   # indirme takılırsa yeniden dener; tarayıcı yoksa testler yanlışlıkla “ürün hatası” gibi görünmesin
-          kur || kur || kur || { tail -30 /tmp/kur.log; echo "TARAYICI KURULAMADI ($BR)"; exit 1; }
+          kur || { sleep 15; kur; } || { sleep 30; kur; } || { tail -30 /tmp/kur.log; echo "TARAYICI KURULAMADI ($BR)"; exit 1; }
           node kos.cjs ${{ matrix.L }}
   windows:   # bilgisayar yardımcısı GERÇEK Windows'ta: pencere öne alma, medya oturumu, sarma, tam ekran tuşu
     name: windows

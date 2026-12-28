@@ -295,3 +295,5 @@ Not: 42 bin satırlık birinci taraf kod SATIR SATIR elle okunmadı; elle incele
 | merkez.js | birinci taraf (yeni, 2026-12-28, 57.0.0) | MERKEZ: doğal cümle → doğrulanan araç (yazılı, sesli, CANLI aynı motor), bağlam, eksik bilgi, düğme köprüsü, ses onarımı, yetenek sicili; test: bg/niyet-e2e.cjs (söz listesi bg/niyet-sozler.json) |
 
 - pusula.js — 57.1.0 · Yerel işler, yetenek durumları, zaman aşımı ve Türkçe yönlendirme.
+- desk.js — 57.2.0 · Kontrol listeleri, görsel tercihler, sonuçlar ve yerel yedek denetimi.
+- Test dalında yerel sunucudan önce `python bg/derle-572.py` çalıştırın. Kaynak şablon ve derleme çıktısı SHA-256 ile doğrulanır. Üretim paketi hazırlanmamıştır.

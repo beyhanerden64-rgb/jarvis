@@ -2,7 +2,7 @@
 /* SATÜRN 53 — ARKA PLAN SAHNELERİ (özgün GLSL; dış dosya/ağ yok). Yalnız bir sahne seçilince yüklenir (açılışı yavaşlatmaz).
  * Her sahne: vec3 sahne(vec2 p) — p merkezli, kısa kenar = ±1. Hazır: T zaman, S ses/düşünme düzeyi 0–1, M imleç, R çözünürlük. */
 window.jarvisSahneler = (() => {
-  const ORTAK = `precision highp float;uniform vec2 R;uniform vec2 M;uniform float T;uniform float S;uniform float K;uniform float PICK;
+  const ORTAK = `precision highp float;uniform vec2 R;uniform vec2 M;uniform float T;uniform float S;uniform float K;uniform float PICK;uniform vec4 BANDS;
 #define TAU 6.2831853
 float h1(float n){return fract(sin(n)*43758.5453);}
 float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -18,6 +18,7 @@ vec3 yildiz(vec2 p,float o){vec3 c=vec3(0);for(int i=0;i<3;i++){float k=float(i)
 void main(){vec2 p=(gl_FragCoord.xy*2.-R)/min(R.x,R.y);vec3 c=max(sahne(p),0.);if(PICK>.5){
  float lum=dot(c,vec3(.26,.56,.18)),v=max(c.r,max(c.g,c.b));
  vec3 tint= .54+.46*cos(vec3(0.,-2.0944,2.0944)+TAU*(PICK-1.)/8.+.34*min(v,1.));
+ if(PICK>8.5)tint=PICK>9.5?mix(vec3(.12,1.,.93),vec3(1.,.13,.72),smoothstep(0.,1.,v)):vec3(.74,.87,1.);
  c=mix(c,mix(tint,vec3(1.),smoothstep(.63,2.45,v)*.84)*(.55*lum+.77*v),.91);
 }
 c=c/(1.+c*.35);c=pow(c,vec3(.92));vec2 u=gl_FragCoord.xy/R-.5;c*=1.-dot(u,u)*.9;c+=(h2(gl_FragCoord.xy+fract(T))-.5)*.012;gl_FragColor=vec4(c*K,1.);}`;
@@ -209,7 +210,81 @@ vec3 sahne(vec2 p){
  c+=col*(.18*exp(-d*5.)+exp(-d*165.)+step(e,.26)*step(d,.038+.215*w*w)*(.29+.55*w)*(.5+.5*smoothstep(.15,.26,abs(fract(r*55.)-.5))));
  c+=col*(exp(-abs(r-.24)*300.)+.42*exp(-abs(r-.88)*260.));
  c+=vec3(.15,.18,.64)*exp(-r*4.)+.33*yildiz(p,1.2);
- return c;}` }
+ return c;}` },
+    {id:'yuzuk',ad:'Kehribar Satürn',soz:'kehribar saturn|kehribar gezegen',kod:`
+vec3 sahne(vec2 p){
+ vec2 uv=rot(.32+.045*sin(T*.17))*(p+M*.055);
+ vec3 ro=vec3(uv,3.),rd=vec3(0.,0.,-1.);
+ vec3 light=normalize(vec3(-.9,.62,.28));
+ vec3 pole=normalize(vec3(0.,1.,.31+.09*cos(.16*T)));
+ float R0=.46, d=dot(uv,uv), a=R0*R0-d, dist=length(uv);
+ vec3 c=vec3(.007,.016,.043)+.31*yildiz(p,1.)+vec3(.24,.11,.04)*exp(-abs(dist-R0)*16.);
+ float z=sqrt(max(0.,a));
+ if(a>=0.){
+  vec3 pos=vec3(uv,z),n=pos/R0;
+  float lat=dot(n,pole);
+  float arc=atan(n.x,n.z)+T*.085;
+  float flow=lat*33.+.19*sin(arc*7.+lat*20.)+.06*sin(arc*37.+lat*54.);
+  vec3 albedo=mix(vec3(.48,.215,.12),vec3(1.45,.98,.53),.58+.22*sin(flow)+.08*sin(flow*4.)+.08*sin(flow*13.));
+  float shade=max(0.,dot(light,n));
+  float u=-dot(pos,pole)/dot(light,pole);float sh=length(pos+light*u);
+  if(u>0.&&sh>.59&&sh<1.04)shade*=.55;
+  c=albedo*(.045+shade)+vec3(.38,.47,.75)*pow(1.-n.z,3.)*(.15+shade);
+ }
+ vec3 q=ro-rd*dot(ro,pole)/dot(rd,pole);
+ float r=length(q);
+ if(r>.58&&r<1.07&&(a<0.||q.z>z)){
+  float sig=smoothstep(.58,.62,r)*(1.-smoothstep(.99,1.07,r));
+  sig*=1.-.96*exp(-pow(abs(r-.858)*110.,2.));
+  float f=.5+.18*sin(179.*r)+.13*sin(441.*r)+.11*sin(51.*r);
+  float t=max(0.,-dot(q,light));float shadow=smoothstep(.43,.47,length(q+light*t));
+  float ang=atan(q.z,q.x)-T*(.33/pow(r,1.5));
+  vec3 gold=mix(vec3(1.48,.85,.38),vec3(.65,.92,1.22),smoothstep(.79,.96,r));
+  c=mix(c,gold*f*(.18+.92*shadow+.72*S+.15*cos(ang*3.+r*14.)),sig*.93);
+ }
+ vec2 moon=vec2(1.14*cos(.32*T),.37*sin(.32*T));
+ c+=vec3(.72,.86,1.)*.00052/(.00031+dot(uv-moon,uv-moon));
+ return c;
+}`},
+    {id:'akinti',ad:'Prizma Akıntısı',soz:'prizma akintisi|neon akinti',kod:`
+vec3 sahne(vec2 p){
+ vec2 uv=rot(.45)*(p+.04*M);
+ vec3 c=vec3(.008,.01,.04);
+ for(int i=0;i<13;i++){
+  float j=float(i),shift=j*.18+T*.26;
+  float h=uv.y+.44*sin(uv.x*1.75+shift)+.17*cos(uv.x*3.1-shift*1.8)+(j-6.)*.032;
+  vec3 ink=.56+.44*cos(vec3(.1,2.3,4.4)+j*.17+uv.x*1.33+T*.18);
+  c+=ink*(.0037/(abs(h)+.005)+.042*exp(-10.*abs(h)))*(.9+S*.8);
+ }
+ return c+.15*yildiz(p,1.5);
+}`},
+    {id:'dugum',ad:'Veri Küresi',soz:'veri kuresi|islem kuresi',kod:`
+vec3 sahne(vec2 p){
+ vec2 uv=p+M*.05;float r=length(uv);
+ vec3 c=vec3(.008,.026,.046)+.14*yildiz(p,1.1);
+ c+=vec3(.04,.4,.48)*exp(-24.*abs(r-.67));
+ if(r<.67){
+  vec3 n=vec3(uv,sqrt(max(0.,.67*.67-r*r)))/.67;
+  n.yz=rot(-.29)*n.yz;n.xz=rot(.23*T)*n.xz;
+  vec2 q=vec2(atan(n.z,n.x)*12./TAU,asin(clamp(n.y,-1.,1.))*6./TAU)*3.;
+  vec2 f=fract(q)-.5;
+  float k=h2(floor(q)),d=length(f);
+  float pulse=pow(.5+.5*sin(k*11.+T*2.5),6.);
+  vec3 col=mix(vec3(.04,.43,.59),vec3(.94,.65,.16),pulse);
+  c+=col*(.004/(.004+abs(f.x))+.004/(.004+abs(f.y))+.03/(.009+d*d)*(.12+pulse+S));
+ }
+ return c;
+}`},
+    {id:'spektral',ad:'Ses Tacı',soz:'ses taci|ses spektrumu',kod:`
+vec3 sahne(vec2 p){
+ float a=atan(p.y,p.x),r=length(p);
+ float band=abs(a)*4./3.141593;
+ float b=band<1.?BANDS.x:band<2.?BANDS.y:band<3.?BANDS.z:BANDS.w;
+ float v=.46+.04*cos(a*5.+T*.75)+.055*sin(a*3.-T*.5)+.16*b+.12*S;
+ vec3 ink=.56+.44*cos(vec3(.3,2.4,4.5)+a+T*.27);
+ float line=abs(r-v);float bar=abs(fract(120.*a/TAU)-.5);
+ return vec3(.012,.01,.031)+.21*yildiz(p,1.2)+ink*(.012/(.009+line)+step(bar,.23)*step(line,.055+.12*b)*(.27+b));
+}`}
   ];
   return { liste: L, kaynak: s => ORTAK + s.kod + SON };
 })();

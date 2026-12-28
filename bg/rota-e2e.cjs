@@ -6,15 +6,15 @@ const { open } = require('./ortak.cjs');
   const kos = async (t, w = 500) => { await p.evaluate(() => { window.__opens.length = 0; window.__a = document.querySelectorAll('#feed .msg.ai').length; }); await p.evaluate(t => { typedTurn(t, false); }, t); await p.waitForTimeout(w); return p.evaluate(() => ({ t: [...document.querySelectorAll('#feed .msg.ai')].slice(window.__a).map(x => x.innerText).join(' || '), op: window.__opens.join(' ') })); };
   let r = await p.evaluate(() => jarvisRota.denetle()); ok(`rota çakışması yok (${r.rota} rota, ${r.ornek} örnek)`, !r.hata.length && r.rota >= 40, r.hata.join(' ; '));
   /* rotalar başka modüllerin sözlerini çalmamalı */
-  for (const t of ['arka plan durumu', 'arka plan bütçesi', 'google aç', 'wikipedia aç', 'ayşe randevu ekle', 'hava nasıl', 'arka plan işleri', 'kamera arka planını aç', 'hastam bayıldı', 'video için arka plan müziği öner', 'satürn kaç uydusu var', 'iptal edilen randevular', 'pazar günü hava nasıl']) { const x = await p.evaluate(t => jarvisRota.bul(t)?.r.id || '', t); ok('karışmamalı: ' + t, !x, x); }
+  for (const t of ['arka plan durumu', 'arka plan bütçesi', 'google aç', 'wikipedia aç', 'denek randevu ekle', 'hava nasıl', 'arka plan işleri', 'kamera arka planını aç', 'hastam bayıldı', 'video için arka plan müziği öner', 'satürn kaç uydusu var', 'iptal edilen randevular', 'pazar günü hava nasıl']) { const x = await p.evaluate(t => jarvisRota.bul(t)?.r.id || '', t); ok('karışmamalı: ' + t, !x, x); }
 
-  /* kayıt yazan rotalar */
+  /* İzole tarayıcıda tamamen yapay deneme kayıtları. */
   const son = () => p.evaluate(() => items.filter(i => i.kind === 'task').at(-1) || {}), led = () => p.evaluate(() => store.get('ledger', []));
-  await kos('200 lira market gideri ekle'); await kos('kira gideri ekle 5000'); let L = await led(); ok('gider ekle', L.length >= 1 && L[0].type === 'gider' && +L[0].amt === 200 && /market/.test(L[0].desc), JSON.stringify(L));
+  await kos('2 lira market gideri ekle'); await kos('kira gideri ekle 5'); let L = await led(); ok('gider ekle', L.length >= 1 && L[0].type === 'gider' && +L[0].amt === 2 && /market/.test(L[0].desc), JSON.stringify(L));
   r = await kos('en büyük giderim ne'); ok('en büyük gider', /market|kira/i.test(r.t) && /TL/.test(r.t), r.t); const n0 = (await led()).length; r = await kos('son gideri sil'); ok('son gideri sil', (await led()).length === n0 - 1, r.t);
-  r = await kos('cuma günü saat 11 e Mehmet randevu ekle'); let i = await son(); ok('“11 e” metne karışmaz', /T11:00/.test(i.due) && /^Mehmet/.test(i.text), JSON.stringify(i) + r.t);
-  r = await kos('Mehmet randevusunu cumartesiye al'); i = await son(); ok('randevu cumartesiye taşındı, saat korundu', new Date(i.due).getDay() === 6 && /T11:00/.test(i.due), JSON.stringify(i) + r.t);
-  r = await kos('Mehmet randevusunu pazartesi 15:30 a al'); i = await son(); ok('randevu gün+saat taşındı', new Date(i.due).getDay() === 1 && /T15:30/.test(i.due), JSON.stringify(i) + r.t);
+  r = await kos('cuma günü saat 11 e Denek randevu ekle'); let i = await son(); ok('“11 e” metne karışmaz', /T11:00/.test(i.due) && /^Denek/.test(i.text), JSON.stringify(i) + r.t);
+  r = await kos('Denek randevusunu cumartesiye al'); i = await son(); ok('randevu cumartesiye taşındı, saat korundu', new Date(i.due).getDay() === 6 && /T11:00/.test(i.due), JSON.stringify(i) + r.t);
+  r = await kos('Denek randevusunu pazartesi 15:30 a al'); i = await son(); ok('randevu gün+saat taşındı', new Date(i.due).getDay() === 1 && /T15:30/.test(i.due), JSON.stringify(i) + r.t);
   r = await kos('haftaya salı diş doktoru ekle'); i = await son(); { const d = new Date(i.due + 'T12:00'), b = new Date(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }) + 'T12:00') /* sayfa Türkiye saatinde; UTC günü 00–03 arası geride kalıyordu */, pzt = new Date(b); pzt.setDate(b.getDate() + ((8 - b.getDay()) % 7 || 7)); const fark = Math.round((d - pzt) / 864e5); ok('haftaya salı = gelecek haftanın salısı', d.getDay() === 2 && fark >= 0 && fark < 7 && i.text === 'diş doktoru', JSON.stringify(i) + r.t); }
   await kos('alışveriş listesine ekmek yumurta peynir ekle'); let A = await p.evaluate(() => Object.values(store.get('lists', {})).flat().map(x => x.t)); ok('liste üç ayrı ürün', A.length === 3, JSON.stringify(A)); r = await kos('listeden ekmeği çıkar'); A = await p.evaluate(() => Object.values(store.get('lists', {})).flat().map(x => x.t)); ok('listeden ekmeği çıkar', A.length === 2 && !A.includes('ekmek'), JSON.stringify(A) + r.t);
   r = await kos('wikipedia skolyoz'); ok('wikipedia', /wikipedia\.org.*skolyoz/.test(r.op), r.t + r.op); r = await kos('googleda ara ucuz uçak bileti'); ok('googleda ara', /google\.com\/search\?q=ucuz/.test(r.op), r.t + r.op);
@@ -51,7 +51,7 @@ const { open } = require('./ortak.cjs');
     await p.evaluate(()=>{document.getElementById('sahneAc').click();});
     await p.waitForSelector('#arkaGal .ak');
     const mobil=await p.evaluate(()=>{const g=document.getElementById('arkaGal');return {palet:g.querySelectorAll('.tints button').length,sahne:g.querySelectorAll('.ak').length,tasma:g.scrollWidth-g.clientWidth};});
-    ok('390 piksel genişlikte 29 kart ve 9 renk taşmıyor',mobil.palet===9&&mobil.sahne===29&&mobil.tasma<2,JSON.stringify(mobil));
+    ok('390 piksel genişlikte 33 kart ve 11 renk taşmıyor',mobil.palet===11&&mobil.sahne===33&&mobil.tasma<2,JSON.stringify(mobil));
     await p.keyboard.press('Escape');await p.evaluate(()=>jarvisArka.sec('ikili'));
     await p.setViewportSize({width:1440,height:900});
   }

@@ -68,7 +68,7 @@
       const ctx = this.ctx, src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain();
       mute.gain.value = 0;
       let frames = 0;
-      proc.onaudioprocess = e => { frames++; onFrame(new Float32Array(e.inputBuffer.getChannelData(0)), ctx.sampleRate); };
+      proc.onaudioprocess = e => { frames++; const samples=new Float32Array(e.inputBuffer.getChannelData(0)); try{window.SaturnDesk?.meter(samples,ctx.sampleRate)}catch{} onFrame(samples,ctx.sampleRate); };
       src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
       return { get frames() { return frames; }, stop() { try { proc.onaudioprocess = null; src.disconnect(); proc.disconnect(); mute.disconnect(); } catch {} } };
     },
