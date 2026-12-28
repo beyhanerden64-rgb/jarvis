@@ -179,20 +179,52 @@
   }
 
   /* ================= DOSYA MERKEZİ ================= */
-  const DB = () => new Promise((res, rej) => { const r = indexedDB.open('saturn-dosya', 1); r.onupgradeneeded = () => r.result.createObjectStore('f', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-  const tx = async (mode, fn) => { const db = await DB(); return new Promise((res, rej) => { const t = db.transaction('f', mode), s = t.objectStore('f'); let out; Promise.resolve(fn(s)).then(v => { out = v; }); t.oncomplete = () => { db.close(); res(out); }; t.onerror = () => { db.close(); rej(t.error); }; }); };
-  const reqP = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const DB = () => new Promise((resolve, reject) => {
+    const r = indexedDB.open('saturn-dosya', 1);
+    let blocked = false;
+    r.onupgradeneeded = () => r.result.createObjectStore('f', { keyPath: 'id' });
+    r.onblocked = () => { blocked = true; reject(Error('Dosya deposu başka bir sekmede kilitli')); };
+    r.onsuccess = () => { if (blocked) r.result.close(); else resolve(r.result); };
+    r.onerror = () => reject(r.error);
+  });
+  async function tx(mode, fn) {
+    const db = await DB();
+    try {
+      return await new Promise((resolve, reject) => {
+        const t = db.transaction('f', mode);
+        let output;
+        t.oncomplete = () => resolve(output);
+        t.onabort = () => reject(t.error || Error('Dosya işlemi iptal edildi'));
+        t.onerror = e => reject(e.target.error || Error('Dosya işlemi başarısız'));
+        const req = fn(t.objectStore('f'));
+        req.onsuccess = () => { output = req.result; };
+      });
+    } finally { db.close(); }
+  }
+  // Bazı WebKit oturumları Blob saklayamaz. Küçük dosyalarda türü ve baytları koru.
+  async function putFile(rec, blob) {
+    if (blob.size <= 8 * 1024 * 1024 && /AppleWebKit/.test(navigator.userAgent) && !/Chrom(e|ium)/.test(navigator.userAgent)) {
+      const bytes = await blob.arrayBuffer();
+      return tx('readwrite', s => s.put({ ...rec, bytes }));
+    }
+    return tx('readwrite', s => s.put({ ...rec, blob }));
+  }
   const TUR = { pdf: 'PDF', docx: 'Word', xlsx: 'Excel', pptx: 'PowerPoint', png: 'Görsel', jpg: 'Görsel', jpeg: 'Görsel', svg: 'Görsel', html: 'Sayfa', txt: 'Metin', csv: 'Tablo' };
   async function saveFile(blob, ad, kaynak = '') {
     const id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), ext = (ad.split('.').pop() || '').toLowerCase();
     const rec = { id, ad, tur: TUR[ext] || ext.toUpperCase(), mime: blob.type || 'application/octet-stream', boyut: blob.size, t: Date.now(), kaynak: short(kaynak, 120), cihaz: /iphone|ipad/i.test(navigator.userAgent) ? 'iPhone' : /windows/i.test(navigator.userAgent) ? 'Windows' : /android/i.test(navigator.userAgent) ? 'Android' : 'bu cihaz' };
-    await tx('readwrite', s => s.put({ ...rec, blob }));
+    await putFile(rec, blob);
     const I = S.get('dizin', []); I.push(rec); S.set('dizin', I.slice(-200));
     shareRemote(rec, blob).catch(() => {});
     return rec;
   }
-  async function listFiles() { const L = await tx('readonly', s => reqP(s.getAll())); return (L || []).map(({ blob, ...r }) => r).sort((a, b) => b.t - a.t); }
-  async function getFile(id) { return tx('readonly', s => reqP(s.get(id))); }
+  async function listFiles() { const L = await tx('readonly', s => s.getAll()); return (L || []).map(({ blob, bytes, ...r }) => r).sort((a, b) => b.t - a.t); }
+  async function getFile(id) {
+    const file = await tx('readonly', s => s.get(id));
+    if (!file || file.blob || !file.bytes) return file;
+    const { bytes, ...rec } = file;
+    return { ...rec, blob: new Blob([bytes], { type: rec.mime }) };
+  }
   async function delFile(id) { await tx('readwrite', s => s.delete(id)); S.set('dizin', S.get('dizin', []).filter(x => x.id !== id)); }
   const b64 = async blob => { const b = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
   const syncOn = () => { try { return !!window.jarvisSync?.enabled?.(); } catch { return false; } };
@@ -250,7 +282,16 @@
     await T('Word', async () => { const r = docx(model), u = new Uint8Array(await r.blob.arrayBuffer()); return { ok: u[0] === 0x50 && u[1] === 0x4b && r.blob.size > 2000, k: fmtSize(r.blob.size) }; });
     await T('Excel', async () => { const r = xlsx({ sayfalar: [{ ad: 'Gider', basliklar: ['Kalem', 'Tutar'], satirlar: [['Kira', 15000], ['Elektrik', '1250,5'], ['Toplam', '=TOPLA(B2:B3)']] }] }), u = new Uint8Array(await r.blob.arrayBuffer()); return { ok: u[0] === 0x50 && r.sheets === 1, k: fmtSize(r.blob.size) + ', formül TOPLA→SUM' }; });
     await T('PowerPoint', async () => { const r = pptx({ baslik: 'Sunum', slaytlar: [{ baslik: 'Bir', maddeler: ['a', 'b'] }] }); return { ok: r.slides === 2 && r.blob.size > 3000, k: `${r.slides} slayt` }; });
-    await T('Dosya merkezi', async () => { const rec = await saveFile(new Blob(['deneme'], { type: 'text/plain' }), '__test.txt'); const g = await getFile(rec.id), ok = g && (await g.blob.text()) === 'deneme'; await delFile(rec.id); return { ok, k: 'kaydet → oku → sil' }; });
+    await T('Dosya merkezi', async () => {
+      // Test kullanıcının eşitlenen dosya dizinine yazılmaz.
+      const id = 'probe-' + crypto.randomUUID();
+      try {
+        await putFile({ id, mime: 'text/plain', t: Date.now() }, new Blob(['deneme'], {type:'text/plain'}));
+        const g = await getFile(id);
+        if (!g || await g.blob.text() !== 'deneme') return {ok:false,k:'okuma'};
+      } finally { await tx('readwrite', s => s.delete(id)); }
+      return {ok: !(await getFile(id)), k:'kaydet → oku → sil'};
+    });
     return { R, ok: R.filter(r => r.ok).length, n: R.length };
   }
 

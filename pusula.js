@@ -4,7 +4,7 @@
  const W=window, now=Date.now, S=store, normalize=t=>fold(String(t||'')).replace(/['’]/g,' ').replace(/[?!.:,]+/g,' ').replace(/\s+/g,' ').trim();
  const dayKey=(offset=0,t=now())=>new Date(t+10800000+offset*86400000).toISOString().split('T')[0];
  const restricted=()=>{try{return !!W.jarvisUltra?.guest?.() || document.getElementById?.('lock')?.hidden===false}catch{return true}};
- const sensitive=t=>W.jarvisNet?.hastaVar?.(String(t||''))||/(?:api.?key|password|parola|şifre|token|bearer|sk-|AIza|ghp_|hasta\b|tc kimlik|@|\d{9,}|https?:\/\/)/iu.test(t)||!!W.jarvisHassas?.(t);
+ const sensitive=t=>W.jarvisNet?.hastaVar?.(String(t||''))||/(?:api.?key|password|parola|[şs]ifre|token|bearer|sk-|AIza|ghp_|hasta\b|tc kimlik|@|\d{9,}|https?:\/\/)/iu.test(t)||!!W.jarvisHassas?.(t);
  const strip=t=>String(t||'').replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\[(?:araç|tool|görev|hafıza|kesin emir)[^\]]*\]/giu,'').slice(0,1200);
  const fail=t=>{throw Error(t)}, required=(x,msg='Veri yok')=>x||fail(msg);
  const short=t=>strip(t).slice(0,140);
@@ -17,6 +17,7 @@
   if(/^(?:oncekini iptal et|bir onceki islemi iptal et|konusmayi durdur|sureci iptal et|denetimi durdur)$/.test(f))return {id:'stop'};
   if(/^(?:sistem sagligi raporu|sistem durumunu denetle|saglik kontrolu yap|sistem sagligini kontrol et)$/.test(f))return {id:'health'};
   if(/^(?:sistem denetimini baslat|kapsamli sistem denetimi|tum baglantilari denetle)$/.test(f))return {id:'orchestrator'};
+  if(/^yerel (?:hafizada ara|baglantilar)(?: |$)/.test(f))return {id:'memory',q:f};
   if(/^(?:radar(?:in| in)? (?:en )?son sorunu neydi|fizyovita(?: da|da)? eksik kalanlari goster|gecen hafta yaptigimiz projeyi ac|dun kaldigimiz yerden devam et|bu konuyu daha once konusmus muyduk)$/.test(f))return {id:'memory',q:f};
   if(/^yarinki (?:islerimi|gorevlerimi) (?:sirala|listele|goster)$/.test(f))return {id:'personal',day:1};
   if(/^(?:kripto )?radar(?:in| in)? guncel verilerini goster$/.test(f))return {id:'radar'};
@@ -30,13 +31,63 @@
   return {id:'hava',city:cities.get(place),day:({'yarin':1,'obur gun':2})[m[1]||m[3]]||0};
  }
  const privateOff=()=>S.get('core.memory',true)===false;
+ // Kısa Türkçe sorgular için geçici terim vektörleri. Kayıtlar ve indeks cihazda kalır.
+ const themes=[
+  ['bilgisayar',/^(?:pc$|bilgisayar|laptop|dizustu)/],['bağlantı',/^(?:ag$|wifi|internet|baglan|cevrimici)/],
+  ['kesinti',/^(?:koptu|kopma|kopuk|kesil|kesinti|baglanam)/],['toplantı',/^(?:toplanti|gorusme|bulusma)/],
+  ['görüntü',/^(?:video|goruntu|kamera)/],['ses',/^(?:ses$|sesli|mikrofon|hoparlor)/],
+  ['hata',/^(?:ariza|hata|sorun|problem|aksak)/],['görev',/^(?:gorev|yapilacak)/],
+  ['telefon',/^(?:telefon|iphone|mobil)/],['yedek',/^(?:yedek|backup)/],['randevu',/^randevu/]
+ ];
+ const labels=new Map(themes.map(([k])=>[normalize(k),k]));
+ function tokens(text){
+  const out=new Set();
+  for(const w of normalize(text).slice(0,1800).match(/[a-z0-9]+/g)||[]){
+   if(w.length>35||/^\d+$|^(bir|veya|icin|ile|daha|olan|gibi|ara|yerel|hafizada|baglantilar)$/.test(w))continue;
+   const hit=themes.find(([,rx])=>rx.test(w));
+   if(hit||w.length>=3)out.add(hit?normalize(hit[0]):w);
+   if(w.startsWith('baglanam'))out.add('kesinti');
+   if(out.size>=70)break;
+  }
+  return [...out];
+ }
+ function ranked(docs,q,links){
+  const terms=tokens(q),df=new Map(),edges=new Map();
+  if(!terms.length)return 'Aranacak konuyu yaz.';
+  const rows=docs.sort((a,b)=>b.t-a.t).slice(0,800).map(doc=>{
+   const keys=tokens(doc.text);
+   for(const k of keys)df.set(k,(df.get(k)||0)+1);
+   return {doc,keys};
+  });
+  const weight=k=>(1+Math.log((1+rows.length)/(1+(df.get(k)||0))))**2;
+  const length=keys=>Math.sqrt(keys.reduce((n,k)=>n+weight(k),0));
+  const norm=length(terms),hits=[];
+  for(const {doc,keys} of rows){
+   const common=terms.filter(k=>keys.includes(k));
+   if(!common.length)continue;
+   if(links){
+    for(const k of keys)if(labels.has(k)&&!terms.includes(k))edges.set(k,(edges.get(k)||0)+1);
+   }else hits.push({doc,score:common.reduce((n,k)=>n+weight(k),0)/(norm*length(keys))});
+  }
+  if(links){
+   const list=[...edges].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,n])=>labels.get(k)+' · '+n+' kayıt');
+   return list.length?'Aynı kayıtlarda geçen konular\n'+list.join('\n'):'Birlikte geçen başka konu bulunamadı.';
+  }
+  return hits.sort((a,b)=>b.score-a.score||b.doc.t-a.doc.t).map(x=>x.doc);
+ }
+ const visible=x=>x&&!x.private&&!x.arsiv&&!x.archived&&!x.done&&!x.deleted&&!x.silindi&&!x.incognito&&!x.hidden;
  function recall(q){
   if(privateOff())return 'Yerel geçmiş araması kapalı.';
   const f=normalize(q);
-  const docs=[...items.filter(x=>!x.private&&!x.arsiv&&!x.done).map(x=>({kind:x.kind,t:x.mt||x.created,text:[x.title,x.text].filter(Boolean).join(' ')})),
-    ...archive.slice(-400).map(x=>({kind:'konuşma',t:x.t,text:x.q}))].filter(x=>x.text&&!sensitive(x.text)&&x.t>0&&x.t<=now()&&normalize(x.text)!==f);
+  const local=f.match(/^yerel (hafizada ara|baglantilar)(?: (.*))?$/);
+  if(local&&sensitive(q))return 'Kişisel bilgi içermeyen bir konu yaz.';
+  const docs=[...items.filter(visible).map(x=>({kind:x.kind,t:x.mt||x.created,text:[x.title,x.text].filter(Boolean).join(' ')})),
+    ...archive.slice(-400).filter(x=>visible(x)&&!sensitive(x.a||'')&&!/^yerel (hafizada ara|baglantilar)\b/.test(normalize(x.q))).map(x=>({kind:'konuşma',t:x.t,text:x.q}))].filter(x=>x.text&&!sensitive(x.text)&&x.t>0&&x.t<=now()&&normalize(x.text)!==f);
   let matches;
-  if(f.startsWith('dun '))matches=docs.filter(x=>dayKey(0,x.t)===dayKey(-1));
+  if(local){
+   matches=ranked(docs,local[2]||'',local[1]==='baglantilar');
+   if(typeof matches==='string')return matches;
+  }else if(f.startsWith('dun '))matches=docs.filter(x=>dayKey(0,x.t)===dayKey(-1));
   else if(f.startsWith('gecen hafta')){
    const start=(new Date(now()+10800000).getUTCDay()+6)%7;
    matches=docs.filter(x=>x.kind==='project'&&dayKey(0,x.t)>=dayKey(-7-start)&&dayKey(0,x.t)<dayKey(-start));
@@ -47,7 +98,7 @@
    const terms=normalize(query).split(' ').filter(w=>w.length>3);
    matches=docs.filter(x=>x.text!==query&&terms.some(w=>normalize(x.text).includes(w.slice(0,6))));
   }
-  return matches.sort((a,b)=>b.t-a.t).slice(0,4).map(x=>dayKey(0,x.t)+' · '+x.kind+' · '+short(x.text)).join('\n')||'Bu konuda eşleşen açık bir kayıt bulamadım.';
+  return (local?matches:matches.sort((a,b)=>b.t-a.t)).slice(0,4).map(x=>dayKey(0,x.t)+' · '+x.kind+' · '+short(x.text)).join('\n')||'Bu konuda eşleşen açık bir kayıt bulamadım.';
  }
  const recent=(x,age)=>Number.isFinite(x?.t)&&x.t<=now()&&now()-x.t<=age;
  const health=()=>{
@@ -109,9 +160,15 @@
  role('translation','Yerel çeviri','kişisel',async(a,signal)=>{const T=W.Translator;required(T,'Tarayıcıda yerel çeviri yok');const opts={sourceLanguage:'tr',targetLanguage:a.lang==='de'?'de':'en'};required(await T.availability(opts)==='available','Dil paketi kurulu değil');const tr=await T.create({...opts,signal});try{return await tr.translate(a.q,{signal})}finally{tr.destroy()}},nonempty,15000);
  role('verification','Kaynak teyidi','kişisel',()=>{const r=S.get('webResHist',[])[0];required(r?.report&&Array.isArray(r.sources),'Araştırma kaydı yok');const refs=[...r.report.matchAll(/\[(\d+)\]/g)].map(m=>r.sources[Number(m[1])-1]);required(refs.length&&refs.every(x=>/^https:\/\//.test(x?.url||'')),'Eksik atıf');return refs.length+' atıf, '+new Set(refs.map(x=>new URL(x.url).hostname)).size+' alan adı. Bağlantı eşleşmesi kontrol edildi. Olgusal teyit bekliyor.'},v=>v.includes('atıf'));
  role('hava','Hava tahmini','ağ',(a,signal)=>W.jarvisForecast.weather(a.city,a.day,1,signal),v=>nonempty(v)&&v.includes('°C')&&!/NaN|undefined/.test(v),32000);
+ const reviewModes=new Map([
+  ['plan','Planla. İki kısa adım öner.'],
+  ['check','Denetle. Tek bir ölçülebilir başarı koşulu öner.'],
+  ['risk','Bir hata olasılığı ve önlemini yaz.']
+ ]);
  role('local','Ollama ile yerel yanıt','yardımcı',async a=>{
   required(typeof pcLocal!=='undefined'&&pcLocal,'Önce Windows yardımcısını bağla');
-  const r=await pcLocalCall('yerel_model',[a.q],false);
+  const prompt=a.review?reviewModes.get(a.review)+' Sadece Türkçe, en fazla 25 kelime. İşlem yapma. Konu\n'+a.q:a.q;
+  const r=await pcLocalCall('yerel_model',[prompt],false);
   required(r.ok&&r.data?.model&&r.text,'Yerel yanıt doğrulanmadı');
   return 'Ollama · '+short(r.data.model)+'\n'+strip(r.text)
  },v=>v.startsWith('Ollama · '),30000);
@@ -135,11 +192,12 @@
  function run(id,a={},parent){
   const r=roles.get(id);
   if(!r||restricted())return Promise.reject(Error('Yetki yok'));
-  if(!a||typeof a!=='object'||(a.q!==undefined&&typeof a.q!=='string')||Object.keys(a).some(k=>!['q','day','city','lang'].includes(k)))return Promise.reject(Error('Girdi uygun değil'));
+  if(!a||typeof a!=='object'||(a.q!==undefined&&typeof a.q!=='string')||Object.keys(a).some(k=>!['q','day','city','lang','review'].includes(k)))return Promise.reject(Error('Girdi uygun değil'));
+  if(a.review!==undefined&&(id!=='local'||!reviewModes.has(a.review)))return Promise.reject(Error('Geçersiz değerlendirme'));
   if(['content','translation','research','clinical','local'].includes(id)&&(!a.q?.trim()||a.q.length>160||sensitive(a.q)))return Promise.reject(Error('Kısa, kişisel bilgi içermeyen bir konu gerekli'));
   if(id==='hava'&&(!cityList.includes(a.city)||![0,1,2].includes(a.day)))return Promise.reject(Error('Yer veya tarih geçersiz'));
   if(r.scope==='ağ'&&navigator.onLine===false)return Promise.reject(Error('Çevrimdışı. Bu ağ işi kendiliğinden gönderilmeyecek.'));
-  const key=JSON.stringify([id,a.q,a.day,a.city,a.lang]);
+  const key=JSON.stringify([id,a.q,a.day,a.city,a.lang,...(a.review?[a.review]:[])]);
   if(pending.has(key))return pending.get(key).promise;
   const b=breakers.get(id)||{n:0,until:0};
   if(b.until>now())return Promise.reject(Error('Bağlantı beklemede. Bir dakika sonra yeniden dene.'));
@@ -211,6 +269,14 @@
  const result=v=>{ui('Result').textContent=restricted()?'Kilitli':v};
  for(const r of roles.values())if(r.id!=='hava')ui('Role').add(new Option(r.label+' · '+r.scope,r.id));
  ui('Role').value='orchestrator';
+ function reviewInput(q){
+  const match=q.match(/^(plan|kontrol|risk)\s*:\s*(.+)$/iu);
+  if(!match)return {q};
+  return {review:({plan:'plan',kontrol:'check',risk:'risk'})[normalize(match[1])],q:match[2]};
+ }
+ ui('Role').addEventListener('change',()=>{
+  ui('Query').placeholder=ui('Role').value==='local'?'Plan: konu, Kontrol: konu veya Risk: konu':ui('Role').value==='memory'?'Yerel hafızada ara bilgisayar':'Araştırma, plan, hafıza veya çeviri';
+ });
  ui('Run').onclick=async()=>{
   const id=ui('Role').value;
   if(restricted())return;
@@ -219,7 +285,7 @@
   if(['clinical','research'].includes(id)&&!confirm('Bu sorgu '+(id==='clinical'?'PubMed':'web arama ve kaynak okuma')+' hizmetine gönderilsin mi?\n'+q))return;
   const n=++epoch;
   ui('Run').disabled=true;result('Çalışıyor…');
-  try{const out=id==='orchestrator'?await diagnose():await run(id,{q,lang:ui('Lang').value});if(n===epoch)result(out)}
+  try{const out=id==='orchestrator'?await diagnose():await run(id,id==='local'?reviewInput(q):{q,lang:ui('Lang').value});if(n===epoch)result(out)}
   catch(e){if(n===epoch)result('⚠ '+issue(e))}
   finally{ui('Run').disabled=false}
  };

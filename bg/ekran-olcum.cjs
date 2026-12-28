@@ -14,21 +14,25 @@ async function main(){
       await SaturnCore.diagnose();
       try{
         for(let i=1;i<=2;i++){
-          const growth=[],before=count(),start=largest();
+          const bad=[],growth=[],before=count(),start=largest();
           tar.PACKS=orig.map(([name,fn])=>[name,async()=>{
             const initial=count();
-            try{return await fn()}finally{const delta=count()-initial;if(Math.abs(delta)>25)growth.push([name,delta])}
+            try{
+              const result=await fn();
+              for(const r of result.R||[])if((Array.isArray(r)?!r[1]:!r.ok)&&bad.length<10)bad.push([name,r.ad||r[0],String(r.k||r[2]||'').slice(0,160)]);
+              return result;
+            }catch(e){bad.push([name,String(e.message).slice(0,100)]);throw e}finally{const delta=count()-initial;if(Math.abs(delta)>25)growth.push([name,delta])}
           }]);
           const report=await jarvisUstun.baseline(true,true);
           await new Promise(r=>setTimeout(r,3000));
-          rows.push({i,before,after:count(),start,end:largest(),growth,ran:Object.keys(report.p).length,partial:Object.entries(report.p).filter(([,x])=>x.ok!==x.n).slice(0,12)});
+          rows.push({i,bad,before,after:count(),start,end:largest(),growth,ran:Object.keys(report.p).length,partial:Object.entries(report.p).filter(([,x])=>x.ok!==x.n).slice(0,12)});
         }
       }finally{tar.PACKS=orig}
       return rows;
     });
     for(const r of rows)console.log('MEASURE',BR,JSON.stringify(r));
     console.log('PAGE ERRORS',h.errs.length);
-    assert(rows.every(x=>x.ran>0));assert.equal(h.errs.length,0);
+    assert(rows.every(x=>x.ran>0&&x.after-x.before<700&&!x.partial.some(([k])=>/Belge motoru|Platform köprüsü/.test(k))));assert.equal(h.errs.length,0);
     assert(rows[1].after-rows[1].before<250,'İkinci taramada büyüme sürüyor');
   }finally{await h.b.close()}
 }
