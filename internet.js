@@ -85,8 +85,20 @@
     const motor=[['Google','https://www.google.com/search?hl=tr&q='+enc],['Bing','https://www.bing.com/search?setlang=tr&q='+enc],['Startpage',MOTOR[0][1](enc)]];
     const wiki=async()=>Object.values(JSON.parse(await al('https://tr.wikipedia.org/w/api.php?origin=*&action=query&generator=search&gsrlimit=5&prop=extracts%7Cinfo&exintro=1&explaintext=1&exchars=520&inprop=url&format=json&gsrsearch='+enc)).query?.pages||{}).sort((a,b)=>a.index-b.index).map(p=>({u:p.fullurl,t:p.title,s:p.extract,read:true}));
     const akademi=async()=> (JSON.parse(await al('https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=4&query='+enc)).resultList?.result||[]).filter(p=>/^[a-z0-9]+$/i.test(p.id)&&/^[a-z]+$/i.test(p.source)).map(p=>({u:'https://europepmc.org/article/'+p.source+'/'+p.id,t:p.title,s:p.abstractText,read:true}));
+    // Ortak okuma geçidi erişilemezse de doğrudan kamu arşivlerini paralel tara.
+    const cross=async()=> (JSON.parse(await al('https://api.crossref.org/works?rows=5&select=title,abstract,DOI&query.bibliographic='+enc)).message?.items||[])
+      .filter(i=>i.title?.length&&i.abstract&&/^10\.\d+\//.test(i.DOI))
+      .map(i=>({u:'https://doi.org/'+i.DOI,t:i.title[0],s:i.abstract.replace(/<[^>]+>/g,' '),read:true}));
     const tasks=[wiki(), ...motor.map(async a=>ayikla(await al(a[1],true),q))];
-    if(/bilim|makale|akademik|study|arastirma|klinik|pubmed/.test(fold(q)))tasks.push(akademi());
+    if(/bilim|makale|akademik|study|arastirma|klinik|pubmed|teknoloji|uzay|gezegen|fizik|evren/.test(fold(q)))tasks.push(akademi(),cross());
+    const konu={saturn:'Saturn',jupiter:'Jupiter',mars:'Mars',venus:'Venus',merkur:'Mercury',uranus:'Uranus',neptun:'Neptune',pluton:'Pluto',apollo:'Apollo',hubble:'Hubble',webb:'Webb',galaksi:'galaxy',astronot:'astronaut',supernova:'supernova'};
+    const ad=Object.keys(konu).find(x=>fold(q).split(/[^a-z]+/).includes(x));
+    if(ad)tasks.push((async()=>{
+      const term=konu[ad];
+      const a=JSON.parse(await al('https://images-api.nasa.gov/search?media_type=image&page_size=8&q='+encodeURIComponent(term)));
+      return (a.collection?.items||[]).map(i=>i.data?.[0]).filter(i=>i&&/^[\w.-]+$/.test(i.nasa_id)&&String(i.description).toLowerCase().includes(term.toLowerCase()))
+        .map(i=>({u:'https://images.nasa.gov/details/'+i.nasa_id,t:'NASA · '+i.title,s:i.description,read:true}));
+    })());
     const all=(await Promise.all(tasks.map(a=>a.catch(()=>[])))).flat();iptal();
     const rows=y.unique(all.filter(x=>!seen.includes(x.u)).map(x=>({...x,t:temiz(x.t).slice(0,175),s:temiz(x.s)})).filter(x=>puan(x.t+' '+x.s)>=Math.max(1,Math.ceil(k.length*.4)))).slice(0,4);
     await Promise.all(rows.map(async x=>{

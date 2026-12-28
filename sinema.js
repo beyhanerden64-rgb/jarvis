@@ -365,10 +365,14 @@
       return (v?v.paused:y.getPlayerState?.()===2) ? '⏸ Durduruldu.' : '⏸ Duraklatma istendi.'; }
     if (/^(?:(?:filme|filmi|film|videoya|videoyu|diziye|diziyi|izlemeye|oynatmaya)\s+)?(?:kaldigi(?:m|miz)? yerden\s+)?(?:devam(?: et| ettir| etsin| edelim)?|surdur|oynat|baslat|tekrar baslat|devam ettirir misin|play)$/.test(f)) { w.manuelDur=false;
       const ticket=w.oynatma=(w.oynatma||0)+1, ilk=konum();
+      // Kullanıcı etkileşimini kaybetmeden oynatmayı hemen iste, sonucu daha sonra ölç.
+      let baslat;
+      try {baslat=Promise.resolve(v?v.play():y.playVideo()).then(()=>null,e=>e||Error('Oynatılamadı'));}
+      catch(e){return neden(e.name+' '+e.message).metin;}
       return later(async()=>{
         try {
           if(w.closed || w.manuelDur || w.oynatma!==ticket) return null;
-          if(v) await sure(v.play(),4000,'oynatma'); else y.playVideo();
+          const hata=await sure(baslat,4000,'oynatma');if(hata)throw hata;
           for(let i=0;i<8;i++) {
             await new Promise(r=>setTimeout(r,250));
             if(w.closed || w.manuelDur || w.oynatma!==ticket) return null;

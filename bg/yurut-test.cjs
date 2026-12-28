@@ -18,6 +18,8 @@ for(const [t,s] of require('./ifadeler.cjs')){
 for(const q of ['filmi durdurma','filmi kapatma','nasıl film açarım','sil ve oynat','Ayşe Yılmaz için randevu','altyazı nasıl hazırlanır','kredi kartımı gönder','filmi kapat sonra videoyu aç','ses yüzde 180 olsun']) assert.equal(c.localCommand(q),q,q);
 for(const u of ['file:///a','https://127.0.0.1','https://host.local','https://u:p@example.org','https://example.org/?token=abc','javascript:alert(1)','http://192.168.0.1','https://[::1]/']) assert(!y.publicUrl(u));
 assert(y.publicUrl('https://www.example.org/foo'));
+assert.equal(y.plan('example.org aç'),null);
+assert.equal(y.plan('example.org ön ekranda aç').kind,'site');
 assert.equal(y.plan('Windows’ta sesi yüzde elliye getir').kind,'pcvolume');
 assert.equal(y.plan('Windows’ta sesi yüzde elliye getir').value,50);
 assert.equal(y.plan('Ayşe, Interstellar filmini aç.').value,'Interstellar filmini aç');

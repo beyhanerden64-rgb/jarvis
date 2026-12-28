@@ -62,7 +62,10 @@
     const pc=/^(?:bilgisayar(?:im)?da(?:ki)?|pcde|windows(?:ta|da)) /.test(f);
     if(pc){f=f.replace(/^\S+ /,'');t=t.replace(/^\S+\s+/,'');}
     let m=t.match(/^(https:\/\/[^\s]+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,12}(?:\/\S*)?)\s+(?:adresini |sitesini )?(?:ön ekranda |ön ekrana )?(?:aç|göster|getir|yansıt)$/iu);
-    if(m){const u=publicUrl(/^https:/i.test(m[1])?m[1]:'https://'+m[1]);return u?{kind:pc?'pcurl':'site',value:u}:{kind:'private'};}
+    if(m){const u=publicUrl(/^https:/i.test(m[1])?m[1]:'https://'+m[1]);if(!u)return {kind:'private'};
+      // Kısa alan adı + aç isteğinde yer imleri ve mevcut doğrudan açma işleyicisi korunur.
+      if(!pc&&!/^https:/i.test(m[1])&&!/on ekran/.test(f)&&/ ac$/.test(f))return null;
+      return {kind:pc?'pcurl':'site',value:u};}
     const kontrol=medya(f);
     if(pc&&kontrol?.startsWith('sesi '))return {kind:'pcvolume',value:Number(kontrol.split(' ')[1])};
     if(kontrol)return local((pc?'bilgisayarda ':'')+kontrol);

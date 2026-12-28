@@ -249,7 +249,10 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
     if (!onaySoz) return; const { soru, say } = onaySoz, S1 = duz(soru);
     /* yalnız SORULAN işin kaydı: aynı anda bekleyen başka riskli iş anlatılmasın */
     const op = (typeof opLog !== 'undefined' ? opLog : []).find(o => { const ad = duz(o.tool).replace(/^pc · /, ''); return o.status === 'beklemede' && Date.now() - o.t < 180000 && (S1.startsWith(ad) || S1.includes('“' + ad + '”')) && S1.includes(duz(o.args).slice(0, 30).trim()); });
-    const T = op && typeof TOOLS !== 'undefined' ? TOOLS[op.tool] : null, m = `Yapılacak iş: ${op ? adi(op.tool) : adi(soru)}${op?.args ? '\nBilgiler: ' + op.args : ''}${T?.d ? '\nAraç: ' + String(T.d).slice(0, 220) : ''}\nHenüz hiçbir şey yapılmadı, kararını bekliyorum.`;
+    // Kalıcı günlükte mesaj gövdesi yok. Yalnız ekrandaki onay sorusundan, bu işlem için göster.
+    const detay=op?.kapali && /^mesaj_gonder\s/i.test(soru) && !/parola|şifre|sifre|token|cookie|bearer|api[_ -]?key|https?:|\d{6}/i.test(soru)
+      ? String(soru).replace(/^mesaj_gonder\s+/i,'').slice(0,140) : op?.args;
+    const T = op && typeof TOOLS !== 'undefined' ? TOOLS[op.tool] : null, m = `Yapılacak iş: ${op ? adi(op.tool) : adi(soru)}${detay ? '\nBilgiler: ' + detay : ''}${T?.d ? '\nAraç: ' + String(T.d).slice(0, 220) : ''}\nHenüz hiçbir şey yapılmadı, kararını bekliyorum.`;
     onaySoz.okunan += ' ' + duz(m); try { bubble('ai', 'ℹ AYRINTI\n' + m); if (typeof say === 'function') say(m); } catch {}
   }
   function sonucGoster(v) { try { if (document.querySelector('.confirmbar')) return; soz = null; sozEl.replaceChildren(); rakYaz(''); sekilGoster({ ad: v ? 'tik' : 'iptal', z: Date.now() }); basEl.textContent = v ? 'ONAYLANDI' : 'İPTAL EDİLDİ'; sabit = performance.now() + 900; setTimeout(() => { if (gorev?.acik && !onay) gorevCiz(); }, 900); } catch {} }

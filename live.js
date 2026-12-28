@@ -337,7 +337,9 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     const s = S; s.stopping = true; S = null; clearTimeout(s.retryT); clearTimeout(s.dog);
     try { s.ws?.close(); } catch {}
     for (const x of s.sources) { try { x.stop(); } catch {} }
-    try { s.cap?.stop(); AudioHub.releaseMic(); } catch {} // ortak ses bağlamı kapatılmaz
+    try { s.cap?.stop(); } catch {}
+    if(!ariza)window.jarvisSohbet?.canliBitti?.();
+    try { AudioHub.releaseMic(); } catch {} // ortak ses bağlamı kapatılmaz
     camStop();
     AudioHub.toSpeaker?.(); // canlı bitince ses yolu hoparlöre dönsün (iPhone ahizede bırakıyordu)
     document.body.classList.remove('live-on'); $('liveBtn')?.setAttribute('aria-pressed', 'false');
