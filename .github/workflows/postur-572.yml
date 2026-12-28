@@ -1,0 +1,32 @@
+name: Saturn 57.2.0 postür kamera ve izin yaşam döngüsü
+on:
+  push:
+    branches: ['postur/57.2.0-29aralik']
+permissions: {contents: read}
+jobs:
+  camera:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {br: chromium, dev: ''}
+          - {br: webkit, dev: 'iPhone 13'}
+    env:
+      BR: ${{ matrix.br }}
+      DEV: ${{ matrix.dev }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: |
+          python3 bg/derle-572.py
+          node bg/sensor-postur-572-unit.cjs
+          npm install --no-audit --no-fund --ignore-scripts playwright@1
+          npx playwright install --with-deps "$BR"
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/server.log 2>&1 &
+          trap 'kill $!' EXIT
+          sleep 1
+          node bg/postur-572-e2e.cjs
+          node bg/sensor-572-e2e.cjs

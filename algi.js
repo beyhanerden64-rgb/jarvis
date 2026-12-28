@@ -101,6 +101,7 @@
       if ([r.orientation,r.motion].includes('interaction')) {
         const b=bubble('note',text), retry=el('button',{type:'button',class:'btn',onclick:()=>{retry.disabled=true;askMotion(want).then(x=>note(permissionText(x))).finally(()=>{retry.disabled=false;});}},'Sensör iznini iste');
         b.el.append(retry);
+        if (typeof openDrawer === 'function') openDrawer('log');
       } else note(text);
     });
   }
