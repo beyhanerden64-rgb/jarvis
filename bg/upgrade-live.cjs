@@ -1,8 +1,9 @@
 // İki gerçek kaynak ağacı. Tek kullanımlık kullanıcı profili, yerel HTTP dışında trafik yok.
 'use strict';
 const {chromium,webkit,devices}=require('playwright'), http=require('node:http'), fs=require('node:fs'), assert=require('node:assert/strict');
-let root='onceki';
+let root='onceki',offline=false;
 const server=http.createServer((req,res)=>{
+ if(offline){req.socket.destroy();return}
  const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
  if(name==='denetim.html'){res.writeHead(200,{'Content-Type':'text/html'});res.end('<title>Denetim</title>');return}
  if(!/^[\w.-]+$/.test(name)||!fs.existsSync(root+'/'+name)||!fs.statSync(root+'/'+name).isFile()){res.writeHead(404);res.end();return}
@@ -27,9 +28,13 @@ async function upgrade(b){
  assert.equal((await sw(p,'surum')).cur,'57.0.3');console.log('PASS LIVE ilk önbellek 57.0.3');
  root='.';
  await p.evaluate(async()=>{const r=await navigator.serviceWorker.ready;const changed=new Promise(ok=>navigator.serviceWorker.addEventListener('controllerchange',()=>ok(),{once:true}));await r.update();await changed});
- const v=await sw(p,'surum');assert.equal(v.cur,'57.1.0');assert.equal(v.prev,'57.0.3');
+ // controllerchange ilk anda gelir. activate içindeki waitUntil bitince eski önbellek bilgisi kesinleşir.
+ console.log('Geçiş anı',await p.evaluate(()=>navigator.serviceWorker.controller.state),await sw(p,'surum'));
+ await p.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated',null,{timeout:15000});
+ console.log('Önbellekler',await p.evaluate(()=>caches.keys()));
+ const v=await sw(p,'surum');console.log('Etkin sürümler',v);assert.equal(v.cur,'57.1.0');assert.equal(v.prev,'57.0.3');
  console.log('PASS LIVE 57.1.0 kuruldu, önceki önbellek korundu');
- await c.setOffline(true);
+ offline=true;await c.setOffline(true);
  async function check(ver){
    const x=await c.newPage();await x.goto(base,{waitUntil:'domcontentloaded'});
    await x.waitForFunction(()=>!!window.jarvisMerkez,null,{timeout:12000});
@@ -43,7 +48,7 @@ async function upgrade(b){
  await check('57.1.0');await c.close()
 }
 async function syncTest(b,apple){
- root='.';let box=null,writes=0;
+ offline=false;root='.';let box=null,writes=0;
  async function session(browser,profile){
   const c=await browser.newContext({...profile,serviceWorkers:'block'});await protect(c);
   const p=await c.newPage();await p.goto(base,{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>!!window.jarvisSync);
