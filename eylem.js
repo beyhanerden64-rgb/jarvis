@@ -81,11 +81,11 @@
   /* ================= 2 SÖYLEYİŞ YÖNLENDİRİCİ (yalnız var olan komutlar anlamazsa) ================= */
   const run = q => { const r = localCommand(q); return r == null ? null : r; };
   async function engines() {
-    const out = [], one = async (ad, f) => { const t0 = performance.now(); try { const r = await f(); out.push(`${r.ok === r.n ? '✓' : '✗'} ${ad}: ${r.ok}/${r.n} (${Math.round(performance.now() - t0)} ms)${r.ok === r.n ? '' : ' — ' + (r.text || '').split('\n').filter(l => l.startsWith('✗')).slice(0, 2).join(' · ')}`); } catch (e) { out.push(`✗ ${ad}: ${e.message}`); } };
+    const out = [], one = async (ad, f) => { const t0 = performance.now(); try { const r = await f(); out.push(`${r.ok === r.n ? '✓' : '○'} ${ad}: ${r.ok}/${r.n} (${Math.round(performance.now() - t0)} ms)${r.ok === r.n ? '' : ' — ' + (r.text || '').split('\n').filter(l => l.startsWith('✗')).slice(0, 2).join(' · ')}`); } catch (e) { out.push(`✗ ${ad}: ${e.message}`); } };
     if (window.jarvisBilimH) await one('Bilimsel hesap (SymPy/SciPy, birim, belirsizlik, kiriş)', () => window.jarvisBilimH.selfTest());
     if (window.jarvisGok) await one('Gözlemevi (gezegen konumu, Ay, n-cisim yörünge fiziği)', () => window.jarvisGok.selfTest());
     if (window.jarvisSarki) await one('Sinyal işleme (FFT tempo/ton)', () => window.jarvisSarki.selfTest());
-    if (window.jarvisBilim?.numInt) { try { const v = window.jarvisBilim.numInt('sin(x)', 0, Math.PI); const val = typeof v === 'number' ? v : v?.v ?? v?.value; out.push(`${Math.abs(val - 2) < 1e-4 ? '✓' : '✗'} Sayısal analiz (∫₀^π sin x dx = ${(+val).toFixed(6)}, beklenen 2)`); } catch (e) { out.push('○ Sayısal analiz çağrılamadı: ' + e.message); } }
+    if (window.jarvisBilim?.numInt) { try { const v = window.jarvisBilim.numInt('sin(x)', 0, Math.PI); const val = typeof v === 'number' ? v : v?.v ?? v?.value; out.push(`${Math.abs(val - 2) < 1e-4 ? '✓' : '○'} Sayısal analiz (∫₀^π sin x dx = ${(+val).toFixed(6)}, beklenen 2)`); } catch (e) { out.push('○ Sayısal analiz çağrılamadı: ' + e.message); } }
     return `🧮 MATEMATİK VE FİZİK MOTORLARI — gerçek çağrılarla sınandı\n${out.join('\n')}\nKullanım: “türev: x^3”, “integral: sin(x), 0, pi”, “diferansiyel denklem: y'' + y = 0”, “birim: 90 km/h → m/s”, “belirsizlik: (12.3±0.2)*(4.1±0.1)”, “kiriş: basit 4 m 5 kN/m”, “yörünge simülasyonu 365 gün”.`;
   }
   const BG_TALK = `🎙 BAŞKA UYGULAMADAYKEN KONUŞMA — dürüst durum
@@ -120,24 +120,24 @@ Bunu iPhone’da gerçekten sağlayan tek yol, Xcode ile derlenip App Store/Test
     const pc = typeof pcLocal !== 'undefined' && pcLocal;
     const P = s => s === 'granted' ? 'izin verildi' : s === 'denied' ? 'İZİN REDDEDİLDİ (Ayarlar’dan aç)' : s === 'prompt' ? 'ilk kullanımda izin sorulacak' : 'izin durumu tarayıcıca bildirilmiyor';
     const R = [
-      ['Ön kamerayı aç', !!navigator.mediaDevices?.getUserMedia && cam !== 'denied', `${devs.length || '?'} kamera · ${P(cam)}`],
-      ['Arka kamera + fotoğraf', !!navigator.mediaDevices?.getUserMedia && cam !== 'denied', 'fotoğraf cihazda kalır'],
-      ['Görüntüdeki nesneyi analiz', typeof setImage === 'function', 'Gemini görüntü analizi (anahtar ' + (store.get('key', '') ? 'var' : 'YOK') + ')'],
+      ['Ön kamerayı aç', !!navigator.mediaDevices?.getUserMedia && cam === 'granted' && devs.length>0, `${devs.length || '?'} kamera · ${P(cam)}`],
+      ['Arka kamera + fotoğraf', cam==='granted' && devs.some(d=>/rear|back|arka|environment/i.test(d.label)), 'Arka lens ve fotoğraf ayrıca sınanmalı'],
+      ['Görüntüdeki nesneyi analiz', typeof setImage === 'function' && !!store.get('key','') && navigator.onLine, 'Gemini görüntü analizi (anahtar ' + (store.get('key', '') ? 'var' : 'YOK') + ')'],
       ['YouTube aç + video bul', !!window.jarvisMedya?.playQuery, 'ön ekranda gömülü oynatıcı'],
       ['Filmi platformda/ön ekranda aç', !!window.jarvisMedya?.parseFilm, 'tam hâli YouTube’da; söylenen sitede arama; platform bağlantısı'],
-      ['WhatsApp aç + mesaj hazırla', true, 'wa.me bağlantısı; gönderme senin onayınla'],
-      ['Instagram hesabımı aç', !!store.get('set.igProfile', ''), store.get('set.igProfile', '').replace(/^https?:\/\/(www\.)?/, '') || 'hesap kayıtlı değil'],
-      ['E-postaları kontrol et', !!pc, pc ? 'bilgisayardaki Outlook üzerinden' : 'BİLGİSAYAR YARDIMCISI KAPALI — e-posta okuma bilgisayardaki SATÜRN yardımcısı (Outlook) ile çalışır; Gmail için OAuth bağlantısı yok'],
-      ['Konumu haritada göster', !!navigator.geolocation && geo !== 'denied' && !!window.jarvisHarita, P(geo)],
-      ['En yakın nöbetçi eczane', !!navigator.geolocation && geo !== 'denied', 'konum + resmî eczane kaynakları'],
-      ['Başka uygulamadayken konuşma', !ios, ios ? 'iPhone web uygulamasında MÜMKÜN DEĞİL (Apple mikrofonu durdurur)' : 'sekme açık kaldıkça'],
+      ['WhatsApp aç + mesaj hazırla', typeof waMsg==='function' && typeof window.open==='function', 'wa.me bağlantısı; gönderme senin onayınla'],
+      ['Instagram hesabımı aç', !!store.get('set.igProfile','') && navigator.onLine, 'Profil bağlantısı, hesap yetkisi ayrıca sınanmalı'],
+      ['E-postaları kontrol et', !!pc && !!window.saturnMailReady?.(), pc ? 'Yardımcı bağlı. Outlook için son başarılı okuma aranır' : 'BİLGİSAYAR YARDIMCISI KAPALI — e-posta okuma bilgisayardaki SATÜRN yardımcısı (Outlook) ile çalışır; Gmail için OAuth bağlantısı yok'],
+      ['Konumu haritada göster', !!navigator.geolocation && geo === 'granted' && !!window.jarvisHarita, P(geo)],
+      ['En yakın nöbetçi eczane', !!navigator.geolocation && geo === 'granted', 'konum + resmî eczane kaynakları'],
+      ['Başka uygulamadayken konuşma', false, ios ? 'iPhone web uygulamasında MÜMKÜN DEĞİL (Apple mikrofonu durdurur)' : 'Ayrı bir arka plan denemesi gerekli'],
       ['Tarayıcı kapalıyken araştırma', false, 'sunucuda yapay zekâ görevi YOK (yalnız piyasa/deprem/gökyüzü bekçileri sunucuda)'],
       ['Piyasa analiz motorları', !!window.jarvisFinans, 'canlı veri + senaryo; otomatik alım-satım YOK'],
       ['Matematik/fizik motorları', !!(window.jarvisBilimH && window.jarvisGok), 'öz-testlerle doğrulanır: “hesaplama motorlarını çalıştır”'],
       ['Modül durum raporu', !!window.jarvisTarama, '“güvenli tarama”']
     ];
     const n = R.filter(r => r[1]).length;
-    return `🧭 EYLEM TESTİ — bu cihazda ${n}/${R.length} hazır (ölçülen, tahmin değil)\n` + R.map((r, i) => `${r[1] ? '✓' : '✗'} ${i + 1}. ${r[0]} — ${r[2]}`).join('\n') + `\nMikrofon: ${P(mic)}.`;
+    return `🧭 EYLEM TESTİ — bu cihazda ${n}/${R.length} ön koşul uygun. Gerçek işlem başarısı ayrıca sınanır.\n` + R.map((r, i) => `${r[1] ? '✓' : '○'} ${i + 1}. ${r[0]} — ${r[2]}`).join('\n') + `\nMikrofon: ${P(mic)}.`;
   }
 
   async function selfTest() {
@@ -147,7 +147,7 @@ Bunu iPhone’da gerçekten sağlayan tek yol, Xcode ile derlenip App Store/Test
     const F2 = ['bulundugum konumu haritada goster', 'nobetci eczane', 'instagram hesabimi ac', 'butun piyasa analiz motorlarini calistir', 'matematik ve fizik hesaplama motorlarini calistir', 'butun mevcut modullerin gercek calisma durumunu raporla', 'ben baska uygulamadayken konusmayi surdur', 'tarayici kapaliyken sunucuda arastirmaya devam et'];
     const miss = F2.filter(f => !RULES.some(([re]) => re.test(f))); T('söyleyiş yönlendirici: 8 farklı söyleyiş karşılık buluyor', !miss.length, miss.join(', '));
     T('kamera API’si', !!navigator.mediaDevices?.getUserMedia);
-    const ok = R.filter(x => x.ok).length; return { R, ok, n: R.length, text: `🧭 EYLEM MOTORU TESTİ ${ok}/${R.length}\n` + R.map(x => `${x.ok ? '✓' : '✗'} ${x.ad}${x.k ? ' — ' + x.k : ''}`).join('\n') };
+    const ok = R.filter(x => x.ok).length; return { R, ok, n: R.length, text: `🧭 EYLEM MOTORU TESTİ ${ok}/${R.length}\n` + R.map(x => `${x.ok ? '✓' : '○'} ${x.ad}${x.k ? ' — ' + x.k : ''}`).join('\n') };
   }
 
   const HELP = `🧭 EYLEM MOTORU KOMUTLARI

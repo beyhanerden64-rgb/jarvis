@@ -108,7 +108,7 @@
     const on = getMode() === 'ultron';
     if (R && !on && R.cv.style.display !== 'none') { R.cv.style.display = 'none'; if (H.on) handOff(); } /* başka yerden (ör. “arka planı ikili yıldız yap”) değiştiyse */
     if (R && on && R.cv.style.display === 'none') R.cv.style.display = 'block';
-    if (!R || document.hidden || !on) return;
+    if (!R || document.hidden || !on || (innerWidth <= 420 && document.querySelector("#drawer.open"))) return;
     if (window.jarvisEco && (eco = !eco)) return;
     const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
     const st = curState(); stat.state = st;

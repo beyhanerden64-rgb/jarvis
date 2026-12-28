@@ -101,7 +101,22 @@
   });
 
   /* ================= 5 Ctrl+K palet ve Tab tamamlamaya hazır komutlar ================= */
-  try { const pr = document.getElementById('prompt'); if (pr) { const dl = document.createElement('datalist'); dl.id = 'kontrolKomutlar'; document.body.append(dl); let filled = false; pr.addEventListener('focus', () => { if (filled) return; filled = true; const K = window.jarvisKomutlar?.KAT || []; const seen = new Set(); for (const [k] of K) { if (k.length < 5 || k.length > 40 || seen.has(k)) continue; seen.add(k); const o = document.createElement('option'); o.value = k; dl.append(o); } }); } } catch {}
+  // Mesaj alanı textarea, list özelliğini desteklemiyor. Ctrl+K ve Tab doğrudan kataloğu kullanır.
+  const promptInput = document.getElementById('prompt');
+  if (promptInput?.tagName === 'INPUT' && promptInput.getAttribute('list') === 'kontrolKomutlar') {
+    promptInput.addEventListener('focus', () => {
+      if (document.getElementById('kontrolKomutlar')) return;
+      const dl = document.createElement('datalist'), seen = new Set();
+      dl.id = 'kontrolKomutlar';
+      for (const [k] of window.jarvisKomutlar?.KAT || []) {
+        if (k.length < 5 || k.length > 40 || seen.has(k)) continue;
+        seen.add(k);
+        const option = document.createElement('option');
+        option.value = k; dl.append(option);
+      }
+      document.body.append(dl);
+    }, {once:true});
+  }
 
   /* ================= komutlar ================= */
   const _lc = localCommand;

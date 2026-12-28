@@ -28,10 +28,16 @@
 
   /* ================= telefon eğimi (ivmeölçer) ================= */
   const lvl = { roll: null, pitch: null, t: 0, on: false };
-  async function startLevel() {
-    if (lvl.on) return; lvl.on = true;
-    try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) await DeviceMotionEvent.requestPermission(); } catch {}
-    addEventListener('devicemotion', e => { const g = e.accelerationIncludingGravity; if (!g || g.x == null || g.y == null) return; lvl.roll = Math.abs(Math.atan2(g.x, Math.abs(g.y) || 1e-9) * R2D); lvl.pitch = Math.abs(Math.atan2(g.z || 0, Math.hypot(g.x, g.y)) * R2D); lvl.t = NOW(); });
+  let levelEpoch = 0;
+  const onLevel = e => { const g = e.accelerationIncludingGravity; if (!g || ![g.x,g.y,g.z].every(Number.isFinite) || Math.hypot(g.x,g.y,g.z)<0.1) return; lvl.roll = Math.abs(Math.atan2(g.x, Math.abs(g.y) || 1e-9) * R2D); lvl.pitch = Math.abs(Math.atan2(g.z, Math.hypot(g.x, g.y)) * R2D); lvl.t = NOW(); };
+  function stopLevel() { ++levelEpoch; removeEventListener('devicemotion',onLevel); Object.assign(lvl,{roll:null,pitch:null,t:0,on:false}); }
+  async function startLevel(current) {
+    if (lvl.on) return true;
+    const epoch=++levelEpoch,C=window.DeviceMotionEvent;
+    if (typeof C !== 'function') return false;
+    try { if (typeof C.requestPermission === 'function' && await C.requestPermission() !== 'granted') return false; } catch { return false; }
+    if(epoch!==levelEpoch||!current())return false;
+    addEventListener('devicemotion',onLevel);lvl.on=true;return true;
   }
   const levelOK = () => (NOW() - lvl.t > 1500) ? { ok: true, olcum: false } : { ok: lvl.roll < 1.5 && lvl.pitch < 8, olcum: true, roll: lvl.roll, pitch: lvl.pitch };
 
@@ -65,9 +71,10 @@
     for (const m of ms) { m.pm = B.sensitivity(r.lm, W, H, view, m.k); m.kar = stab[m.k]; m.guvenilmez = (m.kar != null && (m.birim === '°' ? m.kar > 3 : m.kar > 4)) || m.v < 0.5; }
     return { lm: r.lm, world: r.world, ms, js, j3: joints3D(r.world) };
   }
+  let closeExam=null;
   function examPanel() {
-    document.querySelector('.bd2ov')?.remove();
-    const st = { stream: null, live: false, step: 0, res: [], hist: [], okSince: 0, cd: 0 };
+    if(closeExam)closeExam();else document.querySelector('.bd2ov')?.remove();
+    const st = { stream: null, live: false, step: 0, res: [], hist: [], okSince: 0, cd: 0, seq:0, closed:false };
     const box = el('div', { class: 'camera bd2ov', style: 'z-index:61;overflow:auto' }), card = el('div', { class: 'sfcard', style: 'width:min(96vw,860px);max-height:94vh;overflow:auto;background:var(--glass-2);border:1px solid var(--line-2);padding:12px' });
     const vid = el('video', { playsInline: true, muted: true, autoplay: true, style: 'display:none' }), cv = el('canvas', { id: 'bd2Cv', style: 'max-width:100%;max-height:58vh;display:block;margin:0 auto' });
     const out = el('pre', { id: 'bd2Out', class: 'muted', style: 'white-space:pre-wrap;font:12.5px var(--f-mono);margin:6px 0' }, 'Tam postür muayenesi: ön → yan → arka. Telefonu bel hizasında, DİK ve sabit koy (tripod/raf). Görüntü cihazda işlenir, saklanmaz.');
@@ -75,27 +82,41 @@
     const modSel = el('select', { id: 'bd2Model' }, new Option('Standart model', 'full'), new Option('Hassas model (yavaş, ~30 MB)', 'heavy')); modSel.value = B.S.get('model', 'full');
     const pIn = el('input', { id: 'bd2Hasta', placeholder: 'Hasta (boşsa kendin)', style: 'min-width:160px' }), consent = el('input', { type: 'checkbox', id: 'bd2Onam' });
     const res3d = el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;justify-content:center' });
-    const stop = () => { st.live = false; try { st.stream?.getTracks().forEach(t => t.stop()); } catch {} st.stream = null; };
-    const close = () => { stop(); box.remove(); };
+    const release = stream => { try { stream?.getTracks().forEach(t => t.stop()); } catch {} };
+    const current = seq => !st.closed && st.seq===seq && box.isConnected;
+    const stop = () => { if(st.closed)return; ++st.seq; st.live = false; release(st.stream); st.stream = null; try { vid.srcObject=null; } catch {} stopLevel(); };
+    let detachWatch=null;
+    const close = () => { if(st.closed)return; stop(); st.closed=true; if(closeExam===close)closeExam=null; detachWatch?.disconnect(); removeEventListener('pagehide',close); box.remove(); };
+    addEventListener('pagehide',close);
     camSel.onchange = () => B.S.set('kamera', camSel.value); modSel.onchange = () => B.S.set('model', modSel.value);
     async function start() {
-      stop(); st.step = 0; st.res = []; res3d.innerHTML = ''; await startLevel();
-      try { st.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: camSel.value, width: { ideal: 1280 } }, audio: false }); } catch (e) { out.textContent = '✗ Kamera açılamadı: ' + e.message; return; }
-      vid.srcObject = st.stream; await vid.play().catch(() => {}); const eng = await B.engine('lite').catch(e => { out.textContent = '⚠ ' + e.message; return null; }); if (!eng) return stop();
-      st.live = true; inc('muayene'); say(STEPS[0].soz, true); loop(eng);
+      if(st.closed)return;
+      stop(); const seq=st.seq; st.step = 0; st.res = []; st.hist=[];st.okSince=0;st.cd=0;res3d.innerHTML = '';
+      // İzinler kullanıcı tıklamasında başlatılır; eski bir isteğin sonucu yeni oturuma yazılmaz.
+      const level=startLevel(()=>current(seq));
+      let stream; try {stream=await navigator.mediaDevices.getUserMedia({ video: { facingMode: camSel.value, width: { ideal: 1280 } }, audio: false });} catch (e) { if(current(seq)){out.textContent = '✗ Kamera açılamadı: ' + e.message;stop();}return; }
+      if(!current(seq)){release(stream);return;}
+      st.stream=stream;
+      try {vid.srcObject=stream;} catch(e){if(current(seq)){out.textContent='✗ Kamera görüntüsü bağlanamadı: '+e.message;stop();}return;}
+      await level;if(!current(seq))return;
+      await vid.play().catch(() => {});if(!current(seq))return;
+      const eng=await B.engine('lite').catch(e=>{if(current(seq))out.textContent='⚠ '+e.message;return null;});
+      if(!current(seq))return;if(!eng)return stop();
+      st.live=true;inc('muayene');say(STEPS[0].soz,true);loop(eng,seq);
     }
-    async function loop(eng) {
-      if (!st.live) return; const W = vid.videoWidth, H = vid.videoHeight;
+    async function loop(eng,seq) {
+      if (!current(seq)||!st.live) return; const W = vid.videoWidth, H = vid.videoHeight;
       if (vid.readyState >= 2 && W) {
         if (cv.width !== W) { cv.width = W; cv.height = H; }
         const x = cv.getContext('2d'); x.drawImage(vid, 0, 0, W, H);
         let r = null; try { r = await eng.detect(vid); } catch {}
+        if(!current(seq)||!st.live)return;
         const stp = STEPS[st.step];
         if (r) {
           const R = readiness(r.lm, st.hist); x.strokeStyle = R.ok ? '#5fe0a0' : '#ff6b6b'; x.lineWidth = 6; x.strokeRect(3, 3, W - 6, H - 6);
-          if (R.ok) { st.okSince ||= NOW(); const left = 3 - Math.floor((NOW() - st.okSince) / 1000); if (left !== st.cd) { st.cd = left; if (left > 0) say(String(left), true); } out.textContent = `${stp.ad} (${st.step + 1}/3): hazır — ${Math.max(left, 0)}…${R.L.olcum ? ` · telefon eğimi ${nf(R.L.roll)}°` : ' · telefon eğimi ölçülemedi (bilgisayar kamerası: düz durduğundan emin ol)'}`;
+          if (R.ok) { st.okSince ||= NOW(); const left = 3 - Math.floor((NOW() - st.okSince) / 1000); if (left !== st.cd) { st.cd = left; if (left > 0) say(String(left), true); } out.textContent = `${stp.ad} (${st.step + 1}/3): hazır — ${Math.max(left, 0)}…${R.L.olcum ? ` · telefon eğimi ${nf(R.L.roll)}°` : ' · telefon eğimi ölçülemedi; cihazın düz durduğunu elle doğrula'}`;
             if (left <= 0) { const snap = document.createElement('canvas'); snap.width = W; snap.height = H; snap.getContext('2d').drawImage(vid, 0, 0, W, H); st.live = false; say('Çektim', true); out.textContent = `${stp.ad}: ölçülüyor (hassas model + kararlılık)…`;
-              const A = await analyzeFrame(snap, W, H, stp.view).catch(e => ({ hata: e.message })); st.res.push({ view: stp.view, ad: stp.ad, ...A, egim: R.L.olcum ? R.L.roll : null }); inc('cekim');
+              const A = await analyzeFrame(snap, W, H, stp.view).catch(e => ({ hata: e.message })); if(!current(seq))return; st.res.push({ view: stp.view, ad: stp.ad, ...A, egim: R.L.olcum ? R.L.roll : null }); inc('cekim');
               if (A?.world) res3d.append(viewer3D(A.world));
               st.step++; st.okSince = 0; st.hist = []; st.cd = 0;
               if (st.step >= STEPS.length) { stop(); out.textContent = examReport(st.res); say('Muayene tamamlandı', true); return; }
@@ -103,7 +124,7 @@
           } else { st.okSince = 0; st.cd = 0; out.textContent = `${stp.ad} (${st.step + 1}/3): ${R.why.join(' · ')}`; if (R.why[0]) say(R.why[0]); }
         } else { st.okSince = 0; out.textContent = `${stp.ad} (${st.step + 1}/3): kişi görünmüyor — tüm vücut kadrajda olsun`; }
       }
-      requestAnimationFrame(() => loop(eng));
+      requestAnimationFrame(() => loop(eng,seq));
     }
     async function saveIt() {
       if (st.res.length < 1) return note('Önce muayeneyi tamamla.');
@@ -117,7 +138,9 @@
     const Bt = (t, fn, id) => el('button', { type: 'button', class: 'btn', ...(id ? { id } : {}), onclick: fn }, t);
     card.append(el('h4', {}, '🧍 TAM POSTÜR MUAYENESİ — sesli yönlendirmeli, kendiliğinden çekim'), el('div', { class: 'row' }, camSel, modSel, Bt('▶ Başlat', start, 'bd2Start'), Bt('⏹ Durdur', stop)), el('div', { class: 'row' }, pIn, el('label', { class: 'muted' }, consent, ' hasta onamı alındı'), Bt('💾 Kaydet', saveIt, 'bd2Save'), Bt('Kapat', close)), vid, cv, out, res3d);
     box.append(card); document.body.append(box);
-    window.jarvisBeden2._exam = st; return box;
+    // Diğer panel/elsiz gezinme yolları DOM'u doğrudan kaldırabilir; kamera mutlaka serbest kalır.
+    if(typeof MutationObserver==='function'){detachWatch=new MutationObserver(()=>{if(!box.isConnected)close();});detachWatch.observe(document.body,{childList:true});}
+    window.jarvisBeden2._exam = st; closeExam=close; return box;
   }
   function examReport(res) {
     const L = [`📋 TAM POSTÜR MUAYENESİ — ${new Date().toLocaleString('tr-TR')} · ${B.info?.().motor || ''} [2B KAMERA ÖLÇÜMÜ]`];
@@ -305,5 +328,5 @@
     const ok = R.filter(r => r.ok).length;
     return { R, ok, n: R.length, text: `🧍 BEDEN ZEKÂSI 2 TESTİ ${ok}/${R.length}\n` + R.map(r => `${r.ok ? '✓' : '✗'} ${r.ad} — ${r.k}`).join('\n') };
   }
-  window.jarvisBeden2 = { examPanel, examReport, analyzeFrame, readiness, joints3D, a3, viewer3D, gaitEvents, gaitStats, gaitVideo, gaitText, ohsaCoach, ohsaScore, romReport, measure, objectPanel, selfTest, lvl };
+  window.jarvisBeden2 = { _examClose:()=>closeExam?.(), examPanel, examReport, analyzeFrame, readiness, joints3D, a3, viewer3D, gaitEvents, gaitStats, gaitVideo, gaitText, ohsaCoach, ohsaScore, romReport, measure, objectPanel, selfTest, lvl };
 })();

@@ -1,0 +1,26 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),a=require('node:assert/strict');
+process.chdir(require('node:path').join(__dirname,'..'));
+const read=f=>fs.readFileSync(f,'utf8');
+const app=read('app.js'),sent=read('sentinel.js'),routes=read('rotalar.js');
+const segment=(s,start,end)=>{const i=s.indexOf(start),j=s.indexOf(end,i);a(i>=0&&j>i);return s.slice(i,j)};
+const initial=['other-service','saturn-share','saturn-zerre-files','saturn-meta','jarvis-app-57.0.3','jarvis-app-57.2.2'];
+const deleted=[],events=[],navigations=[],messages=[],archive=Array.from({length:10},(_,i)=>i);
+const ctx=vm.createContext({APP_V:'57.2.2',window:{},sessionStorage:{getItem:()=>null,setItem(){}},navigator:{storage:{estimate:async()=>({usage:96,quota:100})},serviceWorker:{getRegistration:async()=>({update:async()=>events.push('update')}),getRegistrations:async()=>[{unregister:async()=>events.push('removed')}]}},caches:{keys:async()=>initial,delete:async k=>deleted.push(k)},note:t=>messages.push(t),location:{pathname:'/jarvis/',replace:x=>navigations.push(x)},archive,opLog:[],store:{set(){}},healLog(){},bubble:(k,v)=>messages.push(v),ekle:r=>ctx.cleanup=r.is});
+(async()=>{
+ vm.runInContext(segment(app,'async function checkUpdate(','setTimeout(() => checkUpdate(false)'),ctx);
+ ctx.fetch=async()=>({ok:false,text:async()=>"const CACHE = 'jarvis-app-57.3.0';"});
+ await ctx.checkUpdate(true);a.equal(navigations.length,0,'hatalı yanıta göre sürüm değişti');
+ ctx.fetch=async()=>({ok:true,text:async()=>'<html></html>'});
+ await ctx.checkUpdate(true);a(messages.length&&!messages.some(m=>m.includes('güncel:')));
+ console.log('PASS eksik ve hatalı bildirim güncel sayılmaz');
+ ctx.fetch=async()=>({ok:true,text:async()=>"const CACHE = 'jarvis-app-57.2.3';"});
+ await ctx.checkUpdate(true);a.deepEqual(deleted,[]);a.deepEqual(events,['update']);a.equal(navigations.length,1);
+ console.log('PASS güncelleme yedeği, başka uygulamayı ve çevrimdışı paketleri korur');
+ const quota=vm.runInContext('('+segment(sent,"{ id: 'depo',","{ id: 'sw',").trim().replace(/,$/,'')+')',ctx);
+ await quota.run();a.equal(ctx.archive.length,10);a.deepEqual(deleted,[]);
+ console.log('PASS kota baskısında arşiv ve önbellek kaybı yok');
+ vm.runInContext(segment(routes,"ekle({ id: 'sistem.onbellek'", "ekle({ id: 'sistem.yenilik'"),ctx);
+ ctx.cleanup();await new Promise(r=>setImmediate(r));a.deepEqual(deleted,['jarvis-app-57.2.2']);
+ console.log('PASS elle temizlemede yalnız geçerli Satürn kabuğu silindi');
+})().catch(e=>{console.error('FAIL',e);process.exitCode=1});

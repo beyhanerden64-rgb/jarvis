@@ -293,3 +293,7 @@ Not: 42 bin satırlık birinci taraf kod SATIR SATIR elle okunmadı; elle incele
 | yonet.js | birinci taraf (2026-12-28, 56.1.0) | Türkçe niyet, medya ve cihaz yönlendirmesi, araştırmayı sürdürebilme ve iptal. bg/yurut-test.cjs ve bg/geribildirim-test.cjs. |
 | iz.js | birinci taraf (yeni, 2026-12-28, 57.0.0) | İZ: her isteğe trace_id + 14 aşama, teşhis ekranı, sürüm kimliği, sağlayıcı sınaması (söz metni ve anahtar kaydedilmez); test: bg/niyet-e2e.cjs, bg/canli-komut-e2e.cjs |
 | merkez.js | birinci taraf (yeni, 2026-12-28, 57.0.0) | MERKEZ: doğal cümle → doğrulanan araç (yazılı, sesli, CANLI aynı motor), bağlam, eksik bilgi, düğme köprüsü, ses onarımı, yetenek sicili; test: bg/niyet-e2e.cjs (söz listesi bg/niyet-sozler.json) |
+
+- pusula.js — 57.1.0 · Yerel işler, yetenek durumları, zaman aşımı ve Türkçe yönlendirme.
+- desk.js — 57.2.0 · Kontrol listeleri, görsel tercihler, sonuçlar ve yerel yedek denetimi.
+- Test dalında yerel sunucudan önce `python bg/derle-572.py` çalıştırın. Kaynak şablon ve derleme çıktısı SHA-256 ile doğrulanır. Üretim paketi hazırlanmamıştır.

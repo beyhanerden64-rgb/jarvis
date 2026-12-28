@@ -1,0 +1,12 @@
+# Saturn paketinin özgün satır sonlarını Windows üzerinde de koru.
+/*.js text eol=lf
+/*.html text eol=lf
+/*.webmanifest text eol=lf
+/pc/version.txt text eol=lf
+/pc/jarvis_pc.py text eol=lf
+/*.cmd text eol=crlf
+/anatomi/* -text
+/zerre/** -text
+/vad/* -text
+/gok/* -text
+/komut-kaydi-ozet.json text eol=lf

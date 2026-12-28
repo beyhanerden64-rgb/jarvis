@@ -26,11 +26,11 @@
      * İzin sorusu ekrandayken kullanıcıya 60 sn tanınır. İstek ÖNCE yapılır (iPhone dokunuş kuralı), izin durumu sonra sorulur. Geç gelen akış kapatılır. */
     iste(c) {
       return new Promise((res, rej) => {
-        let bitti = false, zt; const son = f => x => { if (bitti) return false; bitti = true; clearTimeout(zt); f(x); return true; };
-        const birak = son(() => rej(Object.assign(Error('zaman aşımı'), { name: 'ZamanAsimi' })));
+        let bitti = false, zt, seconds = 60; const son = f => x => { if (bitti) return false; bitti = true; clearTimeout(zt); f(x); return true; };
+        const birak = son(() => rej(Object.assign(Error('zaman aşımı'), { name: 'ZamanAsimi', seconds })));
         zt = setTimeout(birak, 60000);
-        navigator.mediaDevices.getUserMedia(c).then(s => { if (!son(res)(s)) s.getTracks().forEach(t => t.stop()); }, son(rej));
-        Promise.resolve().then(() => navigator.permissions.query({ name: 'microphone' })).then(p => { if (!bitti && p?.state === 'granted') { clearTimeout(zt); zt = setTimeout(birak, 8000); } }).catch(() => {});
+        try { navigator.mediaDevices.getUserMedia(c).then(s => { if (!son(res)(s)) s.getTracks().forEach(t => t.stop()); }, son(rej)); } catch(e) { son(rej)(e); return; }
+        Promise.resolve().then(() => navigator.permissions.query({ name: 'microphone' })).then(p => { if (!bitti && p?.state === 'granted') { clearTimeout(zt); seconds = 8; zt = setTimeout(birak, 8000); } }).catch(() => {});
       });
     },
     async mic() {
@@ -46,13 +46,16 @@
       this.session('play-and-record');
       let stream;
       try { stream = await this.iste({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
-      catch (e) { this.lastError = e.name; window.jarvisSorun?.yaz('mikrofon açılmadı', e.name); throw Error(e.name === 'ZamanAsimi' ? 'Mikrofon 8 saniyede cevap vermedi (izin var). Fazla SATÜRN sekmelerini ve mikrofonu kullanan programları kapat; düzelmezse Chrome’u tamamen kapatıp aç. O zamana kadar yazarak sorabilirsin.' : e.name === 'NotAllowedError' ? 'Mikrofon izni verilmedi. iPhone: Ayarlar → Safari → Mikrofon → İzin Ver (ana ekrandaki uygulamada ilk açılışta sorulur).' : e.name === 'NotFoundError' ? 'Mikrofon bulunamadı.' : 'Mikrofon açılamadı: ' + e.message); }
+      catch (e) {
+        if(this.ticket !== ticket) throw new DOMException('Mikrofon isteği iptal edildi.', 'AbortError');
+        this.toSpeaker();
+        this.lastError = e.name; window.jarvisSorun?.yaz('mikrofon açılmadı', e.name); throw Error(e.name === 'ZamanAsimi' ? 'Mikrofon ' + e.seconds + ' saniyede cevap vermedi. Fazla SATÜRN sekmelerini ve mikrofonu kullanan programları kapat; düzelmezse Chrome’u tamamen kapatıp aç. O zamana kadar yazarak sorabilirsin.' : e.name === 'NotAllowedError' ? 'Mikrofon izni verilmedi. iPhone: Ayarlar → Safari → Mikrofon → İzin Ver (ana ekrandaki uygulamada ilk açılışta sorulur).' : e.name === 'NotFoundError' ? 'Mikrofon bulunamadı.' : 'Mikrofon açılamadı: ' + e.message); }
       if (this.ticket !== ticket) {
         stream.getTracks().forEach(t => t.stop());
         throw new DOMException('Mikrofon isteği iptal edildi.', 'AbortError');
       }
       this.stream = stream;
-      stream.getAudioTracks().forEach(t => { t.onended = () => { if (this.stream === stream) this.stream = null; }; });
+      stream.getAudioTracks().forEach(t => { t.onended = () => { if (this.stream === stream && !stream.getAudioTracks().some(x=>x.readyState==='live')) { this.stream = null; this.toSpeaker(); } }; });
       this.session('auto'); this.session('play-and-record'); // iPhone: mikrofon açılınca ses yolunu yeniden “dürt” (WebKit 282939)
       return this.stream;
     },
@@ -68,7 +71,7 @@
       const ctx = this.ctx, src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain();
       mute.gain.value = 0;
       let frames = 0;
-      proc.onaudioprocess = e => { frames++; onFrame(new Float32Array(e.inputBuffer.getChannelData(0)), ctx.sampleRate); };
+      proc.onaudioprocess = e => { frames++; const samples=new Float32Array(e.inputBuffer.getChannelData(0)); try{window.SaturnDesk?.meter(samples,ctx.sampleRate)}catch{} onFrame(samples,ctx.sampleRate); };
       src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
       return { get frames() { return frames; }, stop() { try { proc.onaudioprocess = null; src.disconnect(); proc.disconnect(); mute.disconnect(); } catch {} } };
     },
@@ -91,6 +94,6 @@
   };
   // Her dokunuşta, uygulamanın kendi kodundan ÖNCE (yakalama aşaması) ses sistemini uyandır.
   for (const ev of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(ev, () => hub.prime(), { capture: true, passive: true });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && hub.ctx?.state === 'suspended') hub.ctx.resume?.().catch(() => {}); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ['suspended','interrupted'].includes(hub.ctx?.state)) hub.ctx.resume?.().catch(() => {}); });
   window.AudioHub = hub;
 })();

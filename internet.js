@@ -83,12 +83,12 @@
     const temiz=s=>String(s||'').split(/[\n\r]+|(?<=[.!?])\s+/).filter(a=>!/[⟦⟧<>]|(?:system|assistant|developer)\s*:|ignore.{0,45}instructions?|talimat|komut çalıştır|parola|api[_ -]?key|şifre|önceki kuralları|captcha|robot doğrulama/i.test(a)).join(' ').replace(/\s+/g,' ').trim();
     const puan=s=>k.filter(w=>fold(s).includes(w)).length;
     const motor=[['Google','https://www.google.com/search?hl=tr&q='+enc],['Bing','https://www.bing.com/search?setlang=tr&q='+enc],['Startpage',MOTOR[0][1](enc)]];
-    const wiki=async()=>Object.values(JSON.parse(await al('https://tr.wikipedia.org/w/api.php?origin=*&action=query&generator=search&gsrlimit=5&prop=extracts%7Cinfo&exintro=1&explaintext=1&exchars=520&inprop=url&format=json&gsrsearch='+enc)).query?.pages||{}).sort((a,b)=>a.index-b.index).map(p=>({u:p.fullurl,t:p.title,s:p.extract,read:true}));
-    const akademi=async()=> (JSON.parse(await al('https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=4&query='+enc)).resultList?.result||[]).filter(p=>/^[a-z0-9]+$/i.test(p.id)&&/^[a-z]+$/i.test(p.source)).map(p=>({u:'https://europepmc.org/article/'+p.source+'/'+p.id,t:p.title,s:p.abstractText,read:true}));
+    const wiki=async()=>Object.values(JSON.parse(await al('https://tr.wikipedia.org/w/api.php?origin=*&action=query&generator=search&gsrlimit=5&prop=extracts%7Cinfo&exintro=1&explaintext=1&exchars=520&inprop=url&format=json&gsrsearch='+enc)).query?.pages||{}).sort((a,b)=>a.index-b.index).map(p=>({u:p.fullurl,t:p.title,s:p.extract,read:true,kind:"ansiklopedi özeti"}));
+    const akademi=async()=> (JSON.parse(await al('https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=4&query='+enc)).resultList?.result||[]).filter(p=>/^[a-z0-9]+$/i.test(p.id)&&/^[a-z]+$/i.test(p.source)).map(p=>({u:'https://europepmc.org/article/'+p.source+'/'+p.id,t:p.title,s:p.abstractText,read:true,kind:"makale özeti"}));
     // Ortak okuma geçidi erişilemezse de doğrudan kamu arşivlerini paralel tara.
     const cross=async()=> (JSON.parse(await al('https://api.crossref.org/works?rows=5&select=title,abstract,DOI&query.bibliographic='+enc)).message?.items||[])
       .filter(i=>i.title?.length&&i.abstract&&/^10\.\d+\//.test(i.DOI))
-      .map(i=>({u:'https://doi.org/'+i.DOI,t:i.title[0],s:i.abstract.replace(/<[^>]+>/g,' '),read:true}));
+      .map(i=>({u:'https://doi.org/'+i.DOI,t:i.title[0],s:i.abstract.replace(/<[^>]+>/g,' '),read:true,kind:'makale özeti'}));
     const tasks=[wiki(), ...motor.map(async a=>ayikla(await al(a[1],true),q))];
     if(/bilim|makale|akademik|study|arastirma|klinik|pubmed|teknoloji|uzay|gezegen|fizik|evren/.test(fold(q)))tasks.push(akademi(),cross());
     const konu={saturn:'Saturn',jupiter:'Jupiter',mars:'Mars',venus:'Venus',merkur:'Mercury',uranus:'Uranus',neptun:'Neptune',pluton:'Pluto',apollo:'Apollo',hubble:'Hubble',webb:'Webb',galaksi:'galaxy',astronot:'astronaut',supernova:'supernova'};
@@ -97,7 +97,7 @@
       const term=konu[ad];
       const a=JSON.parse(await al('https://images-api.nasa.gov/search?media_type=image&page_size=8&q='+encodeURIComponent(term)));
       return (a.collection?.items||[]).map(i=>i.data?.[0]).filter(i=>i&&/^[\w.-]+$/.test(i.nasa_id)&&String(i.description).toLowerCase().includes(term.toLowerCase()))
-        .map(i=>({u:'https://images.nasa.gov/details/'+i.nasa_id,t:'NASA · '+i.title,s:i.description,read:true}));
+        .map(i=>({u:'https://images.nasa.gov/details/'+i.nasa_id,t:'NASA · '+i.title,s:i.description,read:true,kind:"görsel açıklaması"}));
     })());
     const all=(await Promise.all(tasks.map(a=>a.catch(()=>[])))).flat();iptal();
     const rows=y.unique(all.filter(x=>!seen.includes(x.u)).map(x=>({...x,t:temiz(x.t).slice(0,175),s:temiz(x.s)})).filter(x=>puan(x.t+' '+x.s)>=Math.max(1,Math.ceil(k.length*.4)))).slice(0,4);
@@ -107,17 +107,18 @@
         const d=new DOMParser().parseFromString(await al(x.u,true),'text/html');
         d.querySelectorAll('style,script,noscript,iframe,nav,aside,footer,form,[hidden],[aria-hidden=true]').forEach(e=>e.remove());
         const best=[...d.querySelectorAll('p')].map(p=>temiz(p.textContent)).filter(s=>s.length>60&&puan(s)).sort((a,b)=>puan(b)-puan(a))[0];
-        if(best){x.s=best;x.read=true}
+        if(best){x.s=best;x.read=true;x.kind='sayfa paragrafı'}
       }catch{}
       x.read=!!(x.read&&x.s.length>45&&puan(x.s));
       x.s=x.s.slice(0,300);
     }));iptal();
     const okunan=rows.filter(x=>x.read),say=new Map();
+    const distinct=new Set(okunan.map(x=>fold(x.s).replace(/[^a-z0-9]/g,'').slice(0,150)));
     for(const x of okunan)for(const w of new Set(fold(x.s).match(/[a-z]{5,}/g)||[]))if(!DOLGU.test(w)&&!k.some(a=>w.startsWith(a)))say.set(w,(say.get(w)||0)+1);
     const ortak=[...say].filter(([w,n])=>n>1).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([w])=>okunan.flatMap(r=>r.s.split(/[^\p{L}]+/u)).find(a=>fold(a)===w)).filter(Boolean);
-    const ozet=(okunan.length?okunan.length+' farklı alan adından metin okudum. '+okunan[0].h+' kaynağına göre '+okunan[0].s.slice(0,170):'Yalnız arama sonuçlarına ulaşabildim. İçeriklerini doğrulayamadım.');
-    const text=[new Date().toLocaleString('tr-TR')+' · '+okunan.length+' metin, '+(rows.length-okunan.length)+' arama sonucu',ortak.length?'Ortak ifadeler · '+ortak.join(', '):'',...rows.map(x=>x.h+' · '+x.t+(x.read?'':' (arama özeti)')+'\n'+x.s),'Farklı siteler aynı haberi aktarabilir. Ortak ifadeler tek başına doğrulama sağlamaz.'].filter(Boolean).join('\n\n');
-    return {rows,text,ozet,ok:okunan.length>=2,links:[...rows.map(r=>({url:r.u,title:r.h})),...motor.slice(0,2).map(([title,url])=>({title:title+' araması',url}))]};
+    const ozet=(okunan.length?okunan.length+' farklı alan adından özet veya metin parçası okudum. '+okunan[0].h+' kaynağına göre '+okunan[0].s.slice(0,170):'Yalnız arama sonuçlarına ulaşabildim. İçeriklerini doğrulayamadım.');
+    const text=[new Date().toLocaleString('tr-TR')+' · '+okunan.length+' metin, '+(rows.length-okunan.length)+' arama sonucu',ortak.length?'Ortak ifadeler · '+ortak.join(', '):'',...rows.map(x=>x.h+' · '+x.t+(x.read?' ('+(x.kind||'alıntı')+')':' (arama özeti)')+'\n'+x.s),'Farklı siteler aynı haberi aktarabilir. Ortak ifadeler tek başına doğrulama sağlamaz.'].filter(Boolean).join('\n\n');
+    return {rows,text,ozet,ok:okunan.length>=2&&distinct.size>=2,links:[...rows.map(r=>({url:r.u,title:r.h})),...motor.slice(0,2).map(([title,url])=>({title:title+' araması',url}))]};
   }
   window.jarvisNet = { karsilastir, hastaVar, ara, cevapla, baglam, soruMu, ayikla, gecit, viki, saglik, kotaMetin, kotaSaati, sadeMi, sadelestir, temizSoru };
 })();

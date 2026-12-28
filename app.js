@@ -158,8 +158,9 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { up
 async function checkUpdate(manual = false) {
   try {
     const r = await fetch('sw.js?u=' + Date.now(), { cache: 'no-store' });
-    const v = ((await r.text()).match(/jarvis-app-([\d.]+)/) || [])[1];
-    if (!APP_V || !v || v === APP_V) { if (manual) note('SATÜRN güncel: ' + APP_V); return false; }
+    const v = r.ok && ((await r.text()).match(/^\s*const CACHE = ['"]jarvis-app-(\d+\.\d+\.\d+)['"];/m) || [])[1];
+    if (!APP_V || !v) { if (manual) note('Satürn sürümü doğrulanamadı.'); return false; }
+    if (v === APP_V) { if (manual) note('SATÜRN güncel: ' + APP_V); return false; }
     const busy = (typeof answering !== 'undefined' && answering) || window.jarvisLive?.active?.() || window.jarvisUltron?.running?.();
     if (!manual && (busy || sessionStorage.getItem('jarvis.upd') === v)) { // konuşma sürerken yenileme yapma; düğme göster
       const n = bubble('note', `Yeni sürüm hazır: ${v} (şu an ${APP_V}).`); n.el.append(el('button', { type: 'button', class: 'undo', onclick: () => hardUpdate(v) }, 'Şimdi güncelle'));
@@ -169,10 +170,13 @@ async function checkUpdate(manual = false) {
   } catch { if (manual) note('Güncelleme denetlenemedi (internet?).'); return false; }
 }
 async function hardUpdate(v) {
+  // Çalışan sürümün yedeği, modeller ve diğer uygulamaların verileri korunur.
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration?.();
+    if (reg) await reg.update();
+  } catch { note('Güncelleme alınamadı. Mevcut sürüm korundu.'); return; }
   sessionStorage.setItem('jarvis.upd', v);
-  try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch {}
-  try { for (const k of await caches.keys()) await caches.delete(k); } catch {} // yalnız uygulama dosyaları; notlar/hastalar/ayarlar (localStorage) KORUNUR
-  location.replace(location.pathname + '?v=' + encodeURIComponent(v));
+  location.replace(location.pathname + '?surum=son&v=' + encodeURIComponent(v));
 }
 setTimeout(() => checkUpdate(false), 4000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(false); });
@@ -481,7 +485,7 @@ $('addMemory').onsubmit = e => { e.preventDefault(); const v = $('memoryInput').
 
 /* ================= sync (optional, server KV) ================= */
 let syncTimer = null, syncing = false;
-function scheduleSync() { if (window.jarvisSync?.enabled()) { clearTimeout(syncTimer); syncTimer = setTimeout(() => window.jarvisSync.push().then(() => chip('cMem', 'Hafıza: eşitlendi', true), () => chip('cMem', 'Hafıza: eşitlenemedi', false)), 2500); return; } if (!server.sync) return; clearTimeout(syncTimer); syncTimer = setTimeout(pushSync, 1500); }
+function scheduleSync() { if (window.jarvisSync?.enabled()) { store.set('sync.pending',Math.max(Date.now(),Number(store.get('sync.pending',0)) + 1 || 1)); clearTimeout(syncTimer); syncTimer = setTimeout(() => window.jarvisSync.push().then(() => chip('cMem', 'Hafıza: eşitlendi', true), () => chip('cMem', 'Hafıza: eşitlenemedi', false)), 2500); return; } if (!server.sync) return; clearTimeout(syncTimer); syncTimer = setTimeout(pushSync, 1500); }
 async function pushSync() {
   if (!server.sync || syncing) return; syncing = true;
   try { await api('/api/sync', { method: 'PUT', body: JSON.stringify({ items, chat: { messages: chat.messages.slice(-28), summary: chat.summary }, updated }) }); chip('cMem', 'Hafıza: eşitlendi', true); }
@@ -708,6 +712,8 @@ function yerelCoz(t) { /* 55.9.1: söylenen sayı (“beş yüz lira”, “saat
   const r2 = yerelCoz0(d); return r2.local && !/^🤔/.test(String(r2.local)) ? r2 : r;
 }
 function yerelCoz0(t) {
+  const fast = window.SaturnCore?.route?.(t);
+  if (fast) return { text:t, local:fast };
   if (window.jarvisAd) t = window.jarvisAd(t);
   let text = t ? ciftHarf(onIsle(t)) : t;
   if (text && OLUMSUZ.test(katFold(text).replace(/[!?.,]+/g, '').trim())) return { text, local: '👍 Tamam, yapmıyorum.' };
@@ -733,6 +739,8 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
   if (text && !adliKomut) text = text.replace(/^\s*(?:hey\s+)?(?:s[aâ]t[uüıi]r[uüı]?n(?![\s,]*(?:gezegen|halka|uydu|hakkında|ile ilgili|belgesel|nedir|nerede|kaç uydu|fotoğraf|resmi|resim|görüntü|videosu|yörünge))|jarvis)\s*[,:!.]?\s+(?=\S)/iu, ''); // “Satürn, …” / “Jarvis, …” → komut
   window.jarvisCurText = text || '';
   window.__turSes = setting('speakOn') === '1' && (voiceTurn || store.get('set.readTyped', true)) ? { t: Date.now(), ep: window.jarvisGec.ep(), yerel: '' } : null;
+  const suppressSpeech=!!window.SaturnCore?.silentOnly?.(text);
+  if(suppressSpeech)window.__turSes=null;
   const pre = turnPre; turnPre = null; let preData = '';
   window.__lastUserMsg = Date.now();
   try { window.jarvisIz?.basla(text, voiceTurn ? 'ses' : 'yazı'); } catch {} const izT = performance.now(); let izM = text;
@@ -748,7 +756,7 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
   if (text && !/\[KESİN EMİR:/.test(text)) window.jarvisKomuta?.hatirla?.(text, !!local);
   if (!/\[KESİN EMİR:/.test(text || '')) bubble('me', text || '(görsel)', { image: image?.url }); /* iç yeniden deneme kullanıcı sözü gibi görünmesin */
   window.__sonYerel = local ? String(local) : null; if (window.__turSes && local) window.__turSes.yerel = String(local); /* bakım: cevap yerel komuttan mı — ret ağları yerel cevabı “ret” sanmasın */
-  if (local) { const b = bubble('ai', local); try { window.jarvisIz?.yanit(local); } catch {} if (pendingLinks.length) addLinks(b.el, pendingLinks.splice(0)); answerTools(b.el, local); window.jarvisArchive?.(text, local); return local; }
+  if (local) { const b = bubble('ai', local); try { window.jarvisIz?.yanit(local); } catch {} if (pendingLinks.length) addLinks(b.el, pendingLinks.splice(0)); answerTools(b.el, local); window.jarvisArchive?.(text, local); return suppressSpeech?null:local; }
   const messages = chat.messages.slice(-12).map(m => ({ role: m.role, content: m.content }));
   while (messages.length && messages[0].role !== 'user') messages.shift();
   messages.push({ role: 'user', content: text || 'Bu görseli incele; ne gördüğünü ve varsa önemli noktaları söyle.' });
@@ -827,7 +835,7 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
 }
 /* 55.5: cevap alınamadığında sesli soruda SUSMA — neden kısaca söylenir, ayrıntısı ekranda */
 const arizaSozu = e => e?.yarim ? null : e?.status === 429 ? 'Yapay zekâ kotam şu an dolu, bu soruyu cevaplayamıyorum. Ayrıntısı ekranda.' : !navigator.onLine ? 'İnternet bağlantısı yok, bu soruyu cevaplayamıyorum.' : e?.bos ? 'Yapay zekâ boş cevap verdi. Soruyu biraz farklı sorar mısın?' : 'Yapay zekâ şu an yanıt vermiyor. Birazdan tekrar sorar mısın?';
-function stopAll() { window.jarvisMerkez?.videoIptal?.(); window.jarvisYurut?.stop?.(); window.jarvisDuyur?.temizle(); controller?.abort(); answering = false; voiceSession.stop('Sustum.'); recorder.stop(); }
+function stopAll() { window.SaturnCore?.stop?.(); window.jarvisMerkez?.videoIptal?.(); window.jarvisYurut?.stop?.(); window.jarvisDuyur?.temizle(); controller?.abort(); answering = false; voiceSession.stop('Sustum.'); recorder.stop(); }
 
 /* long-term memory: summarise older turns */
 async function remember(q, a) {

@@ -61,10 +61,9 @@
       const est = await navigator.storage?.estimate?.(); if (!est?.quota) return 'atla';
       const r = est.usage / est.quota;
       if (r > 0.85) {
-        const before = archive.length; archive = archive.slice(-Math.floor(archive.length * 0.7)); store.set('archive', archive);
-        opLog = opLog.slice(-100); store.set('oplog', opLog);
-        try { for (const k of await caches.keys()) if (!k.includes(window.JARVIS_V || '')) await caches.delete(k); } catch {}
-        healLog('Depolama doluluğu', `Depolama %${Math.round(r * 100)} doluydu; en eski ${before - archive.length} arşiv kaydı ve eski önbellek temizlendi (eşitleme açıksa bulutta duruyor).`); return 'onarıldı';
+        healLog('Depolama doluluğu', 'Depolama %' + Math.round(r * 100) + ' dolu. Arşiv silinmedi. Yer açmadan önce yedek al.', 'sorun');
+        return 'sorun';
+
       }
       return 'ok';
     } },

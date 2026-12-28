@@ -6,120 +6,129 @@
 
 **Ortam: TAKLİT** (CI Chromium, sahte yapay zekâ sağlayıcısı, dış ağ kapalı, onaylar reddedildi). Hiçbir komut gerçek iPhone/Windows, gerçek mikrofon ya da gerçek sağlayıcıyla doğrulanmadı → her satırda “gerçek cihaz: doğrulanmadı”.
 
-Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **2270** · yalnız “yükleniyor” onayı görüldü (gerçek sonuç ölçülmedi): **75** · engelli (izin/anahtar/ağ/cihaz): **218** · ilgili ekran açık olmalı: **73** · tek kısa kelime (bilerek sohbete bırakıldı): **5** · sayfayı yeniledi: **2** · çalıştırıcısı yok (yapay zekâya düştü): **0** · sonuç görünmedi: **0** · hata: **0**
+Toplam 2697 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **2308** · yalnız “yükleniyor” onayı görüldü (gerçek sonuç ölçülmedi): **75** · engelli (izin/anahtar/ağ/cihaz): **218** · ilgili ekran açık olmalı: **73** · tek kısa kelime (bilerek sohbete bırakıldı): **5** · sayfayı yeniledi: **2** · çalıştırıcısı yok (yapay zekâya düştü): **0** · sonuç görünmedi: **0** · hata: **0**
 
-| Modül | Söyleyiş | Taklitte geçti | Yalnız yükleniyor | Engelli | Ekran açık olmalı | Kısa kelime | Sayfa yenilendi | Çalıştırıcı yok | Sonuç görünmedi | Hata |
-|---|---|---|---|---|---|---|---|---|---|---|
-| aegis | 30 | 26 | 0 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
-| akil | 11 | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| algi | 53 | 30 | 4 | 19 | 0 | 0 | 0 | 0 | 0 | 0 |
-| anatomi3d | 56 | 31 | 0 | 3 | 20 | 2 | 0 | 0 | 0 | 0 |
-| anlam | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| app | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| bagisiklik | 29 | 23 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
-| bakim | 31 | 31 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| beden | 19 | 19 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| beden2 | 30 | 30 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| belge | 5 | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| benlik | 26 | 26 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| bilim2 | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| bilimhesap | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| canli | 18 | 15 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| cekirdek | 74 | 64 | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
-| chronos | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| cihaz | 11 | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| claw | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| cortex | 19 | 19 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| deha | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| denetim | 8 | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| dunya | 10 | 2 | 0 | 8 | 0 | 0 | 0 | 0 | 0 | 0 |
-| egemen | 35 | 34 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ek26 | 27 | 26 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ek27 | 43 | 43 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ek28 | 25 | 25 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ek29 | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ek31 | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ek33 | 21 | 20 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ekip | 29 | 26 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ekler | 12 | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| elsiz | 90 | 74 | 0 | 14 | 2 | 0 | 0 | 0 | 0 | 0 |
-| entegre | 10 | 7 | 2 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| evrim | 7 | 6 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| eylem | 75 | 20 | 0 | 52 | 2 | 1 | 0 | 0 | 0 | 0 |
-| features | 2 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 0 |
-| figure | 80 | 80 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| finans | 79 | 47 | 22 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
-| forecast | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| gecit | 16 | 16 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| gokyuzu | 36 | 22 | 0 | 14 | 0 | 0 | 0 | 0 | 0 | 0 |
-| gorev | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| guardian | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| gunluk | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| harita | 5 | 4 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
-| hiper | 23 | 23 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| hivemind | 12 | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| hizli | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| holoprism | 68 | 62 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ikiz | 26 | 24 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iletisim | 29 | 29 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| insa | 8 | 3 | 3 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
-| irade | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| izle | 19 | 16 | 1 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
-| kahin | 9 | 6 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| kesif | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| klinik | 10 | 9 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| klinik2 | 22 | 22 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| kolay | 43 | 43 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| komuta | 20 | 20 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| kontrol | 16 | 16 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| kure | 53 | 40 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 0 |
-| kurtarma | 15 | 9 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
-| live | 25 | 25 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| markets | 26 | 14 | 0 | 11 | 1 | 0 | 0 | 0 | 0 | 0 |
-| medya | 69 | 60 | 0 | 3 | 6 | 0 | 0 | 0 | 0 | 0 |
-| metabilis | 33 | 29 | 0 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
-| mimar | 8 | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| mucit | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| nesil | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| nexus | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| odak | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| omega | 132 | 114 | 0 | 16 | 0 | 0 | 2 | 0 | 0 | 0 |
-| ongoru | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| orkestra | 23 | 23 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| otonomi | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| oztest | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| pencere | 5 | 4 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
-| picks | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| piton | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| platform | 20 | 20 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| pratik | 27 | 27 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| pro | 27 | 9 | 0 | 0 | 18 | 0 | 0 | 0 | 0 | 0 |
-| proaktif | 9 | 3 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| radyoloji | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| refleks | 30 | 27 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ruh | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ruya | 9 | 9 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| sade | 23 | 23 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| sarki | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| tamtarama | 14 | 8 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ultra | 28 | 10 | 3 | 0 | 15 | 0 | 0 | 0 | 0 | 0 |
-| ultron | 12 | 5 | 0 | 0 | 7 | 0 | 0 | 0 | 0 | 0 |
-| uretken | 23 | 23 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| usta | 3 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ustbilis | 32 | 30 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ustun | 35 | 35 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| uzman | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| verim | 52 | 52 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| visual | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| voice2 | 17 | 17 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| voices | 54 | 54 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| yasam | 38 | 36 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
-| yeni | 34 | 23 | 8 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| yeni2 | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| yeni3 | 20 | 18 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| zaman | 33 | 33 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| zeki | 11 | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| zihin | 36 | 34 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Modül | Söyleyiş | Taklitte geçti | Yalnız yükleniyor | Engelli | Ekran açık olmalı | Kısa kelime | Sayfa yenilendi | Çalıştırıcı yok | Sonuç görünmedi | Hata | Denetim bekliyor |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| aegis | 30 | 26 | 0 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| akil | 11 | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| algi | 53 | 30 | 4 | 19 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| anatomi3d | 56 | 31 | 0 | 3 | 20 | 2 | 0 | 0 | 0 | 0 | 0 |
+| anlam | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| app | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| bagisiklik | 29 | 23 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| bakim | 31 | 31 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| beden | 19 | 19 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| beden2 | 30 | 30 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| belge | 5 | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| benlik | 26 | 26 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| bilim2 | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| bilimhesap | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| canli | 18 | 15 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| cekirdek | 74 | 64 | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| chronos | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| cihaz | 11 | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| claw | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| cortex | 19 | 19 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| deha | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| denetim | 8 | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| desk | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 13 |
+| dunya | 10 | 2 | 0 | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| egemen | 35 | 34 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ek26 | 27 | 26 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ek27 | 43 | 43 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ek28 | 25 | 25 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ek29 | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ek31 | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ek33 | 21 | 20 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ekip | 29 | 26 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ekler | 12 | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| elsiz | 90 | 74 | 0 | 14 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
+| entegre | 10 | 7 | 2 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| evrim | 7 | 6 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| eylem | 75 | 20 | 0 | 52 | 2 | 1 | 0 | 0 | 0 | 0 | 0 |
+| features | 2 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 0 |
+| figure | 80 | 80 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| finans | 79 | 47 | 22 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| forecast | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| gecit | 16 | 16 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| gokyuzu | 36 | 22 | 0 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| gorev | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| guardian | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| gunluk | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| harita | 5 | 4 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| hiper | 23 | 23 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| hivemind | 12 | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| hizli | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| holoprism | 68 | 62 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ikiz | 26 | 24 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| iletisim | 29 | 29 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| insa | 8 | 3 | 3 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| irade | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| iz | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| izle | 19 | 16 | 1 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| kahin | 9 | 6 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| kesif | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| kesin | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| klinik | 10 | 9 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| klinik2 | 22 | 22 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| kolay | 43 | 43 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| komuta | 20 | 20 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| kontrol | 16 | 16 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| kure | 53 | 40 | 0 | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| kurtarma | 15 | 9 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| live | 25 | 25 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| markets | 26 | 14 | 0 | 11 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| medya | 69 | 60 | 0 | 3 | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
+| merkez | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| metabilis | 33 | 29 | 0 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| mimar | 8 | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| mucit | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| nesil | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| nexus | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| odak | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| omega | 132 | 114 | 0 | 16 | 0 | 0 | 2 | 0 | 0 | 0 | 0 |
+| ongoru | 32 | 32 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| orkestra | 23 | 23 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| otonomi | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| oztest | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| pencere | 5 | 4 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| picks | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| piton | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| platform | 20 | 20 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| pratik | 27 | 27 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| pro | 27 | 9 | 0 | 0 | 18 | 0 | 0 | 0 | 0 | 0 | 0 |
+| proaktif | 9 | 3 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| pusula | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
+| radyoloji | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| refleks | 30 | 27 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| renk | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ruh | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ruya | 9 | 9 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| sade | 23 | 23 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| sarki | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| sekil | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| sinema | 16 | 16 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| sorun | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| tamtarama | 14 | 8 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ultra | 28 | 10 | 3 | 0 | 15 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ultron | 12 | 5 | 0 | 0 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
+| uretken | 23 | 23 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| usta | 3 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ustbilis | 32 | 30 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ustun | 35 | 35 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| uzman | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| verim | 52 | 52 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| visual | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| voice2 | 17 | 17 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| voices | 54 | 54 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| yasam | 38 | 36 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| yeni | 34 | 23 | 8 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| yeni2 | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| yeni3 | 20 | 18 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| zaman | 33 | 33 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| zeki | 11 | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| zihin | 36 | 34 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 ## Taklitte geçmeyen söyleyişler
 
@@ -496,6 +505,22 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - `hareketimi aktar` (holoprism) — **engelli** · internet — 🦵 Poz modeli yükleniyor… / ⚠ Failed to fetch dynamically imported module: https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/visi
 - `temsilci` (ikiz) — **yalniz_yukleniyor_goruldu** — 🧬 TEMSİLCİ VE BAŞARI MOTORU
 - `temsilci ve basari` (ikiz) — **yalniz_yukleniyor_goruldu** — 🧬 TEMSİLCİ VE BAŞARI MOTORU
+- `cihaz hazirlik raporu` (desk) — **denetim_bekliyor** — (boş)
+- `sabah kontrol listesi` (desk) — **denetim_bekliyor** — (boş)
+- `yerel hata ozeti` (desk) — **denetim_bekliyor** — (boş)
+- `piyasa veri kontrolu` (desk) — **denetim_bekliyor** — (boş)
+- `calisma masasini ac` (desk) — **denetim_bekliyor** — (boş)
+- `kontrol listesini iptal et` (desk) — **denetim_bekliyor** — (boş)
+- `yarim kalan kontrolleri surdur` (desk) — **denetim_bekliyor** — (boş)
+- `bugunku planimi oku` (pusula) — **denetim_bekliyor** — (boş)
+- `yarinki gorevlerimi listele` (pusula) — **denetim_bekliyor** — (boş)
+- `gunluk hata raporu` (desk) — **denetim_bekliyor** — (boş)
+- `denetim panelini ac` (desk) — **denetim_bekliyor** — (boş)
+- `performans ozetini goster` (desk) — **denetim_bekliyor** — (boş)
+- `hangi kontroller kaldi` (desk) — **denetim_bekliyor** — (boş)
+- `sistem hatalarini ara` (desk) — **denetim_bekliyor** — (boş)
+- `son islemi iptal et` (pusula) — **denetim_bekliyor** — (boş)
+- `mikrofon ve izinleri kontrol et` (desk) — **denetim_bekliyor** — (boş)
 
 ## Bütün söyleyişler (modüle göre) — gerçek cihaz: hepsi doğrulanmadı
 
@@ -1062,6 +1087,22 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ✓ taklitte geçti — `butce dagitimi`
 - ✓ taklitte geçti — `onem dagitimi`
 - ✓ taklitte geçti — `denetim testi`
+
+### desk (13)
+
+- denetim_bekliyor — `cihaz hazirlik raporu`
+- denetim_bekliyor — `sabah kontrol listesi`
+- denetim_bekliyor — `yerel hata ozeti`
+- denetim_bekliyor — `piyasa veri kontrolu`
+- denetim_bekliyor — `calisma masasini ac`
+- denetim_bekliyor — `kontrol listesini iptal et`
+- denetim_bekliyor — `yarim kalan kontrolleri surdur`
+- denetim_bekliyor — `gunluk hata raporu`
+- denetim_bekliyor — `denetim panelini ac`
+- denetim_bekliyor — `performans ozetini goster`
+- denetim_bekliyor — `hangi kontroller kaldi`
+- denetim_bekliyor — `sistem hatalarini ara`
+- denetim_bekliyor — `mikrofon ve izinleri kontrol et`
 
 ### dunya (10)
 
@@ -1991,6 +2032,12 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ✓ taklitte geçti — `hata kaydi`
 - ✓ taklitte geçti — `ne bozuldu`
 
+### iz (3)
+
+- ✓ taklitte geçti — `teshis`
+- ✓ taklitte geçti — `surum kimligi`
+- ✓ taklitte geçti — `saglayicilari sina`
+
 ### izle (19)
 
 - ✓ taklitte geçti — `altin`
@@ -2033,6 +2080,13 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ✓ taklitte geçti — `sanal deney`
 - ✓ taklitte geçti — `deney tasarla`
 - ✓ taklitte geçti — `guc analizi`
+
+### kesin (4)
+
+- ✓ taklitte geçti — `piyasa panosu`
+- ✓ taklitte geçti — `borsa fiyatlarını göster`
+- ✓ taklitte geçti — `kripto fiyatlarını göster`
+- ✓ taklitte geçti — `döviz kurlarını göster`
 
 ### klinik (10)
 
@@ -2362,6 +2416,10 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ✓ taklitte geçti — `pencereyi kapat`
 - ✓ taklitte geçti — `videoyu kapat`
 - ✓ taklitte geçti — `sayfayi kapat`
+
+### merkez (1)
+
+- ✓ taklitte geçti — `sozluge ekle fizyovita`
 
 ### metabilis (33)
 
@@ -2856,6 +2914,12 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ✓ taklitte geçti — `sabah ozeti`
 - ✓ taklitte geçti — `gunun ozeti`
 
+### pusula (3)
+
+- denetim_bekliyor — `bugunku planimi oku`
+- denetim_bekliyor — `yarinki gorevlerimi listele`
+- denetim_bekliyor — `son islemi iptal et`
+
 ### radyoloji (14)
 
 - ✓ taklitte geçti — `mr oku`
@@ -2905,6 +2969,15 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ◐ yalnız yükleniyor görüldü — `teleport al`
 - ✓ taklitte geçti — `gorunmez isletim sistemi`
 - ✓ taklitte geçti — `gorunmez os`
+
+### renk (6)
+
+- ✓ taklitte geçti — `renk takimlari`
+- ✓ taklitte geçti — `renk takimini altin yap`
+- ✓ taklitte geçti — `renk takimini zumrut yap`
+- ✓ taklitte geçti — `renk takimini mor yap`
+- ✓ taklitte geçti — `renk takimini degistir`
+- ✓ taklitte geçti — `renkleri normale dondur`
 
 ### ruh (2)
 
@@ -2957,6 +3030,39 @@ Toplam 2643 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **22
 - ✓ taklitte geçti — `tanidigim sarkilar`
 - ✓ taklitte geçti — `tanidigin sarkilar`
 - ✓ taklitte geçti — `sarki gecmisi`
+
+### sekil (4)
+
+- ✓ taklitte geçti — `konu sekillerini ac`
+- ✓ taklitte geçti — `konu sekillerini kapat`
+- ✓ taklitte geçti — `konusma altyazisini ac`
+- ✓ taklitte geçti — `konusma altyazisini kapat`
+
+### sinema (16)
+
+- ✓ taklitte geçti — `ucretsiz bilim kurgu filmi ac`
+- ✓ taklitte geçti — `ucretsiz korku filmi ac`
+- ✓ taklitte geçti — `yesilcam filmi ac`
+- ✓ taklitte geçti — `nosferatu filmini ac`
+- ✓ taklitte geçti — `interstellar filmini ac`
+- ✓ taklitte geçti — `interstellar nerede izlenir`
+- ✓ taklitte geçti — `bana bir film oner`
+- ✓ taklitte geçti — `izleme gecmisi`
+- ✓ taklitte geçti — `baska bir platformda bul`
+- ✓ taklitte geçti — `filmi televizyona yansit`
+- ✓ taklitte geçti — `turkce dublaj ac`
+- ✓ taklitte geçti — `altyaziyi degistir`
+- ✓ taklitte geçti — `basarisiz islemleri goster`
+- ✓ taklitte geçti — `bilgisayarda filmi durdur`
+- ✓ taklitte geçti — `bilgisayarda on dakika ileri al`
+- ✓ taklitte geçti — `jellyfin bagla`
+
+### sorun (4)
+
+- ✓ taklitte geçti — `sorun gunlugu`
+- ✓ taklitte geçti — `sorun gunlugunu temizle`
+- ✓ taklitte geçti — `hata gunlugu`
+- ✓ taklitte geçti — `son sorunlar`
 
 ### tamtarama (14)
 

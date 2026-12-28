@@ -1,0 +1,53 @@
+'use strict';
+const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
+(async()=>{
+ const h=await open({extra:{'set.speakOn':'0','set.autoListen':'0'},setup:async ctx=>{
+   await ctx.routeWebSocket(/.*/,()=>{});
+   await ctx.route(/^https?:\/\/(?!localhost:8000\/)/,r=>r.abort());
+ }});
+ const p=h.p;
+ try{
+  await p.waitForFunction(()=>window.SaturnDesk&&window.jarvisMerkez);
+  const features=await p.evaluate(()=>['Denetim panelini aç','Günlük hata raporu','Hangi kontroller kaldı?','Bugünkü planımı oku','Performans özetini göster'].map(q=>jarvisYerelCoz(q).local));
+  a.match(features[0],/denetim açıldı/);
+  a.ok(await p.locator('#coreRun').isVisible());
+  a.match(features[1],/24 saat/);a.match(features[2],/Bekleyen/);a.match(features[3],/görev/);a.match(features[4],/ölçüm|ms/);
+  console.log('PASS '+BR+' · beş yeni Türkçe komut ve görünür denetim düğmesi');
+  const answer=await p.evaluate(()=>jarvisYerelCoz('Çalışma masasını aç').local);
+  a.match(answer,/masası açıldı/);
+  await p.waitForFunction(()=>document.getElementById('deskPane').open);
+  await p.evaluate(()=>{document.getElementById('deskPlan').value='yerel hata ozeti';document.getElementById('deskStart').click()});
+  await p.waitForFunction(()=>document.getElementById('deskOutput').textContent.includes('adım sonuç verdi'));
+  a.match(await p.locator('#deskOutput').textContent(),/^3\/3/);
+  a.equal(await p.locator('#deskRoles .unit').count(),22);
+  await p.evaluate(()=>document.getElementById('deskReady').click());
+  await p.waitForFunction(()=>document.getElementById('deskOutput').textContent.includes('/15 ön koşul'));
+  await p.setViewportSize({width:390,height:844});
+  const size=await p.evaluate(()=>{const e=document.getElementById('deskPane');return [e.clientWidth,e.scrollWidth]});
+  a.ok(size[0]>120&&size[1]-size[0]<2,JSON.stringify(size));
+  const extra=await p.evaluate(async()=>{
+   const key=SaturnDesk.learn('pusula','yerel hata ozeti');
+   const v=jarvisMerkez.canli('Kontrolüm pusula');SaturnDesk.cancel();SaturnDesk.forget(key);
+   const gone=jarvisYerelCoz('Kontrolüm pusula').local;
+   let hit=0;
+   TOOLS.deneme_572={run:async()=>{hit++;return 'Ölçüm'}};
+   try{await jarvisRunTools(['deneme_572|1','deneme_572|1'],{})}finally{delete TOOLS.deneme_572}
+   return [v,gone,hit,SaturnDesk.daily()];
+  });
+  a.match(extra[0],/kontrol ediliyor/);a.match(extra[1],/liste/);a.equal(extra[2],1);a.match(extra[3],/24 saat/);
+  const ret=await p.evaluate(()=>{
+   const r=[];
+   for(const v of ['cihaz hazırlık raporu','sabah kontrol listesi','yerel hata özeti','piyasa veri kontrolü','sistem sağlığı ve hata analizi']){
+    r.push(jarvisMerkez.canli(v));r.push(jarvisYerelCoz('Kontrol listesini iptal et').local);
+   }
+   r.push(jarvisMerkez.canli('Yarım kalan kontrolleri sürdür'));return r
+  });
+  for(const [n,v] of ret.entries())a.match(v,n===10?/bekleyen kontrol yok/:n%2?/iptal edildi/:/kontrol ediliyor/);
+  a.equal(await p.evaluate(()=>SaturnDesk.pending()),null);
+  await p.evaluate(async()=>{document.getElementById('drawerClose').click();await typedTurn('Belgelerimi göster',false)});
+  await p.waitForFunction(()=>[...document.querySelectorAll('#feed .msg.ai')].some(el=>el.textContent.includes('DOSYA MERKEZİ')),null,{timeout:12000});
+  a.equal(await p.evaluate(()=>document.getElementById('feed').textContent.includes('Bilgisayar yardımcısına soruluyor')),false);
+  console.log('PASS '+BR+' · Belgelerimi göster → DOSYA MERKEZİ');
+  console.log('PASS '+BR+' · çalışma masası, mobil genişlik, 22 görev, 15 ön koşul, 7 komut, iptal');
+ }finally{await h.b.close()}
+})().catch(e=>{console.error('FAIL masa',e);process.exitCode=1});

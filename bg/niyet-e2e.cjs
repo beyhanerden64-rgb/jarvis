@@ -1,3 +1,10 @@
+// 57.2.2 denetimini mevcut tarayıcı kapısına ekle. Ana testler korunur.
+const extraChecks=['pusula-e2e.cjs','desk-e2e.cjs','sensor-572-e2e.cjs','postur-572-e2e.cjs'];
+if(process.env.BR!=='webkit') extraChecks.push('guncelleme-5722.cjs','sensor-postur-572-unit.cjs','regression-5721.cjs','model-5721.cjs','dosya-rota.cjs','desk-test.cjs','sayim-test.cjs','core-test.cjs','connection-test.cjs','dil-lab.cjs','http-lab.cjs');
+for(const file of extraChecks){
+  try{require('node:child_process').execFileSync(process.execPath,[require('node:path').join(__dirname,file)],{stdio:'inherit',cwd:require('node:path').resolve(__dirname,'..')})}
+  catch{console.log('FAIL 57.2.2 '+file);process.exitCode=1}
+}
 require('node:child_process').execFileSync(process.execPath,[require('node:path').join(__dirname,'palet-e2e.cjs')],{stdio:'inherit'});
 // CI (57.0): 250'yi aşkın doğal Türkçe söz → doğru iş (yazılı + sesli yol), konuşma bağlamı zinciri, eksik bilgi sorusu, yanlış tetikleme, arka arkaya 50 komut, gecikme ölçümü.
 // SİMÜLASYON: dış ağ ve YouTube oynatıcısı taklit; gerçek cihaz/mikrofon kanıtı değildir. Sesli yol = CANLI/klasik sesin yazıya çevrilmiş hâli (noktalamasız, küçük harf).
@@ -41,5 +48,5 @@ const V = (id, title, duration) => ({ url: '/watch?v=' + id, title, uploaderName
   const y = await p.evaluate(async () => (await jarvisMerkez.yetenekler()).map(x => [x.id, x.durum])); ok('yetenek sicili 7 durum sınıfını kullanır, hepsi ölçülür', y.length >= 14 && y.every(x => ['ACTIVE', 'DISCONNECTED', 'MISSING_PERMISSION', 'NOT_CONFIGURED', 'BROKEN', 'UNSUPPORTED', 'UNIMPLEMENTED'].includes(x[1])), y);
   const j = await p.evaluate(() => jarvisMerkez.coz('Cizre’de yarın yağmur var mı')); ok('yapılandırılmış karar üretilir', j.intent === 'hava' && j.entities.yer === 'Cizre' && j.entities.gun === 'yarın' && j.requires_confirmation === false && /Cizre/.test(j.arguments.komut), j);
   const kim = await p.evaluate(() => jarvisIz.kimlikler()); ok('sürüm kimliği: tüm betikler aynı sürüm, yayındaki kodla aynı', Object.keys(kim.betikler).length === 1 && kim.kodAyni === true && kim.canli === kim.sayfa, kim);
-  ok('sayfa hatası yok', !H.errs.filter(e => !/serviceWorker|Service worker|network|fetch|play\(\)/i.test(e)).length, H.errs.slice(0, 4)); console.log(F ? F + ' HATA' : 'TÜMÜ GEÇTİ'); process.exit(F ? 1 : 0);
+  ok('sayfa hatası yok', !H.errs.filter(e => !/serviceWorker|Service worker|network|fetch|play\(\)/i.test(e)).length, H.errs.slice(0, 4)); console.log(F ? F + ' HATA' : 'TÜMÜ GEÇTİ'); process.exit(F||process.exitCode ? 1 : 0);
 })().catch(e => { console.log('FAIL çöktü → ' + e.stack.slice(0, 400)); process.exit(1); });

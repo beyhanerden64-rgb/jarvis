@@ -76,10 +76,35 @@
   const dirName = d => d == null ? 'yön bilinmiyor' : `${DIRS[Math.round(((d % 360) + 360) % 360 / 45) % 8]} (${Math.round(((d % 360) + 360) % 360)}°)`;
   const sectorOf = d => (Math.floor(((d % 360) + 360) % 360 / 30) * 30) % 360;
   let heading = null, headingT = 0;
-  const onOri = e => { const h = e.webkitCompassHeading != null ? e.webkitCompassHeading : (e.absolute && e.alpha != null ? 360 - e.alpha : null); if (h != null && isFinite(h)) { heading = ((h % 360) + 360) % 360; headingT = Date.now(); } };
+  const onOri = e => { const h = Number.isFinite(e.webkitCompassHeading) && e.webkitCompassHeading >= 0 && e.webkitCompassHeading <= 360 ? e.webkitCompassHeading : (e.absolute && Number.isFinite(e.alpha) && e.alpha >= 0 && e.alpha <= 360 ? 360 - e.alpha : null); if (h != null) { heading = h % 360; headingT = Date.now(); } };
   addEventListener('deviceorientationabsolute', onOri); addEventListener('deviceorientation', onOri);
   const headingNow = () => Date.now() - headingT < 3000 ? heading : null;
-  async function askMotion() { try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) await DeviceMotionEvent.requestPermission(); return true; } catch { return false; } }
+  // İki izin çağrısı da aynı kullanıcı etkileşiminde başlatılır; 'denied' bir hata fırlatmak zorunda değildir.
+  async function askMotion(want = 'both') {
+    const request = async C => {
+      if (typeof C !== 'function') return 'unsupported';
+      if (typeof C.requestPermission !== 'function') return 'no_prompt';
+      try { const r = await C.requestPermission(); return r === 'granted' ? 'granted' : r === 'denied' ? 'denied' : 'unknown'; }
+      catch (e) { return e?.name === 'NotAllowedError' ? 'interaction' : 'error'; }
+    };
+    const [orientation, motion] = await Promise.all([
+      want === 'motion' ? null : request(window.DeviceOrientationEvent),
+      want === 'orientation' ? null : request(window.DeviceMotionEvent)
+    ]);
+    return {orientation, motion};
+  }
+  const permissionLabel = x => ({granted:'izin verildi; veri henüz ölçülmedi',denied:'izin reddedildi',no_prompt:'ayrı izin isteme arayüzü yok; veri henüz doğrulanmadı',unsupported:'bu tarayıcıda desteklenmiyor',interaction:'izin için doğrudan düğmeye dokunmak gerekiyor veya tarayıcı engelledi',error:'izin isteği başarısız',unknown:'izin sonucu doğrulanamadı'})[x] || 'ölçülmedi';
+  const permissionText = p => '🧭 ' + [p.orientation == null ? '' : 'Pusula: ' + permissionLabel(p.orientation),p.motion == null ? '' : 'Hareket: ' + permissionLabel(p.motion)].filter(Boolean).join(' · ');
+  function permissionAction(want) {
+    askMotion(want).then(r => {
+      const text=permissionText(r);
+      if ([r.orientation,r.motion].includes('interaction')) {
+        const b=bubble('note',text), retry=el('button',{type:'button',class:'btn',onclick:()=>{retry.disabled=true;askMotion(want).then(x=>note(permissionText(x))).finally(()=>{retry.disabled=false;});}},'Sensör iznini iste');
+        b.el.append(retry);
+        if (typeof openDrawer === 'function') openDrawer('log');
+      } else note(text);
+    });
+  }
 
   /* ---------------- görülen nesne kaydı (71/72/80) ---------------- */
   const lastSeen = {};
@@ -121,7 +146,7 @@
     document.body.append(box);
     VIEW = { box, v, cv, stream, stat, list, stop: false, mode, samples: [], t0: Date.now() };
     const V = VIEW;
-    btns.append(el('button', { type: 'button', class: 'btn', onclick: () => askMotion().then(ok => { stat.textContent = ok ? '🧭 Pusula açık' : '🧭 Pusula izni verilmedi'; }) }, '🧭 Pusula'));
+    btns.append(el('button', { type: 'button', class: 'btn', onclick: () => askMotion('orientation').then(r => { stat.textContent = permissionText(r); }) }, '🧭 Pusula'));
     if (mode === 'nesne') btns.append(el('button', { type: 'button', class: 'btn', onclick: async () => { const c = document.createElement('canvas'); const k = Math.min(1, 1280 / Math.max(v.videoWidth || 1, v.videoHeight || 1)); c.width = (v.videoWidth || 640) * k; c.height = (v.videoHeight || 480) * k; c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)); const names = [...new Set((V.last || []).map(d => tr(d.en, COCO)))].join(', '); closeView(); await setImage(new File([b], 'kamera.jpg', { type: 'image/jpeg' }), 'Kamera'); typedTurn(`Bu görüntüde ne var? Ayrıntılı anlat.${names ? ' (Cihazdaki model şunları gördü: ' + names + ')' : ''}`, false); } }, '🔎 Ayrıntılı sor'));
     if (mode === 'oda') btns.append(el('button', { type: 'button', class: 'btn', onclick: () => { const r = roomSave(V); closeView(); show(r); } }, '💾 Modeli kaydet'));
     btns.append(el('button', { type: 'button', class: 'btn', onclick: () => closeView() }, 'Kapat'));
@@ -307,13 +332,15 @@
 
   /* 79: sensör değerlendirme */
   async function sensors(ms = 2500) {
-    const acc = [], ori = [];
-    const onM = e => { const g = e.accelerationIncludingGravity; if (g && g.x != null) acc.push([g.x, g.y, g.z]); };
-    const onO = e => { if (e.beta != null) ori.push([e.beta, e.gamma]); };
-    addEventListener('devicemotion', onM); addEventListener('deviceorientation', onO);
-    let light = null; try { if ('AmbientLightSensor' in window) { const s = new AmbientLightSensor(); s.onreading = () => { light = s.illuminance; }; s.start(); setTimeout(() => s.stop(), ms); } } catch {}
-    const bat = await navigator.getBattery?.().catch(() => null);
-    await wait(ms); removeEventListener('devicemotion', onM); removeEventListener('deviceorientation', onO);
+    const acc = [];
+    const onM = e => { const g = e.accelerationIncludingGravity; if (g && [g.x,g.y,g.z].every(Number.isFinite)) acc.push([g.x, g.y, g.z]); };
+    addEventListener('devicemotion', onM);
+    let light = null, sensor = null, bat = null; const done = wait(ms);
+    try {
+      try { if ('AmbientLightSensor' in window) { sensor = new AmbientLightSensor(); sensor.onreading = () => { if (Number.isFinite(sensor.illuminance) && sensor.illuminance >= 0) light = sensor.illuminance; }; sensor.start(); } } catch {}
+      try { const b = await Promise.race([Promise.resolve().then(()=>navigator.getBattery?.()),done.then(()=>null)]); if (b && Number.isFinite(b.level) && b.level>=0 && b.level<=1) bat=b; } catch {}
+      await done;
+    } finally { removeEventListener('devicemotion', onM); if(sensor){try {sensor.onreading=null;sensor.stop();}catch{}} }
     const out = [], ev = [];
     if (acc.length >= 5) {
       const mag = acc.map(([x, y, z]) => Math.hypot(x, y, z)), m = mag.reduce((a, b) => a + b, 0) / mag.length, sd = Math.sqrt(mag.reduce((a, b) => a + (b - m) ** 2, 0) / mag.length);
@@ -382,7 +409,7 @@
     if (/^ses bekcisi(?:ni)? (kapat|durdur)$/.test(f)) return guardOff();
     if (/^(ses tonumu (olc|degerlendir|analiz et)|sesimden duygu|sesim nasil|ses tonu)$/.test(f)) return later(() => tone(6), '🎙 6 saniye konuş (birkaç cümle) — ses cihazda işlenir…');
     if (/^(sensorler|sensorleri oku|sensor durumu|sensorleri degerlendir)$/.test(f)) return later(() => sensors(), '📡 Sensörler okunuyor…');
-    if (/^(sensor izni|pusula izni|hareket izni)$/.test(f)) { askMotion().then(ok => note(ok ? '🧭 Sensör izni verildi.' : '🧭 İzin verilmedi ya da gerekmiyor.')); return '🧭 İzin isteniyor…'; }
+    if (/^(sensor izni|pusula izni|hareket izni)$/.test(f)) { permissionAction(f === 'pusula izni' ? 'orientation' : f === 'hareket izni' ? 'motion' : 'both'); return '🧭 İzin isteniyor…'; }
     if (/^(yuzumu kaydet|yuz kaydi olustur|yuzumu tanit)$/.test(f)) { const b = show('🙂 İZİNLİ YÜZ DOĞRULAMA\nYüzünden 5 örnek alıp 128 sayılık bir yüz imzası çıkaracağım. İmza YALNIZ bu cihazda saklanır; fotoğraf saklanmaz, hiçbir yere gönderilmez. İstediğin an “yüz kaydımı sil”.\nRiskli işlerde (ödeme, kilit) yine cihazın Face ID/parmak izi kilidi kullanılır.'); b.el.append(el('div', { class: 'row' }, el('button', { type: 'button', class: 'btn', onclick: e => { e.target.closest('.row').remove(); later(() => view('yuz_kaydet'), ''); } }, '✓ Onaylıyorum, kaydı başlat'))); return '🙂 Onayın bekleniyor (yukarıdaki düğme).'; }
     if (/^(yuzumu dogrula|yuz dogrula|yuz dogrulama|beni tani)$/.test(f)) return later(() => view('yuz_dogrula'), '🙂 Ön kamera açılıyor…');
     if (/^(yuz kaydimi sil|yuz imzami sil|yuzumu unut)$/.test(f)) { const had = !!S.get('yuz', null); S.set('yuz', null); S.set('yuzLog', []); return had ? '🗑 Yüz imzan bu cihazdan silindi.' : 'Kayıtlı yüz imzası yoktu.'; }
