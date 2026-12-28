@@ -46,6 +46,9 @@ async function suite(){
  browser.pcLocalCall=model('Kontrol sınırı 10 MB');
  assert.match(await core.run('local',{q:'Yükleme sınırı 10 MB',review:'check'}),/10 MB/);
  assert.doesNotMatch(await core.run('local',{q:'Yedeği denetle',review:'check'}),/10 MB/);
+ browser.pcLocalCall=model('/var/log/uygulama.log dosyası gerekebilir');
+ assert.match(await core.run('local',{q:'Yedek al',review:'risk'}),/bayt bayt/);
+ assert.match(await core.run('local',{q:'Bir dosya seç',review:'plan'}),/dosya yolu doğrulanmadı/);
  ui.lock={hidden:false};await assert.rejects(core.run('local',{q:additional[0][0]}));ui.lock.hidden=true;
  assert(!JSON.stringify(state.get('core.log')).includes('Yükleme sınırı'));
  console.log('PASS runtime denials 11, unaffected 7, independent questions 12, output filters, locked mode');
@@ -85,6 +88,7 @@ async function live(){
    const a=await core.run('local',{review,q:'Bir dosya yedeği oluşturmak'});
    console.log('REVIEW',review,a.replace(/\n/g,' '));
    assert(!/\d+\s*(?:mb|gb|kb|sn|saniye|dakika|saat|%)|%\s*\d+/i.test(a));
+   if(review==='risk'){assert.match(a,/bayt bayt/);assert(!a.includes('/var/log'))}
    if(review==='check')assert.match(a,/Henüz ölçüm yapılmadı/);
   }
   assert.equal(correct,base.length);

@@ -52,6 +52,13 @@ with tempfile.TemporaryDirectory() as tmp:
         check(J.local_model('Merhaba',mock)['data']['model']=='qwen2.5:7b','Türkçe için uygun yerel alternatif')
     with patch.object(J,'mem_info',return_value=(75,4,3)):
         check(J.local_model('Merhaba',mock)['data']['model']=='qwen2.5:0.5b','dar bellekte mevcut model korunur')
+    with patch.object(J,'mem_info',return_value=(25,16,4)):
+        models[:]=[{'name':'gemma3:4b','size':3300000000},{'name':'mistral:7b','size':4500000000},{'name':'llama3.1:8b','size':4900000000}]
+        check(J.local_model('Uzun soru '*25,mock)['data']['model']=='gemma3:4b','denenmiş yerel model')
+        models[0]['name']='qwen3:4b-instruct-2507-q4_K_M'
+        check(J.local_model('Uzun soru '*25,mock)['data']['model']==models[0]['name'],'yerel Qwen 3')
+        models[0]['size']=22000000000
+        check(J.local_model('Uzun soru '*25,mock)['data']['model']=='llama3.1:8b','tercih bellek sınırını aşamaz')
     try:J.local_model('Hasta 12345678901',mock)
     except ValueError:print('PASS kişisel bilgi reddi')
     else:raise AssertionError()

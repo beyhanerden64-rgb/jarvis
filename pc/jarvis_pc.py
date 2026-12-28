@@ -855,6 +855,11 @@ def local_model(question, call=None):
         raise ValueError('Boş bellek yeterli değil veya ölçülemedi')
     # Küçük Qwen sürümleri Türkçe denemede yanlış yanıt verdi. Uygun alternatif varsa önceliği ona ver.
     preferred = [m for m in fits if m['name'].lower() not in {'qwen2.5:0.5b', 'qwen2.5:3b'}]
+    # Yalnızca kurulu, belleğe sığan seçenekler. Bilinmeyen özel modellerin sırasını koru.
+    tested = {'gemma3:4b', 'qwen3:4b-instruct-2507-q4_k_m'}
+    weaker = {'llama3.1:8b', 'mistral:7b', 'qwen2.5:7b'}
+    if any(m['name'].lower() in tested for m in preferred):
+        preferred = [m for m in preferred if m['name'].lower() not in weaker]
     model = sorted(preferred or fits, key=lambda m: m['size'])[-1 if len(question)>170 else 0]['name']
     data = call('/api/generate', {'model':model,'prompt':question,'stream':False,'options':{'num_predict':192,'temperature':0,'num_ctx':2048},'keep_alive':'1m'})
     answer = str(data.get('response') or '').strip()

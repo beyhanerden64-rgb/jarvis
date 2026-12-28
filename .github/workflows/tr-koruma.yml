@@ -1,7 +1,7 @@
 name: saturn-571-tr-koruma
 on:
   push:
-    branches: ['koruma/57.1.0-turkce']
+    branches: ['koruma/57.1.0-model']
 permissions:
   contents: read
 jobs:
@@ -63,6 +63,26 @@ jobs:
           node-version: 24
       - run: |
           python3 -B baslat.py --kontrol
+          python3 -B bg/pc-test.py
           node bg/tr-koruma.cjs
           node bg/yerel-incelik.cjs
           node bg/kos.cjs bg/tur-koruma.cjs bg/ses-dogruluk.cjs bg/istek-test.cjs bg/yurut-test.cjs bg/geribildirim-test.cjs bg/kayit-denetimi.cjs bg/belgesel-secim.cjs bg/canli-hitap-test.cjs bg/model-secimi.cjs bg/core-test.cjs bg/connection-test.cjs
+
+  science:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd bg
+          npm install --no-audit --no-fund --ignore-scripts playwright@1
+          npx playwright install chromium
+      - run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -sf --retry 4 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/ >/dev/null
+          timeout 180s node bg/yerel-bilim.cjs

@@ -204,11 +204,16 @@
  }
  function guardReview(q,text,mode){
   const f=normalize(q),answer=normalize(text);
+  if(mode==='risk'&&/\b(?:yede[kg]\w*|backup)\b/.test(f)){
+   return 'Kaynak ve kopya aynı boyutta olsa bile içerikleri farklı olabilir. Yedeği ayrı bir klasöre geri yükle ve dosya listesini, ardından içerikleri bayt bayt karşılaştır. Fark varsa yedeği kullanma.';
+  }
   if(mode==='check'&&/\b(?:yede[kg]\w*|backup)\b/.test(f)){
    return 'Yedeği ayrı bir konuma geri yükle. Kaynakla dosya listesini ve içerikleri karşılaştır. Eksik, fazla ya da farklı dosya kalmadığında denetim geçer. Henüz ölçüm yapılmadı.';
   }
   if(!mode&&!/\b(?:yede[kg]\w*|sinir\w*|kabul|esik\w*|kriter\w*|olcut\w*)\b/.test(f))return text;
   const quantities=s=>new Set((fold(s).match(/%\s*\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?\s*(?:[kmgt]?b\b|bayt\w*|saniye\w*|dakika\w*|saat\w*|sn\b|ms\b|%|adet|puan|tl\b)/g)||[]).map(n=>n.replace(/\s/g,'').replace(',','.')));
+  const paths=text.match(/(?:[a-z]:\\|\/)[\w.-]+(?:[\\/][\w.-]+)+/gi)||[];
+  if(mode&&paths.some(v=>!q.includes(v.replace(/\.$/,''))))return 'Bu dosya yolu doğrulanmadı. Gerçek konum belirtilmeden bu öneriyi kullanma.';
   const source=quantities(q);
   if([...quantities(text)].some(v=>!source.has(v))||/\b(?:yuzde|en fazla|en az|esik)\s+(?:bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan|yuz)\b/.test(answer)||
      /\b(?:islem tamamlandi|yukledim|yedekledim|olctum|testi gecti|dogruladim|dosya olusturuldu)\b/.test(answer)){
