@@ -260,6 +260,12 @@ try { const b = document.querySelector('.brand small'); if (b) b.textContent = '
   addEventListener('pointermove', e => { window.jarvisPointer = (e.clientX / innerWidth - 0.5) * 2; }, { passive: true });
 
   /* ---------- komut paleti (Ctrl+K veya ⌘ düğmesi) ---------- */
+  // Bilgi kısayolları, modelin araç seçimine gerek kalmadan gerçek okuyucuyu çağırır.
+  async function kameraSec(facing) {
+    if (window.jarvisUltra?.guest?.()) return note('Kamera misafir modunda kapalı.');
+    const r = await window.jarvisEylem.camOpen({facing});
+    if (r) bubble('ai', r);
+  }
   const cmds = () => [
     ...Object.entries(SKILLS).map(([k, v]) => ({ t: v.label, d: 'Yetenek', run: () => runSkill(k) })),
     ...[...document.querySelectorAll('.tabs button')].map(b => ({ t: b.textContent.replace(/\d+$/, '') + ' paneli', d: 'Panel', run: () => openDrawer(b.dataset.p) })),
@@ -268,8 +274,8 @@ try { const b = document.querySelector('.brand small'); if (b) b.textContent = '
     { t: 'Bas-konuş modu', d: 'Ses', run: () => $('mPush').click() },
     { t: 'Tema değiştir (açık/koyu)', d: 'Görünüm', run: () => { $('theme').value = opt('theme') === 'light' ? 'dark' : 'light'; $('theme').dispatchEvent(new Event('change')); } },
     { t: 'Arayüz seslerini aç/kapat', d: 'Görünüm', run: () => { $('sfx').value = opt('sfx') === '0' ? '1' : '0'; $('sfx').dispatchEvent(new Event('change')); note('Arayüz sesleri ' + (opt('sfx') === '0' ? 'kapalı' : 'açık') + '.'); } },
-    { t: 'Ön kamerayı aç', d: 'Kamera', run: () => { const r = localCommand('ön kamerayı aç'); if (r) bubble('ai', r); } },
-    { t: 'Arka kamerayı aç', d: 'Kamera', run: () => { const r = localCommand('arka kamerayı aç'); if (r) bubble('ai', r); } },
+    { t: 'Ön kamerayı aç', d: 'Kamera', run: () => kameraSec('user') },
+    { t: 'Arka kamerayı aç', d: 'Kamera', run: () => kameraSec('environment') },
     { t: 'Eylem testi (15 temel komut bu cihazda)', d: 'Denetim', run: () => { const r = localCommand('eylem testi'); if (r) bubble('ai', r); } },
     { t: 'Çalan şarkıyı tanı (12 sn dinler)', d: 'Müzik', run: () => { const r = localCommand('bu ne şarkı'); if (r) bubble('ai', r); } },
     { t: 'Yazım modu (klavyeyi aç/kapat)', d: 'Görünüm', run: () => window.jarvisSade?.yazim() },
@@ -278,8 +284,8 @@ try { const b = document.querySelector('.brand small'); if (b) b.textContent = '
     { t: 'Sade görünüm / tam görünüm', d: 'Görünüm', run: () => window.jarvisSade?.toggle() },
     { t: 'Tam ekran / odak', d: 'Görünüm', run: () => $('fullBtn').click() },
     { t: 'Acil dur', d: 'Güvenlik', run: () => $('estop').click() },
-    { t: 'Son depremler', d: 'Bilgi', run: () => typedTurn('Türkiye ve çevresindeki son depremler neler? deprem aracını kullan.', false) },
-    { t: 'Namaz vakitleri (Cizre)', d: 'Bilgi', run: () => typedTurn('Bugün Cizre namaz vakitleri? namaz aracını kullan.', false) },
+    { t: 'Son depremler', d: 'Bilgi', run: () => window.jarvisBilgiOku('deprem') },
+    { t: 'Namaz vakitleri (Cizre)', d: 'Bilgi', run: () => window.jarvisBilgiOku('namaz|Cizre') },
     { t: 'Gün sonu özeti', d: 'Rutin', run: () => runRoutine('aksam') },
     { t: 'Haftalık klinik raporu', d: 'Rutin', run: () => runRoutine('hafta') },
     { t: 'Sohbeti indir', d: 'Dışa aktar', run: () => $('exportChat').click() },
@@ -297,19 +303,35 @@ try { const b = document.querySelector('.brand small'); if (b) b.textContent = '
     palSel = Math.min(palSel, palItems.length - 1);
     $('palList').replaceChildren(...palItems.map((c, i) => el('li', { class: i === palSel ? 'on' : '', onclick: () => palRun(i) }, el('span', {}, c.t), el('small', {}, c.d))));
   }
-  function palOpen() { pal.hidden = false; $('palIn').value = ''; palSel = 0; palRender(); setTimeout(() => $('palIn').focus(), 20); }
+  function palOpen() {
+    $('satPal')?.remove();
+    pal.hidden = false; $('palIn').value = ''; palSel = 0; palRender();
+    $('palList').scrollTop = 0;
+    $('palIn').focus({preventScroll:true});
+  }
   function palClose() { pal.hidden = true; }
   window.jarvisPalette = { open: palOpen, close: palClose, isOpen: () => !pal.hidden };
-  function palRun(i) { const c = palItems[i]; palClose(); window.jarvisUnlock?.(); c?.run(); }
+  async function palRun(i) {
+    const c = palItems[i]; if (!c || pal.hidden) return;
+    palClose();
+    try {
+      window.jarvisUnlock?.();
+      await c.run();
+    } catch (err) {
+      if (err?.name !== 'AbortError') note(c.t + ' açılamadı. ' + (err?.message || 'Lütfen yeniden dene.'));
+    }
+  }
   $('palIn').oninput = () => { palSel = 0; palRender(); };
   $('palIn').onkeydown = e => {
+    if (e.isComposing) return;
     if (e.key === 'ArrowDown') { palSel = Math.min(palItems.length - 1, palSel + 1); palRender(); e.preventDefault(); }
     else if (e.key === 'ArrowUp') { palSel = Math.max(0, palSel - 1); palRender(); e.preventDefault(); }
     else if (e.key === 'Enter') { palRun(palSel); e.preventDefault(); }
     else if (e.key === 'Escape') palClose();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') $('palList').children[palSel]?.scrollIntoView({block:'nearest'});
   };
   pal.addEventListener('pointerdown', e => { if (e.target === pal) palClose(); });
-  document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); pal.hidden ? palOpen() : palClose(); } });
+  document.addEventListener('keydown', e => { if (!e.defaultPrevented && !e.shiftKey && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); pal.hidden ? palOpen() : palClose(); } });
   const pb = el('button', { type: 'button', class: 'install', id: 'palBtn', title: 'Komut paleti (Ctrl+K)', onclick: palOpen }, '⌘ KOMUT');
   document.querySelector('.readout').append(el('div', { class: 'hudbtns' }, pb, $('fullBtn'), $('estop')));
 
@@ -388,17 +410,36 @@ try { const b = document.querySelector('.brand small'); if (b) b.textContent = '
   /* ---------- rutinler ---------- */
   const ROUT = {
     sabah: { label: 'Sabah brifingi', ask: 'Günaydın brifingi: bugünün tarihi, Cizre hava durumu, bugünkü ve gecikmiş görevlerim, yaklaşan hatırlatmalar, aktif projede sıradaki adım. Kısa tut.' },
-    aksam: { label: 'Gün sonu özeti', ask: 'Gün sonu özeti: bugün tamamlanan görevler, yarım kalanlar, yarının planı ve aktif projede sıradaki adım. Kısa tut.' },
-    hafta: { label: 'Haftalık klinik raporu', ask: () => 'Haftalık klinik raporu: bu haftaki seanslar, hastaların ağrı seyri, takibi geciken hastalar, öneriler. Veriler: ' + patients.map(p => patientSummary(p)).join(' || ').slice(0, 9000) }
+    aksam: { label: 'Gün sonu özeti', oku: () => window.jarvisE26?.eodText() },
+    hafta: { label: 'Haftalık klinik raporu', oku: () => window.jarvisAsistan?.weekly() }
   };
-  function runRoutine(k) { const r = ROUT[k]; if (!r || answering) return; logOp('rutin', [r.label], 'başarılı', 'çalıştırıldı'); typedTurn(typeof r.ask === 'function' ? r.ask() : r.ask, opt('speakOn') === '1' && !document.hidden); }
+  function runRoutine(k, auto = false) {
+    const r = ROUT[k]; if (!r) return false;
+    if (window.jarvisUltra?.guest?.() || (auto && answering)) {
+      if (!auto) note('Bu rutin misafir modunda kapalı.');
+      return false;
+    }
+    if (!r.oku) { window.jarvisSkillTurn(r.ask, null, opt('speakOn') === '1' && !document.hidden); return true; }
+    try {
+      const t = r.oku();
+      if (typeof t !== 'string' || !t.trim()) throw Error('Rapor henüz hazır değil.');
+      bubble('ai', t);
+      if (!auto && window.jarvisSade?.on?.()) openDrawer('log');
+      if (k === 'aksam') store.set('eodDone', isoLocal(new Date()).slice(0, 10));
+      logOp('rutin', [r.label], 'başarılı', 'yerel rapor hazırlandı');
+      if (opt('speakOn') === '1' && !document.hidden && !answering && !voiceSession.active) {
+        try { voiceSession.read(t); } catch {}
+      }
+      return true;
+    } catch(e) { note(r.label + ' hazırlanamadı. ' + e.message); logOp('rutin',[r.label],'başarısız',e.message); return false; }
+  }
   setInterval(() => {
     if (document.hidden) return;
     const n = isoLocal(now()), day = n.slice(0, 10), hm = n.slice(11, 16), dow = new Date(n).getDay();
     for (const [k, at] of [['sabah', opt('rSabah')], ['aksam', opt('rAksam')], ['hafta', dow === 1 ? opt('rHafta') : '']]) {
       if (!at || at === 'off' || hm < at || store.get('rout.' + k, '') === day) continue;
       if (hm.slice(0, 2) - at.slice(0, 2) > 2) { store.set('rout.' + k, day); continue; } // missed by hours: skip today
-      store.set('rout.' + k, day); runRoutine(k);
+      if (runRoutine(k, true)) store.set('rout.' + k, day);
     }
     // physio-style break reminder during working hours
     const mins = Number(opt('mola')) || 0;

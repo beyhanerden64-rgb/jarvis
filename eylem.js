@@ -18,21 +18,26 @@
   const C = { s: null, box: null, v: null, devs: [], facing: 'environment', label: '' };
   const camErr = e => { const n = e?.name || ''; return /NotAllowed|Security/.test(n) ? 'Kamera izni verilmedi. iPhone: Ayarlar → Safari (ya da SATÜRN) → Kamera → İzin Ver; bilgisayar: adres çubuğundaki kilit → Kamera → İzin ver. Sonra tekrar söyle.' : /NotFound|DevicesNotFound|Overconstrained/.test(n) ? 'Bu cihazda istenen kamera bulunamadı.' : /NotReadable|TrackStart/.test(n) ? 'Kamera başka bir uygulamada açık (FaceTime, Zoom, Kamera…). Onu kapatıp tekrar dene.' : 'Kamera açılamadı: ' + (e?.message || n); };
   const isOpen = () => !!(C.s && C.s.getVideoTracks().some(t => t.readyState === 'live') && C.box?.isConnected);
-  function camClose(msg = true) { try { C.s?.getTracks().forEach(t => t.stop()); } catch {} C.box?.remove(); C.s = null; C.box = null; C.v = null; return msg ? '📷 Kamera kapatıldı.' : ''; }
+  let camTicket = 0;
+  function camClose(msg = true) { ++camTicket; try { C.s?.getTracks().forEach(t => t.stop()); } catch {} C.box?.remove(); C.s = null; C.box = null; C.v = null; return msg ? '📷 Kamera kapatıldı.' : ''; }
   async function devices() { try { C.devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch { C.devs = []; } return C.devs; }
   async function camOpen({ facing = 'environment', deviceId = null } = {}) {
     if (!navigator.mediaDevices?.getUserMedia) throw Error('Bu tarayıcı kameraya erişemiyor (güvenli bağlantı/HTTPS ya da tarayıcı desteği yok).');
-    camClose(false); try { window.jarvisUnlock?.(); } catch {}
+    camClose(false); const ticket = camTicket; try { window.jarvisUnlock?.(); } catch {}
     const video = deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } } : { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 } };
     let s; try { s = await navigator.mediaDevices.getUserMedia({ video, audio: false }); } catch (e) { logR('kamera', false, e?.name || ''); throw Error(camErr(e)); }
+    if (ticket !== camTicket) { s.getTracks().forEach(t=>t.stop()); return ''; }
     const tr = s.getVideoTracks()[0], st = tr.getSettings?.() || {};
     C.s = s; C.facing = st.facingMode || (deviceId ? (/front|ön|user|facetime/i.test(tr.label) ? 'user' : 'environment') : facing); C.label = tr.label || '';
     await devices();
+    if (ticket !== camTicket) return '';
     const v = el('video', { autoplay: true, playsinline: true, muted: true }); v.srcObject = s; if (C.facing === 'user') v.style.transform = 'scaleX(-1)'; C.v = v;
     const btn = (t, f) => el('button', { type: 'button', class: 'btn', onclick: async () => { try { const r = await f(); if (r) bubble('ai', r); } catch (e) { bubble('ai', '⚠ ' + e.message); } } }, t);
     C.box = el('div', { class: 'camera', id: 'eylemCam' }, v, el('div', { class: 'row' }, btn('📸 Çek', () => photo()), btn('🔍 Analiz', () => analyze()), btn('🔄 Değiştir', () => switchCam()), btn('✕', () => camClose())));
     document.body.append(C.box);
     for (let i = 0; i < 30 && !(v.videoWidth > 0); i++) await sleep(100);
+    if (ticket !== camTicket) return '';
+    if (tr.readyState === 'ended') { camClose(false); throw Error('Kamera akışı kesildi.'); }
     logR('kamera', true, C.facing);
     return `📷 ${C.facing === 'user' ? 'Ön' : 'Arka'} kamera açık${C.label ? ' (' + C.label + ')' : ''}${v.videoWidth ? ` · ${v.videoWidth}×${v.videoHeight}` : ''} · cihazda ${C.devs.length || '?'} kamera.\nSöyle: “fotoğraf çek”, “bunu analiz et”, “kamerayı değiştir”, “kamerayı kapat”.`;
   }

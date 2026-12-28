@@ -1,3 +1,4 @@
+require('node:child_process').execFileSync(process.execPath,[require('node:path').join(__dirname,'palet-e2e.cjs')],{stdio:'inherit'});
 // CI (57.0): 250'yi aşkın doğal Türkçe söz → doğru iş (yazılı + sesli yol), konuşma bağlamı zinciri, eksik bilgi sorusu, yanlış tetikleme, arka arkaya 50 komut, gecikme ölçümü.
 // SİMÜLASYON: dış ağ ve YouTube oynatıcısı taklit; gerçek cihaz/mikrofon kanıtı değildir. Sesli yol = CANLI/klasik sesin yazıya çevrilmiş hâli (noktalamasız, küçük harf).
 const { open } = require('./ortak.cjs'), D = require('./niyet-sozler.json'); let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' → ' + JSON.stringify(x ?? null).slice(0, 500))); };

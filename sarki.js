@@ -41,11 +41,31 @@
   }
 
   /* ---------- kayıt ---------- */
+  let recording, generation = 0;
+  function stop() {
+    ++generation;
+    if (recording) { recording.abort(); recording = null; }
+  }
   async function record(sec) {
     const H = window.AudioHub; if (!H) throw Error('Ses motoru yok.');
-    H.prime(); const stream = await H.mic(); const chunks = []; let rate = H.ctx?.sampleRate || 48000;
-    const cap = H.capture(stream, (f, r) => { chunks.push(new Float32Array(f)); rate = r; });
-    await sleep(sec * 1000); try { cap.stop(); } catch {}
+    const ctl = recording = new AbortController();
+    const chunks = []; let rate = 48000, stream, cap;
+    // Tanıma kendi akışını kullanır. Ortak konuşma mikrofonunu kapatmaz.
+    try {
+      H.prime();
+      if (!navigator.mediaDevices?.getUserMedia) throw Error('Mikrofon bu tarayıcıda kullanılamıyor.');
+      stream = await H.iste({audio:{channelCount:1,noiseSuppression:false,autoGainControl:false}});
+      ctl.signal.throwIfAborted();
+      cap = H.capture(stream, (f,r) => { chunks.push(new Float32Array(f)); rate = r; });
+      await new Promise((resolve,reject) => {
+        const timer=setTimeout(resolve,sec*1000);
+        ctl.signal.addEventListener('abort',()=>{clearTimeout(timer);reject(ctl.signal.reason);},{once:true});
+      });
+    } finally {
+      try { cap?.stop(); } finally { stream?.getTracks().forEach(t=>t.stop()); }
+      if (recording === ctl) recording = null;
+      if (!H.stream && !H.opening) H.toSpeaker?.();
+    }
     const tot = chunks.reduce((s, c) => s + c.length, 0), all = new Float32Array(tot); let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
     return { all, chunks, rate };
   }
@@ -76,17 +96,27 @@
   function playingInSaturn() { try { const W = window.jarvisMedya?.W || []; const w = W.filter(x => !x.closed && x.yt && x.yt.getPlayerState?.() === 1).at(-1); return w ? w.title : null; } catch { return null; } }
 
   async function identify(sec = 12) {
+    stop(); const token = generation;
+    try { return await recognize(sec, token); }
+    catch(e) {
+      if (token !== generation) return {text:'Şarkı tanıma durduruldu.'};
+      if (e.name === 'NotAllowedError') throw Error('Şarkı tanıma için mikrofon izni verilmedi.');
+      throw e;
+    } finally { if (token === generation) setPhase('idle','Hazırım.'); }
+  }
+  async function recognize(sec,token) {
     const own = playingInSaturn(); if (own) return { text: `🎵 Ön ekranda çalan: ${own}\n(Satürn’ün kendi oynatıcısından okundu — ölçüm gerekmedi.)` };
     try { if (window.jarvisLive?.active?.()) window.jarvisLive.stop(''); } catch {}
     try { window.speechSynthesis?.cancel(); } catch {}
     try { setPhase('listening', `🎵 ${sec} sn dinliyorum…`); } catch {}
-    const rec = await record(sec); try { setPhase('thinking', 'Tanınıyor…'); } catch {}
+    const rec = await record(sec); if(token!==generation) return {text:'Şarkı tanıma durduruldu.'}; try { setPhase('thinking', 'Tanınıyor…'); } catch {}
     const A = analyze(rec.all, rec.rate);
     if (A.rms < 0.004) { try { setPhase('idle', ''); } catch {} return { text: `🎵 Müzik duyamadım (ses düzeyi çok düşük: RMS ${A.rms.toFixed(4)}). Telefonu sese yaklaştırıp tekrar “bu ne şarkı” de.` }; }
     const meas = `• Ölçülen tempo: ${A.tempo ? `${Math.round(A.tempo.bpm)} ± ${Math.ceil(A.tempo.err)} BPM (ritim ${A.tempo.net}; yarım/iki katı da olabilir)` : 'ölçülemedi (kayıt kısa)'}\n• Ölçülen ton: ${A.key.k} (Krumhansl r=${A.key.r.toFixed(2)}; ikinci aday ${A.key2.k} r=${A.key2.r.toFixed(2)}${A.key.r - A.key2.r < 0.05 ? ' — fark küçük, ton BELİRSİZ' : ''})`;
     let G = null, gErr = '';
     try { const wav = window.AudioHub.wav(rec.chunks, rec.rate, 16000); G = await gemini(await blobToBase64(wav)); } catch (e) { gErr = e.message; }
     try { setPhase('idle', ''); } catch {}
+    if(token!==generation) return {text:'Şarkı tanıma durduruldu.'};
     if (!G) return { text: `🎵 ŞARKI TANIMA (${sec} sn dinlendi)\n⚠ Şarkı adı tahmin edilemedi: ${gErr}\n${meas}` };
     const heard = String(G.sozler || '').trim(), has = G.sarki && G.sanatci;
     let ver = '', meta = '', verified = false;
@@ -130,5 +160,5 @@
     if ((m = f.match(/^(?:bu (?:ne|hangi) sarki(?:si)?|bu sarki ne|bu sarkinin adi ne|hangi sarki (?:bu|caliyor)|bu hangi sarki|calan sarki ne|calan sarkiyi tani|sarkiyi tani|bu muzik ne|ne caliyor|sarki tani|muzigi tani|bu ne sarkisi|bu sarkiyi tani|sarkiyi bul)(?: (\d{1,2}) saniye)?$/))) { const sec = Math.min(25, Math.max(6, +m[1] || 12)); return later(() => identify(sec), `🎵 ${sec} saniye dinliyorum — telefonu sese yakın tut…`); }
     return _lc(t0);
   };
-  window.jarvisSarki = { identify, analyze, lyricMatch, lrclib, itunes, selfTest };
+  window.jarvisSarki = { stop, identify, analyze, lyricMatch, lrclib, itunes, selfTest };
 })();

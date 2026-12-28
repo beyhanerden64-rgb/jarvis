@@ -785,13 +785,39 @@ function renderLockState() { $('lockState').textContent = store.get('lockCred', 
   right.prepend(el('div', { class: 'card' }, el('h4', {}, 'AJANLAR · İŞLEMLER'), el('div', { class: 'kvs' }, el('span', {}, 'Aktif'), el('b', { id: 'hAgents' }, 'boşta'), el('span', {}, 'Kayıt'), el('b', { id: 'hOps' }, '—'))),
     el('div', { class: 'card', id: 'pcCard', hidden: true }, el('h4', {}, 'BİLGİSAYAR'), el('div', { class: 'kvs', id: 'pcStats' })));
   const stop = el('button', { type: 'button', class: 'estop', id: 'estop', title: 'Acil durdur (Esc)' }, 'ACİL DUR');
-  stop.onclick = () => { confirmResolver?.(false); stopAll(); speechSynthesis?.cancel?.(); note('Acil durdurma: tüm konuşma ve işlemler durduruldu.'); };
+  stop.onclick = () => {
+    bilgiIstek?.abort();
+    for (const son of [() => confirmResolver?.(false), () => stopAll(), () => window.jarvisLive?.stop?.(''),
+      () => window.jarvisEylem?.camClose?.(false), () => window.jarvisSarki?.stop?.(),
+      () => window.speechSynthesis?.cancel?.()]) { try { son(); } catch {} }
+    note('Acil durdurma komutu uygulandı. Daha önce tamamlanan işlemler geri alınmadı.');
+  };
   document.querySelector('.readout').append(stop);
   const full = el('button', { type: 'button', class: 'install', id: 'fullBtn' }, 'TAM EKRAN');
   full.onclick = () => { document.body.classList.toggle('focus'); if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); else document.exitFullscreen?.(); };
   document.querySelector('.readout').append(full);
+  // Sadece sabit okuma kısayolları. Aynı izin/iptal yolunu ve gerçek araç sonuçlarını kullan.
+  let bilgiIstek;
+  const bilgiler = new Map([['konum','Konum'],['deprem','Son depremler'],['namaz|Cizre','Cizre namaz vakitleri'],['pc|ekran','Bilgisayar ekranı']]);
+  window.jarvisBilgiOku = async komut => {
+    const etiket = bilgiler.get(komut); if (!etiket) return;
+    bilgiIstek?.abort();
+    const denetim = bilgiIstek = new AbortController(), links = [];
+    const kart = bubble('ai', etiket + ' alınıyor…');
+    denetim.signal.addEventListener('abort', () => { kart.body.textContent = etiket + ' iptal edildi.'; }, {once:true});
+    try {
+      const r = await window.jarvisRunTools([komut], {voiceTurn:false,signal:denetim.signal,say:note,links,kart:kart.el});
+      if (denetim.signal.aborted) return;
+      const t = String(r?.text || '').trim().replace(/^[^:\n]{1,32}: BAŞARILI — /,'').split(' (doğru kullanım:')[0];
+      kart.body.textContent = t || etiket + ' için sonuç alınamadı.';
+      if (links.length) addLinks(kart.el, links);
+      if (komut === 'pc|ekran' && !r?.image?.data && !/BAŞARISIZ|ENGELLENDİ|İPTAL|BEKLEMEDE/.test(t)) kart.body.textContent = 'Ekran görüntüsü gelmedi. Bilgisayar bağlantısını kontrol et.';
+      if (window.jarvisSade?.on?.()) openDrawer('log');
+    } catch(e) { if (!denetim.signal.aborted) kart.body.textContent = etiket + ' alınamadı. ' + e.message; }
+    finally { if (bilgiIstek === denetim) bilgiIstek = null; }
+  };
   // more skills
-  const extra = { crypto: ['Kripto radar', () => window.jarvisSkillTurn('BTC ve ETH için günlük teknik görünüm: rejimi, riskleri ve olası senaryoları olasılıklarıyla kısaca anlat. Kesin tahmin verme.', ['kripto|BTC', 'kripto|ETH'], false)], screen: ['Ekranımı incele', screenShot], where: ['Nerede kalmıştık?', () => window.jarvisSkillTurn('Nerede kalmıştık?', null, opt('speakOn') === '1')], pcstat: ['Bilgisayar durumu', () => window.jarvisSkillTurn('Bilgisayarımın CPU, RAM ve disk durumunu kontrol et, sorun varsa söyle.', ['pc|sistem'], false)] };
+  const extra = { crypto: ['Kripto radar', () => window.jarvisSkillTurn('BTC ve ETH için günlük teknik görünüm: rejimi, riskleri ve olası senaryoları olasılıklarıyla kısaca anlat. Kesin tahmin verme.', ['kripto|BTC', 'kripto|ETH'], false)], screen: ['Ekranımı incele', screenShot], resumeChat: ['Nerede kalmıştık?', () => window.jarvisSkillTurn('Nerede kalmıştık?', null, opt('speakOn') === '1')], pcstat: ['Bilgisayar durumu', () => window.jarvisSkillTurn('Bilgisayarımın CPU, RAM ve disk durumunu kontrol et, sorun varsa söyle.', ['pc|sistem'], false)] };
   for (const [k, [label, fn]] of Object.entries(extra)) {
     SKILLS[k] = { label, run: fn };
     $('skills').append(el('button', { type: 'button', 'data-skill': k, onclick: () => { window.jarvisUnlock(); fn(); } }, label));

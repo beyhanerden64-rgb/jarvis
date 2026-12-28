@@ -19,7 +19,7 @@
   window.jarvisRunTools = async (calls, ctx) => {
     const res = await _run(calls, ctx);
     // show screenshots in the conversation (useful from the phone)
-    if (res.image?.data) { const last = [...document.querySelectorAll('.msg.ai')].at(-1); if (last && !last.querySelector('img.shot')) last.append(el('img', { class: 'shot', src: 'data:image/jpeg;base64,' + res.image.data, alt: 'Bilgisayar ekranı' })); }
+    if (res.image?.data && !ctx?.signal?.aborted) { const last = ctx?.kart || [...document.querySelectorAll('.msg.ai')].at(-1); if (last && !last.querySelector('img.shot')) last.append(el('img', { class: 'shot', src: 'data:image/jpeg;base64,' + res.image.data, alt: 'Bilgisayar ekranı' })); }
     return res;
   };
 
@@ -96,6 +96,6 @@ BİLGİSAYARA TAM HÂKİMİYET: Kurulu her programı pc|ac ile adından açabili
   SKILLS.pcagent = { label: 'Bilgisayarda yap…', form: { title: 'Bilgisayarda yapılacak iş', fields: [['gorev', 'Ne yapayım?', 'ör. Masaüstündeki PDF’leri Belgeler klasörüne taşı; Chrome’da YouTube Studio’yu aç', true]], build: v => 'Bilgisayarımda şunu yap: ' + v.gorev },
     run: () => (typeof skillForm === 'function' ? skillForm(SKILLS.pcagent) : ($('prompt').value = 'Bilgisayarımda şunu yap: ', autosize(), $('prompt').focus())) };
   $('skills').append(el('button', { type: 'button', onclick: () => { window.jarvisUnlock(); SKILLS.pcagent.run(); } }, 'Bilgisayarda yap…'));
-  SKILLS.pcscreen = { label: 'Bilgisayar ekranı', run: () => typedTurn('Bilgisayarımın ekranında şu an ne var? pc ekran ile bak.', false) };
+  SKILLS.pcscreen = { label: 'Bilgisayar ekranı', run: () => window.jarvisBilgiOku('pc|ekran') };
   $('mobileSkills').append(el('button', { type: 'button', onclick: () => { window.jarvisUnlock(); SKILLS.pcscreen.run(); } }, 'Bilgisayar ekranı'));
 })();

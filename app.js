@@ -366,7 +366,7 @@ function runSkill(k) {
   if (sk.run) return sk.run();
   if (sk.form) return skillForm(sk);
   if (sk.fill) { $('prompt').value = sk.fill; autosize(); $('prompt').focus(); const i = sk.fill.indexOf('…'); if (i >= 0) $('prompt').setSelectionRange(i, i + 1); return; }
-  wake.stop(); voiceSession.stop(''); skillTurn(sk.ask, sk.pre, setting('speakOn') === '1');
+  wake.stop(); voiceSession.stop(''); return skillTurn(sk.ask, sk.pre, setting('speakOn') === '1');
 }
 /* Doldurulacak kısayollar: “…” yazan metni elle düzenletmek yerine küçük bir form açar, Hazırla'ya basınca hemen gönderir. */
 function skillForm(sk) {
@@ -737,7 +737,11 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
   window.__lastUserMsg = Date.now();
   try { window.jarvisIz?.basla(text, voiceTurn ? 'ses' : 'yazı'); } catch {} const izT = performance.now(); let izM = text;
   let local;
-  const cozTur = () => { if (adliKomut) local = localCommand(text); else ({ local, text: izM } = yerelCoz(text)); };
+  // Menüde sabit bir veri aracı seçildiyse serbest cümle eşleştiricisi onu ezmesin.
+  // komut_bul bir arama ipucudur, olağan yazı/ses yolunu değiştirmez.
+  const cozTur = () => {
+    if (pre?.length && pre.every(k => /^(?:kapalicarsi|fiyat\|ons|hava_tahmini\|Cizre\|2 gün|youtube\|durum|ajanda\|2|takvim_oku\|(?:bugün|yarın)|pc\|sistem|kripto\|(?:BTC|ETH))$/.test(k))) return;
+    if (adliKomut) local = localCommand(text); else ({ local, text: izM } = yerelCoz(text)); };
   if (window.jarvisMerkez?.kip) window.jarvisMerkez.kip(voiceTurn, cozTur); else cozTur();
   try { window.jarvisIz?.yerel(text, izM, local, Math.round(performance.now() - izT)); } catch {} /* 54.6 */ /* 54.6: balon ve yapay zekâ kullanıcının kendi sözünü alır; düzeltilmiş metin yalnız yerel komut için */
   if (olcum) olcum.yol = local ? 'yerel' : 'model';
@@ -1142,7 +1146,7 @@ $('prompt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shift
 function autosize() { const t = $('prompt'); t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; }
 $('prompt').addEventListener('input', () => { autosize(); setPhase(phase); });
 document.querySelectorAll('.suggest button').forEach(b => b.onclick = () => { window.jarvisUnlock(); if (b.dataset.p) { $('persona').value = b.dataset.p; store.set('set.persona', b.dataset.p); } typedTurn(b.dataset.q, false); });
-$('brief').onclick = () => { window.jarvisUnlock(); typedTurn('Bana kısa bir brifing ver: bugünün tarihi, iPhone takvimimdeki bugünkü ve yarınki randevular, gecikmiş ve bugünkü görevlerim, yaklaşan hatırlatmalar ve dikkat etmem gereken bir şey varsa o.', true); };
+$('brief').onclick = () => { window.jarvisUnlock(); return skillTurn('Bana kısa bir brifing ver: bugünün tarihi, iPhone takvimimdeki bugünkü ve yarınki randevular, gecikmiş ve bugünkü görevlerim, yaklaşan hatırlatmalar ve dikkat etmem gereken bir şey varsa o.', ['ajanda|2', ...(opt('icsUrl') ? ['takvim_oku|bugün','takvim_oku|yarın'] : [])], true); };
 $('clearChat').onclick = () => { chat.messages = []; persist(); renderChat(); note('Sohbet temizlendi. Özet, hafıza, notlar ve görevler duruyor.'); };
 $('testVoice').onclick = () => { window.jarvisUnlock(); stopAll(); voiceSession.read('Merhaba Beyhan, ben Jarvis. Sesim böyle; hızımı ve tonumu buradan değiştirebilirsin.'); };
 
@@ -1202,10 +1206,11 @@ function download(filename, data) {
 }
 const stamp = () => isoLocal(now()).slice(0, 10);
 $('exportNotes').onclick = () => download(`jarvis-notlar-${stamp()}.md`, '# SATÜRN notları\n\n' + items.filter(i => i.kind === 'note').map(i => `## ${i.title || 'Not'}\n\n${i.text}\n`).join('\n') + '\n# Hafıza\n\n' + items.filter(i => i.kind === 'memory').map(i => '- ' + i.text).join('\n') + '\n\n# Görevler\n\n' + items.filter(i => i.kind === 'task').map(i => `- [${i.done ? 'x' : ' '}] ${i.text}${i.due ? ' (' + dueText(i.due) + ')' : ''}`).join('\n'));
-$('exportChat').onclick = () => download(`jarvis-sohbet-${stamp()}.md`, '# SATÜRN sohbeti\n\n' + (chat.summary ? '## Özet\n\n' + chat.summary + '\n\n' : '') + chat.messages.map(m => `**${m.role === 'user' ? 'Beyhan' : 'SATÜRN'}:** ${m.content}`).join('\n\n'));
+$('exportChat').onclick = () => window.jarvisUltra?.guest?.() ? note('Sohbet dışa aktarma misafir modunda kapalı.') : download(`jarvis-sohbet-${stamp()}.md`, '# SATÜRN sohbeti\n\n' + (chat.summary ? '## Özet\n\n' + chat.summary + '\n\n' : '') + chat.messages.map(m => `**${m.role === 'user' ? 'Beyhan' : 'SATÜRN'}:** ${m.content}`).join('\n\n'));
 
 /* ================= backup: move memory between devices ================= */
 $('backupSave').onclick = () => {
+  if (window.jarvisUltra?.guest?.()) return note('Yedekleme misafir modunda kapalı.');
   /* 55.9 VERİ KAYBI: bu düğme (ve “yedek al”) yalnız not+sohbet yazıyordu; hastalar, kasa, stok… dosyada YOKTU. Artık tam yedek (anahtarlar hariç). */
   if (window.jarvisUltra?.backup) { const n = window.jarvisUltra.backup(false); note(`Tam yedek indirildi: ${n} kayıt (hastalar, kasa, notlar, ayarlar; anahtarlar hariç).`); return; }
   const settings = {}; for (const id of ['speakOn', 'voice', 'rate', 'pause', 'depth', 'length', 'learn', 'persona', 'micMode', 'autoListen', 'web', 'transLang', 'listenLang']) settings[id] = setting(id);

@@ -109,7 +109,7 @@
     ekran_tikla: { d: 'ekran_tikla|tıklanacak öğenin tarifi|tek veya cift — bilgisayar ekranına bakar, öğeyi bulur, onayla tıklar ve sonucu yeni ekran görüntüsüyle doğrular', risky: false, run: async (args, ctx) => { const out = await screenClick(args, ctx); if (typeof out === 'string') return out; ctx.lastImage = out.image; return out.text; } },
     telefona_bildir: { d: 'telefona_bildir|mesaj|zaman (isteğe bağlı YYYY-MM-DDTHH:MM, en fazla 3 gün sonrası) — Beyhan’ın telefonuna anlık bildirim (SATÜRN kapalıyken de gelir)', run: async ([m, at]) => { if (!m) throw Error('Mesaj boş'); await pushPhone(m, { at: at || null }); return at ? `Bildirim ${at} için zamanlandı.` : 'Bildirim telefona gönderildi.'; } },
     iphone: { d: 'iphone|komut|değer — iPhone’u kontrol eder (Kestirmeler): fener, ses, parlaklik, odak, alarm, mesaj (kişi|mesaj), ara, muzik, wifi, hatirlatici, not, pil, takvim (iPhone takvimini ve anımsatıcıları SATÜRN’e okutur; bilgi eskiyse ya da hiç yoksa öner)', pending: true, run: iphone },
-    konum: { d: 'konum — bu cihazın şu anki konumu ve adresi', run: async () => { const c = await geo(); let addr = ''; try { const d = await (await withTimeout(fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=tr&lat=${c.latitude}&lon=${c.longitude}`), 8000)).json(); addr = d.display_name || ''; } catch {} pendingLinks.push({ url: (isApple ? 'https://maps.apple.com/?ll=' : 'https://www.google.com/maps?q=') + c.latitude + ',' + c.longitude, title: 'Haritada aç' }); return `${addr || 'adres bulunamadı'} (${c.latitude.toFixed(5)}, ${c.longitude.toFixed(5)}, ±${Math.round(c.accuracy)} m)`; } },
+    konum: { d: 'konum — bu cihazın şu anki konumu ve adresi', run: async (_,ctx) => { const c = await geo(); let addr = ''; try { const d = await (await withTimeout(fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=tr&lat=${c.latitude}&lon=${c.longitude}`), 8000)).json(); addr = d.display_name || ''; } catch {} (ctx?.links || pendingLinks).push({ url: (isApple ? 'https://maps.apple.com/?ll=' : 'https://www.google.com/maps?q=') + c.latitude + ',' + c.longitude, title: 'Haritada aç' }); return `${addr || 'adres bulunamadı'} (${c.latitude.toFixed(5)}, ${c.longitude.toFixed(5)}, ±${Math.round(c.accuracy)} m)`; } },
     konum_hatirlat: { d: 'konum_hatirlat|yer (adres veya “burası”)|hatırlatma metni|yarıçap metre — o yere varınca hatırlatır (uygulama açıkken)', run: async ([place, text, r]) => {
       if (!text) throw Error('Hatırlatma metni gerekli');
       let lat, lon, name = place;
@@ -186,7 +186,7 @@ CİHAZ HÂKİMİYETİ: Bilgisayarda bir şeyi göremediğin bir yerde yapmak ger
   }
 
   // skills
-  for (const [k, label, fn] of [['pcfile', 'Bilgisayara dosya', () => upl.click()], ['where', 'Neredeyim?', () => typedTurn('Neredeyim? konum aracını kullan.', false)]]) {
+  for (const [k, label, fn] of [['pcfile', 'Bilgisayara dosya', () => upl.click()], ['where', 'Neredeyim?', () => window.jarvisBilgiOku('konum')]]) {
     SKILLS[k] = { label, run: fn };
     $('mobileSkills').append(el('button', { type: 'button', onclick: () => { window.jarvisUnlock(); fn(); } }, label));
   }

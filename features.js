@@ -225,7 +225,11 @@
   });
 
   /* ================= 8) kamera ile anında görüntü ================= */
+  let cameraTicket = 0, closeCamera;
+  $('estop')?.addEventListener('click', () => { ++cameraTicket; closeCamera?.(); });
   async function camera() {
+    closeCamera?.();
+    const ticket = ++cameraTicket;
     if (!navigator.mediaDevices?.getUserMedia) return note('Bu cihazda kamera erişimi yok. Ataç ile fotoğraf seçebilirsin.');
     let s;
     try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1600 } }, audio: false }); }
@@ -236,10 +240,11 @@
         : /NotAllowed|Security/.test(n) ? 'Kamera izni verilmedi. Adres çubuğundaki kilit simgesi → Kamera → İzin ver.'
         : 'Kamera açılamadı: ' + (e?.message || n));
     }
+    if (ticket !== cameraTicket) { s.getTracks().forEach(t=>t.stop()); return; }
     const v = el('video', { autoplay: true, playsinline: true, muted: true }); v.srcObject = s;
-    const close = () => { s.getTracks().forEach(t => t.stop()); box.remove(); };
+    const close = closeCamera = () => { s.getTracks().forEach(t => t.stop()); box.remove(); if(closeCamera===close)closeCamera=null; };
     const box = el('div', { class: 'camera' }, v, el('div', { class: 'row' },
-      el('button', { type: 'button', class: 'btn', onclick: async () => { const c = document.createElement('canvas'); const k = Math.min(1, 1568 / Math.max(v.videoWidth, v.videoHeight)); c.width = v.videoWidth * k; c.height = v.videoHeight * k; c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)); close(); await setImage(new File([b], 'kamera.jpg', { type: 'image/jpeg' }), 'Kamera'); const q = $('prompt').value.trim(); $('prompt').value = ''; autosize(); typedTurn(q || 'Bu görüntüde ne var? Yazı varsa oku, önemli noktaları söyle.', false); } }, '◉ Çek'),
+      el('button', { type: 'button', class: 'btn', onclick: async () => { if (!v.videoWidth || !v.videoHeight) return note('Kameradan ilk görüntü henüz gelmedi.'); const c = document.createElement('canvas'); const k = Math.min(1, 1568 / Math.max(v.videoWidth, v.videoHeight)); c.width = v.videoWidth * k; c.height = v.videoHeight * k; c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)); if(ticket!==cameraTicket || !box.isConnected) return; close(); await setImage(new File([b], 'kamera.jpg', { type: 'image/jpeg' }), 'Kamera'); const q = $('prompt').value.trim(); $('prompt').value = ''; autosize(); typedTurn(q || 'Bu görüntüde ne var? Yazı varsa oku, önemli noktaları söyle.', false); } }, '◉ Çek'),
       el('button', { type: 'button', class: 'btn', onclick: close }, 'Kapat')));
     document.body.append(box);
   }

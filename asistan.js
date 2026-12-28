@@ -26,11 +26,13 @@
 
   /* ================= 1 HAFTALIK KLİNİK RAPORU ================= */
   function weekly(now = NOW()) {
-    const w0 = now - 7 * DAY, w1 = now - 14 * DAY, inW = (t, a, b) => t >= a && t < b;
+    // Aynı yedi Türkiye takvim günü hem kasa hem seans hesabında kullanılır.
+    const day = t => new Date(t).toLocaleDateString('sv-SE', {timeZone:'Europe/Istanbul'});
+    const w0 = Date.parse(day(now) + 'T00:00:00+03:00') - 6 * DAY, w1 = w0 - 7 * DAY, inW = (t, a, b) => t >= a && t < b;
     const ses = (a, b) => P().reduce((n, p) => n + (p.seanslar || []).filter(s => inW(s.t, a, b)).length, 0);
     const hasta = (a, b) => P().filter(p => (p.seanslar || []).some(s => inW(s.t, a, b))).length;
     const yeni = (a, b) => P().filter(p => inW(p.created || 0, a, b)).length;
-    const L = store.get('ledger', []) || [], d0 = ymd(w0), d1 = ymd(w1), dn = ymd(now + DAY);
+    const L = store.get('ledger', []) || [], d0 = day(w0), d1 = day(w1), dn = day(now + DAY);
     const sum = (type, a, b) => L.filter(x => x.type === type && x.d >= a && x.d < b).reduce((s, x) => s + (+x.amt || 0), 0);
     const gel = sum('gelir', d0, dn), gelO = sum('gelir', d1, d0), gid = sum('gider', d0, dn), gidO = sum('gider', d1, d0);
     let lost = []; try { lost = window.jarvisKlinik?.lostList?.(14) || []; } catch {}
@@ -46,7 +48,7 @@
     ];
     const todo = [lost.length && '“gelmeyen hastalar” → WhatsApp taslakları', progYok.length && 'programı olmayanlara “program kaydet”', '“yarına hazırla”'].filter(Boolean);
     S.set('haftalikSon', NOW());
-    return `📊 HAFTALIK KLİNİK RAPORU — ${new Date(w0).toLocaleDateString('tr-TR')} – ${new Date(now).toLocaleDateString('tr-TR')} (kayıtlardan ölçüldü)\n${lines.join('\n')}\nSıradaki iş: ${todo.join(' · ')}`;
+    return `📊 HAFTALIK KLİNİK RAPORU — ${new Date(w0).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'})} – ${new Date(now).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'})} (kayıtlardan ölçüldü)\n${lines.join('\n')}\nSıradaki iş: ${todo.join(' · ')}`;
   }
   function weeklyAuto() { const d = new Date(); if (navigator.webdriver || guest() || d.getDay() !== 1 || d.getHours() * 60 + d.getMinutes() < 510) return; if (NOW() - S.get('haftalikSon', 0) < 5 * DAY) return; try { bubble('ai', weekly()); } catch {} }
 

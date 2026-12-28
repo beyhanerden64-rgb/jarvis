@@ -13,7 +13,7 @@
   /* ================= YouTube ================= */
   let yt = store.get('ytCache', null); if (!Array.isArray(yt?.videos)) yt = null; let ytHist = store.get('ytHist', []);
   async function ytLoad(force) {
-    if (!force && yt && Date.now() - yt.t < 20 * 60000) return yt;
+    if (!force && yt && yt.id === channelId() && Date.now() - yt.t < 20 * 60000) return yt;
     const id = channelId(); if (!/^UC[\w-]{22}$/.test(id)) throw Error('YouTube kanal kimliği geçersiz (UC ile başlar)');
     const [feed, about] = await Promise.all([proxy('https://www.youtube.com/feeds/videos.xml?channel_id=' + id).then(r => r.text()), proxy(`https://www.youtube.com/channel/${id}/about`, 'text').then(r => r.text()).catch(() => '')]);
     const d = new DOMParser().parseFromString(feed, 'text/xml');
@@ -23,10 +23,11 @@
       date: e.getElementsByTagName('published')[0]?.textContent || '', views: +(e.getElementsByTagNameNS('*', 'statistics')[0]?.getAttribute('views') || 0),
       likes: +(e.getElementsByTagNameNS('*', 'starRating')[0]?.getAttribute('count') || 0), short: /#shorts/i.test(e.getElementsByTagName('title')[0]?.textContent || '')
     }));
-    if (!videos.length && !/<feed/.test(feed)) throw Error('Kanal akışı okunamadı');
+    if (d.querySelector('parsererror') || !d.querySelector('feed') || videos.some(v=>!v.id)) throw Error('Kanal akışı okunamadı');
     const num = re => { const m = about.match(re); if (!m) return null; const s = m[1].replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.'); return /k|b/i.test(m[2] || '') ? Math.round(parseFloat(s) * 1000) : /m|mn/i.test(m[2] || '') ? Math.round(parseFloat(s) * 1e6) : +s; };
     const subs = num(/([\d.,]+)\s*(K|B|M|Mn)?\s*(?:subscribers|abone)/i), count = num(/([\d.,]+)\s*(K|B)?\s*(?:videos|video)/i);
     const handle = (about.match(/@[\w.-]+/) || [''])[0];
+    if (id !== channelId()) throw Error('Kanal değişti. Yeni kanal için yenile.');
     yt = { t: Date.now(), id, name, handle, subs, count, videos };
     store.set('ytCache', yt);
     const day = isoLocal(now()).slice(0, 10);
@@ -67,13 +68,13 @@
   (() => {
     const tabs = document.querySelector('.tabs'), tb = el('button', { role: 'tab', id: 't-social', 'aria-selected': 'false', 'data-p': 'social' }, 'SOSYAL');
     tabs.insertBefore(tb, tabs.querySelector('[data-p="settings"]'));
-    tb.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', String(x === tb))); document.querySelectorAll('.pane').forEach(p => p.hidden = p.id !== 'p-social'); ytLoad().catch(e => note(e.message)); };
+    tb.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', String(x === tb))); document.querySelectorAll('.pane').forEach(p => p.hidden = p.id !== 'p-social'); ytLoad().catch(ytFail); };
     const ask = q => { $('drawer').classList.remove('open'); typedTurn(q, false); };
     const p = el('div', { class: 'pane', id: 'p-social', role: 'tabpanel' },
-      el('h3', {}, 'YOUTUBE'), el('div', { class: 'kvs', id: 'ytStats' }), el('canvas', { id: 'ytChart', width: 360, height: 110, class: 'ytchart', 'aria-label': 'Son videoların izlenmeleri' }),
+      el('h3', {}, 'YOUTUBE'), el('p', { class:'muted', role:'status', id:'ytDurum' }), el('div', { class: 'kvs', id: 'ytStats' }), el('canvas', { id: 'ytChart', width: 360, height: 110, class: 'ytchart', 'aria-label': 'Son videoların izlenmeleri' }),
       el('ul', { class: 'list', id: 'ytList' }),
       el('div', { class: 'row' },
-        el('button', { type: 'button', class: 'btn', onclick: () => ytLoad(true).then(() => note('YouTube verisi yenilendi.'), e => note(e.message)) }, 'Yenile'),
+        el('button', { type: 'button', class: 'btn', onclick: () => ytLoad(true).then(() => note('YouTube verisi yenilendi.'), ytFail) }, 'Yenile'),
         el('button', { type: 'button', class: 'btn', onclick: () => ask('YouTube kanalımı analiz et: youtube aracıyla veriyi al; hangi videolar ve formatlar daha iyi, neden; büyümek için 5 somut öneri ve önümüzdeki 2 hafta için yayın planı.') }, 'Kanalı analiz et'),
         el('button', { type: 'button', class: 'btn', onclick: () => ask('Kanalımın en iyi performans gösteren konularına göre 5 yeni Shorts fikri yaz: başlık, ilk 2 saniyelik kanca, 45 saniyelik senaryo, açıklama ve etiketler.') }, 'Video fikirleri'),
         el('button', { type: 'button', class: 'btn', onclick: () => { $('prompt').value = 'Şu konu için YouTube Shorts senaryosu, başlık, açıklama ve etiket hazırla: …'; autosize(); $('drawer').classList.remove('open'); } }, 'Senaryo yaz')),
@@ -83,9 +84,16 @@
     const d = el('button', { type: 'button', 'data-open': 'social', onclick: () => { openDrawer('social'); } }, 'SOSYAL');
     document.querySelector('.dockbar').insertBefore(d, document.querySelector('.dockbar [data-open="settings"]'));
   })();
+  function ytFail() {
+    const cached = yt?.id === channelId();
+    const msg = 'YouTube yenilenemedi. ' + (cached ? 'Son kayıt ' + new Date(yt.t).toLocaleString('tr-TR') : 'Kanal kimliğini ve internet bağlantısını kontrol et.');
+    $('ytDurum').textContent = msg;
+    note(msg);
+  }
   function renderSocial() {
     if (!$('ytStats')) return;
-    if (yt) {
+    if (yt && yt.id === channelId()) {
+      $('ytDurum').textContent = 'Son kayıt ' + new Date(yt.t).toLocaleString('tr-TR');
       const tot = yt.videos.reduce((s, v) => s + v.views, 0);
       $('ytStats').replaceChildren(...[['Kanal', `${yt.name} ${yt.handle}`], ['Abone', yt.subs != null ? n(yt.subs) : '?'], ['Video', yt.count ?? yt.videos.length], ['Son videolar izlenme', n(tot)], ['Güncelleme', dateTR(yt.t)]].flatMap(([k, v]) => [el('span', {}, k), el('b', {}, String(v))]));
       $('ytList').replaceChildren(...yt.videos.map(v => el('li', { class: 'item' }, el('span', {}, v.short ? '▮' : '▶'), el('div', {}, el('p', {}, el('a', { href: 'https://www.youtube.com/watch?v=' + v.id, target: '_blank', rel: 'noopener' }, v.title)), el('small', {}, `${v.date.slice(0, 10)} · ${n(v.views)} izlenme · ${v.likes} beğeni`)))));
@@ -109,12 +117,11 @@
     field('igProfile', 'Profil linki', txt('igProfile', 'https://www.instagram.com/…')),
     field('igToken', 'Instagram erişim anahtarı (Meta geliştirici sayfasından)', txt('igToken', 'IG…', 'password')),
     el('p', { class: 'muted' }, 'Hesap Profesyonel (İşletme/İçerik üreticisi) olmalı. Anahtar yalnız bu cihazda saklanır; eşitleme açıksa şifreli taşınır.'));
-  for (const id of ['ytChannel', 'igProfile', 'igToken']) { const v = store.get('set.' + id, null), el2 = $(id); if (v !== null) el2.value = v; el2.addEventListener('change', () => { store.set('set.' + id, el2.value.trim()); if (id === 'ytChannel') { yt = null; ytLoad(true).then(() => note('YouTube kanalı bağlandı: ' + yt.name), e => note(e.message)); } if (id === 'igToken' && el2.value.trim()) igLoad(true).then(() => note('Instagram bağlandı: @' + ig.me.username), e => note(e.message)); }); }
+  for (const id of ['ytChannel', 'igProfile', 'igToken']) { const v = store.get('set.' + id, null), el2 = $(id); if (v !== null) el2.value = v; el2.addEventListener('change', () => { store.set('set.' + id, el2.value.trim()); if (id === 'ytChannel') { yt = null; $('ytStats').replaceChildren(); $('ytList').replaceChildren(); $('ytChart').width = 360; $('ytDurum').textContent = 'Kanal yenileniyor…'; ytLoad(true).then(() => note('YouTube kanalı bağlandı: ' + yt.name), ytFail); } if (id === 'igToken' && el2.value.trim()) igLoad(true).then(() => note('Instagram bağlandı: @' + ig.me.username), e => note(e.message)); }); }
 
   // ticker + skills
-  const _rt = window.jarvisTickerExtra;
-  window.jarvisTickerExtra = (prev => () => [...(prev?.() || []), ...[yt?.subs != null ? `YOUTUBE ${n(yt.subs)} ABONE · ${n(yt.videos[0]?.views)} SON VİDEO` : '', ig ? `INSTAGRAM ${n(ig.me.followers_count)} TAKİPÇİ` : '', ...(_rt?.() || [])].filter(Boolean)])(window.jarvisTickerExtra);
-  SKILLS.yt = { label: 'YouTube', run: () => { window.jarvisUnlock(); typedTurn('YouTube kanalım nasıl gidiyor? youtube aracıyla bak, kısa özetle ve bir öneri ver.', opt('speakOn') === '1'); } };
+  window.jarvisTickerExtra = (prev => () => [...(prev?.() || []), ...[yt?.subs != null ? `YOUTUBE ${n(yt.subs)} ABONE · ${n(yt.videos[0]?.views)} SON VİDEO` : '', ig ? `INSTAGRAM ${n(ig.me.followers_count)} TAKİPÇİ` : ''].filter(Boolean)])(window.jarvisTickerExtra);
+  SKILLS.yt = { label: 'YouTube', run: () => { window.jarvisUnlock(); return window.jarvisSkillTurn('YouTube kanalım nasıl gidiyor? Kısa özetle ve bir öneri ver.', ['youtube|durum'], opt('speakOn') === '1'); } };
   $('mobileSkills').append(el('button', { type: 'button', onclick: SKILLS.yt.run }, 'YouTube'));
   setTimeout(() => ytLoad().catch(() => {}), 5000);
   setInterval(() => { if (!document.hidden) ytLoad().catch(() => {}); }, 60 * 60000);

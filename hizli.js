@@ -39,6 +39,7 @@
   }
   const score = (e, q) => { const hay = fold(e.t + ' ' + e.d + ' ' + e.kind), toks = fold(q).split(/\s+/).filter(Boolean); let s = 0; for (const t of toks) { const i = hay.indexOf(t); if (i < 0) return -1; s += i === 0 ? 30 : fold(e.t).startsWith(t) ? 25 : fold(e.t).includes(t) ? 15 : 5; } const use = (store.get('palUse', {})[e.kind + e.t] || 0); return s + Math.min(20, use * 3) + (e.kind === 'Yetenek' ? 6 : e.kind === 'Hasta' ? 4 : 0); };
   function palette(initial = '') {
+    window.jarvisPalette?.close();
     $id('satPal')?.remove();
     const all = entries(), inp = el('input', { placeholder: 'Ne yapmak istiyorsun? (özellik, hasta, görev ara — ya da doğrudan yaz ve Enter)', autocomplete: 'off', spellcheck: 'false' }), ul = el('ul', {});
     const box = el('div', { id: 'satPal', role: 'dialog', 'aria-label': 'Komut paleti' }, el('div', { class: 'box' }, inp, ul));
@@ -70,12 +71,16 @@
   }
   document.addEventListener('keydown', e => {
     const typing = /input|textarea|select/i.test(document.activeElement?.tagName || '');
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); palette(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault();
+      const P = window.jarvisPalette;
+      if (P && !e.shiftKey) { if (P.isOpen()) P.close(); else P.open(); }
+      else palette();
+      return; }
     if (e.altKey && e.key.toLowerCase() === 'g') { e.preventDefault(); const p = $id('prompt'); p.value = 'görev: '; autosize?.(); p.focus(); return; }
     if (e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); const p = $id('prompt'); p.value = 'kasa gelir '; autosize?.(); p.focus(); return; }
     if (e.key === '/' && !typing) { e.preventDefault(); $id('prompt')?.focus(); }
   }, true);
-  document.body.append(el('button', { id: 'satBolt', type: 'button', title: 'Komut paleti (Ctrl+K)', 'aria-label': 'Komut paleti', onclick: () => palette() }, '⚡'));
+  document.body.append(el('button', { id: 'satBolt', type: 'button', title: 'Gelişmiş arama (Ctrl+Shift+K)', 'aria-label': 'Komut paleti', onclick: () => palette() }, '⚡'));
 
   /* ================= 2) AKILLI HIZLI KAYIT ================= */
   const patientIn = t => { const f = fold(t), L = []; for (const p of P()) { const full = fold(p.ad), firstN = full.split(' ')[0]; if ((' ' + f).includes(' ' + full)) return p; if (firstN.length >= 3 && new RegExp('(^|\\s)' + firstN + "('|’)?\\w{0,4}(\\s|$)").test(f)) L.push(p); } patientIn.cok = L.length > 1 ? L : null; return L.length === 1 ? L[0] : null; }; /* 55.9.1: aynı adlı iki hasta varsa seçmez, sorar */
