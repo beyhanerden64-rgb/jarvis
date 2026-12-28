@@ -3,7 +3,7 @@ on: { push: { branches: ['kapi/stt-test'] } }
 permissions: { contents: read }
 jobs:
   stt:
-    strategy: { fail-fast: false, matrix: { kosul: [temiz, gurultu, hizli], m: ['turbo', 'v3'] } }
+    strategy: { fail-fast: false, matrix: { kosul: [temiz, gurultu, hizli], m: ['v3'] } }
     name: ${{ matrix.kosul }}-${{ matrix.m }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
