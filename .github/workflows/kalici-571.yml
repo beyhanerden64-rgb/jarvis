@@ -1,0 +1,735 @@
+name: Saturn 57.1.0 • 6a84a6f • Çekirdek ve tarayıcı süreleri
+on:
+  push:
+    branches: ['sure/57.1.0-6a84a6f']
+permissions:
+  contents: read
+jobs:
+  part1:
+    name: '01 • WebKit ve Chromium • 4 saat'
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install --with-deps chromium webkit
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 24 --smoke &
+          pilot=$!
+          BR=webkit DEV='iPhone 13' node bg/kalici-ekran.cjs --smoke &
+          first=$!
+          BR=chromium node bg/kalici-ekran.cjs --smoke
+          wait "$first"
+          wait "$pilot"
+      - name: 24 ve 72 saatlik ölçümleri başlat
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 24 &
+          short_core=$!
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=webkit DEV='iPhone 13' node bg/kalici-ekran.cjs &
+          mobile=$!
+          BR=chromium node bg/kalici-ekran.cjs &
+          desktop=$!
+          wait "$mobile"
+          wait "$desktop"
+          wait "$short_core"
+          wait "$long_core"
+  part2:
+    name: '02 • WebKit ve Chromium • 4 saat'
+    needs: part1
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install --with-deps chromium webkit
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 24 &
+          short_core=$!
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=webkit DEV='iPhone 13' node bg/kalici-ekran.cjs &
+          mobile=$!
+          BR=chromium node bg/kalici-ekran.cjs &
+          desktop=$!
+          wait "$mobile"
+          wait "$desktop"
+          wait "$short_core"
+          wait "$long_core"
+  part3:
+    name: '03 • WebKit ve Chromium • 4 saat'
+    needs: part2
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '3'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install --with-deps chromium webkit
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 24 &
+          short_core=$!
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=webkit DEV='iPhone 13' node bg/kalici-ekran.cjs &
+          mobile=$!
+          BR=chromium node bg/kalici-ekran.cjs &
+          desktop=$!
+          wait "$mobile"
+          wait "$desktop"
+          wait "$short_core"
+          wait "$long_core"
+  part4:
+    name: '04 • WebKit ve Chromium • 4 saat'
+    needs: part3
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '4'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install --with-deps chromium webkit
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 24 &
+          short_core=$!
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=webkit DEV='iPhone 13' node bg/kalici-ekran.cjs &
+          mobile=$!
+          BR=chromium node bg/kalici-ekran.cjs &
+          desktop=$!
+          wait "$mobile"
+          wait "$desktop"
+          wait "$short_core"
+          wait "$long_core"
+  part5:
+    name: '05 • WebKit ve Chromium • 4 saat'
+    needs: part4
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '5'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install --with-deps chromium webkit
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 24 &
+          short_core=$!
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=webkit DEV='iPhone 13' node bg/kalici-ekran.cjs &
+          mobile=$!
+          BR=chromium node bg/kalici-ekran.cjs &
+          desktop=$!
+          wait "$mobile"
+          wait "$desktop"
+          wait "$short_core"
+          wait "$long_core"
+  part6:
+    name: '06 • WebKit ve Chromium • 4 saat'
+    needs: part5
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '6'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install --with-deps chromium webkit
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 24 &
+          short_core=$!
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=webkit DEV='iPhone 13' node bg/kalici-ekran.cjs &
+          mobile=$!
+          BR=chromium node bg/kalici-ekran.cjs &
+          desktop=$!
+          wait "$mobile"
+          wait "$desktop"
+          wait "$short_core"
+          wait "$long_core"
+  part7:
+    name: '07 • Chromium • 4 saat'
+    needs: part6
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '7'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install chromium
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=chromium node bg/kalici-ekran.cjs
+          wait "$long_core"
+  part8:
+    name: '08 • Chromium • 4 saat'
+    needs: part7
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '8'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install chromium
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=chromium node bg/kalici-ekran.cjs
+          wait "$long_core"
+  part9:
+    name: '09 • Chromium • 4 saat'
+    needs: part8
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '9'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install chromium
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=chromium node bg/kalici-ekran.cjs
+          wait "$long_core"
+  part10:
+    name: '10 • Chromium • 4 saat'
+    needs: part9
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '10'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install chromium
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=chromium node bg/kalici-ekran.cjs
+          wait "$long_core"
+  part11:
+    name: '11 • Chromium • 4 saat'
+    needs: part10
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '11'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install chromium
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=chromium node bg/kalici-ekran.cjs
+          wait "$long_core"
+  part12:
+    name: '12 • Chromium • 4 saat'
+    needs: part11
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '12'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install chromium
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=chromium node bg/kalici-ekran.cjs
+          wait "$long_core"
+  part13:
+    name: '13 • Chromium • 4 saat'
+    needs: part12
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '13'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install chromium
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=chromium node bg/kalici-ekran.cjs
+          wait "$long_core"
+  part14:
+    name: '14 • Chromium • 4 saat'
+    needs: part13
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '14'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install chromium
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=chromium node bg/kalici-ekran.cjs
+          wait "$long_core"
+  part15:
+    name: '15 • Chromium • 4 saat'
+    needs: part14
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '15'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install chromium
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=chromium node bg/kalici-ekran.cjs
+          wait "$long_core"
+  part16:
+    name: '16 • Chromium • 4 saat'
+    needs: part15
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '16'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install chromium
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=chromium node bg/kalici-ekran.cjs
+          wait "$long_core"
+  part17:
+    name: '17 • Chromium • 4 saat'
+    needs: part16
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '17'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install chromium
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=chromium node bg/kalici-ekran.cjs
+          wait "$long_core"
+  part18:
+    name: '18 • Chromium • 4 saat'
+    needs: part17
+    runs-on: ubuntu-latest
+    timeout-minutes: 275
+    if: github.event.repository.private == false
+    env:
+      PHASE: '18'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Uygulama bütünlüğü
+        run: |
+          test "$(git rev-parse HEAD^)" = '6a84a6ff5fe3eba382b9f71850b207a518dc381f'
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/kalici-571.yml' ':!bg/kalici-cekirdek.cjs' ':!bg/kalici-ekran.cjs'
+          python3 -B baslat.py --kontrol
+          node bg/yerel-incelik.cjs
+          node bg/tr-koruma.cjs
+          python3 -B bg/pc-paket.py
+      - name: Tarayıcıları hazırla
+        run: |
+          cd bg
+          npm install --no-fund --no-audit --ignore-scripts playwright@1
+          timeout 780s npx playwright install chromium
+      - name: Her dakika sistem ve sayfa bütünlüğünü kontrol et
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ >/dev/null
+          node bg/kalici-cekirdek.cjs 72 &
+          long_core=$!
+          BR=chromium node bg/kalici-ekran.cjs
+          wait "$long_core"
+
