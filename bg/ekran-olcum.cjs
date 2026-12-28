@@ -32,7 +32,7 @@ async function main(){
     });
     for(const r of rows)console.log('MEASURE',BR,JSON.stringify(r));
     console.log('PAGE ERRORS',h.errs.length);
-    assert(rows.every(x=>x.ran>0&&x.after-x.before<700&&!x.partial.some(([k])=>/Belge motoru|Platform köprüsü/.test(k))));assert.equal(h.errs.length,0);
+    assert(rows.every(x=>x.ran>0&&x.after-x.before<700&&x.partial.every(([k,v])=>k==='Bilim'&&v.ok===9&&v.n===10&&v.env===1)&&x.bad.every(([k,a])=>k==='Bilim'&&a==='Bilimsel makale tarama')));assert.equal(h.errs.length,0);
     assert(rows[1].after-rows[1].before<250,'İkinci taramada büyüme sürüyor');
   }finally{await h.b.close()}
 }

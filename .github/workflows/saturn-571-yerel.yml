@@ -67,3 +67,20 @@ jobs:
           curl --silent --show-error --retry 20 --retry-all-errors --max-time 5 --retry-delay 2 --fail http://127.0.0.1:11434/api/version
           docker exec saturn-ollama ollama pull qwen2.5:7b > /tmp/model-pull.log 2>&1 || { tail -c 350 /tmp/model-pull.log; exit 1; }
           python3 -B bg/yerel-model.py
+  science:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd bg
+          npm install --no-audit --no-fund --ignore-scripts playwright@1
+          npx playwright install chromium
+      - run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -sf --retry 4 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/ >/dev/null
+          timeout 180s node bg/yerel-bilim.cjs

@@ -161,13 +161,13 @@
  role('verification','Kaynak teyidi','kişisel',()=>{const r=S.get('webResHist',[])[0];required(r?.report&&Array.isArray(r.sources),'Araştırma kaydı yok');const refs=[...r.report.matchAll(/\[(\d+)\]/g)].map(m=>r.sources[Number(m[1])-1]);required(refs.length&&refs.every(x=>/^https:\/\//.test(x?.url||'')),'Eksik atıf');return refs.length+' atıf, '+new Set(refs.map(x=>new URL(x.url).hostname)).size+' alan adı. Bağlantı eşleşmesi kontrol edildi. Olgusal teyit bekliyor.'},v=>v.includes('atıf'));
  role('hava','Hava tahmini','ağ',(a,signal)=>W.jarvisForecast.weather(a.city,a.day,1,signal),v=>nonempty(v)&&v.includes('°C')&&!/NaN|undefined/.test(v),32000);
  const reviewModes=new Map([
-  ['plan','Planla. İki kısa adım öner.'],
-  ['check','Denetle. Tek bir ölçülebilir başarı koşulu öner.'],
-  ['risk','Bir hata olasılığı ve önlemini yaz.']
+  ['plan','İki somut adım ver. Önce hazırlığı sonra sonucun nasıl sınanacağını anlat.'],
+  ['check','Tek bir başarı ölçütü yaz. Hangi iki değerin karşılaştırılacağını ve sayısal kabul eşiğini belirt.'],
+  ['risk','Olası bir hatayı ve bu hatayı ortaya çıkaracak somut bir testi yaz.']
  ]);
  role('local','Ollama ile yerel yanıt','yardımcı',async a=>{
   required(typeof pcLocal!=='undefined'&&pcLocal,'Önce Windows yardımcısını bağla');
-  const prompt=a.review?reviewModes.get(a.review)+' Sadece Türkçe, en fazla 25 kelime. İşlem yapma. Konu\n'+a.q:a.q;
+  const prompt=a.review?reviewModes.get(a.review)+' Sadece Türkçe, en fazla 30 kelime. İşlem yapma. Konu\n'+a.q:a.q;
   const r=await pcLocalCall('yerel_model',[prompt],false);
   required(r.ok&&r.data?.model&&r.text,'Yerel yanıt doğrulanmadı');
   return 'Ollama · '+short(r.data.model)+'\n'+strip(r.text)
