@@ -14,12 +14,12 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
     window.__starts = [];
     const halt=AudioBufferSourceNode.prototype.stop;
     AudioBufferSourceNode.prototype.stop=function(){
-      if(this.buffer?.sampleRate===24000 && Number.isFinite(window.__firstPlay) && window.__played===undefined)
+      if(this.buffer?.sampleRate===24000 && this.buffer.length===12000 && this.context===window.__firstContext && Number.isFinite(window.__firstPlay) && window.__played===undefined)
        window.__played=this.context.currentTime-window.__firstPlay;
       return halt.apply(this,arguments);
     };
     const st = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (when, off) { if(this.buffer?.sampleRate===24000 && !window.__firstContext){window.__firstContext=this.context;window.__firstPlay=when} if (this.buffer && this.buffer.sampleRate === 24000) window.__starts.push({ m: Math.round(this.buffer.getChannelData(0)[0] * 32768 / 100), off: off || 0, t: performance.now(), y: (new Error().stack || '').split('\n').slice(1, 5).map(x => x.trim().replace(/https?:\/\/[^/]+\//, '').slice(0, 70)).join(' < '), pz: !!window.jarvisLive?.duraklatildi?.() }); return st.apply(this, arguments); }; });
+    AudioBufferSourceNode.prototype.start = function (when, off) { if(this.buffer?.sampleRate===24000 && this.buffer.length===12000 && Math.round(this.buffer.getChannelData(0)[0]*32768)===100 && !window.__firstContext){window.__firstContext=this.context;window.__firstPlay=when} if (this.buffer && this.buffer.sampleRate === 24000) window.__starts.push({ m: Math.round(this.buffer.getChannelData(0)[0] * 32768 / 100), off: off || 0, t: performance.now(), y: (new Error().stack || '').split('\n').slice(1, 5).map(x => x.trim().replace(/https?:\/\/[^/]+\//, '').slice(0, 70)).join(' < '), pz: !!window.jarvisLive?.duraklatildi?.() }); return st.apply(this, arguments); }; });
   await ctx.route('https://generativelanguage.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"models":[]}' }));
   await ctx.route(/open-meteo|binance|frankfurter|usgs|gdelt|coingecko|fonts\.g|huggingface|yahoo|jina|ntfy|er-api|truncgil/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
   const chunk = m => { const n = 12000, buf = Buffer.alloc(n * 2); for (let i = 0; i < n; i++) buf.writeInt16LE(i === 0 ? m * 100 : Math.round(Math.sin(i / 6) * 6000), i * 2); return JSON.stringify({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: buf.toString('base64') } }] } } }); };
@@ -35,7 +35,7 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   S({ inputTranscription: { text: 'Satürn kahvenin tarihini anlat' } }); await p.waitForTimeout(150);
   for (let i = 1; i <= 8; i++) ws().send(chunk(i)); S({ outputTranscription: { text: 'Kahve Etiyopya’da keşfedildi, sonra Yemen’e geçti ve' } });
   // Ek ölçümde duvar saati yerine gerçek ses işaretini bekle. Özgün sınama ayrıca çalışır.
-  await p.waitForFunction(()=>window.__starts.length>=8 && window.__firstContext.currentTime-window.__firstPlay>=1.18,null,{timeout:5500});
+  await p.waitForFunction(()=>window.__starts.some(x=>x.m===8) && !!window.__firstContext && window.__firstContext.currentTime-window.__firstPlay>=1.18,null,{timeout:5500});
   // kullanıcı söze girer: sunucu “interrupted” + sözü yazıya döker, model “Tamam” diye cevap başlatır
   S({ interrupted: true }); S({ inputTranscription: { text: 'bi dakika dur' } }); await p.waitForTimeout(100);
   ws().send(chunk(99)); S({ outputTranscription: { text: 'Tamam, bekliyorum.' } }); await p.waitForTimeout(200); S({ turnComplete: true });
@@ -50,6 +50,7 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   await p.waitForTimeout(5500);
   const c = await p.evaluate(() => window.__starts.slice()); const yeni = c.slice(n1);
   const ilk = yeni[0];
+  console.log("TIMES",JSON.stringify(a.st.slice(0,15).map(x=>[x.m,x.t])));
   const played=await p.evaluate(()=>window.__played);
   const resumed=(ilk?.m-1)*0.5+ilk?.off;
   console.log('OFFSET',BR,JSON.stringify({played,resumed,diff:Math.abs(played-resumed)}));
