@@ -37,9 +37,12 @@ struct SaturnShortcuts: AppShortcutsProvider {
 }
 
 @MainActor final class Console: ObservableObject {
-    @Published var line = "", result = "Komutunu yaz veya dinlemeyi başlat."
-    @Published var route = "Ses yolu okunuyor", network = "Ağ ölçülüyor"
-    @Published var listening = false, working = false
+    @Published var line = ""
+    @Published var result = "Komutunu yaz veya dinlemeyi başlat."
+    @Published var route = "Ses yolu okunuyor"
+    @Published var network = "Ağ ölçülüyor"
+    @Published var listening = false
+    @Published var working = false
     @Published var progress = "Odak kapalı"
     let session = AVAudioSession.sharedInstance()
     let speaker = AVSpeechSynthesizer()
