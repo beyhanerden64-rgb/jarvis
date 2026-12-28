@@ -1,7 +1,7 @@
 name: saturn-571-ses-komut
 on:
   push:
-    branches: ['zaman/57.1.0-6a84a6f']
+    branches: ['kanit/57.1.0-6a84a6f']
 permissions:
   contents: read
 jobs:
@@ -9,13 +9,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium, webkit]
+        engine: [chromium, webkit, iphone-niyet]
     env:
       BR: ${{ matrix.engine }}
       SATURN_URL: http://localhost:8000/
     if: github.event.repository.private == false
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,7 +23,12 @@ jobs:
       - run: |
           cd bg
           npm install --no-audit --no-fund --ignore-scripts playwright@1
-          npx playwright install --with-deps chromium webkit
+          if [ "$BR" = iphone-niyet ]; then export BR=webkit; fi
+          npx playwright install "$BR"
+          if ! npx playwright install-deps "$BR"; then
+            sleep 20
+            npx playwright install-deps "$BR"
+          fi
       - run: |
           python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
           server=$!
@@ -33,6 +38,12 @@ jobs:
           if [ "$BR" = webkit ]; then export DEV='iPhone 13'; fi
           python3 -B baslat.py --kontrol
           node bg/tr-koruma.cjs
+          if [ "$BR" = iphone-niyet ]; then
+            export BR=webkit DEV='iPhone 13'
+            cd bg
+            node kos.cjs niyet-e2e.cjs
+            exit 0
+          fi
           failures=0
           for script in sohbet-konum sohbet-e2e tr-ekran ses-cakisma-e2e; do
             node "bg/$script.cjs" || failures=$((failures + 1))
