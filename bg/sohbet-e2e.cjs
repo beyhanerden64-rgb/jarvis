@@ -11,8 +11,8 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   const ctx = await b.newContext({ ...(DEV ? pw.devices[DEV] : { viewport: { width: 1280, height: 860 } }), ...(BR === 'chromium' ? { permissions: ['microphone'] } : {}), locale: 'tr-TR', timezoneId: 'Europe/Istanbul', serviceWorkers: 'block' });
   await ctx.addInitScript(() => { try { for (const [k, v] of [['set.karsilamaAcilis', '"0"'], ['sade.on', 'false'], ['isimSarti.v1', 'true'], ['gelisim.v1', 'true'], ['gunaydin.oto', 'false'], ['canli.v1', 'true'], ['pilot.max.v1', 'true'], ['oto.v1', 'true'], ['teklif.acik', 'false'], ['odak.isim', 'false']]) localStorage.setItem('jarvisapp.' + k, v); localStorage.setItem('jarvisapp.key', JSON.stringify('AIza' + 'x'.repeat(35))); sessionStorage.setItem('jarvis.booted', '1'); } catch {}
     try { const md = navigator.mediaDevices; if (md) { const sahte = async c => { const ac = new (window.AudioContext || window.webkitAudioContext)(); try { await ac.resume(); } catch {} const o = ac.createOscillator(), g = ac.createGain(); g.gain.value = 0.02; const d = ac.createMediaStreamDestination(); o.connect(g).connect(d); o.start(); return d.stream; }; try { Object.defineProperty(MediaDevices.prototype, 'getUserMedia', { configurable: true, writable: true, value: sahte }); } catch {} try { md.getUserMedia = sahte; } catch {} } const pq = navigator.permissions?.query?.bind(navigator.permissions); if (pq) navigator.permissions.query = async q => q?.name === 'microphone' ? { state: 'granted', onchange: null } : pq(q); } catch {} /* CI: gerçek mikrofon yok → yapay akış */
-    window.__starts = []; const st = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (when, off) { if (this.buffer && this.buffer.sampleRate === 24000) window.__starts.push({ m: Math.round(this.buffer.getChannelData(0)[0] * 32768 / 100), off: off || 0, t: performance.now(), y: (new Error().stack || '').split('\n').slice(1, 5).map(x => x.trim().replace(/https?:\/\/[^/]+\//, '').slice(0, 70)).join(' < '), pz: !!window.jarvisLive?.duraklatildi?.() }); return st.apply(this, arguments); }; });
+    window.__starts = []; window.__stops = []; const st = AudioBufferSourceNode.prototype.start, stop0 = AudioBufferSourceNode.prototype.stop;
+    AudioBufferSourceNode.prototype.start = function (when, off) { if (this.buffer && this.buffer.sampleRate === 24000) window.__starts.push({ m: Math.round(this.buffer.getChannelData(0)[0] * 32768 / 100), off: off || 0, at: Number(when)||0, duration:this.buffer.duration, t: performance.now(), y: (new Error().stack || '').split('\n').slice(1, 5).map(x => x.trim().replace(/https?:\/\/[^/]+\//, '').slice(0, 70)).join(' < '), pz: !!window.jarvisLive?.duraklatildi?.() }); return st.apply(this, arguments); }; AudioBufferSourceNode.prototype.stop = function () { if(this.buffer?.sampleRate === 24000){ const m=Math.round(this.buffer.getChannelData(0)[0]*32768/100); window.__stops.push({m, clock:this.context.currentTime}); } return stop0.apply(this,arguments); }; });
   await ctx.route('https://generativelanguage.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"models":[]}' }));
   await ctx.route(/open-meteo|binance|frankfurter|usgs|gdelt|coingecko|fonts\.g|huggingface|yahoo|jina|ntfy|er-api|truncgil/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
   const chunk = m => { const n = 12000, buf = Buffer.alloc(n * 2); for (let i = 0; i < n; i++) buf.writeInt16LE(i === 0 ? m * 100 : Math.round(Math.sin(i / 6) * 6000), i * 2); return JSON.stringify({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: buf.toString('base64') } }] } } }); };
@@ -27,6 +27,8 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   // uzun cevap: 8 parça × 0,5 sn (işaret 1..8), henüz bitmedi (turnComplete yok)
   S({ inputTranscription: { text: 'Satürn kahvenin tarihini anlat' } }); await p.waitForTimeout(150);
   for (let i = 1; i <= 8; i++) ws().send(chunk(i)); S({ outputTranscription: { text: 'Kahve Etiyopya’da keşfedildi, sonra Yemen’e geçti ve' } });
+  // Gerçek Web Audio saati, CI duvar saati ile aynı hızda ilerlemeyebilir. Sesin gerçekten başladığını bekle.
+  await p.waitForFunction(() => window.__starts.filter(x=>x.m>=1&&x.m<=8).length===8, null, {timeout:8000});
   await p.waitForTimeout(1250);
   // kullanıcı söze girer: sunucu “interrupted” + sözü yazıya döker, model “Tamam” diye cevap başlatır
   S({ interrupted: true }); S({ inputTranscription: { text: 'bi dakika dur' } }); await p.waitForTimeout(100);
@@ -42,7 +44,13 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   await p.waitForTimeout(5500);
   const c = await p.evaluate(() => window.__starts.slice()); const yeni = c.slice(n1);
   const ilk = yeni[0];
-  ok('“devam et” → kesildiği parçanın İÇİNDEN (aynı saniyeden) sürdü, baştan değil', ilk && ilk.m >= 2 && ilk.m <= 4 && !yeni.some(x => x.m === 1), JSON.stringify(yeni.slice(0, 4)));
+  // Kesilme anının ses saati ve ilk planlama üzerinden gerçek ilerlemeyi doğrula.
+  const stop = await p.evaluate(() => window.__stops.find(x=>x.m>=1&&x.m<=8));
+  const original=a.st.filter(x=>x.m>=1&&x.m<=8); const first=original[0];
+  const expected=stop&&first ? stop.clock-first.at : NaN;
+  const scheduled=original.find(x=>x.m===ilk?.m);
+  const actual=scheduled&&first ? scheduled.at-first.at+ilk.off : NaN;
+  ok('“devam et” → gerçek ses saatinde kesilen konumdan sürdü, baştan değil', !!ilk && expected>=0.1 && expected<4 && ilk.off>=0 && ilk.off<scheduled?.duration && Math.abs(actual-expected)<=0.08, JSON.stringify({expected,actual,stop,ilk}));
   ok('kalan parçalar sırayla sona kadar çalındı; modelin “peki” sesi çalınmadı', yeni.map(x => x.m).join() === Array.from({ length: 9 - ilk?.m }, (_, i) => ilk.m + i).join() && !yeni.some(x => x.m === 98), JSON.stringify(yeni.map(x => x.m)) + ' ' + JSON.stringify(yeni.filter(x => x.m === 0).map(x => x.y)));
   await p.waitForTimeout(600);
   ok('cevap yarım kalmıştı → modele “baştan başlamadan devam et” gönderildi', L.ctxMsgs.some(x => /BAŞTAN BAŞLAMA/.test(x) && /Yemen/.test(x)), L.ctxMsgs.slice(-2).join(' | ').slice(0, 300));
