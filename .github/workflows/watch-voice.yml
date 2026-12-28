@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        probe: [sohbet-konum, pusula-e2e]
+        probe: [pusula-e2e]
     env:
       SATURN_URL: http://localhost:8000/
       BR: webkit
@@ -25,41 +25,31 @@ jobs:
       - run: |
           npm install --no-audit --no-fund --ignore-scripts playwright@1
           npx playwright install --with-deps webkit
-      - name: Yerel kopya, yapay ses ve ilk konumun bağımsız ölçümü
+      - name: Panel yerleşimi ve görüntüleme hızı
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p=Path('bg/sohbet-konum.cjs')
-          s=p.read_text()
-          s=s.replace("const L = { socks:",r"""await ctx.route(/^https?:\/\/(?!localhost:8000\/)/, r=>r.abort());
-            await ctx.routeWebSocket(/.*/,()=>{});
-            const L = { socks:""")
-          s=s.replace('window.__starts = [];', 'window.__starts = [];window.__proof=[];')
-          s=s.replace('return halt.apply(this,arguments);',"""if(this._mark===true && window.__control===undefined)
-            window.__control=this.context.currentTime-window.__zero;
-            return halt.apply(this,arguments);""")
-          s=s.replace('function (when, off) { if(this.buffer?.sampleRate===24000','''function (when, off) {
-            if(this.buffer?.sampleRate===24000){
-              const mark=Math.round(this.buffer.getChannelData(0)[0]*32768/100);
-              if(mark>=1&&mark<=8&&this.buffer.length===12000){
-                this._mark=true;
-                if(window.__zero===undefined)window.__zero=when;
-              }
-              window.__proof.push([mark,when,this.context.currentTime,this.buffer.length]);
-            }
-            if(this.buffer?.sampleRate===24000''')
-          s=s.replace("const played=await", """const proof=await p.evaluate(()=>({at:window.__control,seq:window.__proof.slice(0,12)}));
-            console.log('MARKERS',JSON.stringify(proof));
-            const played=await""")
-          s=s.replace("console.log('OFFSET'", """ok('24k işaretli gerçek parça konumu',Number.isFinite(proof.at)&&Math.abs(proof.at-resumed)<=0.04);
-            console.log('OFFSET'""")
-          assert 'MARKERS' in s and 'window.__zero=when' in s and 'window.__control=this.context' in s
+          p=Path('bg/pusula-e2e.cjs')
+          s=p.read_text().replace("  await p.evaluate(()=>openDrawer('system'));","""  await p.evaluate(()=>{
+            window.__frames=[];
+            const sample=t=>{
+              const a=document.querySelector('#corePanel summary'),b=a.getBoundingClientRect();
+              const pane=document.querySelector('#p-system');
+              window.__frames.push([Math.round(t),Math.round(b.x),Math.round(b.y),Math.round(b.width),pane.hidden,document.querySelector('#drawer').className,document.visibilityState]);
+              if(window.__frames.length<240) requestAnimationFrame(sample);
+            };
+            openDrawer('system');sample(performance.now());
+          });""")
+          s=s.replace("  await panel.locator('summary').first().click({timeout:6000});","""  try {await panel.locator('summary').first().click({timeout:6000})}
+            finally{
+              console.log('POSITION',JSON.stringify(await p.evaluate(()=>({n:__frames.length,first:__frames.slice(0,2),last:__frames.slice(-3),tab:document.querySelector('.tabs button[aria-selected=true]')?.dataset.p}))));
+            }""")
           p.write_text(s)
           PY
           python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
           sleep 1
           failed=0
-          for i in 1 2 3; do
+          for i in 1 2 3 4 5; do
             echo "TRIAL $i"
             timeout 100s node "bg/$PROBE.cjs" || failed=1
           done
