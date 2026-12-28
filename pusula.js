@@ -1,0 +1,252 @@
+'use strict';
+// Satürn 57.1 • ortak, sınırlı okuma işleri. Bu katman çıktıdan komut çalıştırmaz.
+(() => {
+ const W=window, now=Date.now, S=store, normalize=t=>fold(String(t||'')).replace(/['’]/g,' ').replace(/[?!.:,]+/g,' ').replace(/\s+/g,' ').trim();
+ const dayKey=(offset=0,t=now())=>new Date(t+10800000+offset*86400000).toISOString().split('T')[0];
+ const restricted=()=>{try{return !!W.jarvisUltra?.guest?.() || document.getElementById?.('lock')?.hidden===false}catch{return true}};
+ const sensitive=t=>W.jarvisNet?.hastaVar?.(String(t||''))||/(?:api.?key|password|parola|şifre|token|bearer|sk-|AIza|ghp_|hasta\b|tc kimlik|@|\d{9,}|https?:\/\/)/iu.test(t)||!!W.jarvisHassas?.(t);
+ const strip=t=>String(t||'').replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\[(?:araç|tool|görev|hafıza|kesin emir)[^\]]*\]/giu,'').slice(0,1200);
+ const fail=t=>{throw Error(t)}, required=(x,msg='Veri yok')=>x||fail(msg);
+ const short=t=>strip(t).slice(0,140);
+ const cityList='Cizre Şırnak Mardin Ankara İstanbul İzmir Bursa Van Silopi Diyarbakır Hakkâri Gaziantep Siirt Adana Konya Antalya Şanlıurfa Samsun Trabzon Kayseri Adıyaman Afyonkarahisar Ağrı Aksaray Amasya Ardahan Artvin Aydın Balıkesir Bartın Batman Bayburt Bilecik Bingöl Bitlis Bolu Burdur Çanakkale Çankırı Çorum Denizli Düzce Edirne Elazığ Erzincan Erzurum Eskişehir Giresun Gümüşhane Hatay Iğdır Isparta Kahramanmaraş Karabük Karaman Kars Kastamonu Kilis Kırıkkale Kırklareli Kırşehir Kocaeli Kütahya Malatya Manisa Mersin Muğla Muş Nevşehir Niğde Ordu Osmaniye Rize Sakarya Sinop Sivas Tekirdağ Tokat Tunceli Uşak Yalova Yozgat Zonguldak İdil Beytüşşebap Uludere'.split(' ');
+ const cities=new Map(cityList.map(c=>[normalize(c),c]));
+ let lastCity=null;
+ function intent(t){
+  if(typeof t!=='string'||t.length>220||/[\n\r]/.test(t))return null;
+  let f=normalize(t).replace(/^(?:hey )?(?:saturn|ayse|jarvis) /,'').replace(/^(?:lutfen|bana|rica etsem) /,'').replace(/ lutfen$/,'');
+  if(/^(?:oncekini iptal et|bir onceki islemi iptal et|konusmayi durdur|sureci iptal et|denetimi durdur)$/.test(f))return {id:'stop'};
+  if(/^(?:sistem sagligi raporu|sistem durumunu denetle|saglik kontrolu yap|sistem sagligini kontrol et)$/.test(f))return {id:'health'};
+  if(/^(?:sistem denetimini baslat|kapsamli sistem denetimi|tum baglantilari denetle)$/.test(f))return {id:'orchestrator'};
+  if(/^(?:radar(?:in| in)? (?:en )?son sorunu neydi|fizyovita(?: da|da)? eksik kalanlari goster|gecen hafta yaptigimiz projeyi ac|dun kaldigimiz yerden devam et|bu konuyu daha once konusmus muyduk)$/.test(f))return {id:'memory',q:f};
+  if(/^yarinki (?:islerimi|gorevlerimi) (?:sirala|listele|goster)$/.test(f))return {id:'personal',day:1};
+  if(/^(?:kripto )?radar(?:in| in)? guncel verilerini goster$/.test(f))return {id:'radar'};
+  if(/^bilgisayar(?:im)? neden yavas(?: calisiyor)?$/.test(f))return {id:'computer'};
+  if(/^fizyovita(?: nin|nin)? erisilebilirligini kontrol et$/.test(f))return {id:'fizyovita'};
+  if(/^(?:simdi )?baska bir konuya gecelim$/.test(f))return {id:'reset'};
+  if(/^(?:peki )?(?:ya )?(yarin|obur gun)$/.test(f)&&lastCity&&now()-lastCity.t<90000)return {id:'hava',city:lastCity.city,day:f.endsWith('yarin')?1:2};
+  const m=f.match(/^(?:(bugun|yarin|obur gun) )?(?:([a-z]+)(?: (?:da|de|ta|te))? )?(?:(bugun|yarin|obur gun) )?(disari cikilir mi|disari ciksam olur mu|semsiye gerekli mi|semsiye alayim mi|yagmur bekleniyor mu|yagis var mi|h[a]?va (?:durumu )?nasil|semsiyeye gerek var mi|yagmur yagar mi|disarisi soguk mu|mont giyeyim mi|yagmur var mi|hava kac derece|semsiye lazim mi)$/);
+  if(!m||m[1]&&m[3])return null;
+  const place=m[2]||'cizre';if(!cities.has(place))return null;
+  return {id:'hava',city:cities.get(place),day:({'yarin':1,'obur gun':2})[m[1]||m[3]]||0};
+ }
+ const privateOff=()=>S.get('core.memory',true)===false;
+ function recall(q){
+  if(privateOff())return 'Yerel geçmiş araması kapalı.';
+  const f=normalize(q);
+  const docs=[...items.filter(x=>!x.private&&!x.arsiv&&!x.done).map(x=>({kind:x.kind,t:x.mt||x.created,text:[x.title,x.text].filter(Boolean).join(' ')})),
+    ...archive.slice(-400).map(x=>({kind:'konuşma',t:x.t,text:x.q}))].filter(x=>x.text&&!sensitive(x.text)&&x.t>0&&x.t<=now()&&normalize(x.text)!==f);
+  let matches;
+  if(f.startsWith('dun '))matches=docs.filter(x=>dayKey(0,x.t)===dayKey(-1));
+  else if(f.startsWith('gecen hafta')){
+   const start=(new Date(now()+10800000).getUTCDay()+6)%7;
+   matches=docs.filter(x=>x.kind==='project'&&dayKey(0,x.t)>=dayKey(-7-start)&&dayKey(0,x.t)<dayKey(-start));
+  }else if(f.startsWith('radar'))matches=docs.filter(x=>/radar/.test(normalize(x.text))&&/sorun|hata|kesinti|eski veri|aksak|baglanam/.test(normalize(x.text)));
+  else if(f.startsWith('fizyovita'))matches=docs.filter(x=>/fizyovita/.test(normalize(x.text))&&(x.kind==='task'||/eksik|bekliyor|kalan|yarim/.test(normalize(x.text))));
+  else{
+   const query=f.startsWith('bu konuyu')?docs.filter(x=>x.kind==='konuşma').at(-1)?.text:q;
+   const terms=normalize(query).split(' ').filter(w=>w.length>3);
+   matches=docs.filter(x=>x.text!==query&&terms.some(w=>normalize(x.text).includes(w.slice(0,6))));
+  }
+  return matches.sort((a,b)=>b.t-a.t).slice(0,4).map(x=>dayKey(0,x.t)+' · '+x.kind+' · '+short(x.text)).join('\n')||'Bu konuda eşleşen açık bir kayıt bulamadım.';
+ }
+ const recent=(x,age)=>Number.isFinite(x?.t)&&x.t<=now()&&now()-x.t<=age;
+ const health=()=>{
+  const names=['jarvisMerkez','jarvisForecast','jarvisNews','jarvisResearch','jarvisMarkets','jarvisYurut','jarvisSync','jarvisHub','jarvisMedya'];
+  const missing=names.filter(k=>!W[k]);
+  const bad=['items','archive','oplog','history'].filter(k=>{try{const raw=localStorage.getItem('jarvisapp.'+k);return raw!==null&&!Array.isArray(JSON.parse(raw))}catch{return true}});
+  return ['Yüklenen bileşen '+(names.length-missing.length)+'/'+names.length,missing.length?'Eksik '+missing.join(', '):'','Okunamayan kayıt grubu '+bad.length+' '+bad.join(', '),navigator.onLine===false?'Çevrimdışı':'Ağ açık, sunucu ayrıca sınanmalı', W.jarvisSync?.enabled?.()?'Eşitleme yapılandırıldı':'Eşitleme kapalı','Mantıksal işlemci '+(navigator.hardwareConcurrency||'?')+' · Bellek tahmini '+(navigator.deviceMemory||'?')+' GB'].filter(Boolean).join('\n')
+ };
+ const tasks=(offset=0)=>items.filter(x=>x.kind==='task'&&!x.done&&!x.private&&x.due?.startsWith(dayKey(offset))&&!sensitive(x.text)).sort((a,b)=>a.due.localeCompare(b.due)).map(x=>x.due.slice(11,16)+' '+short(x.text)).join('\n')||'Bu gün için açık görev görünmüyor.';
+ const permissions=async()=>Promise.all(['microphone','camera','geolocation','notifications'].map(async name=>{try{return name+' '+(await navigator.permissions.query({name})).state}catch{return name+' bilinmiyor'}}));
+ const voices=()=>{const v=W.speechSynthesis?.getVoices()||[];return ['tr','en','de','ku','ar'].map(k=>k+' '+v.filter(x=>x.lang.toLowerCase().startsWith(k)).length).join(' · ')};
+ const pubSites={fizyovita:'https://fizyovita-egzersiz.beyhanerden64.chatgpt.site/',innovation:'https://api.github.com/repos/ggml-org/whisper.cpp/releases/latest'};
+ async function get(url,signal,type='json'){
+  const r=await fetch(url,{signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
+  if(!r.ok)fail('HTTP '+r.status);
+  if(+r.headers.get('content-length')>2000000)fail('Çok büyük yanıt');
+  return type==='json'?r.json():r.text();
+ }
+ const links=rows=>required(rows.filter(x=>x.title&&/^https:\/\//.test(x.url)).slice(0,4).map(x=>short(x.title)+'\n'+x.url).join('\n'),'Kaynak bulunamadı');
+ const checkSite=async (_,signal)=>{
+  const html=await get(pubSites.fizyovita,signal,'html');
+  const doc=new DOMParser().parseFromString(html.replace(/<(?:img|iframe|object|embed|link|video|audio)\b[^>]*>/gi,''),'text/html');
+  required(/fizyovita/i.test(doc.title+' '+doc.body.textContent.slice(0,2000)),'Site kimliği doğrulanamadı');
+  return 'Fizyovita yanıt verdi · '+short(doc.title)+'\nDil '+(doc.documentElement.lang||'eksik')+' · H1 '+doc.querySelectorAll('h1').length+' · Açıklama '+(doc.querySelector('meta[name=description]')?.content?'var':'eksik')+' · '+pubSites.fizyovita
+ };
+ const roles=new Map();
+ function role(id,label,scope,execute,test,timeout=8000){
+  roles.set(id,{id,label,scope,execute,test,timeout,cost:0});
+ }
+ const nonempty=v=>typeof v==='string'&&!!v.trim()&&!/^(?:⚠|undefined|null|NaN)/.test(v);
+ const hasUrl=v=>nonempty(v)&&/https:\/\/[^\s/]+/.test(v);
+ role('health','Sistem sağlığı','yerel',health,v=>v.includes('Yüklenen bileşen'));
+ role('memory','Kayıt arama','kişisel',a=>recall(a.q||''),nonempty);
+ role('personal','Günlük plan','kişisel',a=>tasks(a.day),nonempty);
+ role('debug','Hata analizi','yerel',()=>{const bad=opLog.filter(o=>o.status==='başarısız');const table=new Map();for(const x of bad){const k=/^[\p{L}_ .-]{1,32}$/u.test(x.tool)&&!sensitive(x.tool)?x.tool:'diğer';table.set(k,(table.get(k)||0)+1)}return bad.length+' başarısız işlem\n'+[...table].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,n])=>k+' × '+n).join('\n')},v=>v.includes('başarısız işlem'));
+ role('security','İzin denetimi','yerel',async()=>[...(await permissions()),'Güvenli bağlam '+(W.isSecureContext?'evet':'hayır')].join('\n'),v=>v.includes('microphone'));
+ role('voice','Ses girişi','yerel',async()=>{const devices=await navigator.mediaDevices?.enumerateDevices?.();return (await permissions())[0]+' · Ses girişi '+(devices?.filter(x=>x.kind==='audioinput').length??'?')+' · Sistem sesleri '+voices()},v=>v.includes('Ses girişi'));
+ role('browser','Tarayıcı denetimi','yerel',()=>['Çevrimiçi sinyali '+(navigator.onLine?'var':'yok'),'Çevrimdışı önbellek denetleyicisi '+(navigator.serviceWorker?.controller?'bağlı':'bağlı değil'),'Betik sayısı '+document.scripts.length].join('\n'),v=>v.includes('Betik sayısı'));
+ role('computer','Windows kaynakları','yardımcı',async()=>{required(typeof pcLocal!=='undefined'&&pcLocal,'Önce Windows yardımcısını bağla');const r=await pcLocalCall('sistem_ozet',[],false);required(r.ok&&r.data?.RAM&&r.data?.Disk&&r.data.CPU!=='?','Kaynak ölçümü eksik');return 'CPU '+r.data.CPU+' · RAM '+r.data.RAM+' · Disk '+r.data.Disk},v=>v.includes('RAM')&&v.includes('Disk'));
+ role('radar','Radar kayıt kontrolü','kişisel',()=>{const r=S.get('radarLast',null);required(recent(r,4500000)&&Array.isArray(r.picks)&&r.analyzed>0,'Güncel yerleşik Radar kaydı yok');return W.jarvisHub.radarText(r)},v=>nonempty(v)&&v.includes('RADAR'));
+ role('finance','Döviz verisi','ağ',async(_,signal)=>{const r=await get('https://api.frankfurter.app/latest?from=USD&to=TRY',signal);required(r.rates?.TRY>0&&r.date>=dayKey(-5)&&r.date<=dayKey(),'Kur tarihi doğrulanamadı');return 'USD/TRY '+r.rates.TRY+' · '+r.date+' · Frankfurter günlük referans kuru'},v=>/^USD\/TRY \d/.test(v));
+ role('news','Son haber kaynakları','yerel',()=>{const r=S.get('newsBreaking',null);required(recent(r,600000),'Gündem sekmesinden akışı yenile');return links(r.items.filter(x=>recent(x,86400000)))},hasUrl);
+ role('research','Kaynak karşılaştırma','ağ',async(a,signal)=>{
+   if(W.jarvisNet?.karsilastir){
+    const result=await W.jarvisNet.karsilastir(a.q,signal);
+    if(result?.rows?.length){
+     const urls=result.rows.filter(x=>x.read).map(x=>x.u);
+     required(urls.length,'Yalnız arama sonucu bulundu');
+     return (result.ok?'En az iki metin parçası okundu.':'Kısmi sonuç. İkinci farklı metin doğrulanamadı.')+'\n'+result.text+'\n'+urls.join('\n')
+    }
+   }
+   signal.throwIfAborted();
+   const q=encodeURIComponent(a.q);const results=await Promise.allSettled(['tr','en'].map(async lang=>{const json=await get('https://'+lang+'.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=2&srsearch='+q,signal);return json.query.search.map(x=>({title:x.title,url:'https://'+lang+'.wikipedia.org/?curid='+x.pageid}))}));return 'Yedek arama · yalnızca bağlantılar, içerik doğrulanmadı.\n'+links(results.flatMap(x=>x.value||[]))},hasUrl,25000);
+ role('clinical','Klinik literatür','ağ',async a=>links(await W.jarvisResearch.pubmed(a.q,4,true,5)),v=>v.includes('https://pubmed.ncbi.nlm.nih.gov/'),22000);
+ role('fizyovita','Fizyovita sayfa denetimi','ağ',checkSite,v=>hasUrl(v)&&v.includes('H1'));
+ role('innovation','Whisper.cpp sürümü','ağ',async(_,signal)=>{const r=await get(pubSites.innovation,signal);required(r.tag_name&&r.published_at&&r.html_url?.startsWith('https://github.com/ggml-org/whisper.cpp/'));return short(r.tag_name)+' · '+r.published_at+'\n'+r.html_url},hasUrl);
+ role('content','YouTube planı','kişisel',a=>{const q=short(a.q);return ['Başlık · '+q+' nasıl çalışır?','0–3 sn · '+q+' hakkında tek soru sor.','3–25 sn · Önce tahmini, sonra gözlemi göster.','25–35 sn · '+q+' için açıklamayı kaynakla eşleştir.','35–40 sn · İzleyiciden bir sonraki deneyi seçmesini ve abone olmasını iste.'].join('\n')},v=>v.includes('Başlık'));
+ role('vision','Kamera görüntü ölçümü','kişisel',()=>{const video=Array.from(document.querySelectorAll('video')).find(v=>v.srcObject?.getVideoTracks?.().some(t=>t.readyState==='live'&&t.enabled)&&v.readyState>=2&&v.videoWidth);required(video,'Önce izinle kamerayı aç');const canvas=document.createElement('canvas');canvas.width=64;canvas.height=48;const ctx=canvas.getContext('2d');ctx.drawImage(video,0,0,64,48);const d=ctx.getImageData(0,0,64,48).data;let y=0;for(let i=0;i<d.length;i+=4)y+=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];return video.videoWidth+' × '+video.videoHeight+' · Ortalama parlaklık %'+Math.round(y/3072/2.55)},v=>v.includes('parlaklık'));
+ role('translation','Yerel çeviri','kişisel',async(a,signal)=>{const T=W.Translator;required(T,'Tarayıcıda yerel çeviri yok');const opts={sourceLanguage:'tr',targetLanguage:a.lang==='de'?'de':'en'};required(await T.availability(opts)==='available','Dil paketi kurulu değil');const tr=await T.create({...opts,signal});try{return await tr.translate(a.q,{signal})}finally{tr.destroy()}},nonempty,15000);
+ role('verification','Kaynak teyidi','kişisel',()=>{const r=S.get('webResHist',[])[0];required(r?.report&&Array.isArray(r.sources),'Araştırma kaydı yok');const refs=[...r.report.matchAll(/\[(\d+)\]/g)].map(m=>r.sources[Number(m[1])-1]);required(refs.length&&refs.every(x=>/^https:\/\//.test(x?.url||'')),'Eksik atıf');return refs.length+' atıf, '+new Set(refs.map(x=>new URL(x.url).hostname)).size+' alan adı. Bağlantı eşleşmesi kontrol edildi. Olgusal teyit bekliyor.'},v=>v.includes('atıf'));
+ role('hava','Hava tahmini','ağ',(a,signal)=>W.jarvisForecast.weather(a.city,a.day,1,signal),v=>nonempty(v)&&v.includes('°C')&&!/NaN|undefined/.test(v),32000);
+ role('local','Ollama ile yerel yanıt','yardımcı',async a=>{
+  required(typeof pcLocal!=='undefined'&&pcLocal,'Önce Windows yardımcısını bağla');
+  const r=await pcLocalCall('yerel_model',[a.q],false);
+  required(r.ok&&r.data?.model&&r.text,'Yerel yanıt doğrulanmadı');
+  return 'Ollama · '+short(r.data.model)+'\n'+strip(r.text)
+ },v=>v.startsWith('Ollama · '),30000);
+ const plan=['health','browser','debug','security','voice'];
+ role('orchestrator','Sistem denetimi','yerel',async(_,signal)=>{const out=[];for(const id of plan){signal.throwIfAborted();const v=await run(id,{},signal);out.push(roles.get(id).label+'\n'+v)}return out.join('\n\n')},v=>plan.every(k=>v.includes(roles.get(k).label)),45000);
+
+ const bus=new EventTarget(),pending=new Map(),breakers=new Map();
+ let epoch=0, context=0;
+ function record(id,state,ms=0){
+  const r={id,state,t:now(),ms:Math.round(ms)};
+  try{S.set('core.log',[...S.get('core.log',[]),r].slice(-80))}catch{}
+  bus.dispatchEvent(new CustomEvent('step',{detail:r}));
+ }
+ function stop(){
+  ++epoch;context++;lastCity=null;
+  for(const p of pending.values())p.controller.abort();
+  pending.clear();
+  S.set('core.resume',null);
+  if(W.jarvisMerkez?.D)W.jarvisMerkez.D.bekle=null;
+ }
+ function run(id,a={},parent){
+  const r=roles.get(id);
+  if(!r||restricted())return Promise.reject(Error('Yetki yok'));
+  if(!a||typeof a!=='object'||(a.q!==undefined&&typeof a.q!=='string')||Object.keys(a).some(k=>!['q','day','city','lang'].includes(k)))return Promise.reject(Error('Girdi uygun değil'));
+  if(['content','translation','research','clinical','local'].includes(id)&&(!a.q?.trim()||a.q.length>160||sensitive(a.q)))return Promise.reject(Error('Kısa, kişisel bilgi içermeyen bir konu gerekli'));
+  if(id==='hava'&&(!cityList.includes(a.city)||![0,1,2].includes(a.day)))return Promise.reject(Error('Yer veya tarih geçersiz'));
+  if(r.scope==='ağ'&&navigator.onLine===false)return Promise.reject(Error('Çevrimdışı. Bu ağ işi kendiliğinden gönderilmeyecek.'));
+  const key=JSON.stringify([id,a.q,a.day,a.city,a.lang]);
+  if(pending.has(key))return pending.get(key).promise;
+  const b=breakers.get(id)||{n:0,until:0};
+  if(b.until>now())return Promise.reject(Error('Bağlantı beklemede. Bir dakika sonra yeniden dene.'));
+  const controller=new AbortController(),signal=controller.signal,start=performance.now();
+  const cancel=()=>controller.abort();
+  if(parent?.aborted)cancel();else parent?.addEventListener('abort',cancel,{once:true});
+  let timer;
+  const promise=(async()=>{
+   try{
+    record(id,'çalışıyor');
+    const deadline=new Promise((_,reject)=>{
+     timer=setTimeout(()=>controller.abort(new DOMException('Zaman aşımı','TimeoutError')),r.timeout);
+     signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+    });
+    const value=await Promise.race([deadline,Promise.resolve().then(()=>{signal.throwIfAborted();return r.execute(a,signal)})]);
+    signal.throwIfAborted(); required(!restricted(),'Erişim kapandı');
+    required(r.test(value),'Sonuç doğrulanamadı');
+    breakers.delete(id);record(id,'sonuç alındı',performance.now()-start);
+    return value;
+   }catch(e){
+    const c=e.name==='AbortError'?'iptal':e.name==='TimeoutError'?'zaman aşımı':r.scope==='ağ'?'veri alınamadı':'eksik';
+    if(r.scope==='ağ'&&c!=='iptal'){b.n++;if(b.n>=3){b.until=now()+60000;b.n=0}breakers.set(id,b)}
+    record(id,c,performance.now()-start);throw e;
+   }finally{clearTimeout(timer);parent?.removeEventListener('abort',cancel);if(pending.get(key)?.controller===controller)pending.delete(key)}
+  })();
+  pending.set(key,{controller,promise});return promise;
+ }
+ async function diagnose(){
+  if(restricted())fail('Yetki yok');
+  if(pending.has(JSON.stringify(['orchestrator',null,null,null,null])))return run('orchestrator');
+  S.set('core.resume',{t:now(),id:'orchestrator',tries:1});
+  try{return await run('orchestrator')}finally{S.set('core.resume',null)}
+ }
+ const issue=e=>/^[\p{L}\s.0-9,?·-]{1,120}$/u.test(e?.message||'')?e.message:'Araç yanıtı alınamadı.';
+ function route(t){
+  if(restricted())return null;
+  const a=intent(t);
+  if(!a){if(t){lastCity=null;context++}return null}
+  const m=W.jarvisMerkez?.D;
+  if(m)m.bekle=null;
+  if(a.id==='stop'||a.id==='reset'){
+   stop();W.jarvisMerkez?.videoIptal?.();W.jarvisYurut?.stop?.();
+   if(a.id==='reset'&&m){m.liste=null;m.son=null}
+   if(typeof stopAll==='function')stopAll();
+   return a.id==='reset'?'Yeni konuya geçelim.':'Devam eden yerel işlere durdurma isteği gönderdim.';
+  }
+  if(a.id==='hava')lastCity={city:a.city,t:now()};
+  else lastCity=null;
+  const ticket=++context;
+  if(a.id==='health')return health();
+  if(a.id==='memory')return recall(a.q);
+  if(a.id==='personal')return tasks(a.day);
+  const {id,...args}=a, job=id==='orchestrator'?diagnose():run(id,args);
+  const turn=W.jarvisGec?.al?.();
+  const display=v=>{if(context!==ticket||restricted()||(turn&&turn.ep!==W.jarvisGec?.ep?.()))return;W.jarvisGec?.bas?.(turn);bubble('ai',v)};
+  job.then(display,e=>display('⚠ '+issue(e))).catch(()=>{});
+  return id==='hava'?'Hava bakılıyor…':roles.get(id).label+' kontrol ediliyor…';
+ }
+ const stats=()=>{
+  const l=S.get('core.log',[]).filter(x=>x.state==='sonuç alındı').map(x=>x.ms).sort((a,b)=>a-b);
+  if(!l.length)return 'Henüz ölçüm yok.';
+  const quant=q=>l[Math.ceil(q*l.length)-1];
+  return l.length+' adım · Ort. '+Math.round(l.reduce((a,b)=>a+b,0)/l.length)+' ms · Medyan '+quant(.5)+' ms · P95 '+quant(.95)+' ms';
+ };
+ W.SaturnCore=Object.freeze({intent,route,run,stop,stats,diagnose,roles:[...roles.values()].map(({id,label,scope,timeout,cost})=>({id,label,scope,timeout,cost}))});
+ const panel=document.getElementById?.('corePanel');
+ if(!panel)return;
+ const ui=id=>document.getElementById('core'+id);
+ const result=v=>{ui('Result').textContent=restricted()?'Kilitli':v};
+ for(const r of roles.values())if(r.id!=='hava')ui('Role').add(new Option(r.label+' · '+r.scope,r.id));
+ ui('Role').value='orchestrator';
+ ui('Run').onclick=async()=>{
+  const id=ui('Role').value;
+  if(restricted())return;
+  const q=ui('Query').value.trim();
+  if((id==='clinical'||id==='research')&&(!q||q.length>160||sensitive(q))){result('Kimlik veya iletişim bilgisi içermeyen kısa bir konu yaz.');return}
+  if(['clinical','research'].includes(id)&&!confirm('Bu sorgu '+(id==='clinical'?'PubMed':'web arama ve kaynak okuma')+' hizmetine gönderilsin mi?\n'+q))return;
+  const n=++epoch;
+  ui('Run').disabled=true;result('Çalışıyor…');
+  try{const out=id==='orchestrator'?await diagnose():await run(id,{q,lang:ui('Lang').value});if(n===epoch)result(out)}
+  catch(e){if(n===epoch)result('⚠ '+issue(e))}
+  finally{ui('Run').disabled=false}
+ };
+ ui('Stop').onclick=()=>{stop();result('Durdurma isteği verildi.');ui('Run').disabled=false};
+ function refresh(){
+  if(restricted()){result('Kilitli');ui('Query').value='';ui('Log').textContent='';return}
+  ui('Log').textContent=stats()+'\n'+S.get('core.log',[]).slice(-7).reverse().map(x=>new Date(x.t).toLocaleTimeString('tr-TR')+' · '+(roles.get(x.id)?.label||'Görev')+' · '+x.state+' · '+x.ms+' ms').join('\n');
+ }
+ bus.addEventListener('step',refresh);panel.addEventListener('toggle',refresh);
+ ui('Clear').onclick=()=>{if(confirm('Sadece denetim kayıtları silinsin mi?')){S.set('core.log',[]);result('');refresh()}};
+ ui('Memory').checked=!privateOff();
+ ui('Memory').onchange=()=>{S.set('core.memory',ui('Memory').checked);result('');ui('Query').value=''};
+ function apply(){
+  const size=Math.max(14,Math.min(22,Number(S.get('core.font',16))||16));
+  ui('Font').value=size;ui('Lite').checked=!!S.get('core.lite',false);
+  document.documentElement.style.setProperty('--saturn-text',size+'px');
+  document.documentElement.classList.toggle('saturn-lite',ui('Lite').checked);
+ }
+ ui('Font').oninput=()=>{S.set('core.font',Number(ui('Font').value));apply()};
+ ui('Lite').onchange=()=>{S.set('core.lite',ui('Lite').checked);apply()};
+ apply();
+ const lockEl=document.getElementById('lock');
+ if(lockEl)new MutationObserver(()=>{if(restricted()){stop();refresh()}}).observe(lockEl,{attributes:true,attributeFilter:['hidden']});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){result('');ui('Query').value=''}else refresh()});
+ // Yalnız yerel, salt okunur tanı. Kamera veya mikrofonu başlatmaz.
+ const old=S.get('core.resume',null);
+ if(old?.id==='orchestrator'&&old.tries===1&&recent(old,3600000)&&!restricted()){
+  S.set('core.resume',null);run('orchestrator').catch(()=>{});
+ }
+})();

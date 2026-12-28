@@ -1,3 +1,10 @@
+// 57.1.0 denetimini mevcut tarayıcı kapısına ekle. Ana testler korunur.
+const extraChecks=['pusula-e2e.cjs'];
+if(process.env.BR!=='webkit') extraChecks.push('core-test.cjs','connection-test.cjs','dil-lab.cjs','http-lab.cjs');
+for(const file of extraChecks){
+  try{require('node:child_process').execFileSync(process.execPath,[require('node:path').join(__dirname,file)],{stdio:'inherit',cwd:require('node:path').resolve(__dirname,'..')})}
+  catch{console.log('FAIL 57.1.0 '+file);process.exitCode=1}
+}
 require('node:child_process').execFileSync(process.execPath,[require('node:path').join(__dirname,'palet-e2e.cjs')],{stdio:'inherit'});
 // CI (57.0): 250'yi aşkın doğal Türkçe söz → doğru iş (yazılı + sesli yol), konuşma bağlamı zinciri, eksik bilgi sorusu, yanlış tetikleme, arka arkaya 50 komut, gecikme ölçümü.
 // SİMÜLASYON: dış ağ ve YouTube oynatıcısı taklit; gerçek cihaz/mikrofon kanıtı değildir. Sesli yol = CANLI/klasik sesin yazıya çevrilmiş hâli (noktalamasız, küçük harf).

@@ -190,8 +190,15 @@ class JarvisVoice {
     };
     // Shared by a final result and by an end-of-speech that only produced interim text (iOS Safari often
     // ends the session without ever marking the last result final; dropping it would lose the sentence).
+    // Yarım bir cümle para, veri veya cihaz üzerinde işlem başlatamaz.
+    const allowInterim = t => {
+      const f = t.toLocaleLowerCase('tr-TR').trim().replace(/[.!?]+$/,'');
+      if (/^((?:jarvis|sat[uü]rn|ay[sş]e)[ ,]+)?(dur|sus|bekle|iptal|öncekini iptal et)$/.test(f)) return true;
+      return f.split(/\s+/).length >= 2 && !/(sil|silin|gönder|gonder|paylaş|paylas|onay|satın|satin|öde|ode\b|havale|para|aktar|yatırım|emir|bilgisayar|dosya|hast[aâ]|kamer|kapat|çalıştır|calistir|yükle|kur\b|mesaj|e.?posta|sıfırla|şifre|parola|kaldır|yayın|kaydet|taşı|alış|satış|sat\b|al\b)/u.test(f);
+    };
     const submit = text => {
-      if (this.yankiMi(text)) { /* 55.1: SATÜRN kendi son cümlesini duyup ona cevap veriyordu */
+      const priority = /^(?:(?:jarvis|sat[uü]rn|ay[sş]e)[ ,]+)?(?:dur|sus|bekle|iptal|öncekini iptal et|konuşmayı durdur)[.!?]*$/iu.test(text);
+      if (!priority && this.yankiMi(text)) { /* 55.1: SATÜRN kendi son cümlesini duyup ona cevap veriyordu */
         submitted = true; r.onend = r.onerror = r.onstart = null; try { r.abort(); } catch {} this.recognition = null;
         this.timers.set(() => { if (this.active && generation === this.generation && !this.recognition) this.listen(); }, 350);
         return;
@@ -208,7 +215,13 @@ class JarvisVoice {
         r.abort();
       } catch {}
       this.recognition = null;
-      if (/^((?:jarvis|sat[uü]rn|ay[sş]e)[ ,]*)?(dur|sus|sesli modu kapat|konuşmayı bitir)[.!?]*$/i.test(text)) {
+      if (priority || /^((?:jarvis|sat[uü]rn|ay[sş]e)[ ,]*)?(sesli modu kapat|konuşmayı bitir)[.!?]*$/i.test(text)) {
+        if (/(?:^|\s)(?:bekle|dur)[.!?]*$/iu.test(text)) {
+          try { globalThis.window?.jarvisOtoCekirdek?.dur?.(); } catch {}
+        }
+        globalThis.window?.SaturnCore?.stop?.();
+        globalThis.window?.jarvisMerkez?.videoIptal?.();
+        globalThis.window?.jarvisYurut?.stop?.();
         this.stop();
         return;
       }
@@ -256,7 +269,8 @@ class JarvisVoice {
       if (e.error === 'aborted' || e.error === 'network') {
         r.onend = r.onresult = r.onerror = r.onstart = r.onspeechend = null;
         this.recognition = null;
-        if (lastInterim.split(/\s+/).filter(Boolean).length >= 2) { submit(lastInterim); return; }
+        if (allowInterim(lastInterim)) { submit(lastInterim); return; }
+        if (lastInterim) { this.stop('Bağlantı kesildi. Yarım kalan komutu uygulamadım. Lütfen tekrarla.'); return; }
         const go = () => { if (this.active && generation === this.generation && !this.recognition) this.dinleVeyaDur(messages[e.error] || 'Ses tanıma durdu. Yeniden başlatabilirsin.'); };
         if (e.error === 'network') this.timers.set(go, 1200); else go();
         return;
@@ -274,10 +288,11 @@ class JarvisVoice {
     };
     r.onend = () => {
       if (!this.active || generation !== this.generation || submitted) return;
-      if (lastInterim.split(/\s+/).filter(Boolean).length >= 2) {
+      if (allowInterim(lastInterim)) {
         submit(lastInterim);
         return;
       }
+      if (lastInterim) { this.stop('Komut kesinleşmedi. Lütfen tekrar söyle.'); return; }
       /* 55.3: tanıma HİÇ BAŞLAMADAN kapandıysa (hata da vermez) sessizce vazgeçme: 3 kez yeniden dene, olmazsa ses kaydı yoluna geçir */
       if (!basladi && !heard) { acilamadi(); return; }
       if (!heard && this.relisten(r, generation)) return;

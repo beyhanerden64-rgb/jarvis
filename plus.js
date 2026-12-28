@@ -599,7 +599,7 @@ const sync = {
     }
     store.set('gistId', this.gistId);
   },
-  async readFile(name) { const r = await fetch(GH + '/gists/' + this.gistId, { headers: this.headers(), cache: 'no-store' }); if (!r.ok) throw Error('Gist okunamadı'); const f = (await r.json()).files[name]; if (!f) return ''; if (f.truncated) return (await fetch(f.raw_url)).text(); return f.content; },
+  async readFile(name) { const r = await fetch(GH + '/gists/' + this.gistId, { headers: this.headers(), cache: 'no-store' }); if (!r.ok) throw Error('Gist okunamadı'); const f = (await r.json()).files[name]; if (!f) return ''; if (f.truncated) { const data=await fetch(f.raw_url,{cache:'no-store',credentials:'omit'});if(!data.ok)throw Error('Eşitleme kaydı alınamadı');return data.text(); } return f.content; },
   async writeFile(name, content) { const r = await fetch(GH + '/gists/' + this.gistId, { method: 'PATCH', headers: this.headers(), body: JSON.stringify({ files: { [name]: { content } } }) }); if (!r.ok) throw Error('Gist yazılamadı (' + r.status + ')'); }
 };
 const snapshot = () => ({ items, chat: { messages: chat.messages.slice(-28), summary: chat.summary }, archive: archive.slice(-400), patients, oplog: opLog.slice(-100), activeProject: store.get('activeProject', ''), ledger: store.get('ledger', []), stock: store.get('stock', []), updated }); // kasa ve stok da yedeğe girer
@@ -617,7 +617,12 @@ window.jarvisSync = {
     const kn = store.get('syncKnown', null) || {}; sn.known = {}; for (const k of Object.keys(cur)) sn.known[k] = [...new Set([...(kn[k] || []), ...(prev[k] || []), ...cur[k]])].slice(-3000);
     store.set('syncKnown', sn.known); /* yalnız büyür: silinen kaydın kimliği de “görüldü” kalır ki silme karşıya yayılsın */
     await sync.writeFile('jarvis.enc', await sync.encrypt(sn)); try { store.set('syncBase', crdtBase({ ...sn, archive, oplog: opLog })); } catch {} }, /* 48.3: gönderilen = karşı tarafla ortak taban */
-  push() { return this._lock(async () => { const r = await this._pull(); if (r !== 'merged' && r !== 'pushed') await this._raw(); }); },
+  push() { return this._lock(async () => {
+    const stamp=store.get('sync.pending',0);
+    const r = await this._pull();
+    if (r !== 'merged' && r !== 'pushed') await this._raw();
+    if(stamp && stamp===store.get('sync.pending',0)) store.set('sync.pending',0);
+  }); },
   pull() { return this._lock(() => this._pull()); },
   async _pull() {
     const raw = await sync.readFile('jarvis.enc'); if (!raw) return;
@@ -625,8 +630,8 @@ window.jarvisSync = {
     /* 48.3 CRDT benzeri ÜÇ YOLLU BİRLEŞTİRME: iki cihaz çevrimdışıyken ikisi de kayıt eklediyse ikisi de korunur (eskiden yeni anlık görüntü eskisini EZİYORDU).
        Taban = son başarılı eşitlemede bilinen kimlikler → tabanda olup bir tarafta olmayan = o tarafta SİLİNMİŞ; tabanda olmayan = YENİ. Çakışmada görevlerde son değişiklik (mt) kazanır. */
     const L = { ...snapshot(), archive, oplog: opLog }, M = crdtMerge(store.get('syncBase', null), L, d, d.updated > updated, store.get('syncKnown', null));
-    const changedLocal = JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive.length, M.oplog.length]) !== JSON.stringify([L.items, L.patients, L.ledger, L.stock, L.archive.length, L.oplog.length]);
-    const remoteBehind = JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive.length]) !== JSON.stringify([d.items || [], d.patients || [], d.ledger || [], d.stock || [], (d.archive || []).length]);
+    const changedLocal = JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive, M.oplog]) !== JSON.stringify([L.items, L.patients, L.ledger, L.stock, L.archive, L.oplog]);
+    const remoteBehind = JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive.slice(-400)]) !== JSON.stringify([d.items || [], d.patients || [], d.ledger || [], d.stock || [], (d.archive || []).slice(-400)]);
     if (changedLocal || d.updated > updated) {
       items = M.items; patients = M.patients; archive = M.archive; opLog = M.oplog;
       if (d.updated > updated) { chat.messages = d.chat?.messages || chat.messages; chat.summary = d.chat?.summary || chat.summary; if (d.activeProject) store.set('activeProject', d.activeProject); }
@@ -928,6 +933,16 @@ window.jarvisArchive = archiveTurn;
 window.jarvisLogOp = logOp;
 /* ================= başlangıç ================= */
 renderOps(); renderProjects(); renderPatients(); renderHistory();
-if (sync.ready()) setTimeout(() => pullSync(), 1500);
+let retryingSync=false;
+async function recoverSync(){
+  if(retryingSync||!sync.ready()||document.hidden||!navigator.onLine||window.jarvisUltra?.guest?.()||!$('lock')?.hidden||!store.get('sync.pending',0))return;
+  retryingSync=true;
+  try{await window.jarvisSync.push();chip('cMem','Hafıza: eşitlendi',true)}
+  catch{chip('cMem','Hafıza: yeniden deneme bekliyor',false)}
+  finally{retryingSync=false}
+}
+window.addEventListener('online',recoverSync);
+document.addEventListener('visibilitychange',recoverSync);
+if (sync.ready()) setTimeout(() => store.get('sync.pending',0)?recoverSync():pullSync(), 1500);
 setTimeout(() => pcPing(), 1200);
 setInterval(() => { if (!document.hidden && !pcLocal) pcPing(); }, 60000);

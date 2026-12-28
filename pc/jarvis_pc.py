@@ -12,7 +12,7 @@ if __import__("os").name == "nt":
 import base64, ctypes, datetime, hashlib, hmac, json, os, platform, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = '9.8.1'
+VERSION = '9.8.2'
 PORT = 8765
 ORIGINS = {'https://beyhanerden64-rgb.github.io', 'http://localhost:8080', 'http://127.0.0.1:8080'}
 HOME = os.path.expanduser('~')
@@ -58,8 +58,16 @@ def save_cfg(c):
         disk = load_cfg().get('mcpServers')
         if disk:
             c['mcpServers'] = disk
-    with open(CONFIG, 'w', encoding='utf-8') as f:
-        json.dump(c, f, ensure_ascii=False, indent=1)
+    fd, tmp = tempfile.mkstemp(dir=BASE, prefix='jarvis-', suffix='.tmp')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            json.dump(c, f, ensure_ascii=False, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, CONFIG)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
 
 
 cfg = load_cfg()
@@ -220,7 +228,7 @@ def force_front(h):
     u.BringWindowToTop(h); u.ShowWindow(h, 5); ok = bool(u.SetForegroundWindow(h))
     if t1 and t1 != t2:
         u.AttachThreadInput(t2, t1, False)
-    return ok or u.GetForegroundWindow() == h
+    return u.GetForegroundWindow() == h
 
 
 def find_win(q, exes=None):
@@ -239,8 +247,8 @@ def front_after_open(q='', exes=None, wait=6.0):
         if not w and exes:
             w = find_win('', exes)
         if w:
-            force_front(w[0])
-            return w[1]
+            if force_front(w[0]):
+                return w[1]
         time.sleep(0.4)
     return ''
 
@@ -800,12 +808,67 @@ import atexit as _atexit
 _atexit.register(lambda: [s.stop() for s in MCP.values()])
 
 
+def verify_update(code):
+    """Kurulumun yerel olarak sabitlediği imza anahtarı. Ağdan anahtar alınmaz."""
+    trusted = os.path.join(BASE, 'update-ed25519.pub')
+    if not os.path.isfile(trusted):
+        raise ValueError('Güvenilen güncelleme anahtarı yok. Doğrulanmış paketi elle yükleyin.')
+    try:
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    except ImportError:
+        raise ValueError('İmza denetimi için cryptography gerekli. Kurulum yapılmadı.')
+    with open(trusted, 'rb') as f:
+        public = Ed25519PublicKey.from_public_bytes(f.read(33))
+    with urllib.request.urlopen('https://beyhanerden64-rgb.github.io/jarvis/pc/jarvis_pc.py.sig', timeout=10) as f:
+        signature = f.read(65)
+    public.verify(signature, code)
+
+
+def local_model(question, call=None):
+    """Yalnızca yerelde kurulu metin modeli. Model indirme, araçlar ve bulut geçişi yok."""
+    question = question.strip()
+    if not 1 <= len(question) <= 600 or re.search(r'(?i)hast[aâ]|şifre|password|api.?key|token|[0-9]{9,}|@', question):
+        raise ValueError('Kişisel bilgi içermeyen kısa bir soru gerekli')
+    def request(endpoint, payload=None):
+        import http.client
+        conn = http.client.HTTPConnection('127.0.0.1', 11434, timeout=23)
+        try:
+            conn.request('POST' if payload else 'GET', endpoint, json.dumps(payload).encode() if payload else None, {'Content-Type': 'application/json'})
+            r = conn.getresponse()
+            if r.status != 200:
+                raise ValueError('Yerel model hizmeti yanıt vermedi')
+            return json.loads(r.read(1000000))
+        finally:
+            conn.close()
+    call = call or request
+    models = [m for m in call('/api/tags').get('models', []) if isinstance(m, dict)
+              and not (m.get('remote_model') or m.get('remote_host'))
+              and not re.search('cloud|embed|remote', str(m.get('name')), re.I)
+              and re.fullmatch('[A-Za-z0-9._:/-]{1,100}', str(m.get('name') or ''))
+              and isinstance(m.get('size'), int) and m['size'] > 1000000]
+    if not models:
+        raise ValueError('İndirilen uygun bir yerel metin modeli yok')
+    _, total, used = mem_info()
+    limit = max(0, total-used)*1024**3*.64
+    fits = [m for m in models if m['size'] <= limit]
+    if not fits:
+        raise ValueError('Boş bellek yeterli değil veya ölçülemedi')
+    model = sorted(fits, key=lambda m: m['size'])[-1 if len(question)>170 else 0]['name']
+    data = call('/api/generate', {'model':model,'prompt':question,'stream':False,'options':{'num_predict':192},'keep_alive':'1m'})
+    answer = str(data.get('response') or '').strip()
+    if data.get('done') is not True or not answer:
+        raise ValueError('Yerel model yanıtı eksik')
+    return {'text': answer[:3000], 'data': {'model': model}}
+
+
 def tool(name, args, onay):
     """Tek bir izinli işlemi yapar. {'text': ..., 'image'?: base64, 'data'?: {...}} döndürür."""
     a = [str(x) for x in (args or [])]
     a0 = a[0] if a else ''
     if name in RISKY and not onay and not (name == 'guc' and fold(a0) == 'iptal'):
         raise PermissionError('Bu işlem için uygulamada onay gerekiyor.')
+    if name == 'yerel_model':
+        return local_model(a0)
     if name == 'mcp_liste':
         return mcp_list()
     if name == 'gev_durum':
@@ -828,22 +891,27 @@ def tool(name, args, onay):
             raise ValueError('Açılacak programın adı gerekli')
         cmd = next((v for n, v in APPS.items() if fold(n) == k), None)
         if not cmd and os.path.exists(a0):  # tam yol: dosya, klasör veya program
-            open_target(a0); return {'text': 'Açıldı: ' + a0}
+            open_target(a0); return {'ok': False, 'text': 'İstek gönderildi, hedefin açıldığı doğrulanamadı.'}
         if not cmd and a0.startswith(('http://', 'https://', 'ms-settings:')):
-            open_target(a0); return {'text': 'Açıldı: ' + a0}
+            open_target(a0); return {'ok': False, 'text': 'İstek gönderildi, hedefin açıldığı doğrulanamadı.'}
         if not cmd and WIN:
             # kurulu tüm programlar: Başlat menüsündeki uygulamalar (Store uygulamaları dahil)
             qq = a0.replace("'", "''")
-            hit = ps(f"$a = Get-StartApps | Where-Object {{ $_.Name -like '*{qq}*' }} | Select-Object -First 1; if ($a) {{ Start-Process ('shell:AppsFolder\\' + $a.AppID); Write-Output $a.Name }}", 20)
-            if hit.strip():
-                return {'text': f'“{hit.strip()}” açıldı'}
+            if len(qq) > 100 or any(ord(c) < 32 for c in qq):
+                raise ValueError('Uygulama adını kontrol et')
+            hit = ps(f"$apps = @(Get-StartApps | Where-Object {{ $_.Name -eq '{qq}' }}); if ($apps.Count -eq 1) {{ $app = $apps[0]; Start-Process ('shell:AppsFolder\\' + $app.AppID); Write-Output $app.Name }}", 20).strip()
+            if hit:
+                front = front_after_open(hit)
+                return {'ok': bool(front), 'on': bool(front), 'text': hit + (' ön planda' if front else ' için istek verildi. Pencere doğrulanamadı.')}
         if not cmd:
-            cmd = next((v for n, v in APPS.items() if k and (k in fold(n) or fold(n) in k)), None)
+            candidates = {v for n, v in APPS.items() if len(k) >= 3 and k in fold(n)}
+            if len(candidates) > 1:
+                raise ValueError('Birden fazla uygulama eşleşti. Tam adını söyle.')
+            cmd = next(iter(candidates), None)
         if not cmd:
             raise ValueError(f'“{a0}” adlı program bulunamadı. Kurulu programları görmek için: programlar')
         if cmd.startswith(('http://', 'https://')):
-            webbrowser.open(cmd); front = front_after_open('', BROWSERS, 5.0) if WIN else ''
-            return {'text': f'{a0} ' + ('ön ekranda açıldı' if front else 'tarayıcıda açıldı'), 'on': bool(front)}
+            return tool('url', [cmd], False)
         if cmd.endswith(':'):
             try:
                 open_target(cmd)
@@ -851,7 +919,7 @@ def tool(name, args, onay):
                 web = {'whatsapp:': 'https://web.whatsapp.com/', 'spotify:': 'https://open.spotify.com/', 'tg:': 'https://web.telegram.org/', 'msteams:': 'https://teams.microsoft.com/'}.get(cmd)
                 if not web:
                     raise ValueError(f'“{a0}” bu bilgisayarda kurulu değil')
-                webbrowser.open(web); return {'text': f'{a0} uygulaması kurulu değil; web sürümü tarayıcıda açıldı'}
+                return tool('url', [web], False)
         elif WIN:
             subprocess.Popen(['cmd', '/c', 'start', '', cmd], creationflags=NO_WINDOW)
         else:
@@ -861,7 +929,7 @@ def tool(name, args, onay):
         if not front:
             time.sleep(1.0)
         running = proc_running(PROC.get(cmd)) if PROC.get(cmd) else None
-        return {'text': f'{a0} açıldı' + (' (çalıştığı doğrulandı)' if running else ' (komut verildi; pencere birkaç saniyede gelir)' if running is None else ' komutu verildi ama süreç görünmüyor; program kurulu olmayabilir')}
+        return {'ok': bool(front or running), 'on': bool(front), 'text': a0 + (' ön planda.' if front else ' işlemi çalışıyor. Ön plan doğrulanamadı.' if running else ' için istek gönderildi. Çalıştığı doğrulanamadı.')}
     if name == 'programlar':
         q = fold(a0)
         names = [x for x in ps("Get-StartApps | Sort-Object Name | ForEach-Object { $_.Name }", 30).splitlines() if x.strip()]
@@ -1005,9 +1073,9 @@ def tool(name, args, onay):
     if name == 'url':
         if not a0.startswith(('http://', 'https://')):
             raise ValueError('Adres http(s) ile başlamalı')
-        webbrowser.open(a0)
-        front = front_after_open('', BROWSERS, 5.0) if WIN else ''
-        return {'text': ('Ön ekranda açıldı: ' if front else 'Tarayıcıda açıldı: ') + a0, 'on': bool(front)}
+        accepted = webbrowser.open(a0)
+        front = front_after_open('', BROWSERS, 5.0) if accepted and WIN else ''
+        return {'ok': bool(front), 'on': bool(front), 'page_verified': False, 'text': 'Tarayıcı ön planda. Sayfa yüklenmesi doğrulanmadı.' if front else 'Tarayıcı penceresi doğrulanamadı.'}
     if name == 'pano':
         text = '|'.join(a)
         ps("Set-Clipboard -Value '" + text.replace("'", "''") + "'", 10)
@@ -1315,10 +1383,25 @@ def tool(name, args, onay):
         code = urllib.request.urlopen('https://beyhanerden64-rgb.github.io/jarvis/pc/jarvis_pc.py?v=' + str(int(time.time())), timeout=30).read()
         compile(code, 'jarvis_pc.py', 'exec')  # bozuk indirme kurulmaz
         latest = (code.decode('utf-8', 'replace').split("VERSION = '", 1)[1].split("'", 1)[0]) if b"VERSION = '" in code else '?'
+        def ver(v):
+            if not re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+', v):
+                raise ValueError('Güncelleme sürümü geçersiz')
+            return tuple(map(int, v.split('.')))
+        if ver(latest) <= ver(VERSION):
+            raise ValueError('Daha yeni sürüm yok')
+        verify_update(code)
         me = os.path.abspath(__file__)
         shutil.copy2(me, me + '.eski')
-        with open(me, 'wb') as f:
-            f.write(code)
+        fd, tmp = tempfile.mkstemp(dir=BASE, suffix='.update')
+        try:
+            with os.fdopen(fd, 'wb') as f:
+                f.write(code)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, me)
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
         vbs = os.path.join(BASE, 'JARVIS-PC.vbs')
         if WIN and os.path.isfile(vbs):  # 3 sn sonra yeni sürümü başlat; bu kopya 1 sn sonra çıkar
             subprocess.Popen(['powershell', '-NoProfile', '-WindowStyle', 'Hidden', '-Command', f"Start-Sleep 3; wscript.exe '{vbs}'"], creationflags=NO_WINDOW)
@@ -1414,7 +1497,10 @@ class Handler(BaseHTTPRequestHandler):
             return False
         if self.headers.get('Origin', '') not in ORIGINS:
             return False
-        return hmac.compare_digest(self.headers.get('X-Jarvis-Token', '').strip().upper(), cfg['kod'])
+        token = self.headers.get('X-Jarvis-Token', '').strip().upper()
+        if not token.isascii() or not token or not cfg.get('kod'):
+            return False
+        return hmac.compare_digest(token, cfg['kod'])
 
     def do_GET(self):
         if self.path.startswith('/durum'):
@@ -1426,7 +1512,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed():
             return self.reply(401, {'ok': False, 'error': 'Erişim kodu yanlış. Bağlantı sekmesine yardımcı penceresindeki kodu gir.'})
-        n = int(self.headers.get('Content-Length', '0') or 0)
+        try:
+            n = int(self.headers.get('Content-Length', '0') or 0)
+        except ValueError:
+            return self.reply(400, {'ok': False, 'error': 'Geçersiz boyut'})
+        if not 0 < n <= 2_000_000:
+            return self.reply(413, {'ok': False, 'error': 'Geçersiz boyut'})
         try:
             d = json.loads(self.rfile.read(min(n, 2_000_000)) or b'{}')
             if not isinstance(d, dict):
@@ -1438,7 +1529,9 @@ class Handler(BaseHTTPRequestHandler):
             print('Telefon köprüsü eşleştirildi.')
             return self.reply(200, {'ok': True})
         if self.path == '/run':
-            out = run_logged(fold(d.get('tool')).replace(' ', '_'), d.get('args') or [], bool(d.get('onay')))
+            if not isinstance(d.get('tool'), str) or not isinstance(d.get('args', []), list) or not isinstance(d.get('onay', False), bool):
+                return self.reply(400, {'ok': False, 'error': 'Komut biçimi geçersiz'})
+            out = run_logged(fold(d['tool']).replace(' ', '_'), d.get('args', []), d.get('onay') is True)
             return self.reply(200 if out['ok'] else 422, out)
         self.reply(404, {'ok': False})
 

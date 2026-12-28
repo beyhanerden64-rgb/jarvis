@@ -50,14 +50,16 @@
     return cl.map(({ tk, ...c }) => ({ ...c, src: c.domains.length, breaking: Date.now() - c.t < 75 * 60000 && c.domains.length >= 3 || /breaking|son dakika|urgent|flaş/i.test(c.title) }))
       .sort((a, b) => (b.breaking - a.breaking) || (b.src - a.src) || (b.t - a.t));
   }
+  const freshNews = (r,age=600000) => Array.isArray(r?.items) && r.items.length>0 && Number.isFinite(r.t) && r.t<=Date.now() && Date.now()-r.t<age;
+  const recentNews = () => {const r=store.get('newsBreaking',null);return freshNews(r)?r.items:null};
   async function fetchCat(key, { force = false } = {}) {
     const C = CATS[key]; if (!C) throw Error('Kategori: ' + Object.keys(CATS).join(', '));
-    if (!force && feed[key] && Date.now() - feed[key].t < 10 * 60000) return feed[key].items;
+    if (!force && freshNews(feed[key])) return feed[key].items;
     let items;
     try {
       items = cluster(await collect(key, C.q + (C.extra || ''), key === 'afet' ? '24h' : '12h')).slice(0, 15);
       if (!items.length) throw Error('boş');
-    } catch (e) { items = await viaSearch(key).catch(() => []); if (!items.length) items = feed[key]?.items || []; }
+    } catch (e) { items = await viaSearch(key).catch(() => []); if (!items.length) return freshNews(feed[key]) ? feed[key].items : []; }
     feed[key] = { t: Date.now(), items }; saveFeed();
     return items;
   }
@@ -183,13 +185,13 @@
   const catOf = title => { const f = fold(title); const c = Object.keys(TERMS).filter(k => TERMS[k].some(w => f.includes(w))); return c.length ? c.slice(0, 3) : ['siyaset']; };
   async function breaking(opts = {}) {
     const { status = () => {} } = opts;
-    if (busy) return store.get('newsBreaking', null)?.items || null; busy = true;
+    if (busy) return recentNews(); busy = true;
     try {
       status('Dünya gündemi taranıyor…');
       let all = [];
       try { all = cluster(await collect('son', SON_Q, '6h')).map(i => ({ ...i, cats: catOf(i.title) })); } catch {}
       // önceden açılmış başlık akışlarını da kat (taze olanlar)
-      for (const [k, f] of Object.entries(feed)) if (Date.now() - f.t < 30 * 60000) for (const i of f.items) all.push({ ...i, cats: [k] });
+      for (const [k, f] of Object.entries(feed)) if (freshNews(f,1800000)) for (const i of f.items) all.push({ ...i, cats: [k] });
       if (!all.length) all = (await viaSearch('siyaset').catch(() => [])).map(i => ({ ...i, cats: ['siyaset'] }));
       const merged = [];
       for (const i of all.sort((a, b) => b.src - a.src)) { const t = toks(i.title); const m = merged.find(x => sim(toks(x.title), t) >= 0.5); if (m) { m.cats = [...new Set([...m.cats, ...i.cats])]; m.src = Math.max(m.src, i.src); m.breaking ||= i.breaking; } else merged.push({ ...i }); }
@@ -219,7 +221,7 @@
       n.el.append(el('div', { class: 'tool' }, el('button', { type: 'button', onclick: () => brief(key) }, '🧭 Tarafsız brifing'), el('button', { type: 'button', onclick: () => showCat(key, label) }, '↻ Yenile')));
       answerTools(n.el, text); renderPanel();
       window.jarvisStage?.show((items || []).filter(i => i.img).slice(0, 10).map(i => ({ src: i.img, title: i.tr || i.title, text: `${i.domain}${i.src > 1 ? ' +' + (i.src - 1) + ' kaynak' : ''} · ${ago(i.t)}`, source: i.domain, url: i.url })), { slide: true });
-      logOp('gündem', [key], 'başarılı', (items || []).length + ' haber');
+      logOp('gündem', [key], items?.length ? 'başarılı' : 'başarısız', (items || []).length + ' haber');
       return text;
     } catch (e) { note('Haberler alınamadı: ' + e.message); }
     finally { setPhase('idle', 'Hazır.'); }
@@ -227,7 +229,7 @@
   async function brief(key = 'son') {
     setPhase('thinking', 'Brifing hazırlanıyor…');
     try {
-      const items = (key === 'son' ? (store.get('newsBreaking', null)?.items || await breaking()) : await translate(await fetchCat(key))) || [];
+      const items = (key === 'son' ? (recentNews() || await breaking()) : await translate(await fetchCat(key))) || [];
       if (!items.length) throw Error('şu an haber alınamadı (internet ya da haber kaynakları yanıt vermiyor)'); /* 52.19: breaking() meşgulken null dönüyordu → “null (reading 'slice')” */
       const t = await withTimeout(window.jarvisResearch.ask(`Sen tarafsız bir haber editörüsün. Aşağıdaki başlıklardan TÜRKÇE, en çok 180 kelimelik brifing yaz: ${key === 'son' ? 'EKONOMİ · SAĞLIK · SİYASET/DÜNYA başlıkları altında' : CATS[key].ad + ' için'} en önemli gelişmeler; neden önemli (1 cümle); Türkiye'ye olası etkisi (varsa, temkinli). Kurallar: yalnız verilen başlıklara dayan, uydurma; doğrulanmamışı "iddia" diye belirt; siyasi tarafların hiçbirini övme/yerme; kaynak sayısını önem göstergesi olarak kullan.`,
         items.slice(0, 25).map(i => `- ${i.tr || i.title} [${i.domain}, ${i.src} kaynak, ${ago(i.t)}]`).join('\n'), 'default'), 25000, 'özet yapay zekâsı gecikti');
@@ -235,7 +237,7 @@
       return t;
     } catch (e) {
       /* yapay zekâ yoksa/kota dolduysa başlıklar yine verilsin */
-      try { const it = (store.get('newsBreaking', null)?.items || []); if (it.length && !/haber alınamadı/.test(e.message)) { const t2 = '📰 GÜNDEM BAŞLIKLARI (özet yapay zekâsı şu an yanıt vermedi)\n' + fmt(it, 10); bubble('ai', t2); return t2; } } catch {}
+      try { const it = recentNews() || []; if (it.length && !/haber alınamadı/.test(e.message)) { const t2 = '📰 GÜNDEM BAŞLIKLARI (özet yapay zekâsı şu an yanıt vermedi)\n' + fmt(it, 10); bubble('ai', t2); return t2; } } catch {}
       note('Brifing hazırlanamadı: ' + e.message); }
     finally { setPhase('idle', 'Hazır.'); }
   }
@@ -314,13 +316,13 @@
   p.hidden = true; $('p-settings').before(p);
   tb.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', String(x === tb))); document.querySelectorAll('.pane').forEach(x => x.hidden = x.id !== 'p-news'); renderPanel(); };
   function renderPanel() {
-    const b = store.get('newsBreaking', null);
+    const b = {items:recentNews()||[],t:store.get('newsBreaking', null)?.t};
     list.replaceChildren(...(b?.items?.length ? b.items.map(i => el('li', { class: 'item' + (i.breaking ? ' breaking' : '') }, el('span', {}, i.breaking ? '🔴' : '•'), el('div', {}, el('p', {}, el('a', { href: /^https?:\/\//.test(i.url || '') ? i.url : '#', target: '_blank', rel: 'noopener' }, i.tr || i.title)), el('small', {}, `${i.domain}${i.src > 1 ? ' +' + (i.src - 1) + ' kaynak' : ''} · ${ago(i.t)}`)))) : [el('li', { class: 'muted' }, 'Henüz akış yok — bir başlığa dokun.')]));
     aList.replaceChildren(...interests().map(k => el('li', { class: 'item' }, el('span', {}, '🔔'), el('div', {}, el('p', {}, k)), el('button', { type: 'button', class: 'btn ghost', 'aria-label': k + ' alarmını sil', onclick: () => { store.set('newsAlerts', interests().filter(x => x !== k)); renderPanel(); } }, '×'))));
   }
   renderPanel();
   // ana ekrandaki "Haberler" kısayolu artık canlı akışı açar
   try { if (typeof SKILLS !== 'undefined' && SKILLS.news) SKILLS.news.ask = 'gündem'; } catch {}
-  window.jarvisTickerExtra = (prev => () => { const b = store.get('newsBreaking', null)?.items?.[0]; return [...(prev?.() || []), b ? (b.breaking ? '🔴 ' : '📰 ') + short(b.tr || b.title, 90) : '']; })(window.jarvisTickerExtra);
+  window.jarvisTickerExtra = (prev => () => { const b = recentNews()?.[0]; return [...(prev?.() || []), b ? (b.breaking ? '🔴 ' : '📰 ') + short(b.tr || b.title, 90) : '']; })(window.jarvisTickerExtra);
   window.jarvisNews = { CATS, rawFeed, fetchCat, breaking, brief, showCat, quakes, outbreaks, cluster, translate, fmt, keyOf };
 })();

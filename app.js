@@ -481,7 +481,7 @@ $('addMemory').onsubmit = e => { e.preventDefault(); const v = $('memoryInput').
 
 /* ================= sync (optional, server KV) ================= */
 let syncTimer = null, syncing = false;
-function scheduleSync() { if (window.jarvisSync?.enabled()) { clearTimeout(syncTimer); syncTimer = setTimeout(() => window.jarvisSync.push().then(() => chip('cMem', 'Hafıza: eşitlendi', true), () => chip('cMem', 'Hafıza: eşitlenemedi', false)), 2500); return; } if (!server.sync) return; clearTimeout(syncTimer); syncTimer = setTimeout(pushSync, 1500); }
+function scheduleSync() { if (window.jarvisSync?.enabled()) { store.set('sync.pending',Math.max(Date.now(),Number(store.get('sync.pending',0)) + 1 || 1)); clearTimeout(syncTimer); syncTimer = setTimeout(() => window.jarvisSync.push().then(() => chip('cMem', 'Hafıza: eşitlendi', true), () => chip('cMem', 'Hafıza: eşitlenemedi', false)), 2500); return; } if (!server.sync) return; clearTimeout(syncTimer); syncTimer = setTimeout(pushSync, 1500); }
 async function pushSync() {
   if (!server.sync || syncing) return; syncing = true;
   try { await api('/api/sync', { method: 'PUT', body: JSON.stringify({ items, chat: { messages: chat.messages.slice(-28), summary: chat.summary }, updated }) }); chip('cMem', 'Hafıza: eşitlendi', true); }
@@ -708,6 +708,8 @@ function yerelCoz(t) { /* 55.9.1: söylenen sayı (“beş yüz lira”, “saat
   const r2 = yerelCoz0(d); return r2.local && !/^🤔/.test(String(r2.local)) ? r2 : r;
 }
 function yerelCoz0(t) {
+  const fast = window.SaturnCore?.route?.(t);
+  if (fast) return { text:t, local:fast };
   if (window.jarvisAd) t = window.jarvisAd(t);
   let text = t ? ciftHarf(onIsle(t)) : t;
   if (text && OLUMSUZ.test(katFold(text).replace(/[!?.,]+/g, '').trim())) return { text, local: '👍 Tamam, yapmıyorum.' };
@@ -827,7 +829,7 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
 }
 /* 55.5: cevap alınamadığında sesli soruda SUSMA — neden kısaca söylenir, ayrıntısı ekranda */
 const arizaSozu = e => e?.yarim ? null : e?.status === 429 ? 'Yapay zekâ kotam şu an dolu, bu soruyu cevaplayamıyorum. Ayrıntısı ekranda.' : !navigator.onLine ? 'İnternet bağlantısı yok, bu soruyu cevaplayamıyorum.' : e?.bos ? 'Yapay zekâ boş cevap verdi. Soruyu biraz farklı sorar mısın?' : 'Yapay zekâ şu an yanıt vermiyor. Birazdan tekrar sorar mısın?';
-function stopAll() { window.jarvisMerkez?.videoIptal?.(); window.jarvisYurut?.stop?.(); window.jarvisDuyur?.temizle(); controller?.abort(); answering = false; voiceSession.stop('Sustum.'); recorder.stop(); }
+function stopAll() { window.SaturnCore?.stop?.(); window.jarvisMerkez?.videoIptal?.(); window.jarvisYurut?.stop?.(); window.jarvisDuyur?.temizle(); controller?.abort(); answering = false; voiceSession.stop('Sustum.'); recorder.stop(); }
 
 /* long-term memory: summarise older turns */
 async function remember(q, a) {

@@ -182,7 +182,7 @@ const FORM = '<!doctype html><html lang="tr"><head><meta charset="utf-8"><style>
       store.set('radarLast', res); renderHub(); return res;
     } finally { radarBusy = false; }
   }
-  const radarText = r => Array.isArray(r?.picks) ? `📡 KRİPTO RADAR · ${new Date(r.t).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}\nEvren: ilk ${r.major} + ${r.meme} kalıcı meme · analiz edilen ${r.analyzed}${r.errors ? ' · ' + r.errors + ' hata' : ''}\n` +
+  const radarText = r => Array.isArray(r?.picks) && (!Number.isFinite(r.t)||r.t>Date.now()||Date.now()-r.t>75*60000) ? '📡 Radar kaydı eski veya zamanı doğrulanamadı. Güncel sonuç için yeni tarama gerekiyor.' : Array.isArray(r?.picks) ? `📡 KRİPTO RADAR · ${new Date(r.t).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}\nEvren: ilk ${r.major} + ${r.meme} kalıcı meme · analiz edilen ${r.analyzed}${r.errors ? ' · ' + r.errors + ' hata' : ''}\n` +
     (r.picks.length ? r.picks.map((p, i) => `${i + 1}. ${p.token} (${p.name}) — ${p.score}/20 · ${p.price} $ · RSI ${p.rsi} · ${p.signals.slice(0, 6).join(', ')}`).join('\n') : '14/20 eşiğini geçen aday yok (piyasa zayıf).') +
     '\n20 bağımsız kural, eşit ağırlık, kapanmış saatlik mumlar. Puan olasılık değildir; emir verilmez. Bilgi amaçlıdır, yatırım tavsiyesi değildir.' : 'Henüz tarama yok.';
   // 0.1'deki takvim: pazartesi ve perşembe 09:00 (uygulama açıksa)
