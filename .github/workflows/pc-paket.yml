@@ -1,0 +1,26 @@
+name: saturn-571-paket
+on:
+  push:
+    branches: ['paket/57.1.0-7f06ef4']
+permissions:
+  contents: read
+jobs:
+  validation:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    if: github.event.repository.private == false
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git diff --exit-code HEAD^ HEAD -- app.js pusula.js pc/jarvis_pc.py
+      - run: python -m pip install --only-binary=:all: "cryptography>=42"
+      - run: python -X utf8 -B bg/pc-paket.py
+      - run: python -X utf8 -B bg/pc-test.py
+      - run: python -X utf8 -B bg/imza-prova.py
+      - run: node bg/tr-koruma.cjs
