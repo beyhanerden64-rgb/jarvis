@@ -1,0 +1,220 @@
+'use strict';
+// SATÜRN 56.1 · Yazı, klasik ses ve canlı ses aynı niyet seçicisini kullanır.
+// Yerel çağrılar izin ve onay denetimlerini içeren eski yönlendiriciye devredilir.
+(() => {
+  const eski=localCommand;
+  const F=s=>fold(String(s)).replace(/[’']/g,'').replace(/[^a-z0-9%+ ]/g,' ').replace(/\s+/g,' ').trim();
+  const ortak=/^(?:com|org|gov|edu|co|net|ac|bel|gen|biz|info)$/;
+  function publicUrl(raw) {
+    try {
+      const u=new URL(raw), h=u.hostname.toLowerCase().replace(/\.$/,'');
+      if(u.protocol!=='https:' || u.username || u.password || u.port || !h.includes('.') ||
+        /(^|\.)(localhost|local|internal|home|lan|invalid|test|onion|arpa)$|:|^\d+(?:\.\d+){3}$/.test(h) ||
+        /(?:^|[?&#/])(?:access_token|api[_-]?key|token|sig|session|auth|code|password|key)=/i.test(u.search+u.hash+u.pathname))return null;
+      return u.href;
+    } catch {return null}
+  }
+  const domain=u=>{const parts=new URL(u).hostname.split('.');return parts.slice(parts.at(-1).length===2&&ortak.test(parts.at(-2))?-3:-2).join('.')};
+  const unique=L=>{const hosts=new Set(), seen=new Set();
+    return L.filter(x=>{const u=publicUrl(x.u);if(!u)return false;
+      const h=domain(u),title=F(x.t).slice(0,80);if(!title||hosts.has(h)||seen.has(title))return false;
+      hosts.add(h);seen.add(title);return true;});
+  };
+  const hassas=s=>/\b(?:hasta\w*|kimlik\w*|parola\w*|sifre\w*|token|api anahtar\w*|iban|hesabim\w*|gizli|telefon numara\w*)\b|\d{9,}/.test(F(s))||/@/.test(s);
+  function sayi(f) {
+    const n=f.match(/(?:^|[ %])(\d{1,4})(?:\b|[ayue])/);if(n)return +n[1];
+    const w=f.split(' '), on=['','on','yirmi','otuz','kirk','elli','altmis','yetmis','seksen','doksan','yuz'],bir=['sifir','bir','iki','uc','dort','bes','alti','yedi','sekiz','dokuz'];
+    const deger=(a,s)=>a.findIndex(x=>x&&(x===s||s===x+'ye'||s===x+'e'||s===x+'a'||s===x+'ya'));
+    for(let i=0;i<w.length;i++){
+      const t=deger(on,w[i]),b=deger(bir,w[i]);if(t>0)return 10*t+Math.max(0,deger(bir,w[i+1]));if(b>=0)return b;
+    }return null;
+  }
+  function medya(f){
+    const hedef=/\b(?:film\w*|izledigim|video\w*|oynatici\w*|oynatmaya|dizi\w*|ekran\w*|bolum\w*|altyazi\w*|dublaj\w*|monitore)\b/.test(f);
+    if(/^(?:su |bu )?(?:film\w* |video\w* |oynatici\w* )?(?:tam ekrana (?:al|gecir|getir)|ekrani kaplayacak sekilde buyut|tum ekrani kapla)$/.test(f))return 'tam ekran yap';
+    if(hedef && /^(?:(?:izledigim|su|bu|acik|oynatilan|biraz|filmi|oynaticiyi|videoyu|diziyi) )+(?:durdur|duraklat|beklemeye al|beklet|duraklatir misin|durdurur musun)$/.test(f))return 'filmi durdur';
+    if(/^(?:(?:filme|videoya|videoyu|oynatmaya|oynaticiya|filmime) )?(?:devam eder misin|devam et|surdur|devam ettir)$/.test(f)&&hedef)return 'filme devam et';
+    if(/^(?:izlemeye )?kaldigim (?:noktadan|dakikadan|yerden) (?:surdur|devam|baslat)$/.test(f))return 'kaldığım yerden devam et';
+    if(/^(?:dunku filme geri don|dun izledigim filmi surdur|dunku filmi devam ettir)$/.test(f))return 'dün izlediğim filme devam et';
+    if(/^(?:(?:film\w*|video\w*|oynatma\w*) )?(?:[a-z0-9]+ ){1,2}(?:dakika|dk|saniye|sn|saat) (?:ileriye?|ileri|geri(?:ye)?|atla|one)(?: al| sar| don| git| atla)?$/.test(f)){
+      const n=sayi(f); if(n>0 && n<=999) return n+' '+(/saniye|\bsn\b/.test(f)?'saniye':/saat/.test(f)?'saat':'dakika')+(/geri/.test(f)?' geri sar':' ileri al');
+    }
+    if(/^(?:(?:film\w*|video\w*|oynatici\w*) )?ses(?:ini|i)? (?:yuzde |%|% )?(?:[a-z0-9]+ ){1,2}(?:getir|yap|ayarla|indir|cikar)$/.test(f)){
+      const n=/yariya|yarisina/.test(f)?50:sayi(f);if(n!==null&&n<=100)return 'sesi '+n+' yap';
+    }
+    if(/^(?:filmin |videonun )?(?:turkce (?:seslendirme\w*|sesi|dublaji) (?:sec|etkinlestir|ac)|ses dilini turkce yap)$/.test(f))return 'Türkçe dublaj aç';
+    if(/^(?:turkce (?:yazilari|alt yaziyi|altyaziyi) (?:ac|sec)|altyaziyi turkce yap)$/.test(f))return 'Türkçe altyazı aç';
+    if(/^(?:bir )?sonraki alt ?yaziya gec$|^alt yaziyi degistir$/.test(f))return 'altyazıyı değiştir';
+    if(/^(?:(?:filmi|videoyu|bunu|ekrani) )?(?:tvye|televizyona|televizyonuma|akilli tvye) (?:aktar|yansit|gonder|tasi|ver)$/.test(f))return 'filmi televizyona yansıt';
+    if(/^(?:bir )?sonraki bolume (?:gec|atla|devam et)$/.test(f))return 'sonraki bölümü aç';
+    if(/^(?:bunu |bu filmi |filmi )?(?:farkli|baska|diger) (?:bir )?(?:saglayici|platform|kaynak|servis)(?:da|ta|tan|dan) (?:ara|bul|dene|oynat)$/.test(f))return 'başka bir platformda bul';
+    if(/^(?:oynaticiyi|izledigim filmi|film penceresini) (?:kapat|bitir)$/.test(f))return 'bu filmi kapat';
+    if(hedef && /^(?:filmi|videoyu|oynaticiyi|film penceresini) (?:one|on plana|on ekrana) (?:cikar|getir|al|yansit)$/.test(f))return 'filmi öne getir';
+    if(/^(?:oynaticiyi|filmi|videoyu) (?:ikinci|diger) (?:monitore|ekrana) (?:tasi|gonder|al)$/.test(f))return 'filmi ikinci ekrana taşı';
+  }
+  function plan(raw) {
+    if(typeof raw!=='string'||!raw.trim()||raw.length>240||window.jarvisUltra?.guest?.())return null;
+    let t=String(window.jarvisAd?.(raw)??raw).trim().replace(/^(?:hey\s+)?(?:ayşe|ayse|satürn|saturn|jarvis)[,!.:\s]+/iu,'')
+      .replace(/^(?:(?:bir zahmet|rica etsem|hemen|hadi|şimdi|lütfen)[, ]+)+/iu,'').replace(/(?:\s+lütfen)?[.!?]*$/iu,'').trim();
+    let f=F(t);
+    if(/\b(?:sonra|iptal|sakin|istemiyorum|acma|yapma|kapatma|sil|gonderme|durdurma|arama|oynatma|vazgectim)\b/.test(f))return null;
+    const local=value=>({kind:'local',value});
+    const pc=/^(?:bilgisayar(?:im)?da(?:ki)?|pcde|windows(?:ta|da)) /.test(f);
+    if(pc){f=f.replace(/^\S+ /,'');t=t.replace(/^\S+\s+/,'');}
+    let m=t.match(/^(https:\/\/[^\s]+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,12}(?:\/\S*)?)\s+(?:adresini |sitesini )?(?:ön ekranda |ön ekrana )?(?:aç|göster|getir|yansıt)$/iu);
+    if(m){const u=publicUrl(/^https:/i.test(m[1])?m[1]:'https://'+m[1]);if(!u)return {kind:'private'};
+      // Kısa alan adı + aç isteğinde yer imleri ve mevcut doğrudan açma işleyicisi korunur.
+      if(!pc&&!/^https:/i.test(m[1])&&!/on ekran/.test(f)&&/ ac$/.test(f))return null;
+      return {kind:pc?'pcurl':'site',value:u};}
+    const kontrol=medya(f);
+    if(pc&&kontrol?.startsWith('sesi '))return {kind:'pcvolume',value:Number(kontrol.split(' ')[1])};
+    if(kontrol)return local((pc?'bilgisayarda ':'')+kontrol);
+    if(pc){
+      if(/^(?:filmi durdur|tam ekran yap|filme devam et|sonraki bolumu ac)$/.test(f))return local('bilgisayarda '+t);
+      if(/^(?:miracast|kablosuz ekran) (?:ac|listesini ac)$/.test(f))return {kind:'miracast'};
+      return null;
+    }
+    if(/^(?:arastirmayi surdur|arastirmaya devam et|sonraki kaynaklari getir|diger kaynaklari da goster)$/.test(f))return {kind:'resume'};
+    m=t.match(/^(?:bana )?(?:[iİ]nternetten|[iİ]nternette|[wW]eb['’]?de|google['’]?da|bing['’]?de)\s+(.{2,154}?)\s+(?:araştır|ara|bul|araştırıp|bulup)(?:\s+(?:ve )?(?:kaynakları karşılaştır|karşılaştır|önüme koy|ön ekrana (?:getir|yansıt)|ön ekranda göster|kaynaklarıyla göster|özetle))?$/iu);
+    if(m && !/\b(?:film\w*|dizi\w*|belgesel\w*|muzik|sarki|video\w*|gorsel\w*|fotograf\w*|resim\w*)\b/.test(f))return hassas(m[1])?{kind:'private'}:{kind:'web',value:m[1]};
+    m=t.match(/^(?:bana )?youtube['’]?da (?:bir )?([\p{L}0-9 -]{2,52}?) belgesel(?:i|ini)? (?:aç|izlet|oynat|başlat)$/iu);
+    if(m&&!hassas(m[1]))return {kind:'youtube',value:m[1]+' belgeseli'};
+    if(/\b(?:filmini|dizisini|bilim kurgu filmi) (?:bul ve )?(?:ac|oynat|izlet)$/.test(f)&&!hassas(t))return local(t);
+    if(/^(?:filmi durdur|altyaziyi degistir|turkce dublaj ac|tam ekran yap|kaldigim yerden devam et|sonraki bolumu ac|bu filmi kapat|dun izledigim filme devam et)$/.test(f))return local(t);
+    if(/^(?:islem denetimi|gorev denetimi|uygulama raporu)$/.test(f))return {kind:'report'};
+    return null;
+  }
+  const disArac=calls=>calls.some(a=>/^(?:web|ara[sş]t[iı]r|makale|intern[e]t|haber|sayfa|link|google|bing|posta|eposta|viki|w[iı]ki|youtube|ekran|dosya_oku|tarayici|site|piyasa|bilimsel|pc\|(?:ekran|oku|tarayici))/.test(String(a).trim().toLowerCase()));
+  const izinliOkuma=calls=>calls.every(x=>/^(?:web_ara|internet_ara|arastir|haberler|vikipedi|hesapla|bilimsel_ara|makale_ara|saat|hava|doviz|piyasa)\s*(?:\||$)/i.test(x.trim()));
+  const disIcerik=messages=>messages.slice(-2).some(m=>/ARAÇ SONUÇLARI|GÜNCEL VERİ/.test(m.content||'')&&/https?:\/\/|\b(?:web|ara|google|internet|sayfa|site|haber|makale|viki|arastir|posta|ekran)\w*\s*:/i.test(m.content));
+  const anahtar='s61.islem';
+  const oku=()=>store.get(anahtar,[]);
+  function kayit(is,durum,neden=''){
+    const r=oku(); r.push({t:Date.now(),is,durum,neden});store.set(anahtar,r.slice(-80));
+  }
+  function rapor(){
+    const l=oku().slice(-12);
+    return l.length?'Son işlemler\n'+l.map(a=>new Date(a.t).toLocaleTimeString('tr-TR')+' · '+a.is+' · '+a.durum+(a.neden?' · '+a.neden:'')).join('\n'):'Henüz doğrulanmış veya sonuçlanmış görev kaydı yok.';
+  }
+  let aktif=null,bellek=null;
+  function stop(){
+    if(typeof pcRemoteCall==='function')pcRemoteCall.cancelQueued?.();
+    window.jarvisSinema?.iptal?.();
+    const j=aktif;aktif=null;if(!j)return;
+    j.ctl.abort();if(j.w&&!j.w.closed)window.jarvisMedya?.closeWin(j.w);
+    kayit(j.ad,'iptal');
+  }
+  const gecerli=j=>j===aktif&&!j.ctl.signal.aborted&&!j.w?.closed&&!window.jarvisUltra?.guest?.();
+  function panel(j,ad){
+    const m=window.jarvisMedya;
+    if(!m?.openWin)return;
+    const w=j.w=m.openWin({type:'web',title:ad});
+    m.focus(w);m.maximize(w,true);
+    return w;
+  }
+  function yaz(j,t,L=[]){
+    if(!gecerli(j)||!j.w)return;
+    const d=document.createElement('div');d.className='mw-r';d.style.whiteSpace='pre-wrap';d.textContent=t;
+    j.w.body.replaceChildren(d);addLinks(d,L);
+  }
+  function sonuc(j,text,durum,links=[],neden=''){
+    if(!gecerli(j))return;
+    aktif=null;kayit(j.ad,durum,neden);
+    window.jarvisGec?.bas?.(j.gk);
+    const b=bubble('ai',text);if(links.length)addLinks(b.el,links);
+  }
+  async function calis(x,j){
+    if(!gecerli(j))return;
+    const m=window.jarvisMedya,q=x.value;
+    if(x.kind==='web'||x.kind==='resume'){
+      const prev=x.kind==='resume'?bellek:null;
+      const kon=prev?.q||q;
+      const n=window.jarvisNet;
+      if(!n?.karsilastir)throw Error('Arama bağlantısı kurulu değil');
+      if(n.hastaVar(kon)||hassas(kon))return sonuc(j,'Kişisel bilgi içeren sorguyu dışarı göndermedim.','engellendi');
+      panel(j,'Araştırma · '+kon.slice(0,52));yaz(j,'Kaynakları inceliyorum…');
+      const r=await n.karsilastir(kon,j.ctl.signal,prev?.seen||[]);
+      if(!gecerli(j))return;
+      if(!r.rows.length) {
+        const msg=prev?'Önceki kaynakların dışında yeni ve uygun bir sonuç bulamadım.':'Okunabilir kaynak bulamadım. Aramayı bağlantıdan sürdürebilirsin.';
+        yaz(j,msg,r.links);return sonuc(j,msg,'doğrulanamadı',r.links,'kaynak yok');
+      }
+      bellek={q:kon,seen:[...(prev?.seen||[]),...r.rows.map(x=>x.u)].slice(-40),t:Date.now()};
+      yaz(j,r.text,r.links);
+      return sonuc(j,j.w?r.ozet:r.text,r.ok?'kaynaklar okundu':'kısmi',r.links);
+    }
+    if(x.kind==='site'){
+      const w=panel(j,new URL(q).hostname);if(!w)throw Error('Tarayıcı bağlantısı kurulu değil');
+      const L=[{url:q,title:'Sitenin kendisini aç'}];
+      try{await m.gorunum(w,q,false);}catch{}
+      if(!gecerli(j))return;
+      if(w.verified&&w.text?.trim())return sonuc(j,'Sayfa ön ekranda. '+w.title,'doğrulandı',L);
+      if(!w.sayfa) yaz(j,'Site, uygulama içinde okunamadı. Kendi sekmesinde açabilirsin.',L);
+      return sonuc(j,'Sayfanın yüklenmesini doğrulayamadım. Doğrudan bağlantı hazır.','kısmi',L);
+    }
+    if(x.kind==='youtube'){
+      let rows;
+      try {rows=await m.ytSearch(q,{anahtarsiz:true});}
+      catch {return sonuc(j,'YouTube araması yanıt vermedi. Arama bağlantısı hazır.','başarısız',[{url:'https://www.youtube.com/results?search_query='+encodeURIComponent(q),title:'YouTube’da ara'}],'arama bağlantısı');}
+      if(!gecerli(j))return;
+      const keys=F(q).split(' ').filter(t=>t.length>2&&!t.startsWith('belgesel'));
+      const list=rows.filter(v=>/^[\w-]{11}$/.test(v.id)&&!/(fragman|teaser|shorts|trailer)/.test(F(v.title))&&(!v.sec||v.sec>240)&&keys.every(t=>F(v.title).includes(t)));
+      if(!list.length){
+        const w=m.ytHome(q);if(w){w.belgesel=true;m.focus(w);m.maximize(w,true);}
+        return sonuc(j,'Yeterince yakın bir eşleşme bulamadım. Sonuç listesinden seçebilirsin.','kısmi');
+      }
+      const w=panel(j,'YouTube · '+q);if(!w)throw Error('Oynatıcı kurulu değil');
+      w.belgesel=true;
+      for(const v of list.slice(0,3)){
+        const r=await m.playYT(v,{w,list,q});if(!gecerli(j))return;
+        if(r?.ok&&w.vid===v.id){await m.fullscreen(w,true);return sonuc(j,'▶ '+v.title+' oynatılıyor.','doğrulandı');}
+        if(r?.blocked||r?.plain)break;
+      }
+      return sonuc(j,'Oynatma doğrulanamadı. Oynatıcıya dokunabilir veya YouTube’da açabilirsin.','kısmi',list.slice(0,3).map(v=>({url:'https://www.youtube.com/watch?v='+v.id,title:v.title})));
+    }
+    if(x.kind==='pcurl'||x.kind==='miracast'||x.kind==='pcvolume'){
+      if(typeof pcCall!=='function')throw Error('Bilgisayar yardımcısı kurulu değil');
+      if(typeof opt==='function'&& (opt('dryRun')==='1'||opt('autonomy')==='0')||window.jarvisPolicy?.('pc')==='engelle')return sonuc(j,'Bilgisayar komutu mevcut otomasyon ayarında gönderilmedi.','engellendi');
+      if(window.jarvisPolicy?.('pc')==='sor'&&!(await confirmAction('Bilgisayara '+j.ad+' komutu gönderilsin mi?')))return sonuc(j,'İptal edildi.','iptal');
+      if(!gecerli(j))return;
+      if(x.kind==='pcvolume'){
+        const r=await pcCall('ses_ayarla',[String(q)],false);
+        if(r?.ok!==true)throw Error('Bilgisayar yanıt vermedi');
+        return sonuc(j,'Windows’a %'+q+' için ses komutu gönderildi. Son seviye doğrulanamadı.','kısmi');
+      }
+      const r=await (x.kind==='pcurl'?pcCall('url',[q],false):pcCall('kisayol',['win+k'],false));
+      if(r?.ok!==true)throw Error('Bilgisayar yanıt vermedi');
+      const ok=x.kind==='pcurl'&&r.on===true;
+      return sonuc(j,ok?'Windows tarayıcısı ön planda. Sayfanın içeriği ayrıca doğrulanmadı.':x.kind==='miracast'?'Kablosuz ekran seçimi istendi. Televizyon bağlantısı doğrulanmadı.':'Adres gönderildi, pencerenin ön planda olduğu doğrulanmadı.',ok?'ön planda':'kısmi');
+    }
+  }
+  function basla(x){
+    if(x.kind==='private')return 'Beyhan, kişisel bilgi veya özel ağ adresi içeren isteği dışarı göndermedim.';
+    if(x.kind==='report')return rapor();
+    if(x.kind==='resume'&&(!bellek||Date.now()-bellek.t>1800000))return eski('araştırmaya devam et')||'Hangi araştırmayı sürdüreyim?';
+    if(x.kind==='local'){
+      if(aktif && /film|dizi|video|oynat/.test(F(x.value)))stop();
+      return eski(x.value);
+    }
+    if(aktif)stop();
+    if(x.kind==='youtube')window.jarvisSinema?.iptal?.();
+    const ad=({web:'Araştırma',resume:'Kaynak taraması',site:'Sayfa',youtube:'Belgesel',pcvolume:'Windows sesi',pcurl:'Windows tarayıcısı',miracast:'Kablosuz ekran'})[x.kind];
+    const j=aktif={ad,ctl:new AbortController(),gk:window.jarvisGec?.al?.()};
+    Promise.resolve().then(()=>calis(x,j)).catch(e=>{
+      if(!gecerli(j))return;
+      const tur=window.jarvisSinema?.neden?.(e.message)?.ad||'Teknik hata';
+      const msg=ad+' tamamlanamadı. '+tur+'.';yaz(j,msg);sonuc(j,msg,'başarısız',[],tur);
+    }).finally(()=>{if(aktif===j)aktif=null;});
+    return x.kind==='youtube'?'Video bulunuyor…':ad+' hazırlanıyor…';
+  }
+  localCommand=t=>{
+    if(typeof t!=='string'||window.jarvisUltra?.guest?.())return eski(t);
+    if(/^(?:(?:ayse|saturn|jarvis) )?(?:dur|iptal|iptal et|vazgectim)$/.test(F(t))){
+      if(typeof pcRemoteCall==='function')pcRemoteCall.cancelQueued?.();
+      if(aktif){stop();return 'Durdurdum. Gönderilmiş cihaz işlemlerini geri alamam.';}
+    }
+    const x=plan(t); if(!x)return eski(t);
+    return basla(x);
+  };
+  window.jarvisYurut={plan,publicUrl,unique,domain,stop,disArac,disIcerik,izinliOkuma};
+})();

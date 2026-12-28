@@ -90,8 +90,23 @@
   async function fullscreen(w = cur(), on = true) {
     if (!w) return 'Açık pencere yok.';
     if (!on) { try { if (document.fullscreenElement) await document.exitFullscreen(); } catch {} w.el.classList.remove('max'); return '🗗 Tam ekrandan çıkıldı.'; }
-    maximize(w, true);
-    try { if (w.el.requestFullscreen && !P().ios) { await w.el.requestFullscreen(); return '⛶ Tam ekran.'; } } catch {}
+    focus(w); maximize(w, true);
+    if (document.fullscreenElement===w.el || w.video?.webkitDisplayingFullscreen) return '⛶ Tam ekran.';
+    try {
+      if (P().ios && w.video?.webkitEnterFullscreen && navigator.userActivation?.isActive) {
+        w.video.webkitEnterFullscreen(); return w.video.webkitDisplayingFullscreen ? '⛶ Tam ekran.' : '⛶ Tam ekran istendi.';
+      }
+      if (w.el.requestFullscreen && !P().ios) {
+        const pref=store.get('sinema.ekran',null);
+        let target;
+        if (pref && window.getScreenDetails) {
+          try { const d=await window.getScreenDetails(); target=d.screens.find((s,i)=>(s.label||String(i))===pref); } catch {}
+        }
+        if (w.closed) return 'Pencere kapandı.';
+        await w.el.requestFullscreen(target ? {screen:target} : {});
+        if (document.fullscreenElement===w.el) return '⛶ Tam ekran.';
+      }
+    } catch {}
     return P().ios ? '⛶ Ekranı kapladı (iPhone’da gerçek tam ekran için videodaki ⛶ simgesine dokun — Apple sesli tam ekrana izin vermez).' : '⛶ Ekranı kapladı (tarayıcı gerçek tam ekran için bir dokunuş istiyor — başlıktaki ⛶).';
   }
   function tile() { const L = W.filter(w => !w.closed); if (innerWidth <= 760) return 'Telefonda pencereler alttaki şeritten değiştirilir.'; const c = Math.ceil(Math.sqrt(L.length)), r = Math.ceil(L.length / c), cw = innerWidth / c, rh = ((root.clientHeight || innerHeight) - 20) / r; L.forEach((w, i) => { w.el.classList.remove('max', 'min'); Object.assign(w.el.style, { left: (i % c) * cw + 4 + 'px', top: Math.floor(i / c) * rh + 10 + 'px', width: cw - 8 + 'px', height: rh - 10 + 'px' }); }); return `🪟 ${L.length} pencere yan yana dizildi.`; }
@@ -219,7 +234,7 @@
     }
     throw Error('boş');
   }
-  async function ytSearch(q) {
+  async function ytSearch(q, {anahtarsiz=false}={}) {
     const u = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + '&sp=EgIQAQ%253D%253D';
     const need = r => { if (!r?.length) throw Error('boş'); return r; };
     const viaPc = async () => { if (P().mobile || typeof pcLocal === 'undefined' || !pcLocal || typeof pcLocalCall !== 'function') throw Error('yok'); const d = await pcLocalCall('web_al', [u], false); return need(parseYT(d.text || d.data || '')); };
@@ -229,7 +244,7 @@
     const tag = (ad, pr) => pr.then(r => { mark(ad, true); return r; }, e => { mark(ad, false); throw e; });
     try { return await Promise.any([tag('pc', viaPc()), tag('jina', viaJina('html')), ...PIPED.map(b => tag(b, viaPiped(b))), ...INV.map(b => tag(b, viaInv(b)))]); } catch {}
     try { return await tag('jina-md', viaJina('markdown')); } catch {}
-    try { return await tag('gemini', viaGemini(q)); } catch {}
+    if(!anahtarsiz) try { return await tag('gemini', viaGemini(q)); } catch {}
     throw Error('YouTube araması şu an yanıt vermedi (internet ya da arama geçitleri). Gerçek YouTube uygulamasında açmak için “youtube aç” bağlantısına dokunabilirsin.');
   }
   /* YouTube ön ekran paneli: arama kutusu + sonuçlar + geçmiş; seçilen video aynı pencerede oynar */
@@ -238,7 +253,22 @@
     const box = el('div', { class: 'mw-yh' }), inp = el('input', { type: 'search', placeholder: 'YouTube’da ara…', value: q, 'aria-label': 'YouTube’da ara', enterkeyhint: 'search' }), list = el('div', { role: 'list' });
     const card = v => { const c = el('div', { class: 'yv', role: 'listitem', tabindex: '0' }, el('img', { src: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`, alt: '', loading: 'lazy' }), el('div', {}, el('b', {}, v.title), el('small', {}, [v.ch, v.sec ? fmtT(v.sec) : '', v.t ? 'izlendi' : ''].filter(Boolean).join(' · ')))); const go = () => { takeover(w); w.manual = 0; playYT(v, { kind: 'video', list: w.res || [], q: inp.value, w }); }; c.onclick = go; c.onkeydown = e => { if (e.key === 'Enter') go(); }; return c; };
     const show = L => { list.replaceChildren(...L.map(card)); };
-    const search = async t => { if (!t.trim()) return; w.lastQ = t; list.replaceChildren(el('p', {}, '⏳ Aranıyor…')); try { w.res = await ytSearch(t); show(w.res); w.verified = true; w.stat.replaceChildren(el('span', { class: 'b' }, w.res.length + ' sonuç')); } catch (e) { list.replaceChildren(el('p', {}, '⚠ ' + e.message)); } };
+    w.goster = (L, q) => { w.searchId = (w.searchId || 0) + 1; w.res = L; w.lastQ = q; inp.value = q; show(L); w.verified = true; w.searchError = false; w.stat.replaceChildren(el('span', { class: 'b' }, L.length + ' sonuç')); }; /* 57.0: sıralaması hazır liste aynı kartlarla gösterilir */
+    const search = async t => {
+      if (!t.trim()) return;
+      const id = w.searchId = (w.searchId || 0)+1;
+      const current = () => !w.closed && w.type === 'yth' && w.searchId === id;
+      w.lastQ=t; w.verified=false; w.searchError=false; w.res=[];
+      list.replaceChildren(el('p', {}, '⏳ Aranıyor…'));
+      try {
+        const results=await ytSearch(t); if (!current()) return;
+        w.res=results; show(results); w.verified=true;
+        w.stat.replaceChildren(el('span', { class:'b' }, results.length+' sonuç'));
+      } catch(e) {
+        if (!current()) return;
+        w.searchError=true; list.replaceChildren(el('p', {}, '⚠ '+e.message));
+      }
+    };
     const form = el('form', { onsubmit: e => { e.preventDefault(); search(inp.value); } }, inp, el('button', { type: 'submit', class: 'go' }, 'Ara'));
     box.append(form, list); w.body.replaceChildren(box); w.search = search;
     const H = S.get('gecmis', []).slice(-12).reverse().filter((x, i, a) => a.findIndex(y => y.id === x.id) === i).map(x => ({ id: x.id, title: x.title, ch: '', t: x.t }));
@@ -273,6 +303,7 @@
   const LV = () => S.get('ses', 80);
   async function playYT(v, { kind = 'video', start = 0, list = [], q = '', w = null } = {}) {
     let YT = null; try { YT = await ytApi(); } catch {}
+    if(w?.closed)return {ok:false,w,iptal:true};
     w = w && !w.closed ? w : openWin({ type: 'yt', title: v.title });
     /* 52.66: yeni video açılınca ESKİ oynatıcılar kapanır (üst üste 6–7 pencere birikip ses/bellek yiyordu); kaldığın yer closeWin içinde kaydedilir */
     for (const x of W.filter(x => x !== w && !x.closed && x.type === 'yt')) closeWin(x);
@@ -327,7 +358,7 @@
       if (cmd === 'sonraki') return nextInQueue(w, true) || (w.cands?.length ? (playYT(w.cands.find(c => c.id !== w.vid && !(w.tried || new Set()).has(c.id)) || w.cands[1], { kind: w.kind, list: w.cands, q: w.q, w }), '⏭ Sonraki video') : 'Sırada video yok.');
       if (cmd === 'onceki') { const h = S.get('gecmis', []).filter(x => x.id !== w.vid).at(-1); if (!h) return 'Önceki video yok.'; playYT({ id: h.id, title: h.title }, { kind: h.kind, w }); return '⏮ ' + h.title; }
       if (cmd === 'basa') { p.seekTo(0, true); return '⏮ Başa alındı.'; }
-    } catch (e) { return '⚠ Oynatıcı hazır değil: ' + e.message; }
+    } catch (e) { return /is not a function|undefined|null/.test(e.message) ? '⚠ Oynatıcı henüz hazır değil; birkaç saniye sonra yeniden söyle.' : '⚠ Oynatıcı hazır değil: ' + e.message; }
     return null;
   }
 
@@ -342,13 +373,37 @@
   /* ================= SATÜRN KONUŞURKEN SESİ KIS ================= */
   let ducked = [];
   function duck(on) {
-    if (on && !ducked.length) for (const w of players()) { try { if (w.yt.getPlayerState?.() !== 1) continue; if (P().ios) { w.yt.pauseVideo(); ducked.push({ w, pause: true }); } else { const v = w.yt.getVolume(); w.yt.setVolume(Math.max(5, Math.round(v * 0.2))); ducked.push({ w, v }); } } catch {} }
-    if (on && !ducked.some(d => d.film)) for (const { video: v } of acikVideo()) if (!v.paused && !v.muted) { if (P().ios) { v.pause(); ducked.push({ film: v, pause: true }); } else { ducked.push({ film: v, v: v.volume }); v.volume = v.volume * 0.2; } }
-    if (!on && ducked.length) { for (const d of ducked) try { if (d.film) { if (d.pause) d.film.play().catch(() => {}); else d.film.volume = d.v; continue; } if (d.pause) d.w.yt.playVideo(); else d.w.yt.setVolume(d.v); } catch {} ducked = []; }
+    if (on) {
+      const reduce = (w,player,film) => {
+        if (!player || ducked.some(d=>d.player===player)) return;
+        try {
+          if (film ? player.paused || player.muted : player.getPlayerState?.()!==1 || player.isMuted?.()) return;
+          const v=film?player.volume:player.getVolume();
+          if (!(v>0)) return;
+          const pause=P().ios; if(pause && Date.now()-(window.jarvisMedyaKomut||0)<12000) return; /* 57.0: iPhone’da “sürdürüyorum” sesi, az önce başlatılan videoyu yeniden durduruyordu */
+          const low=film?v*.2:Math.round(v*.2);
+          if(pause) film?player.pause():player.pauseVideo();
+          else if(film) player.volume=low;
+          else player.setVolume(low);
+          ducked.push({w,player,film,v,low,pause});
+        } catch {}
+      };
+      for(const w of players()) reduce(w,w.yt,false);
+      for(const w of acikVideo()) reduce(w,w.video,true);
+      return;
+    }
+    for(const {w,player,film,v,low,pause} of ducked.splice(0)) {
+      if (w.closed || player!==(film?w.video:w.yt)) continue;
+      try {
+        if(pause) {
+          if(!w.manuelDur) film?player.play().catch(()=>{}):player.playVideo();
+        } else if(film && Math.abs(player.volume-low)<.0001) player.volume=v;
+        else if(!film && player.getVolume()===low) player.setVolume(v);
+      } catch {}
+    }
   }
   try { const _st = voiceSession.state.bind(voiceSession); voiceSession.state = (ph, msg) => { try { duck(ph === 'speaking'); } catch {} return _st(ph, msg); }; } catch {}
-  addEventListener('jarvis-speech', () => duck(true));
-  try { new MutationObserver(() => { const on = document.body.classList.contains('live-on'); if (on && !ducked.length) duck(true); else if (!on && ducked.length) duck(false); }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); } catch {}
+  addEventListener('jarvis-speech', () => { if(typeof phase!=='undefined' && phase==='speaking')duck(true); });
 
   /* ================= KUYRUK ================= */
   const Q = () => S.get('kuyruk', []);
