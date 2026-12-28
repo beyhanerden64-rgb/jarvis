@@ -76,12 +76,16 @@
   const discovered = () => { try { return JSON.parse(localStorage.getItem('jarvisapp.foundModels') || '[]'); } catch { return []; } };
   async function discover() {
     try {
-      if (Date.now() - Number(localStorage.getItem('jarvisapp.foundAt') || 0) < 86400000 || !getKey()) return;
-      const d = await fetch(GEMINI.replace(/models\/$/, 'models') + '?pageSize=200', { headers: { 'x-goog-api-key': getKey() } }).then(r => r.json());
+      if (Date.now() - Number(localStorage.getItem('jarvisapp.foundAt') || 0) < 86400000 || provider() !== 'gemini') return;
+      const source=getKey();
+      const res=await fetch(GEMINI.slice(0,-1)+'?pageSize=1000',{headers:{'x-goog-api-key':source}});
+      if(!res.ok)return;
+      const d=await res.json();
+      if(!d.models?.length || source!==getKey())return;
       const names = (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', ''))
         .filter(n => /^(gemini-[\d.]+-flash(-lite)?(-preview)?|gemini-flash(-lite)?-latest|gemma-\d)/.test(n) && !/tts|image|live|audio|embed|exp|banana|omni|lyria/.test(n));
       localStorage.setItem('jarvisapp.foundModels', JSON.stringify(names)); localStorage.setItem('jarvisapp.foundAt', String(Date.now()));
-      const g = GONE(); for (const m of BASE_MODELS) if (names.length > 5 && !names.includes(m)) g.add(m); localStorage.setItem('jarvisapp.goneModels', JSON.stringify([...g]));
+      const g = GONE(); for (const m of names) g.delete(m); localStorage.setItem('jarvisapp.goneModels', JSON.stringify([...g]));
     } catch {}
   }
   setTimeout(discover, 4000);
@@ -93,8 +97,45 @@
   window.jarvisGeminiModels = tier => alive(tier === 'complex' ? ['gemini-4-argon', ...SMART, ...BASE_MODELS] : tier === 'quick' ? BASE_MODELS : [...SMART, ...BASE_MODELS]).filter((m, i, a) => a.indexOf(m) === i);
   const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models/';
   // Automatic model choice: quick/default questions → fastest lite model; complex ones (analysis, planning, maths) → stronger flash model first.
+  // Model tercihi yalnız bu oturumdaki karmaşık işler içindir. Anahtar değişince seçim geçersizdir.
+  const secim = document.getElementById('akilTercih'), tara = document.getElementById('akilTara'), bilgi = document.getElementById('akilBilgi');
+  let oturumAnahtar = '', secenekler = [];
+  const tercih = () => provider()==='gemini' && oturumAnahtar===getKey() && secenekler.includes(secim?.value) ? secim.value : '';
+  const sifirla = () => {
+    oturumAnahtar=''; secenekler=[];
+    if(secim){secim.replaceChildren(new Option('Otomatik · mevcut sıra',''));secim.disabled=true;}
+  };
+  if(tara && secim && bilgi) {
+    tara.onclick=async()=>{
+      sifirla();
+      if(provider()!=='gemini') {bilgi.textContent='Gemini bağlantısı etkin değil. Mevcut sağlayıcı korunuyor.';return;}
+      const anahtar=getKey(),ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),12000);
+      tara.disabled=true;bilgi.textContent='Model listesi alınıyor…';
+      try {
+        const r=await fetch(GEMINI.slice(0,-1)+'?pageSize=1000',{signal:ctl.signal,headers:{'x-goog-api-key':anahtar}});
+        if(!r.ok)throw Error('liste');
+        const d=await r.json();if(getKey()!==anahtar)throw Error('değişti');
+        secenekler=Array.from(new Set((d.models||[])
+          .filter(m=>m.supportedGenerationMethods?.includes('generateContent'))
+          .map(m=>String(m.name).replace(/^models\//,''))
+          .filter(n=>/^gemini-(?:[0-9]+(?:\.[0-9]+)?-)?(?:pro|flash|argon)(?:-lite)?(?:-latest|-preview(?:-[0-9-]+)?|-[0-9]+)?$/.test(n))))
+          .sort((a,b)=>Number(/pro|argon/.test(b))-Number(/pro|argon/.test(a))||b.localeCompare(a,'en',{numeric:true}));
+        oturumAnahtar=anahtar;
+        for(const ad of secenekler)secim.add(new Option(ad,ad));
+        secim.disabled=!secenekler.length;
+        bilgi.textContent=secenekler.length ? 'Bu oturum için seçebilirsin. Liste, kota veya ücretsiz erişim garantisi vermez. Kullanım ücretli olabilir.' : 'Uygun metin modeli bulunamadı. Otomatik seçim korunuyor.';
+      }catch{bilgi.textContent='Liste alınamadı. Otomatik seçim korunuyor.';}
+      finally{clearTimeout(t);tara.disabled=false;}
+    };
+    secim.onchange=()=>{bilgi.textContent=tercih() ? 'Karmaşık sorularda önce '+tercih()+' denenecek. Kullanım ücretli olabilir.' : 'Otomatik sıra etkin.';};
+    addEventListener('storage',e=>{if(e.key==='jarvisapp.key'||e.key===null){sifirla();bilgi.textContent='Bağlantı değişti. Listeyi yenile.';}});
+  }
   const geminiOrder = tier => {
-    if (tier === 'complex') { const L = window.jarvisGeminiModels('complex'), ok = localStorage.getItem('jarvisapp.geminiModelC'); return ok && L.includes(ok) ? [ok, ...L.filter(m => m !== ok)] : L; } // son çalışan öne: boşuna yoğun modelleri beklemesin
+    if (tier === 'complex') {
+      const L=window.jarvisGeminiModels('complex'), sec=tercih(), ok=localStorage.getItem('jarvisapp.geminiModelC');
+      if(sec)return [sec,...L.filter(m=>m!==sec)];
+      return ok && L.includes(ok) ? [ok,...L.filter(m=>m!==ok)] : L;
+    } // son çalışan öne: boşuna yoğun modelleri beklemesin
     if (tier === 'quick') { const Lq = alive(GEMINI_MODELS); return Lq; }
     try { if (!localStorage.getItem('jarvisapp.akilli.v1')) { localStorage.setItem('jarvisapp.akilli.v1', '1'); localStorage.removeItem('jarvisapp.geminiModel'); } } catch {}
     const L = window.jarvisGeminiModels('default'), ok = localStorage.getItem('jarvisapp.geminiModel'); return ok && L.includes(ok) ? [ok, ...L.filter(m => m !== ok)] : L;
@@ -319,7 +360,14 @@
       report(model, r.status, performance.now() - t0);
       if (r.status === 404 && /no longer available|not found/i.test(await r.clone().text())) { markGone(model); last = r; continue; }
       if ([404, 429, 500, 503].includes(r.status) || (r.status === 400 && /model/i.test(await r.clone().text()))) { last = r; if (r.status === 503) busy.push(model); continue; }
-      if (r.ok && !/^gemma/.test(model)) localStorage.setItem(body.tier === 'complex' ? 'jarvisapp.geminiModelC' : 'jarvisapp.geminiModel', model);
+      if(body.tier==='complex' && tercih()===model) {
+        if(r.ok)bilgi.textContent=model+' yanıt başlığını gönderdi.';
+        else if([400,403,404,429,500,503].includes(r.status)) {
+          secim.value='';bilgi.textContent=model+' kullanılamadı. Otomatik sıraya geçildi.';
+          last=r;continue;
+        }
+      }
+      if (r.ok && tercih()!==model && !/^gemma/.test(model)) localStorage.setItem(body.tier === 'complex' ? 'jarvisapp.geminiModelC' : 'jarvisapp.geminiModel', model);
       if (r.ok) window.jarvisLastModel = model;
       return r;
     }

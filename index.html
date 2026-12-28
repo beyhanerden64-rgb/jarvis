@@ -637,9 +637,17 @@ body.dictating #phase::after { content: ' · DİKTE'; color: var(--amber); }
           <select id="length"><option value="kisa">Kısa ve öz</option><option value="normal" selected>Normal</option><option value="detay">Ayrıntılı</option></select></div>
         <div class="field"><label for="deviceFallback">Doğal ses kullanılamazsa</label><select id="deviceFallback"><option value="0" selected>Sessiz kal · yanıt ekranda (Yelda yok)</option><option value="1">Telefon/bilgisayar sesiyle oku</option></select></div>
         <div class="row"><button type="button" class="btn" id="testVoice">Sesi dene</button><button type="button" class="btn" id="voiceDiag">Ses ve CANLI testi</button></div>
+        <h3>GÖRÜNÜM</h3>
+        <div class="row"><button id="sahneAc" type="button" class="btn">Arka planlar · Renk ve hareket</button></div>
         <h3>DÜŞÜNME</h3>
         <div class="field"><label for="depth">Model seçimi</label>
           <select id="depth"><option value="auto" selected>Otomatik · soruya göre</option><option value="quick">Hep hızlı</option><option value="default">Hep dengeli</option><option value="complex">Hep derin</option></select></div>
+        <details style="margin:12px 0;max-width:100%">
+          <summary style="cursor:pointer;padding:10px 0">Gelişmiş model seçimi</summary>
+          <p id="akilBilgi" role="status">Gemini modellerini listeleyip karmaşık sorular için birini seçebilirsin. Kullanım ücretli olabilir.</p>
+          <button class="btn" type="button" id="akilTara">Modelleri listele</button>
+          <div class="field"><label for="akilTercih">Bu oturum</label><select style="min-width:0;max-width:100%" id="akilTercih" disabled><option value="">Otomatik · mevcut sıra</option></select></div>
+        </details>
         <div class="field"><label for="learn">Hafıza</label>
           <select id="learn"><option value="1" selected>Kalıcı bilgileri kendim kaydedeyim (geri alınabilir)</option><option value="0">Yalnız “hatırla” deyince kaydet</option></select></div>
         <div class="row"><button type="button" class="btn" id="clearChat">Sohbeti temizle</button></div>

@@ -33,7 +33,39 @@ const { open } = require('./ortak.cjs');
     r = await kos('arka planlar', 2500); ok('galeri açılır', await p.evaluate(() => document.querySelectorAll('#arkaGal .ak').length) === sz.n + 2, r.t); await p.evaluate(() => document.querySelector('#arkaGal [data-id="retro"]').click()); await p.waitForTimeout(2500); ok('galeriden dokununca uygulanır', (await durum()).secili === 'retro'); await p.keyboard.press('Escape'); ok('Esc galeriyi kapatır', await p.evaluate(() => !document.getElementById('arkaGal')));
     await p.reload(); await p.waitForTimeout(6500); a = await durum(); ok('yeniden açılışta seçim korunur', a.secili === 'retro' && a.calisiyor, JSON.stringify(a));
     await p.evaluate(() => { window.__opens = []; }); await kos('arka planı eski haline getir', 1500); a = await durum(); ok('eski haline döner, çizim durur', await mod() === 'ikili' && !a.calisiyor, JSON.stringify(a));
+    // 57.0.1: uygulama ve gerçek WebGL üzerinden. Tarayıcı profili fiziksel telefon değildir.
+    await p.setViewportSize({width:390,height:844});
+    await p.evaluate(()=>jarvisArka.sec('tutulma'));
+    await p.waitForTimeout(850);
+    const renk=await p.evaluate(()=>{
+      const z=jarvisYerelCoz('arka plan rengini mor yap');
+      return {sonuc:z.local,...jarvisArka.durum()};
+    });
+    ok('yeni sahne ve Türkçe renk komutu',renk.secili==='tutulma'&&renk.palet==='Mor'&&renk.kare>0,JSON.stringify(renk));
+    await p.emulateMedia({reducedMotion:'reduce'});await p.waitForTimeout(900);
+    const sabit=await durum();await p.waitForTimeout(900);const tekrar=await durum();
+    ok('hareket azaltılınca yeni kare çizilmez',sabit.sabit&&sabit.kare===tekrar.kare,JSON.stringify([sabit,tekrar]));
+    await p.emulateMedia({reducedMotion:'no-preference'});await p.waitForTimeout(1200);
+    const hareket=await durum();
+    ok('hareket kaldığı yerden devam eder',hareket.kare>tekrar.kare,JSON.stringify(hareket));
+    await p.evaluate(()=>{document.getElementById('sahneAc').click();});
+    await p.waitForSelector('#arkaGal .ak');
+    const mobil=await p.evaluate(()=>{const g=document.getElementById('arkaGal');return {palet:g.querySelectorAll('.tints button').length,sahne:g.querySelectorAll('.ak').length,tasma:g.scrollWidth-g.clientWidth};});
+    ok('390 piksel genişlikte 29 kart ve 9 renk taşmıyor',mobil.palet===9&&mobil.sahne===29&&mobil.tasma<2,JSON.stringify(mobil));
+    await p.keyboard.press('Escape');await p.evaluate(()=>jarvisArka.sec('ikili'));
+    await p.setViewportSize({width:1440,height:900});
   }
+  // Canlı sağlayıcı çağrısı yapılmaz. Model listesi ve olumsuz durumlar taklit edilir.
+  await p.route('https://generativelanguage.googleapis.com/**/models?*',r=>r.fulfill({json:{models:[
+    {name:'models/gemini-3-pro-preview',supportedGenerationMethods:['generateContent']},
+    {name:'models/gemini-3-flash',supportedGenerationMethods:['generateContent']},
+    {name:'models/gemini-3-pro-image',supportedGenerationMethods:['generateContent']},
+    {name:'models/gemini-3-pro',supportedGenerationMethods:['embedContent']}]}}));
+  const model=await p.evaluate(async()=>{
+    const btn=document.getElementById('akilTara'),s=document.getElementById('akilTercih');
+    await btn.onclick();return {secili:s.value,adlar:[...s.options].map(o=>o.value),durum:document.getElementById('akilBilgi').textContent};
+  });
+  ok('gelişmiş model listesi metinle sınırlı ve ilk seçim otomatik',model.secili===''&&model.adlar.length===3&&model.adlar.includes('gemini-3-pro-preview')&&model.adlar.includes('gemini-3-flash'),JSON.stringify(model));
   ok('sayfa hatası yok', !H.errs.length, H.errs.join(' ; ')); await H.b.close();
 
   /* yazı kutusu: her ekranda kullanılabilir genişlik, üst üste binme yok */
