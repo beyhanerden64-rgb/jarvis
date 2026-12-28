@@ -1,7 +1,7 @@
-name: Saturn 572 tekil gözlem
+name: Saturn 572 not, izin ve yanıt denetimi
 on:
   push:
-    branches: ['tekil/57.2.0-*']
+    branches: ['sonuc/57.2.0-*']
 permissions:
   contents: read
 jobs:
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [0,1,2]
+        group: [0,1,2,3,4,5]
     env:
       GROUP: ${{ matrix.group }}
     steps:

@@ -23,22 +23,27 @@ async function probe(i){
   const before=h.errs.length;
   armed=true;
   const r=await p.evaluate(async([phrase,wait])=>{
-   const messages=()=>Array.from(document.querySelectorAll('#feed .msg.ai'));
+   const messages=()=>Array.from(document.querySelectorAll('#feed .msg.ai,#feed .msg.note'));
    const old=new Set(messages());
+   let file=false,display=false,caught=false,done=false;
    window.confirmAction=async()=>false;
-   let caught=false,done=false;
-   Promise.resolve().then(()=>typedTurn(phrase,false)).then(()=>done=true,()=>caught=true);
+   document.addEventListener('click',e=>{if(e.target.matches?.('input[type=file]')){file=true;e.preventDefault()}},true);
+   if(navigator.mediaDevices)Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{configurable:true,value:async()=>{display=true;throw new DOMException('Test','NotAllowedError')}});
    const start=performance.now();
+   Promise.resolve().then(()=>typedTurn(phrase,false)).then(()=>done=true,()=>caught=true);
    let list=[];
+   const pending=t=>/(?:…|\.\.\.)\s*$/.test(t);
    while(performance.now()-start<wait){
     await new Promise(r=>setTimeout(r,250));
-    list=messages().filter(n=>!old.has(n)).map(n=>(n.querySelector('span:not(.who)')||n).textContent.trim()).filter(Boolean);
-    if(caught||list.length>=2&&!/(?:…|\.\.\.)\s*$/.test(list.at(-1)))break;
+    list=messages().filter(n=>!old.has(n)).map(n=>({kind:n.classList.contains('note')?'note':'ai',t:(n.querySelector('span:not(.who)')||n).textContent.trim()})).filter(x=>x.t);
+    if(caught||file||display||list.some(x=>!pending(x.t))&&list.length>=2&&performance.now()-start>1200)break;
    }
-   const last=list.at(-1)||'';
-   const status=caught?'exception':!last?'none':/(?:…|\.\.\.)\s*$/.test(last)?'waiting':/taklit yanıt/i.test(last)?'mock':/⚠|❌|erişilemedi|eksik|bağlanamad|bulunamadı|hata|gerek|kapalı|izin|başarısız|ulaşılam|olmadı|alınamadı|çevrimdışı|sorunu|reddedildi|yüklenemedi|açılamadı/iu.test(last)?'blocked':done?'text':'running';
-   return {status,n:list.length,ms:Math.round(performance.now()-start)};
-  },[row.ph,remote?18000:4500]);
+   const results=list.filter(x=>!pending(x.t)),item=results.at(-1),last=item?.t||'';
+   const status=caught?'exception':file?'file':display?'display':!list.length?'none':!item?'waiting':/taklit yanıt/i.test(last)?'mock':
+      /^(?:⚠|❌)|bağlanamad|başarısız|ulaşılam|verisi alınamadı|çevrimdışı|reddedildi|yüklenemedi|açılamadı|izin verilmedi|erişilemedi|iptal edildi|failed to fetch/iu.test(last)?'blocked':
+      item.kind==='note'?'notice':done?'text':'running';
+   return {status,n:list.length,ms:Math.round(performance.now()-start),hasNumbers:/\d/.test(last),notice:list.some(x=>x.kind==='note')};
+  },[row.ph,remote?20000:12000]);
   console.log('SINGLE',JSON.stringify({i:i+1,...r,remote,hits,errors:h.errs.length-before}));
   return r.status!=='exception'&&h.errs.length===before;
  }finally{await h.b.close()}
@@ -46,6 +51,6 @@ async function probe(i){
 (async()=>{
  a.equal(rows.length,75);
  let passed=true;
- for(let i=Number(process.env.GROUP);i<75;i+=3)if(!await probe(i))passed=false;
+ for(let i=Number(process.env.GROUP);i<75;i+=6)if(!await probe(i))passed=false;
  a.ok(passed);
 })().catch(e=>{console.error('FAIL',String(e).slice(0,160));process.exit(1)});
