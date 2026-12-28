@@ -34,8 +34,12 @@ jobs:
             window.__frames=[];
             window.__draw=0;
             const g=document.getElementById('orb').getContext('2d');
-            const clear=g.clearRect.bind(g);
-            g.clearRect=(...a)=>{window.__draw++;return clear(...a)};
+            const fill=g.fillRect.bind(g);
+            g.fillRect=(...a)=>{if(a[0]===0 && a[1]===0 && a[2]>100 && a[3]>100)window.__draw++;return fill(...a)};
+          });
+          await p.waitForFunction(()=>window.__draw>0,null,{timeout:6000});
+          await p.evaluate(()=>{
+            window.__draw=0;
             const sample=t=>{
               const a=document.querySelector('#corePanel summary'),b=a.getBoundingClientRect();
               const pane=document.querySelector('#p-system');
