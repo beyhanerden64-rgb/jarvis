@@ -1,0 +1,29 @@
+name: Saturn 57.2.0 gerçek kaynaklı 33 komut varyasyonu
+on:
+  push:
+    branches: ['kanit/57.2.0-alias-*']
+permissions:
+  contents: read
+jobs:
+  data-alias:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 bg/derle-572.py
+          (cd bg && npm install --no-audit --no-fund --ignore-scripts playwright@1 && npx playwright install chromium)
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -sf --retry 4 --retry-connrefused --retry-delay 1 http://localhost:8000/ >/dev/null
+          node bg/aliases-live-572.cjs
+        env:
+          GROUP: ${{ matrix.group }}
