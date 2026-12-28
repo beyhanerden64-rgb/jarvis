@@ -89,15 +89,7 @@ def install():
         return
     ROOT.mkdir(parents=True,exist_ok=True)
     stage()
-    py=str(BIN/'python.exe')
-    if not (ROOT/'ready').exists():
-        subprocess.run([sys.executable,'-I','-m','venv',str(ROOT/'env')],check=True)
-        subprocess.run([py,'-I','-m','pip','--isolated','install','--disable-pip-version-check',
-                        '--only-binary=:all:','playwright==1.56.0'],check=True)
-        subprocess.run([py,'-I','-m','playwright','install','chromium','webkit'],check=True,
-                       env=dict(os.environ,PLAYWRIGHT_BROWSERS_PATH=str(ROOT/'browsers')))
-        (ROOT/'ready').write_text('1.56.0','ascii')
-    if not (BIN/'pythonw.exe').is_file():raise RuntimeError('pythonw.exe bulunamadı')
+    dependencies()
     (DATA/'stop').unlink(missing_ok=True)
     task('start')
     print('İlk iki örnek bekleniyor...',flush=True)
@@ -125,4 +117,16 @@ def main(mode):
         task('remove')
         print('Yalnızca denetimin otomatik çalışması kaldırıldı. Kayıtlar korunuyor.')
     else:raise ValueError(mode)
+
+
+def dependencies():
+    py=str(BIN/'python.exe')
+    if not (ROOT/'ready').exists():
+        subprocess.run([sys.executable,'-I','-m','venv',str(ROOT/'env')],check=True)
+        subprocess.run([py,'-I','-m','pip','--isolated','install','--disable-pip-version-check',
+                        '--only-binary=:all:','playwright==1.56.0'],check=True)
+        subprocess.run([py,'-I','-m','playwright','install','chromium','webkit'],check=True,
+                       env=dict(os.environ,PLAYWRIGHT_BROWSERS_PATH=str(ROOT/'browsers')))
+        (ROOT/'ready').write_text('1.56.0','ascii')
+    if not (BIN/'pythonw.exe').is_file():raise RuntimeError('pythonw.exe bulunamadı')
 if __name__=='__main__':main(sys.argv[1])

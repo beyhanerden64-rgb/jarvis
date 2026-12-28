@@ -28,3 +28,13 @@ jobs:
           python -m pip install --only-binary=:all: playwright==1.56.0
       - run: python -m playwright install ${{ matrix.engine }}
       - run: python -I -X utf8 -B pc/denetim571/monitor.py --trial ${{ matrix.engine }}
+  pair:
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -I -X utf8 -B pc/denetim571/ci_pair.py

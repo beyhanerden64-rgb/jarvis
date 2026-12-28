@@ -140,8 +140,8 @@ PROBE="""async i=>{
 def worker(lane,log,short,stop):
     from playwright.sync_api import sync_playwright
     def trace(stage):
-        if short:print(lane,stage,utc(),flush=True)
-    if short:
+        if short and sys.stdout is not None:print(lane,stage,utc(),flush=True)
+    if short and sys.stderr is not None:
         import faulthandler
         faulthandler.dump_traceback_later(35,repeat=False)
     trace("init")
@@ -206,7 +206,7 @@ def worker(lane,log,short,stop):
 def run_child(*args):
     try:worker(*args)
     except Exception as e:
-        if args[2]:
+        if args[2] and sys.stderr is not None:
             import traceback
             traceback.print_exc(limit=5)
         write_line(args[1],dict(event='FAIL',reason=safe_error(e)))
