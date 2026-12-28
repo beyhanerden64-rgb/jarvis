@@ -16,10 +16,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
-      - run: git diff --exit-code HEAD^ HEAD -- app.js pusula.js pc/jarvis_pc.py
-      - run: python -m pip install --only-binary=:all: "cryptography>=42"
+      - run: git diff --exit-code 7f06ef4c20f70d648c28b5640a6a3b0d9832e66b HEAD -- app.js pusula.js pc/jarvis_pc.py
+      - run: |
+          python -m pip install --only-binary=:all: "cryptography>=42"
       - run: python -X utf8 -B bg/pc-paket.py
       - run: python -X utf8 -B bg/pc-test.py
       - run: python -X utf8 -B bg/imza-prova.py
