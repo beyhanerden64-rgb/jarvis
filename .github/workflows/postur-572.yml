@@ -1,7 +1,7 @@
 name: Saturn 57.2.0 postür kamera ve izin yaşam döngüsü
 on:
   push:
-    branches: ['postur/57.2.0-29aralik']
+    branches: ['postur/57.2.0-*']
 permissions: {contents: read}
 jobs:
   camera:
@@ -28,5 +28,8 @@ jobs:
           python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/server.log 2>&1 &
           trap 'kill $!' EXIT
           sleep 1
-          node bg/postur-572-e2e.cjs
-          node bg/sensor-572-e2e.cjs
+          a=0; b=0
+          node bg/postur-572-e2e.cjs || a=$?
+          node bg/sensor-572-e2e.cjs || b=$?
+          echo "POSTUR=$a SENSOR=$b"
+          test "$a" -eq 0 && test "$b" -eq 0

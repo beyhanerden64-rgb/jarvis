@@ -84,7 +84,9 @@
     const release = stream => { try { stream?.getTracks().forEach(t => t.stop()); } catch {} };
     const current = seq => !st.closed && st.seq===seq && box.isConnected;
     const stop = () => { if(st.closed)return; ++st.seq; st.live = false; release(st.stream); st.stream = null; try { vid.srcObject=null; } catch {} stopLevel(); };
-    const close = () => { if(st.closed)return; stop(); st.closed=true; box.remove(); };
+    let detachWatch=null;
+    const close = () => { if(st.closed)return; stop(); st.closed=true; detachWatch?.disconnect(); removeEventListener('pagehide',close); box.remove(); };
+    addEventListener('pagehide',close);
     camSel.onchange = () => B.S.set('kamera', camSel.value); modSel.onchange = () => B.S.set('model', modSel.value);
     async function start() {
       if(st.closed)return;
@@ -93,7 +95,8 @@
       const level=startLevel(()=>current(seq));
       let stream; try {stream=await navigator.mediaDevices.getUserMedia({ video: { facingMode: camSel.value, width: { ideal: 1280 } }, audio: false });} catch (e) { if(current(seq)){out.textContent = '✗ Kamera açılamadı: ' + e.message;stop();}return; }
       if(!current(seq)){release(stream);return;}
-      st.stream=stream;vid.srcObject=stream;
+      st.stream=stream;
+      try {vid.srcObject=stream;} catch(e){if(current(seq)){out.textContent='✗ Kamera görüntüsü bağlanamadı: '+e.message;stop();}return;}
       await level;if(!current(seq))return;
       await vid.play().catch(() => {});if(!current(seq))return;
       const eng=await B.engine('lite').catch(e=>{if(current(seq))out.textContent='⚠ '+e.message;return null;});
@@ -134,6 +137,8 @@
     const Bt = (t, fn, id) => el('button', { type: 'button', class: 'btn', ...(id ? { id } : {}), onclick: fn }, t);
     card.append(el('h4', {}, '🧍 TAM POSTÜR MUAYENESİ — sesli yönlendirmeli, kendiliğinden çekim'), el('div', { class: 'row' }, camSel, modSel, Bt('▶ Başlat', start, 'bd2Start'), Bt('⏹ Durdur', stop)), el('div', { class: 'row' }, pIn, el('label', { class: 'muted' }, consent, ' hasta onamı alındı'), Bt('💾 Kaydet', saveIt, 'bd2Save'), Bt('Kapat', close)), vid, cv, out, res3d);
     box.append(card); document.body.append(box);
+    // Diğer panel/elsiz gezinme yolları DOM'u doğrudan kaldırabilir; kamera mutlaka serbest kalır.
+    if(typeof MutationObserver==='function'){detachWatch=new MutationObserver(()=>{if(!box.isConnected)close();});detachWatch.observe(document.body,{childList:true});}
     window.jarvisBeden2._exam = st; window.jarvisBeden2._examClose=close; return box;
   }
   function examReport(res) {

@@ -2,11 +2,11 @@
 // Production scripts are executed unchanged in Node VM; browser APIs, camera and permissions are fakes.
 const {readFileSync}=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const root=path.join(__dirname,'..'),read=f=>readFileSync(path.join(root,f),'utf8');
-const tick=()=>new Promise(r=>setImmediate(r)),state=new Map(),notes=[],calls=[],listeners=new Map();
+const tick=()=>new Promise(r=>setImmediate(r)),state=new Map(),notes=[],calls=[],listeners=new Map(),observers=new Set();
 class Element {
  constructor(tag,props={},...kids){this.tagName=tag;Object.assign(this,props);this.children=[];this.append(...kids)}
  append(...kids){for(const k of kids){if(k instanceof Element)k.parent=this;this.children.push(k)}}
- remove(){if(this.parent){this.parent.children=this.parent.children.filter(x=>x!==this);this.parent=null}}
+ remove(){if(this.parent){this.parent.children=this.parent.children.filter(x=>x!==this);this.parent=null;for(const fn of observers)queueMicrotask(fn)}}
  get isConnected(){return this===body||!!this.parent?.isConnected}
  addEventListener(k,fn){this['on'+k]=fn}
  get textContent(){return this._text??this.children.map(x=>typeof x==='string'?x:x.textContent).join('')}
@@ -17,7 +17,7 @@ class Element {
 function search(n,p){if(n instanceof Element){if(p(n))return n;for(const k of n.children){const x=search(k,p);if(x)return x}}return null}
 const body=new Element('body'),drawer=new Element('aside'),log=new Element('div');body.append(drawer);drawer.append(log);log.hidden=true;
 const bubble=(kind,t)=>{const el=new Element('div',{},new Element('span',{},t));notes.push({kind,t,el});log.append(el);return {el,body:el.children[0]}};
-const sandbox={console,Date,performance,setTimeout,clearTimeout,setImmediate,document:{body,hidden:false,createElement:t=>new Element(t),querySelector:s=>body.querySelector(s),getElementById:s=>body.querySelector('#'+s)},screen:{orientation:{type:'portrait-primary'}},navigator:{onLine:true,mediaDevices:{}},store:{get:(k,d)=>state.has(k)?state.get(k):d,set:(k,v)=>state.set(k,v)},TOOLS:{},TOOL_GROUPS:[],toolsPrompt:()=>'',localCommand:()=>null,bubble,note:t=>bubble('note',t),openDrawer:p=>{calls.push('drawer:'+p);log.hidden=false},fold:s=>s.toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g,c=>({ç:'c',ğ:'g',ı:'i',ö:'o',ş:'s',ü:'u'})[c]),el:(...args)=>new Element(...args),Option:class extends Element{constructor(t,v){super('option',{value:v},t)}},addEventListener:(k,f)=>{if(!listeners.has(k))listeners.set(k,new Set());listeners.get(k).add(f)},removeEventListener:(k,f)=>listeners.get(k)?.delete(f),requestAnimationFrame:()=>{},MutationObserver:class{observe(){}},DOMException};
+const sandbox={console,Date,performance,setTimeout,clearTimeout,setImmediate,document:{body,hidden:false,createElement:t=>new Element(t),querySelector:s=>body.querySelector(s),getElementById:s=>body.querySelector('#'+s)},screen:{orientation:{type:'portrait-primary'}},navigator:{onLine:true,mediaDevices:{}},store:{get:(k,d)=>state.has(k)?state.get(k):d,set:(k,v)=>state.set(k,v)},TOOLS:{},TOOL_GROUPS:[],toolsPrompt:()=>'',localCommand:()=>null,bubble,note:t=>bubble('note',t),openDrawer:p=>{calls.push('drawer:'+p);log.hidden=false},fold:s=>s.toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g,c=>({ç:'c',ğ:'g',ı:'i',ö:'o',ş:'s',ü:'u'})[c]),el:(...args)=>new Element(...args),Option:class extends Element{constructor(t,v){super('option',{value:v},t)}},addEventListener:(k,f)=>{if(!listeners.has(k))listeners.set(k,new Set());listeners.get(k).add(f)},removeEventListener:(k,f)=>listeners.get(k)?.delete(f),requestAnimationFrame:()=>{},MutationObserver:class{constructor(fn){this.fn=fn}observe(){observers.add(this.fn)}disconnect(){observers.delete(this.fn)}},DOMException};
 sandbox.window=sandbox;const c=vm.createContext(sandbox);
 for(const f of ['algi.js','beden.js','beden2.js'])vm.runInContext(read(f),c,{filename:f});
 let ok=0;async function test(t,fn){await fn();ok++;console.log('PASS '+t)}
@@ -39,6 +39,8 @@ const A=sandbox.jarvisAlgi,B=sandbox.jarvisBeden2;
  await test('postür: kapanan panelin geç kamera oturumu temizlenir',async()=>{const box=B.examPanel(),pending=start(box);await tick();close(box);reqs[0]();await pending;assert.deepEqual(stopped,[0]);assert.equal(B.lvl.on,false)});
  await test('postür: yeni panel eski kamera iznini iptal eder',async()=>{const a=B.examPanel(),p=start(a);await tick();const b=B.examPanel(),q=start(b);await tick();reqs[1]();await p;assert.equal(a.isConnected,false);assert.equal(b.isConnected,true);assert.deepEqual(stopped,[0,1]);close(b);reqs[2]();await q;assert.deepEqual(stopped,[0,1,2])});
  await test('postür: geç verilen sensör izni kapalı oturumu yeniden açmaz',async()=>{let resolve;sandbox.DeviceMotionEvent.requestPermission=()=>new Promise(r=>{resolve=r});const box=B.examPanel(),p=start(box);await tick();close(box);resolve('granted');reqs[3]();await p;await tick();event('devicemotion',{accelerationIncludingGravity:{x:0,y:9.8,z:0}});assert.equal(B.lvl.on,false);assert.equal(B.lvl.t,0);assert.deepEqual(stopped,[0,1,2,3]);assert.equal(listeners.get('devicemotion')?.size,0)});
+ await test('postür: dışarıdan panel kaldırılınca aktif kamera temizlenir',async()=>{permission('granted','granted');let modelResolve;sandbox.jarvisBeden.engine=()=>new Promise(r=>{modelResolve=r});const box=B.examPanel(),pending=start(box);await tick();reqs[4]();await tick();assert.equal(B._exam.stream!==null,true);box.remove();await tick();assert.deepEqual(stopped,[0,1,2,3,4]);assert.equal(B.lvl.on,false);assert.equal(B._exam.closed,true);modelResolve(null);await pending});
+ await test('postür: sayfa kapanışı geç kamera isteğini temizler',async()=>{const box=B.examPanel(),pending=start(box);await tick();event('pagehide',{});reqs[5]();await pending;assert.equal(box.isConnected,false);assert.equal(B.lvl.on,false);assert.deepEqual(stopped,[0,1,2,3,4,5])});
  await test('mevcut geometri ve yürüyüş öz-sınaması',async()=>{const r=await B.selfTest();assert.equal(r.ok,r.n,JSON.stringify(r.R.filter(x=>!x.ok)));console.log('  '+r.ok+'/'+r.n+' alt senaryo')});
- console.log('SONUÇ: '+ok+'/12; Node VM, denetimli taklitler; fiziksel veya tarayıcı E2E kanıtı değil.');
+ console.log('SONUÇ: '+ok+'/14; Node VM, denetimli taklitler; fiziksel veya tarayıcı E2E kanıtı değil.');
 })().catch(e=>{console.error('FAIL',e.stack);process.exitCode=1});

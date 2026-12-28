@@ -1,6 +1,6 @@
 'use strict';
 // Gerçek tarayıcı ve ürün kodu; izin sonuçları ve ivme örnekleri denetimli taklit.
-const {open,BR}=require('./ortak.cjs'),assert=require('node:assert/strict');
+const {open,BR,DEV}=require('./ortak.cjs'),assert=require('node:assert/strict');
 (async()=>{
  const h=await open({extra:{'set.speakOn':'0','set.autoListen':'0','set.continuous':false},ctxOpts:{serviceWorkers:'block'},setup:async(ctx)=>{
   await ctx.routeWebSocket(/.*/,()=>{});
@@ -44,7 +44,7 @@ const {open,BR}=require('./ortak.cjs'),assert=require('node:assert/strict');
   await cmd('hareket izni',/doğrudan düğmeye dokunmak gerekiyor/);
   const retry=p.getByRole('button',{name:'Sensör iznini iste'}).last();
   await p.evaluate(()=>DeviceMotionEvent.requestPermission=()=>Promise.resolve('granted'));
-  const n=await notes.count();await retry.click({timeout:7000});
+  const n=await notes.count();await (DEV?retry.tap({timeout:7000}):retry.click({timeout:7000}));
   await p.waitForFunction(n=>[...document.querySelectorAll('#feed > .msg.note > span:not(.who)')].slice(n).some(x=>x.textContent.includes('Hareket: izin verildi')) ,n,{timeout:7000});
   console.log('PASS '+BR+' kullanıcı düğmesiyle yeniden izin isteği');
   // Gerçek cihaz ölçülmedi; olayların beklenmedik ve geçerli değerlerini ürün koduna gönder.
