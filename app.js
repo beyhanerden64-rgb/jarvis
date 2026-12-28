@@ -735,6 +735,8 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
   if (text && !adliKomut) text = text.replace(/^\s*(?:hey\s+)?(?:s[aâ]t[uüıi]r[uüı]?n(?![\s,]*(?:gezegen|halka|uydu|hakkında|ile ilgili|belgesel|nedir|nerede|kaç uydu|fotoğraf|resmi|resim|görüntü|videosu|yörünge))|jarvis)\s*[,:!.]?\s+(?=\S)/iu, ''); // “Satürn, …” / “Jarvis, …” → komut
   window.jarvisCurText = text || '';
   window.__turSes = setting('speakOn') === '1' && (voiceTurn || store.get('set.readTyped', true)) ? { t: Date.now(), ep: window.jarvisGec.ep(), yerel: '' } : null;
+  const suppressSpeech=!!window.SaturnCore?.silentOnly?.(text);
+  if(suppressSpeech)window.__turSes=null;
   const pre = turnPre; turnPre = null; let preData = '';
   window.__lastUserMsg = Date.now();
   try { window.jarvisIz?.basla(text, voiceTurn ? 'ses' : 'yazı'); } catch {} const izT = performance.now(); let izM = text;
@@ -750,7 +752,7 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
   if (text && !/\[KESİN EMİR:/.test(text)) window.jarvisKomuta?.hatirla?.(text, !!local);
   if (!/\[KESİN EMİR:/.test(text || '')) bubble('me', text || '(görsel)', { image: image?.url }); /* iç yeniden deneme kullanıcı sözü gibi görünmesin */
   window.__sonYerel = local ? String(local) : null; if (window.__turSes && local) window.__turSes.yerel = String(local); /* bakım: cevap yerel komuttan mı — ret ağları yerel cevabı “ret” sanmasın */
-  if (local) { const b = bubble('ai', local); try { window.jarvisIz?.yanit(local); } catch {} if (pendingLinks.length) addLinks(b.el, pendingLinks.splice(0)); answerTools(b.el, local); window.jarvisArchive?.(text, local); return local; }
+  if (local) { const b = bubble('ai', local); try { window.jarvisIz?.yanit(local); } catch {} if (pendingLinks.length) addLinks(b.el, pendingLinks.splice(0)); answerTools(b.el, local); window.jarvisArchive?.(text, local); return suppressSpeech?null:local; }
   const messages = chat.messages.slice(-12).map(m => ({ role: m.role, content: m.content }));
   while (messages.length && messages[0].role !== 'user') messages.shift();
   messages.push({ role: 'user', content: text || 'Bu görseli incele; ne gördüğünü ve varsa önemli noktaları söyle.' });

@@ -1,0 +1,68 @@
+name: saturn-571-tr-koruma
+on:
+  push:
+    branches: ['koruma/57.1.0-turkce']
+permissions:
+  contents: read
+jobs:
+  model:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ["gemma3:4b", "qwen3:4b-instruct-2507-q4_K_M"]
+    env:
+      TEST_MODEL: ${{ matrix.variant }}
+    runs-on: ubuntu-latest
+    if: github.event.repository.private == false
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Yerel model ve yardımcı
+        run: |
+          set -euo pipefail
+          docker run --detach --name saturn-ollama --rm --memory=11g --cpus=4 --cap-drop ALL --security-opt=no-new-privileges -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 ollama/ollama:0.40.26
+          trap 'docker stop saturn-ollama >/dev/null || true' EXIT
+          curl --silent --show-error --retry 20 --retry-all-errors --max-time 5 --retry-delay 2 --fail http://127.0.0.1:11434/api/version
+          docker exec saturn-ollama ollama pull "$TEST_MODEL" > /tmp/model-pull.log 2>&1 || { tail -c 350 /tmp/model-pull.log; exit 1; }
+          python3 -B bg/tr-canli.py
+  screen:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd bg
+          npm install --no-audit --no-fund --ignore-scripts playwright@1
+          npx playwright install --with-deps chromium webkit
+      - run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -sf --retry 4 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/ >/dev/null
+          BR=chromium node bg/tr-ekran.cjs
+          BR=webkit DEV='iPhone 13' node bg/tr-ekran.cjs
+          BR=chromium node bg/yerel-panel.cjs
+          BR=webkit node bg/yerel-panel.cjs
+          BR=chromium node bg/ekran-olcum.cjs
+          BR=webkit node bg/ekran-olcum.cjs
+  offline:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          python3 -B baslat.py --kontrol
+          node bg/tr-koruma.cjs
+          node bg/yerel-incelik.cjs
+          node bg/kos.cjs bg/tur-koruma.cjs bg/ses-dogruluk.cjs bg/istek-test.cjs bg/yurut-test.cjs bg/geribildirim-test.cjs bg/kayit-denetimi.cjs bg/belgesel-secim.cjs bg/canli-hitap-test.cjs bg/model-secimi.cjs bg/core-test.cjs bg/connection-test.cjs

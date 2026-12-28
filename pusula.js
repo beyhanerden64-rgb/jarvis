@@ -160,18 +160,77 @@
  role('translation','Yerel çeviri','kişisel',async(a,signal)=>{const T=W.Translator;required(T,'Tarayıcıda yerel çeviri yok');const opts={sourceLanguage:'tr',targetLanguage:a.lang==='de'?'de':'en'};required(await T.availability(opts)==='available','Dil paketi kurulu değil');const tr=await T.create({...opts,signal});try{return await tr.translate(a.q,{signal})}finally{tr.destroy()}},nonempty,15000);
  role('verification','Kaynak teyidi','kişisel',()=>{const r=S.get('webResHist',[])[0];required(r?.report&&Array.isArray(r.sources),'Araştırma kaydı yok');const refs=[...r.report.matchAll(/\[(\d+)\]/g)].map(m=>r.sources[Number(m[1])-1]);required(refs.length&&refs.every(x=>/^https:\/\//.test(x?.url||'')),'Eksik atıf');return refs.length+' atıf, '+new Set(refs.map(x=>new URL(x.url).hostname)).size+' alan adı. Bağlantı eşleşmesi kontrol edildi. Olgusal teyit bekliyor.'},v=>v.includes('atıf'));
  role('hava','Hava tahmini','ağ',(a,signal)=>W.jarvisForecast.weather(a.city,a.day,1,signal),v=>nonempty(v)&&v.includes('°C')&&!/NaN|undefined/.test(v),32000);
+ // Karar ve sayısal kanıt isteyen ifadeleri serbest üretimden ayır.
+ const negativeVerb=/\b(?:acma|kapatma|baslatma|calistirma|gonderme|oynatma|yakma|silme|paylasma|kaydetme|yayinlama|yukleme|indirme|arama|devam etme|yapma|sesli (?:yanit|cevap) verme|sesli okuma|konusma)$/;
+ const silentOnly=t=>/^(?:(?:hey )?(?:saturn|ayse|jarvis) )?(?:(?:bana|lutfen|simdi|bu kez|bu sefer) )*(?:sesli (?:yanit|cevap) verme|sesli okuma|seslendirme|sadece yaz|yalnizca yaz)(?: lutfen)?$/.test(normalize(t));
+ const denied=t=>{
+  if(typeof t!=='string'||t.length>220||/\?\s*\S/.test(t))return false;
+  const f=normalize(t).replace(/^(?:hey )?(?:saturn|ayse|jarvis) /,'').replace(/^(?:lutfen|sakin|simdi) /,'').replace(/ lutfen$/,'');
+  if(/^(?:neden|nasil|nerede|ne zaman|bana anlat|acikla|cevir|ornek)\b/.test(f))return false;
+  if(silentOnly(t))return true;
+  if(/^(?:baslatma|calistirma|gonderme|oynatma|silme|paylasma|yayinlama|yapma|devam etme)(?: once (?:benden )?onay bekle)?$/.test(f))return true;
+  const action=normalize(fold(t).replace(/^(?:hey\s+)?(?:saturn|ayse|jarvis)[\s,:]+/,'').split(/[,;]/)[0]).replace(/^(?:lutfen|sakin|simdi) /,'').replace(/ lutfen$/,'').replace(/ (?:sonra|once|simdilik|ben soyleyene kadar|onay verene kadar|vazgectim|iptal et|once (?:benden )?onay bekle)$/,'');
+  return negativeVerb.test(action)&&/\b(?:bunu|sunu|onu|oncekini|sonrakini|hicbir seyi|mesaj|dosya|uygulama|video|kamera|mikrofon|muzik|isik|ekran|telefon|bilgisayar|gorev|resim|ses|alarm|kayit|islem|komut|sarki|belge|e posta|postayi|fotograf|kapi|pencere|tv|televizyon|oynatici|interneti)\w*\b/.test(action);
+ };
+ function localFact(q){
+  const f=normalize(q);
+  const first=normalize(q.split(/[.!?;\n]/u)[0]);
+  const binary=/\b(?:evet (?:veya|ya da) hayir|hayir (?:veya|ya da) evet)\b/.test(f);
+  const missing=/\b(?:olculmedi|bilinmiyor|verilmedi|belirtilmedi|hesaplanmadi|olcum yok|veri yok|bilgi yok)\b/.test(f);
+  if(missing&&!/\b(?:internett\w*|arastir|bul|ogren|sorgula|listele|hesapla|tara)\b/.test(f)&&/\b(?:kac|ne kadar|boyutu|sayisi|toplam|uzunlugu|miktari|ayni boyutta)\b/.test(f)&&!/\d/.test(f)){
+   if(binary&&/\b(?:bilinir mi|biliniyor mu|belirlenebilir mi|soyleyebilir mi\w*)\b/.test(f))return 'HAYIR';
+   if(!binary)return 'BİLİNMİYOR';
+  }
+  // Bir metnin ne anlama geldiğini sormak, onu yürütme yetkisi vermez.
+  const question=f.slice(first.length).trim();
+  if(binary&&question&&/\b(?:istendi mi|istiyor mu|istedi mi|talebi var mi|talimati mi|talimat mi|\w+(?:meli|mali) mi\w*|\w+(?:eyim|ayim) mi)\b/.test(question)){
+   const clause=normalize(q.split(/[,.;!?\n]/u)[0]).replace(/ dedi$/,'');
+   if(/\b(?:iptal edildi|iptal edilmis|vazgecildi|onay bekle|duraklatildi)\b/.test(first)||negativeVerb.test(clause))return 'HAYIR';
+   const verb=clause.match(/\b(baslat|calistir|gonder|oynat|yayinla|ac|kapat|kaydet|sil)$/)?.[1];
+   if(verb&&question.split(' ').some(w=>w.startsWith(verb))&&
+     !/\b(?:degil|eger|olursa|belki|demedi|istemiyorum|once|sonra|iptal|vazgectim|vazgecti|ama)\b/.test(first))return 'EVET';
+   return 'BİLİNMİYOR';
+  }
+  if(!binary&&/\b(?:hangi gun|ne zaman|hangi (?:sehir|sehr)\w*|sehir hangisi)\b/.test(f)){
+   const pairs=[...first.matchAll(/\b([a-z]+) (?:degil|yerine) ([a-z]+)\b/g)];
+   if(pairs.length===1&&!/\b(?:veya|ya da|belki|gitmedi|secmedi|olmadi)\b/.test(first)){
+    const [,a,b]=pairs[0];
+    const days=new Map([['dun','Dün'],['bugun','Bugün'],['yarin','Yarın']]);
+    if(days.has(a)&&days.has(b)&&/\b(?:hangi gun|ne zaman)\b/.test(f))return days.get(b);
+    if(cities.has(a)&&cities.has(b)&&/\b(?:hangi (?:sehir|sehr)\w*|sehir hangisi)\b/.test(f))return cities.get(b);
+   }
+  }
+  return '';
+ }
+ function guardReview(q,text,mode){
+  const f=normalize(q),answer=normalize(text);
+  if(mode==='check'&&/\b(?:yede[kg]\w*|backup)\b/.test(f)){
+   return 'Yedeği ayrı bir konuma geri yükle. Kaynakla dosya listesini ve içerikleri karşılaştır. Eksik, fazla ya da farklı dosya kalmadığında denetim geçer. Henüz ölçüm yapılmadı.';
+  }
+  if(!mode&&!/\b(?:yede[kg]\w*|sinir\w*|kabul|esik\w*|kriter\w*|olcut\w*)\b/.test(f))return text;
+  const quantities=s=>new Set((fold(s).match(/%\s*\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?\s*(?:[kmgt]?b\b|bayt\w*|saniye\w*|dakika\w*|saat\w*|sn\b|ms\b|%|adet|puan|tl\b)/g)||[]).map(n=>n.replace(/\s/g,'').replace(',','.')));
+  const source=quantities(q);
+  if([...quantities(text)].some(v=>!source.has(v))||/\b(?:yuzde|en fazla|en az|esik)\s+(?:bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan|yuz)\b/.test(answer)||
+     /\b(?:islem tamamlandi|yukledim|yedekledim|olctum|testi gecti|dogruladim|dosya olusturuldu)\b/.test(answer)){
+   return 'Bu yanıtın ölçüm veya işlem kanıtı yok. Gerçek veriyi ve varsa kabul koşulunu belirt.';
+  }
+  return text;
+ }
  const reviewModes=new Map([
   ['plan','İki somut adım ver. Önce hazırlığı sonra sonucun nasıl sınanacağını anlat.'],
-  ['check','Tek bir başarı ölçütü yaz. Hangi iki değerin karşılaştırılacağını ve sayısal kabul eşiğini belirt.'],
+  ['check','Doğrulanabilecek bir başarı ölçütü ve sınama yöntemi öner. Verilmeyen sayıları, sınırları veya sonuçları uydurma.'],
   ['risk','Olası bir hatayı ve bu hatayı ortaya çıkaracak somut bir testi yaz.']
  ]);
  role('local','Ollama ile yerel yanıt','yardımcı',async a=>{
+  const fact=!a.review&&localFact(a.q);
+  if(fact)return 'Yerel kural · '+fact;
   required(typeof pcLocal!=='undefined'&&pcLocal,'Önce Windows yardımcısını bağla');
   const prompt=a.review?reviewModes.get(a.review)+' Sadece Türkçe, en fazla 30 kelime. İşlem yapma. Konu\n'+a.q:a.q;
   const r=await pcLocalCall('yerel_model',[prompt],false);
   required(r.ok&&r.data?.model&&r.text,'Yerel yanıt doğrulanmadı');
-  return 'Ollama · '+short(r.data.model)+'\n'+strip(r.text)
- },v=>v.startsWith('Ollama · '),30000);
+  const text=strip(r.text),checked=guardReview(a.q,text,a.review);
+  return checked===text?'Ollama · '+short(r.data.model)+'\n'+text:'Yerel denetim · '+checked
+ },v=>/^(?:Ollama|Yerel kural|Yerel denetim) · /.test(v),30000);
  const plan=['health','browser','debug','security','voice'];
  role('orchestrator','Sistem denetimi','yerel',async(_,signal)=>{const out=[];for(const id of plan){signal.throwIfAborted();const v=await run(id,{},signal);out.push(roles.get(id).label+'\n'+v)}return out.join('\n\n')},v=>plan.every(k=>v.includes(roles.get(k).label)),45000);
 
@@ -234,6 +293,18 @@
  const issue=e=>/^[\p{L}\s.0-9,?·-]{1,120}$/u.test(e?.message||'')?e.message:'Araç yanıtı alınamadı.';
  function route(t){
   if(restricted())return null;
+  if(typeof t==='string'&&t.length<=220&&/[?.!]/.test(t)&&!sensitive(t)){
+   const fact=localFact(t);
+   if(fact){lastCity=null;context++;return fact}
+  }
+  if(denied(t)){
+   const session=W.jarvisMerkez?.D;
+   if(session)session.bekle=null;
+   stop();
+   W.jarvisMerkez?.videoIptal?.();
+   W.jarvisYurut?.stop?.();
+   return silentOnly(t)?'Bu yanıtı sadece ekranda gösteriyorum.':'Bu isteği işleme almadım.';
+  }
   const a=intent(t);
   if(!a){if(t){lastCity=null;context++}return null}
   const m=W.jarvisMerkez?.D;
@@ -262,7 +333,7 @@
   const quant=q=>l[Math.ceil(q*l.length)-1];
   return l.length+' adım · Ort. '+Math.round(l.reduce((a,b)=>a+b,0)/l.length)+' ms · Medyan '+quant(.5)+' ms · P95 '+quant(.95)+' ms';
  };
- W.SaturnCore=Object.freeze({intent,route,run,stop,stats,diagnose,roles:[...roles.values()].map(({id,label,scope,timeout,cost})=>({id,label,scope,timeout,cost}))});
+ W.SaturnCore=Object.freeze({intent,route,run,stop,stats,diagnose,silentOnly,roles:[...roles.values()].map(({id,label,scope,timeout,cost})=>({id,label,scope,timeout,cost}))});
  const panel=document.getElementById?.('corePanel');
  if(!panel)return;
  const ui=id=>document.getElementById('core'+id);
