@@ -1,9 +1,9 @@
-// 57.2.0 denetimini mevcut tarayıcı kapısına ekle. Ana testler korunur.
+// 57.2.1 denetimini mevcut tarayıcı kapısına ekle. Ana testler korunur.
 const extraChecks=['pusula-e2e.cjs','desk-e2e.cjs'];
-if(process.env.BR!=='webkit') extraChecks.push('dosya-rota.cjs','desk-test.cjs','sayim-test.cjs','core-test.cjs','connection-test.cjs','dil-lab.cjs','http-lab.cjs');
+if(process.env.BR!=='webkit') extraChecks.push('regression-5721.cjs','dosya-rota.cjs','desk-test.cjs','sayim-test.cjs','core-test.cjs','connection-test.cjs','dil-lab.cjs','http-lab.cjs');
 for(const file of extraChecks){
   try{require('node:child_process').execFileSync(process.execPath,[require('node:path').join(__dirname,file)],{stdio:'inherit',cwd:require('node:path').resolve(__dirname,'..')})}
-  catch{console.log('FAIL 57.2.0 '+file);process.exitCode=1}
+  catch{console.log('FAIL 57.2.1 '+file);process.exitCode=1}
 }
 require('node:child_process').execFileSync(process.execPath,[require('node:path').join(__dirname,'palet-e2e.cjs')],{stdio:'inherit'});
 // CI (57.0): 250'yi aşkın doğal Türkçe söz → doğru iş (yazılı + sesli yol), konuşma bağlamı zinciri, eksik bilgi sorusu, yanlış tetikleme, arka arkaya 50 komut, gecikme ölçümü.

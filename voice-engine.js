@@ -827,17 +827,17 @@ class JarvisSpeechPlayer {
     return this.recovery?.snapshot() || { naturalReady: Date.now() > this.coolUntil };
   }
   async unlock() {
-    if (this.sharedAudio && !this.mediaUnlocked) {
+    if (this.sharedAudio && !this.mediaUnlocked && !this.audio) {
       try {
         this.sharedAudio.src = JarvisSpeechPlayer.SILENT;
         const p = this.sharedAudio.play();
-        if (p?.then) p.then(() => { this.mediaUnlocked = true; this.sharedAudio.pause(); }).catch(() => {});
+        if (p?.then) p.then(() => { this.mediaUnlocked = true; if (!this.audio && this.sharedAudio.src === JarvisSpeechPlayer.SILENT) this.sharedAudio.pause(); }).catch(() => {});
         else this.mediaUnlocked = true;
       } catch {}
     }
     try {
-      if (!this.context && this.AudioContextClass) this.context = new this.AudioContextClass();
-      if (this.context?.state === 'suspended') await this.context.resume();
+      if ((!this.context || this.context.state === 'closed') && this.AudioContextClass) this.context = new this.AudioContextClass();
+      if (['suspended','interrupted'].includes(this.context?.state)) await this.context.resume();
     } catch {}
   }
   prepare(text, force = false) {

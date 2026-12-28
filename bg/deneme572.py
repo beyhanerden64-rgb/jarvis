@@ -19,7 +19,7 @@ if __name__=='__main__':
                 print('PASS yerel paket',len(files))
             finally:srv.shutdown();worker.join()
         else:
-            print('Saturn 57.2.0 test · Ayrı bir tarayıcı profili önerilir. Kişisel anahtar girmeyin.')
+            print('Saturn 57.2.1 test · Ayrı bir tarayıcı profili önerilir. Kişisel anahtar girmeyin.')
             print('Önizleme',url,flush=True)
             print('Kapatmak için Ctrl+C. Üretim sürümü değiştirilmez.')
             webbrowser.open(url)

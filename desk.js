@@ -5,6 +5,8 @@
   if(!core)return;
   const normalize=t=>fold(String(t||'')).replace(/['’]/g,' ').replace(/[.,!?:;]+/g,' ').replace(/\s+/g,' ').trim()
     .replace(/^(?:hey )?(?:saturn|ayse|jarvis) /,'').replace(/^(?:bana |lutfen )+/,'').replace(/ lutfen$/,'');
+  const historyRows=()=>core.historyRows?.()??store.get('core.log',[]);
+  const memoryEnabled=()=>[true,1,'1','true'].includes(store.get('core.memory',true));
   const role=id=>core.roles.find(r=>r.id===id);
   const name=id=>role(id)?.label||'İşlem';
   const controls={
@@ -24,7 +26,7 @@
   const validName=k=>typeof k==='string'&&/^[a-z]{3,14}( [a-z]{3,14})?$/.test(k)&&!/hasta|sifre|parola|mesaj|pin|token|acil|durdur|sil|iptal|yapma|gonder|paylas|kaydet|kapat/.test(k);
   function learn(text,pack){
     const key=normalize(text);
-    if(core.restricted()||!validName(key)||!keys.includes(pack)||!store.get('core.memory',true))throw Error('Kısa, kişisel bilgi içermeyen bir ad seç. Yerel hafıza açık olmalı.');
+    if(core.restricted()||!validName(key)||!keys.includes(pack)||!memoryEnabled())throw Error('Kısa, kişisel bilgi içermeyen bir ad seç. Yerel hafıza açık olmalı.');
     const previous=aliases();
     if(previous.some(x=>x.key===key))throw Error('Bu ad zaten var. Önce eski kaydı kaldır.');
     if(previous.length>=12)throw Error('Önce kullanılmayan bir adı kaldır.');
@@ -38,16 +40,16 @@
   }
   function alias(f){
     const m=f.match(/^kontrolum (.+)$/);
-    if(!m||core.restricted()||!store.get('core.memory',true))return null;
+    if(!m||core.restricted()||!memoryEnabled())return null;
     const a=aliases().find(r=>r.key===m[1]);
     return a?preset(a.pack):null;
   }
   function usage(){
-    if(core.restricted()||!store.get('core.memory',true))return 'Kullanım önerileri kapalı.';
+    if(core.restricted()||!memoryEnabled())return 'Kullanım önerileri kapalı.';
     const hour=t=>new Date(t).getHours();
     const n=hour(date());
     const bucket=h=>h<6?'gece':h<12?'sabah':h<18?'öğleden sonra':'akşam';
-    const logs=store.get('core.log',[]);
+    const logs=historyRows();
     const freq=new Map();
     for(const rec of logs){
       if(!rec||!role(rec.id)||rec.state!=='sonuç alındı'||rec.t>date()||rec.t<date()-7*86400000||bucket(hour(rec.t))!==bucket(n))continue;
@@ -58,22 +60,25 @@
     return common.length?'Bu saat diliminde en az iki ayrı gün kullandığın araçlar · '+bucket(n)+'\n'+common.map(([id,days])=>name(id)+' · '+days.size+' gün').join('\n'):'Öneri için iki ayrı günde aynı saat diliminde sonuç gerekli.';
   }
   function timeline(){
-    if(core.restricted()||!store.get('core.memory',true))return '';
-    const rows=store.get('core.log',[]).filter(r=>r&&role(r.id)&&r.t>0&&r.t<=date()&&Number.isFinite(r.ms)&&['sonuç alındı','iptal','zaman aşımı','veri alınamadı','eksik'].includes(r.state)).slice(-15).reverse();
+    if(core.restricted()||!memoryEnabled())return '';
+    const rows=historyRows().filter(r=>r&&role(r.id)&&r.t>0&&r.t<=date()&&Number.isFinite(r.ms)&&['sonuç alındı','iptal','zaman aşımı','veri alınamadı','eksik'].includes(r.state)).slice(-15).reverse();
     const lines=rows.map(r=>new Date(r.t).toLocaleString('tr-TR')+' · '+name(r.id)+' · '+r.state+' · '+r.ms+' ms');
     return [usage(),'Son işlemler',...lines].join('\n');
   }
   function audit(){
     if(core.restricted())return '';
-    const samples=store.get('core.log',[]).filter(r=>r&&role(r.id)&&r.t<=date()&&r.t>date()-900000&&r.state!=='çalışıyor'&&r.state!=='iptal');
-    const last=samples.at(-1);
-    return last&&samples.filter(x=>x.id===last.id).slice(-3).filter(r=>['zaman aşımı','veri alınamadı','eksik'].includes(r.state)).length===3
-      ?name(last.id)+' art arda üç kez sonuç vermedi. Bağlantı ve izinleri kontrol et.':'';
+    const samples=historyRows().filter(r=>r&&role(r.id)&&r.t<=date()&&r.t>date()-900000&&r.state!=='çalışıyor'&&r.state!=='iptal');
+    const alerts=[];
+    for(const id of new Set(samples.map(x=>x.id))){
+      const last=samples.filter(x=>x.id===id).slice(-3);
+      if(last.length===3&&last.every(r=>['zaman aşımı','veri alınamadı','eksik'].includes(r.state)))alerts.push(name(id));
+    }
+    return alerts.length?alerts.join(', ')+' art arda üç kez sonuç vermedi. Bağlantı ve izinleri kontrol et.':'';
   }
 
   function daily(){
     if(core.restricted())return '';
-    const log=store.get('core.log',[]);
+    const log=historyRows();
     const selected=Array.isArray(log)?log.filter(r=>r&&role(r.id)&&r.t<=date()&&r.t>date()-86400000&&Number.isFinite(r.ms)&&r.ms>=0&&r.state!=='çalışıyor'):[];
     const done=selected.filter(r=>r.state==='sonuç alındı');
     const cancelled=selected.filter(r=>r.state==='iptal');
@@ -101,12 +106,17 @@
   }
   let pendingOnline=false;
   const recheck=()=>{if(!pendingOnline||document.hidden||!navigator.onLine||core.restricted()||active||!opt('recover',false)||!visible())return;
-    pendingOnline=false;const list=pending();if(list?.every(s=>['health','debug','browser','voice','security','finance','hava','news'].includes(s.id)))launch(list)};
+    const saved=pending();
+    const list=pendingOnline;
+    pendingOnline=false;
+    if(Array.isArray(list)&&JSON.stringify(saved)===JSON.stringify(list)&&list.every(s=>['health','debug','browser','voice','security','finance','hava','news'].includes(s.id)))launch(list,true)};
 
   function plan(text){
     if(typeof text!=='string'||text.length>220||/[\n\r]/.test(text))return null;
     const f=normalize(text);
     if(Object.hasOwn(packs,f))return preset(f);
+    if(/^(?:cihazimi kontrol et|mikrofon ve izinleri kontrol et)$/.test(f))return preset('cihaz hazirlik raporu');
+    if(/^(?:hatalari ve izinleri kontrol et|sistem hatalarini ara)$/.test(f))return preset('yerel hata ozeti');
     if(core.denied(text))return null;
     if(f.startsWith('kontrolum '))return alias(f);
     const parts=f.split(/ (?:ve sonra|ardindan|sonra|ve) /).map(s=>s.replace(/^once /,'').trim());
@@ -123,16 +133,17 @@
   const pendingKey='desk.remaining', date=()=>Date.now();
   const valid=a=>Array.isArray(a)&&a.length>0&&a.length<=5&&a.every(r=>r&&accept.has(r.id)&&Object.keys(r).every(k=>['id','day','city'].includes(k))
     &&(r.day===undefined||(['personal','hava'].includes(r.id)&&(r.day===0||r.day===1)))&&(r.id==='hava'?r.city==='Cizre':r.city===undefined));
-  let active=null, timer=0, refresh=()=>{}, view=()=>{}, captured=null;
-  const pending=()=>{const m=store.get(pendingKey,null);return m&&m.at<=date()&&m.at>date()-1800000&&valid(m.steps)?m.steps:null};
+  let generation=0, active=null, timer=0, refresh=()=>{}, view=()=>{}, captured=null;
+  const pending=()=>{const m=store.get(pendingKey,null);return m&&Number.isSafeInteger(m.at)&&m.at<=date()&&m.at>date()-1800000&&valid(m.steps)?m.steps:null};
   function cancel(keep=false){
+    generation++;
     pendingOnline=false;
     if(active)active.controller.abort();
     active=null;if(!keep)store.set(pendingKey,null);
     refresh();
   }
   function remember(steps){store.set(pendingKey,steps.length?{at:date(),steps}:null)}
-  async function execute(steps,write){
+  async function execute(steps,write,recovery=false){
     if(!valid(steps)||core.restricted()||typeof write!=='function')throw Error('Plan izni veya girdisi uygun değil');
     steps=steps.map(s=>({...s}));
     const signature=JSON.stringify(steps);
@@ -140,6 +151,7 @@
     cancel();
     const op=active={signature,controller:new AbortController(),steps,idx:0},signal=op.controller.signal;
     const lines=[],retry=[];
+    let lostNetwork=false;
     const check=()=>{signal.throwIfAborted();if(core.restricted()||op!==active)throw new DOMException('Durduruldu','AbortError')};
     const action=async()=>{
       const begin=performance.now();
@@ -154,13 +166,14 @@
           }catch(err){
             check();
             const msg=err.name==='TimeoutError'?'Süre doldu':navigator.onLine===false?'Çevrimdışı':id==='computer'?'Bilgisayar yardımcısını kontrol et':id==='news'?'Gündem akışını yenile':id==='radar'?'Güncel Radar kaydı gerekli':'Sonuç doğrulanamadı';
-            if(navigator.onLine===false&&opt('recover',false))pendingOnline=true;
+            if(!recovery&&navigator.onLine===false&&opt('recover',false))lostNetwork=true;
             lines.push('○ '+name(id)+' · '+msg);retry.push(steps[i]);
           }
           check();remember([...retry,...steps.slice(i+1)]);
         }
         check();
         const out=(steps.length-retry.length)+'/'+steps.length+' adım sonuç verdi · '+Math.round(performance.now()-begin)+' ms\n'+lines.join('\n\n');
+        if(lostNetwork&&retry.length)pendingOnline=retry;
         write(out);return out;
       }finally{if(active===op)active=null;refresh();if(pendingOnline&&navigator.onLine)queueMicrotask(recheck)}
     };
@@ -169,7 +182,19 @@
   function route(t){
     if(core.restricted()||typeof t!=='string'||t.length>220)return null;
     const f=normalize(t);
-    if(f==='calisma masasini ac'){openDrawer('system');$id('deskPane').open=true;$id('deskPane').scrollIntoView({block:'nearest'});return 'Çalışma masası açıldı.'}
+    if(/^(?:calisma masasini ac|denetim panelini ac|canli denetimi ac)$/.test(f)){
+      const section=$id(f.startsWith('calisma')?'deskPane':'corePanel');
+      if(!section||typeof openDrawer!=='function')return 'Panel henüz yüklenmedi.';
+      openDrawer('system');
+      if($id('p-system')?.hidden!==false||!$id('drawer')?.classList.contains('open'))return 'Sistem paneli açılamadı.';
+      section.open=true;
+      section.querySelector('summary')?.focus({preventScroll:true});
+      section.scrollIntoView({block:'start',behavior:'instant'});
+      return section.id==='deskPane'?'Çalışma masası açıldı.':'Canlı denetim açıldı.';
+    }
+    if(/^(?:son 24 saati ozetle|gunluk sistem raporu|gunluk hata raporu)$/.test(f))return daily();
+    if(/^(?:bekleyen kontrolleri goster|hangi kontroller kaldi)$/.test(f))return pending()?.map(s=>name(s.id)).join(' → ')||'Bekleyen kontrol yok.';
+    if(/^(?:son islem sureleri|performans ozetini goster)$/.test(f))return core.stats();
     if(f==='kontrol listesini iptal et'){cancel();return 'Kontrol listesi iptal edildi.'}
     const resume=f==='yarim kalan kontrolleri surdur';
     const steps=resume?pending():plan(t);
@@ -177,7 +202,7 @@
     if(!steps)return resume?'Son yarım saatte bekleyen kontrol yok.':null;
     const turn=W.jarvisGec?.al?.();
     const emit=value=>{
-      if(core.restricted()||(turn&&turn.ep!==W.jarvisGec?.ep?.()))return;
+      if(document.hidden||core.restricted()||(turn&&turn.ep!==W.jarvisGec?.ep?.()))return;
       W.jarvisGec?.bas?.(turn);bubble('ai',value);
     };
     execute(steps,emit).catch(e=>{if(e.name!=='AbortError')emit('Kontrol başlatılamadı.')});
@@ -246,10 +271,11 @@
   pane.id='deskPane';
   pane.innerHTML=`
   <style>
-  #deskPane{font-size:14px;line-height:1.45;margin:12px 0;color:#e7f4ff;border:1px solid #38536b;border-radius:18px;background:#091622;overflow:hidden;color-scheme:dark;max-width:100%}
+  @media (max-width:760px){#drawer{transition:none}#drawer .pane{grid-template-columns:minmax(0,1fr)}#drawer .tabs button{min-height:44px;padding-inline:9px}#drawer #corePanel summary{min-height:44px;display:list-item;box-sizing:border-box}}
+  #deskPane{font-size:var(--saturn-text,16px);line-height:1.45;margin:12px 0;color:#e7f4ff;border:1px solid #38536b;border-radius:18px;background:#091622;overflow:hidden;color-scheme:dark;max-width:100%}
   #deskPane summary{cursor:pointer;list-style:revert;padding:14px;font-weight:650;color:#a5efe5;letter-spacing:.02em}
   #deskPane .deck{display:grid;gap:10px;padding:0 12px 14px;grid-template-columns:minmax(0,1fr)}
-  #deskPane :is(button,select,input){font:inherit;min-width:0;max-width:100%;min-height:42px;border-radius:10px;background:#142b3d;border:1px solid #33506a;color:inherit;padding:9px;cursor:pointer}
+  #deskPane :is(button,select,input){font:inherit;min-width:0;max-width:100%;min-height:44px;border-radius:10px;background:#142b3d;border:1px solid #33506a;color:inherit;padding:9px;cursor:pointer}
   #deskPane :focus-visible{outline:2px solid #6fefde;outline-offset:1px}
   #deskPane button:hover{background:#23455e}
   #deskPane button:disabled{opacity:.45;cursor:default}
@@ -323,14 +349,23 @@
   for(const b of pane.querySelectorAll('button'))b.type='button';
   $id('corePanel').after(pane);
   const ui=id=>$id('desk'+id);
-  const show=t=>ui('Output').textContent=core.restricted()?'Kilitli':t;
-  const launch=steps=>execute(steps,show).catch(e=>{if(e.name!=='AbortError')show('Liste doğrulanamadı.')});
+  const tabs=document.querySelector('.tabs');
+  tabs?.addEventListener('click',event=>{
+    const tab=event.target.closest('button[data-p]');
+    if(!tab)return;
+    const x=tab.offsetLeft-(tabs.clientWidth-tab.offsetWidth)/2;
+    tabs.scrollLeft=Math.max(0,x);
+  });
+  const show=t=>ui('Output').textContent=core.restricted()?'Kilitli':document.hidden?'':t;
+  const launch=(steps,recovery=false)=>execute(steps,show,recovery).catch(e=>{if(e.name!=='AbortError')show('Liste doğrulanamadı.')});
   ui('Start').onclick=()=>launch(preset(ui('Plan').value));
   ui('Stop').onclick=()=>{cancel();show('İptal edildi.')};
   ui('Resume').onclick=()=>launch(pending());
   ui('Ready').onclick=async()=>{
     if(core.restricted())return;
-    try{show(await W.jarvisEylem.actionTest())}catch{show('İzin bilgisi okunamadı.')}
+    const seq=++generation;
+    try{const status=await W.jarvisEylem.actionTest();if(seq===generation)show(status)}
+    catch{if(seq===generation)show('İzin bilgisi okunamadı.')}
   };
   ui('Backup').onchange=async e=>{
     if(core.restricted())return;
@@ -345,7 +380,7 @@
   };
   function renderAliases(){
     const list=ui('Aliases');list.replaceChildren();
-    if(core.restricted()||!store.get('core.memory',true))return;
+    if(core.restricted()||!memoryEnabled())return;
     for(const {key,pack} of aliases()){
       const row=document.createElement('div');row.className='unit';
       const label=document.createElement('span');label.textContent='Kontrolüm '+key+' → '+pack;
@@ -384,7 +419,7 @@
       b.ondrop=e=>{e.preventDefault();if(!captured)return;const p=pins().filter(n=>n!==captured);p.splice(i,0,captured);captured=null;save('pins',p);order()};
       b.onclick=()=>{
         if(core.restricted())return;
-        const target=[...document.querySelectorAll('.tabs [data-p]')].find(el=>normalize(el.textContent)===normalize(label));
+        const target=[...document.querySelectorAll('.tabs [data-p]')].find(el=>normalize(el.textContent.replace(/\d+\s*$/,''))===normalize(label));
         if(target)openDrawer(target.dataset.p);else show(label+' paneli yüklenemedi.');
       };
       ui('Pins').append(b);
@@ -399,7 +434,7 @@
   }
   for(const cb of pane.querySelectorAll('[data-pref]')){
     cb.checked=opt(cb.dataset.pref,false);
-    cb.onchange=()=>{save(cb.dataset.pref,cb.checked);visual()};
+    cb.onchange=()=>{save(cb.dataset.pref,cb.checked);if(cb.dataset.pref==='recover'&&!cb.checked)pendingOnline=false;visual()};
   }
   W.addEventListener('storage',e=>{
     if(e.key!==null&&e.key!=='jarvisapp.desk.prefs')return;
@@ -415,7 +450,7 @@
     if(!g)return;
     g.clearRect(0,0,660,210);
     if(core.restricted())return;
-    const recent=store.get('core.log',[]).slice(-7);
+    const recent=historyRows().slice(-7);
     const quiet=style().still||matchMedia('(prefers-reduced-motion: reduce)').matches;
     const hue=active?'#fbc57a':'#85e6dc',t=quiet?0:performance.now()/2900;
     const sample=spectrum();
@@ -449,6 +484,7 @@
     clearTimeout(timer);
     const locked=core.restricted();
     if(locked){
+      generation++;
       ui('Articles').textContent='';ui('Report').textContent='';ui('Warn').textContent='';ui('History').textContent='';ui('Key').value='';ui('AliasState').textContent='';ui('Aliases').replaceChildren();
       show('');ui('Check').textContent='';ui('Progress').textContent='';ui('Timing').textContent='';ui('PC').textContent='';ui('Status').textContent='';
       rows.forEach(el=>el.textContent='');if(g)g.clearRect(0,0,660,210);return;
@@ -460,7 +496,7 @@
     const warning=audit();if(ui('Warn').textContent!==warning)ui('Warn').textContent=warning;
     ui('Progress').textContent=active?(active.idx+1)+' / '+active.steps.length+' · '+name(active.steps[active.idx].id):pending()?'Yarım kalan kontroller var.':'Yeni bir liste seçebilirsin.';
     ui('Start').disabled=!!active;ui('Stop').disabled=!active&&!pending();ui('Resume').disabled=!!active||!pending();
-    const logs=store.get('core.log',[]);
+    const logs=historyRows();
     for(const r of core.roles){
       const a=logs.filter(l=>l.id===r.id&&l.state!=='çalışıyor');
       const last=a.at(-1);
@@ -469,12 +505,15 @@
     draw();
     timer=setTimeout(refresh,style().eco||style().still?1600:320);
   };
-  pane.addEventListener('toggle',refresh);
-  const observer=new MutationObserver(()=>{if(core.restricted()&&active)cancel();refresh()});
+  pane.addEventListener('toggle',()=>{refresh();recheck()});
+  const observer=new MutationObserver(()=>{if(core.restricted()&&active)cancel();refresh();recheck()});
   for(const id of ['drawer','p-system','lock'])if($id(id))observer.observe($id(id),{attributes:true,attributeFilter:['class','hidden']});
   core.onStep(()=>{if(visible())refresh()});
   W.addEventListener('online',()=>{refresh();recheck()});W.addEventListener('offline',refresh);
-  document.addEventListener('visibilitychange',()=>{refresh();recheck()});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){cancel(true);for(const id of ['Output','History','Report','Articles','Check'])ui(id).textContent=''}
+    refresh();recheck()
+  });
   W.addEventListener('pagehide',()=>{if(active)cancel(true);clearTimeout(timer)});
   W.addEventListener('pageshow',refresh);
   $id('estop')?.addEventListener('click',()=>{cancel();show('Durduruldu.')});

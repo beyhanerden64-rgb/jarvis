@@ -7,16 +7,16 @@ page=root/'index.html'
 raw=page.read_bytes().replace(b'\r\n',b'\n')
 sha=lambda b:hashlib.sha256(b).hexdigest()
 src='e801422e393a4f85172727c0bef74d19eafd3ebf09aa6537448bd6ead8a415d3'
-dst='04bc7098b538b675217bca8604265fec97396f57ea8e03e75143938501922cff'
+dst='b22900970d5470a62a408e8bdf42d49fd5f22f6d39eeef7f9df3242ff84e515f'
 if sha(raw)==dst:
     if page.read_bytes()!=raw: page.write_bytes(raw)
-    print('57.2.0 hazır')
+    print('57.2.1 hazır')
 elif sha(raw)==src:
-    tag=b'<script src="pusula.js?v=57.2.0"></script>'
-    html=raw.replace(b'57.1.0',b'57.2.0').replace(tag,tag+b'\n<script src="desk.js?v=57.2.0"></script>')
+    tag=b'<script src="pusula.js?v=57.2.1"></script>'
+    html=raw.replace(b'57.1.0',b'57.2.1').replace(tag,tag+b'\n<script src="desk.js?v=57.2.1"></script>')
     if sha(html)!=dst: raise SystemExit('Derleme uyuşmadı')
     page.write_bytes(html)
-    print('57.2.0 doğrulandı',sha(html))
+    print('57.2.1 doğrulandı',sha(html))
 else:
     raise SystemExit('Beklenmedik şablon, değişiklik yapılmadı')
 

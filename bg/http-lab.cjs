@@ -11,6 +11,6 @@ server.listen(0,'127.0.0.1',async()=>{
  for(let i=0;i<paths.length;i+=10)await Promise.all(paths.slice(i,i+10).map(async u=>{
  const r=await fetch(u);assert.equal(r.status,200,u);const b=Buffer.from(await r.arrayBuffer());assert.ok(b.length);if(u.match(/\.js(\?|$)/))new vm.Script(b.toString(),{filename:u});
  }));
- console.log('PASS HTTP',paths.length);assert(scripts.every(s=>shell.includes(s)&&s.endsWith('?v=57.2.0')));console.log('PASS HTML/SW',scripts.length);
+ console.log('PASS HTTP',paths.length);assert(scripts.every(s=>shell.includes(s)&&s.endsWith('?v=57.2.1')));console.log('PASS HTML/SW',scripts.length);
  }finally{server.close()}
 });

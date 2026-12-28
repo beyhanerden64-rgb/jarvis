@@ -180,18 +180,30 @@ try { const b = document.querySelector('.brand small'); if (b) b.textContent = '
   const wave = el('canvas', { class: 'wave', id: 'wave', height: 36, 'aria-hidden': 'true' });
   document.querySelector('.composer').before(wave);
   const wg = wave.getContext('2d');
-  let an = null, micStream = null, buf = null;
-  async function micOn() {
-    if (an || isIOS || /android/i.test(navigator.userAgent) || opt('liveWave') === '0') return;
-    try {
-      micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-      AC ||= new (window.AudioContext || window.webkitAudioContext)();
-      an = AC.createAnalyser(); an.fftSize = 256; buf = new Uint8Array(an.frequencyBinCount);
-      AC.createMediaStreamSource(micStream).connect(an);
-    } catch { an = null; }
+  // Gösterge yalnız var olan izinli akışı izler. Sahibi AudioHub'dır.
+  let an = null, micStream = null, buf = null, waveSource = null, waveContext = null;
+  function micOff() {
+    try { waveSource?.disconnect(); } catch {}
+    try { an?.disconnect(); } catch {}
+    waveSource = waveContext = micStream = an = buf = null;
   }
-  function micOff() { micStream?.getTracks().forEach(t => t.stop()); micStream = null; an = null; }
-  setInterval(() => { if ((phase === 'listening' || phase === 'starting') && voiceSession.active) micOn(); else if (an) micOff(); }, 400);
+  function syncWave() {
+    const hub = window.AudioHub, stream = hub?.stream, ctx = hub?.ctx;
+    if (document.hidden || opt('liveWave') === '0' || !['listening','starting'].includes(phase)
+        || ctx?.state !== 'running' || !stream?.getAudioTracks().some(t => t.readyState === 'live' && !t.muted)) {
+      micOff(); return;
+    }
+    if (an && stream === micStream && ctx === waveContext) return;
+    micOff();
+    try {
+      an = ctx.createAnalyser(); an.fftSize = 256; buf = new Uint8Array(an.frequencyBinCount);
+      waveSource = ctx.createMediaStreamSource(stream); waveSource.connect(an);
+      micStream = stream; waveContext = ctx;
+    } catch { micOff(); }
+  }
+  setInterval(syncWave, 400);
+  document.addEventListener('visibilitychange', syncWave);
+  window.addEventListener('pagehide', micOff);
   let wt = 0;
   function drawWave() {
     requestAnimationFrame(drawWave);
@@ -460,7 +472,7 @@ try { const b = document.querySelector('.brand small'); if (b) b.textContent = '
     field('mola', 'Mola hatırlatıcı (09–19 arası)', sel('mola', [['0', 'Kapalı'], ['45', '45 dakikada bir'], ['60', 'Saatte bir'], ['90', '90 dakikada bir']])),
     el('h3', {}, 'ARAYÜZ'),
     field('sfx', 'Arayüz sesleri', sel('sfx', [['1', 'Açık'], ['0', 'Kapalı']])),
-    field('liveWave', 'Dinlerken canlı ses dalgası', sel('liveWave', [['1', 'Açık (bilgisayar, Android)'], ['0', 'Kapalı']])));
+    field('liveWave', 'Dinlerken canlı ses dalgası', sel('liveWave', [['1', 'Açık (mevcut ses akışında)'], ['0', 'Kapalı']])));
   for (const id of ['rSabah', 'rAksam', 'rHafta', 'mola', 'sfx', 'liveWave']) {
     const v = store.get('set.' + id, null), n = $(id); if (v !== null) n.value = v;
     n.addEventListener('change', () => store.set('set.' + id, n.value));
