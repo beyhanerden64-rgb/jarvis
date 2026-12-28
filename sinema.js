@@ -311,7 +311,48 @@
   async function bolumGec(w, y) { const ad = w.title || '', m = ad.match(/(\d{1,4})\s*\.?\s*b[oö]l[uü]m/i); if (!m) return '⏭ Açık olan şeyin bölüm numarasını bulamadım. “X dizisinin 5. bölümünü aç” de.'; const n = +m[1] + y; if (n < 1) return '⏮ Bu zaten ilk bölüm.'; const dz = ad.slice(0, m.index).replace(/[|\-–:]+\s*$/, '').trim(), L = await M().ytSearch(`${dz} ${n}. bölüm`), v = L.find(x => new RegExp(`(^|\\D)${n}\\s*\\.?\\s*b[oö]l[uü]m`, 'i').test(x.title) && kapsar(x.title, [dz]) >= 0.7 && x.sec > 900 && !PARCA.test(F(x.title)) && x.ch === (w.kanal || x.ch) && (resmi(x) || x.dog)); if (!v) return `⏭ ${dz} ${n}. bölümün resmî yayınını bulamadım.`; const r = await M().playYT(v, { kind: 'film' }); return r.ok ? `⏭ ${v.title} oynuyor (doğrulandı).` : `⏭ ${v.title} açıldı${r.blocked ? '; bir kez dokun.' : ' ama oynadığını doğrulayamadım.'}`; }
   const temizAd = q => q.replace(/^(?:bana|bize|benim için|şu|şimdi|hemen|hadi|internetten|ücretsiz|bedava|beleş|üyeliksiz|aboneliksiz)\s+/gi, '').replace(/\s+(?:ücretsiz|bedava|üyeliksiz|internetten|türkçe dublajlı|türkçe dublaj|türkçe altyazılı|full|tam|tek parça|hd|bul(?:up)?|ve)(?=\s|$)/gi, ' ').trim().replace(/^(?:ücretsiz|bedava)\s+/i, '').replace(/['’](?:[ıiuü]|y[ıiuü]|n[ıiuü]n)$/i, '').replace(/\s+/g, ' ').trim();
   const FIIL = '(?:aç|açar mısın|açsana|açıver|izlet|izletir misin|oynat|oynatır mısın|göster|başlat|bul|bulur musun|bul ve aç|bul aç|bulup aç|bul oynat|bul ve oynat|izle|izleyelim|izleyeyim|izlemek istiyorum|izlemek isterim|koy|getir|seyredelim|seyretmek istiyorum)';
+  // Konu aramasını belirli bir filmin adından ayır. Seçim yalnız öndeki sonuçlar içindir.
+  function belgeselIstek(t0) {
+    if (window.jarvisUltra?.guest?.() || !M()) return null;
+    const raw = String(window.jarvisAd?.(t0) ?? t0).trim().replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,!.:\s]+/iu, '').replace(/[.!?]+$/, '').trim();
+    const f = F(raw);
+    const w = M().cur?.();
+    if (w && !w.closed && w.belgesel) {
+      if (/^(?:nerede (?:ekran|pencere)(?: (?:ya|acaba|oglum))? )?(?:(?:bunu |videoyu |onu )?(?:on ekrana (?:yansit|getir|al)|yansit on ekrana|one getir|on plana getir))$/.test(f)) return {w, on:true};
+      const n = /^(ilkini|birincisini|birinci|ikincisini|ikinci|ucuncusunu|ucuncu|dorduncusunu|dorduncu|besincisini|besinci|[1-9])(?: sonucu| videoyu| belgeseli)? (?:ac|oynat|izlet|goster)$/.exec(f);
+      if (n && w.type === 'yth') return {w, sira:Number(n[1]) || (/^(ilk|bir)/.test(n[1]) ? 1 : /^iki/.test(n[1]) ? 2 : /^uc/.test(n[1]) ? 3 : /^dor/.test(n[1]) ? 4 : 5)};
+    }
+    if (raw.length>100 || /\b(?:hasta\w*|telefon\w*|sifre\w*|adres\w*|kimlik\w*|sonra|whatsapp|gonder|yaz|kaydet|mesaj\w*|iptal|arama|istemiyorum|acma|yapma|bulma|sakin|netflix|jellyfin)\b/.test(f)) return null;
+    const a = raw.toLocaleLowerCase('tr-TR').replace(/\s+/g,' ').replace(/^(?:lütfen |lutfen |hadi )?(?:bana |bize )?(?:youtube['’]?d[ae] )?(?:şöyle )?(?:güzel |iyi )?(?:bir tane |bir )?/, '')
+      .match(/^([\p{L}][\p{L} -]{1,43}?) (?:hakkında |ile ilgili |konulu )?(?:(?:güzel )?bir )?belgesel(?:i|ini)? (?:bul|ara|bulur musun|arar mısın)(?: lütfen)?$/u);
+    if (!a || a[1].trim().split(' ').length>5 || /^(?:bir|tane|bu|şu|bana|bize|güzel|başka|yeni|benim|özel|trt)$/u.test(a[1])) return null;
+    return {q:a[1].trim()+' belgeseli'};
+  }
+  function belgeselIsle(x) {
+    if (x.q) {
+      const w = M().ytHome(x.q);
+      if (!w || w.closed) return 'YouTube arama penceresi açılamadı.';
+      w.belgesel = true; M().focus(w); M().maximize(w,true);
+      return '🔎 YouTube’da “'+x.q+'” aranıyor. Sonuçlar gelince bir sıra seçebilirsin.';
+    }
+    const w = x.w;
+    if (x.on) { M().focus(w); M().maximize(w,true); return '🪟 Belgesel penceresi önde.'; }
+    if (w.searchError) return 'Arama tamamlanamadı. Tekrar arayabilirsin.';
+    if (!w.verified) return 'Arama sürüyor. Sonuçlar gelene kadar bekle.';
+    const list = w.res || [], v = list[x.sira-1];
+    if (!v) return 'Bu sırada sonuç yok. Listede '+list.length+' video var.';
+    if (w.seciliyor) return 'Video hazırlanıyor.';
+    w.seciliyor=true;
+    return later(async () => {
+      try {
+        if (w.closed || w.res!==list || w.type!=='yth') return 'Sonuç listesi değişti. Yeniden seç.';
+        const r = await M().playYT(v,{list,q:w.lastQ,w});
+        return r?.ok ? '▶ '+v.title+' oynatılıyor.' : 'Oynatma doğrulanamadı. Oynatıcıdaki başlat düğmesini kontrol et.';
+      } finally { w.seciliyor=false; }
+    }, '▶ '+kisa(v.title)+' hazırlanıyor…');
+  }
   function komut(t0) {
+    const istek = belgeselIstek(t0); if (istek) return belgeselIsle(istek);
     const t = R(window.jarvisAd?.(t0) ?? t0).trim().replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,!.:\s]+/i, '').replace(/[.!?]+$/, '').replace(/^(?:lütfen|hadi|bana bir iyilik yap)\s+/i, '').replace(/[,\s]+(?:lütfen|satürn|saturn|jarvis|tamam mı|hadi)$/i, '').trim(), f = F(t); let m; if (!f || f.length > 140) return null;
     if (/^(dur|iptal|iptal et|vazgec|vazgectim|bosver|birak|sus|aramayi durdur|film aramayi birak)$/.test(f) && calisan) { const q = iptal(); return `⏹ Durdurdum: “${kisa(q, 40)}” araması bırakıldı.`; }
     const k = kontrol(f); if (k) return k;
@@ -363,5 +404,5 @@
 
   const _lc = localCommand;
   localCommand = t => { if (window.jarvisUltra?.guest?.()) return _lc(t); let r = null; try { r = komut(t); } catch (e) { console.warn('[sinema]', e); } if (r != null) return r; const s = String(t || ''); if (/araştır/i.test(s) && s.length < 200 && !/devam/i.test(s)) S.set('arastirma', { q: s.replace(/^(?:satürn|saturn|jarvis)[,\s]+/i, '').replace(/\b(hakkında|konusunu|konusunda|lütfen|bana|internette|araştır\S*)(?=\s|$)/gi, ' ').replace(/\s+/g, ' ').trim(), at: Date.now() }); return _lc(t); };
-  window.jarvisSinema = { kisiFilmleri, neredeIzlenir, tani, tani, bul, nerede, neden, dongu, iptal, komut, teklifOku, turListe, altyazi, oynat, jfGiris, jfAra, jfOynat, neredeIzlenir, commonsBilgi, arsivBilgi, resmi, gecmis: () => S.get('gecmis', []), calisan: () => calisan, _S: S };
+  window.jarvisSinema = { belgeselMi: t => !!belgeselIstek(t), kisiFilmleri, neredeIzlenir, tani, tani, bul, nerede, neden, dongu, iptal, komut, teklifOku, turListe, altyazi, oynat, jfGiris, jfAra, jfOynat, neredeIzlenir, commonsBilgi, arsivBilgi, resmi, gecmis: () => S.get('gecmis', []), calisan: () => calisan, _S: S };
 })();

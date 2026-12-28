@@ -14,8 +14,8 @@
 
   /* ---- halkalar ---- */
   if (typeof bubble === 'function' && !bubble.__sa) {
-    const b0 = bubble; bubble = function (kind, text, ...r) { let ret; try { ret = b0.call(this, kind, text, ...r); } finally { try {
-      if (kind === 'me' && !/\(otomatik\)\s*$/.test(String(text || ''))) { T.turns.push({ t: now(), text: String(text || '').slice(0, 120), ev: [], voice: T.ev.some(e => (e.k === 'tanıma' || e.k === 'mik') && now() - e.t < 10000) || !!window.jarvisLive?.active?.() }); if (T.turns.length > MAXT) T.turns.shift(); ev('soru', { x: String(text || '').slice(0, 80) }); }
+    const b0 = bubble; bubble = function (kind, text, ...r) { if (window.jarvisGecmisBasiliyor) return b0.call(this, kind, text, ...r); let ret; try { ret = b0.call(this, kind, text, ...r); } finally { try {
+      if (kind === 'me' && !/\(otomatik\)\s*$/.test(String(text || ''))) { T.turns.push({ t: now(), text: String(text || '').slice(0, 120), ev: [], voice: T.ev.some(e => (e.k === 'tanıma' || e.k === 'mik') && now() - e.t < 10000) || !!window.jarvisLive?.active?.() }); if (T.turns.length > MAXT) T.turns.shift(); ev('soru', { x: MASK(text) }); }
       else if (kind === 'ai') { const c = cur(); if (c && now() - c.t < 120000) (c.els ||= []).push(ret?.el || null); }
       else if (/^(note|error|sys)$/.test(kind) && /⚠|hata|kota|başarısız|ulaşılamadı/i.test(String(text || ''))) ev('uyarı', { x: String(text).slice(0, 120) });
     } catch {} } return ret; }; bubble.__sa = true;
@@ -33,7 +33,7 @@
   setTimeout(() => { try { wrapP(window.JarvisSpeechPlayer?.prototype || (typeof JarvisSpeechPlayer !== 'undefined' ? JarvisSpeechPlayer.prototype : null), 'speak', 'doğal ses (Gemini)'); } catch {} wrapP(window.jarvisYerelSes, 'speak', 'yerel Türkçe ses'); }, 1500);
   { const SRc = window.SpeechRecognition || window.webkitSpeechRecognition; if (SRc?.prototype?.start && !SRc.prototype.__sa) { SRc.prototype.__sa = true; const os = SRc.prototype.start;
       SRc.prototype.start = function (...a) { if (!this.__saL && typeof this.addEventListener === 'function') { this.__saL = true; this.addEventListener('start', () => ev('mik', { d: 'dinliyor' })); this.addEventListener('error', e => ev('mik', { d: 'hata: ' + e.error }));
-        this.addEventListener('result', e => { const r = e.results?.[e.results.length - 1]; if (r?.isFinal) ev('tanıma', { x: String(r[0]?.transcript || '').slice(0, 80) }); }); }
+        this.addEventListener('result', e => { const r = e.results?.[e.results.length - 1]; if (r?.isFinal) ev('tanıma', { x: MASK(r[0]?.transcript) }); }); }
         try { return os.apply(this, a); } catch (x) { ev('mik', { d: 'başlatılamadı: ' + x.message }); throw x; } }; } }
   if (navigator.mediaDevices?.getUserMedia && !navigator.mediaDevices.getUserMedia.__sa) { const g0 = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async c => { try { const s = await g0(c); if (c?.audio) ev('mik', { d: 'mikrofon açıldı' }); return s; } catch (e) { if (c?.audio) ev('mik', { d: 'mikrofon AÇILAMADI: ' + e.name }); throw e; } }; navigator.mediaDevices.getUserMedia.__sa = true; }
@@ -42,6 +42,7 @@
   /* ---- tanı ---- */
   function diagnose(c) {
     if (!c) { const m = T.ev.filter(e => e.k === 'mik').slice(-1)[0], o = T.ev.filter(e => e.k === 'odak').slice(-1)[0], tn = T.ev.filter(e => e.k === 'tanıma').slice(-1)[0];
+      if (m && /audio-capture/.test(m.d)) return { yer: '🎤 mikrofon', neden: m.d, cozum: 'Ses alınamadı. Diğer ses oturumlarını kapatıp mikrofona tekrar dokun.' };
       if (m && /AÇILAMADI|not-allowed|service-not-allowed|audio-capture/.test(m.d)) return { yer: '🎤 mikrofon', neden: m.d, cozum: 'Mikrofon izni: iPhone Ayarlar → Safari → Mikrofon → İzin ver (ya da adres çubuğundaki aA → Web sitesi ayarları). Sonra sayfayı yenile.' };
       if (o && (!tn || o.t >= tn.t)) return { yer: '🎯 odak', neden: o.d, cozum: /isim/.test(o.d) ? 'Cümleye “Satürn” ile başla ya da “isim şartını kaldır” de.' : 'Sorunu doğrudan bana yönelt (“Satürn, …”). Konuşmacı kilidi açıksa yalnız senin sesine cevap veririm.' };
       if (tn) return { yer: '🎤 tanıma', neden: `“${tn.x}” duyuldu ama soruya dönüşmedi`, cozum: 'Uyandırma kelimesiyle tekrar dene: “Satürn, …”.' };
@@ -60,6 +61,7 @@
     if (!ses.length) { const v = (() => { try { return JSON.parse(localStorage.getItem('jarvisapp.set.voice') || '""'); } catch { return ''; } })();
       return { yer: '🔊 seslendirme', neden: `cevap ${dt} sn’de geldi (${pr}) ama HİÇ seslendirilmedi` + (v === 'off' || v === 'none' ? ' — sesli yanıt KAPALI' : ''), cozum: '“sesli yanıtı aç” ya da “ses hattını test et”. Yazıyla sorduysan sessiz kalmam normaldir.' }; }
     const bad = ses.filter(e => /hata/.test(e.d)), good = ses.filter(e => /çaldı|bitti/.test(e.d));
+    if (!good.length && !bad.length) return { yer: '⏳', neden: 'Ses istendi, oynatma doğrulanmadı', cozum: '' };
     if (!good.length && bad.length) return { yer: '🔊 seslendirme', neden: bad.map(e => `${e.m}: ${e.d}`).join(' · '), cozum: 'Telefonun sesini/sessiz anahtarını kontrol et; “ses hattını test et”.' };
     return { yer: '✓', neden: `tur tamam: cevap ${dt} sn (${pr}), ses: ${ses.map(e => `${e.m} ${e.d}`).join(', ')}`, cozum: '' };
   }

@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { ad: konusma, br: chromium, dev: '', L: 'kayit-denetimi.cjs canli-komut-e2e.cjs stt-zincir-e2e.cjs dur-olcum-e2e.cjs butce-e2e.cjs butce-sinir-e2e.cjs cevap-ariza-e2e.cjs sesli-sonuc-e2e.cjs ses-gecikme-e2e.cjs ses-acilma-e2e.cjs ses-e2e.cjs ses-cakisma-e2e.cjs kart-cevap-e2e.cjs sekil-e2e.cjs sekil2-e2e.cjs ses-bakim-e2e.cjs cihaz-hata-e2e.cjs' }
+          - { ad: konusma, br: chromium, dev: '', L: 'kayit-denetimi.cjs canli-komut-e2e.cjs stt-zincir-e2e.cjs canli-hitap-test.cjs belgesel-secim.cjs ses-dogruluk.cjs dur-olcum-e2e.cjs butce-e2e.cjs butce-sinir-e2e.cjs cevap-ariza-e2e.cjs sesli-sonuc-e2e.cjs ses-gecikme-e2e.cjs ses-acilma-e2e.cjs ses-e2e.cjs ses-cakisma-e2e.cjs kart-cevap-e2e.cjs sekil-e2e.cjs sekil2-e2e.cjs ses-bakim-e2e.cjs cihaz-hata-e2e.cjs' }
           - { ad: iphone-konusma, br: webkit, dev: 'iPhone 13', L: 'dur-olcum-e2e.cjs komuta-e2e.cjs sekil-e2e.cjs sekil2-e2e.cjs cevap-ariza-e2e.cjs sesli-sonuc-e2e.cjs ses-gecikme-e2e.cjs ses-acilma-e2e.cjs ses-e2e.cjs sohbet-e2e.cjs ses-cakisma-e2e.cjs' }
           - { ad: komutlar, br: chromium, dev: '', L: 'hatirlat-tarih-e2e.cjs baglanti-e2e.cjs yetenek-e2e.cjs emir-e2e.cjs yerel-komut-e2e.cjs gundelik-komut-e2e.cjs gundelik-e2e.cjs komut-iz-e2e.cjs niyet-baglam-e2e.cjs dogal-onisle-e2e.cjs dogru-is-e2e.cjs kesin-e2e.cjs rota-e2e.cjs tarama-e2e.cjs tarama2-e2e.cjs tarama3-e2e.cjs tanrigozu-soz-e2e.cjs tanrigozu-e2e.cjs' }
           - { ad: niyet, br: chromium, dev: '', L: 'niyet-e2e.cjs' }

@@ -826,7 +826,7 @@ class JarvisSpeechPlayer {
     if (this.pending.has(key)) return this.pending.get(key).promise;
     // Prefetch is capped, but the utterance that must play now is never refused (that used to look like a
     // synthesis failure and pushed the whole session to the device voice for a cooldown).
-    if (this.pending.size >= 3 && !force) return;
+    if (this.pending.size >= 1 && !force) return;
     const controller = new AbortController();
     let timer;
     const deadline = new Promise((_, reject) => {
@@ -954,8 +954,8 @@ class JarvisSpeechPlayer {
     };
     Promise.resolve(pending)
       .then(async blob => {
-        this.pending.delete(key);
         if (!live() || finished) return;
+        if (this.pending.get(key)?.promise === pending) this.pending.delete(key);
         if (!blob) throw Error('Ses hazırlanamadı.');
         this.watch = this.timers.setTimeout(() => {
           if (!started) fallback(Error('Ses çıkışı başlamadı.'));
@@ -1016,8 +1016,8 @@ class JarvisSpeechPlayer {
         await audio.play();
       })
       .catch(error => {
-        this.pending.delete(key);
         if (!live() || finished) return;
+        if (this.pending.get(key)?.promise === pending) this.pending.delete(key);
         if (started) end(error);
         else fallback(error);
       });
