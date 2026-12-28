@@ -1,0 +1,54 @@
+name: Saturn 57.2.0 panel ve finans tanısı
+on:
+  push:
+    branches: ['tani/57.2.0-29aralik']
+permissions:
+  contents: read
+jobs:
+  panel:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env: {BR: webkit, DEV: 'iPhone 13'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: |
+          python3 bg/derle-572.py
+          npm install --no-audit --no-fund --ignore-scripts playwright@1
+          npx playwright install --with-deps webkit
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/server.log 2>&1 &
+          trap 'kill $!' EXIT
+          sleep 1
+          failed=0
+          for i in 1 2 3; do echo "BASELINE $i"; timeout 60s node bg/pusula-probe-572.cjs || failed=1; done
+          python - <<'PY'
+          from pathlib import Path
+          for f,old,new in [
+          ('figure.js','if (document.hidden) return;','if (document.hidden || (innerWidth <= 420 && document.querySelector("#drawer.open"))) return;'),
+          ('arkaplan.js','if (document.hidden || !prog','if (document.hidden || (innerWidth <= 420 && document.querySelector("#drawer.open")) || !prog'),
+          ('ultron3d.js','if (!R || document.hidden || !on) return;','if (!R || document.hidden || !on || (innerWidth <= 420 && document.querySelector("#drawer.open"))) return;')]:
+            p=Path(f);s=p.read_text();assert old in s;p.write_text(s.replace(old,new,1))
+          PY
+          for i in 1 2 3; do echo "PAUSE $i"; timeout 60s node bg/pusula-probe-572.cjs || exit 1; done
+          echo "BASELINE_FAILURE=$failed"
+  fiyat:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix: {probe: ['btc kac','eth ne kadar','sol kac tl']}
+    env:
+      PROBE: ${{ matrix.probe }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: |
+          python3 bg/derle-572.py
+          npm install --no-audit --no-fund --ignore-scripts playwright@1
+          npx playwright install chromium
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/server.log 2>&1 &
+          trap 'kill $!' EXIT
+          sleep 1
+          node bg/aliases-probe-572.cjs
