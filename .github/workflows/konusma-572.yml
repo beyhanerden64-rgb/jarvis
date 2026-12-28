@@ -1,0 +1,36 @@
+name: Saturn 57.2.0 konuşma saati ve regresyon
+on:
+  push:
+    branches: ['konusma/57.2.0-*']
+permissions: {contents: read}
+jobs:
+  konusma:
+    if: github.event.repository.private == false
+    name: konuşma (${{ matrix.br }} · ${{ matrix.dev || 'masaüstü' }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {br: chromium, dev: ''}
+          - {br: webkit, dev: 'iPhone 13'}
+    env:
+      BR: ${{ matrix.br }}
+      DEV: ${{ matrix.dev }}
+      SATURN_URL: http://127.0.0.1:8000/
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Paket ve deterministik ses saati
+        run: |
+          python3 bg/derle-572.py
+          node bg/konusma-572-unit.cjs
+      - name: Tarayıcı regresyonu (sahte Gemini ve mikrofon)
+        run: |
+          npm install --no-audit --no-fund --ignore-scripts playwright@1
+          npx playwright install --with-deps "$BR"
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/server.log 2>&1 &
+          trap 'kill $!' EXIT
+          sleep 1
+          node bg/kos.cjs bg/sohbet-e2e.cjs bg/sohbet-e2e.cjs bg/sohbet-e2e.cjs bg/dur-olcum-e2e.cjs bg/ses-gecikme-e2e.cjs

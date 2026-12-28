@@ -11,8 +11,21 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   const ctx = await b.newContext({ ...(DEV ? pw.devices[DEV] : { viewport: { width: 1280, height: 860 } }), ...(BR === 'chromium' ? { permissions: ['microphone'] } : {}), locale: 'tr-TR', timezoneId: 'Europe/Istanbul', serviceWorkers: 'block' });
   await ctx.addInitScript(() => { try { for (const [k, v] of [['set.karsilamaAcilis', '"0"'], ['sade.on', 'false'], ['isimSarti.v1', 'true'], ['gelisim.v1', 'true'], ['gunaydin.oto', 'false'], ['canli.v1', 'true'], ['pilot.max.v1', 'true'], ['oto.v1', 'true'], ['teklif.acik', 'false'], ['odak.isim', 'false']]) localStorage.setItem('jarvisapp.' + k, v); localStorage.setItem('jarvisapp.key', JSON.stringify('AIza' + 'x'.repeat(35))); sessionStorage.setItem('jarvis.booted', '1'); } catch {}
     try { const md = navigator.mediaDevices; if (md) { const sahte = async c => { const ac = new (window.AudioContext || window.webkitAudioContext)(); try { await ac.resume(); } catch {} const o = ac.createOscillator(), g = ac.createGain(); g.gain.value = 0.02; const d = ac.createMediaStreamDestination(); o.connect(g).connect(d); o.start(); return d.stream; }; try { Object.defineProperty(MediaDevices.prototype, 'getUserMedia', { configurable: true, writable: true, value: sahte }); } catch {} try { md.getUserMedia = sahte; } catch {} } const pq = navigator.permissions?.query?.bind(navigator.permissions); if (pq) navigator.permissions.query = async q => q?.name === 'microphone' ? { state: 'granted', onchange: null } : pq(q); } catch {} /* CI: gerçek mikrofon yok → yapay akış */
-    window.__starts = []; const st = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (when, off) { if (this.buffer && this.buffer.sampleRate === 24000) window.__starts.push({ m: Math.round(this.buffer.getChannelData(0)[0] * 32768 / 100), off: off || 0, t: performance.now(), y: (new Error().stack || '').split('\n').slice(1, 5).map(x => x.trim().replace(/https?:\/\/[^/]+\//, '').slice(0, 70)).join(' < '), pz: !!window.jarvisLive?.duraklatildi?.() }); return st.apply(this, arguments); }; });
+    window.__starts = []; window.__stops = []; window.__ends = [];
+    const st = AudioBufferSourceNode.prototype.start, sp = AudioBufferSourceNode.prototype.stop;
+    AudioBufferSourceNode.prototype.start = function (when, off) {
+      if (this.buffer && this.buffer.sampleRate === 24000) {
+        const entry = { m: Math.round(this.buffer.getChannelData(0)[0] * 32768 / 100), off: off || 0, when, duration: this.buffer.duration, clock: this.context.currentTime, t: performance.now(), y: (new Error().stack || '').split('\n').slice(1, 5).map(x => x.trim().replace(/https?:\/\/[^/]+\//, '').slice(0, 70)).join(' < '), pz: !!window.jarvisLive?.duraklatildi?.() };
+        window.__starts.push(entry); this.__testStart = entry; window.__audioCtx = this.context;
+        this.addEventListener('ended', () => window.__ends.push({ ...entry, endClock: this.context.currentTime }));
+      }
+      return st.apply(this, arguments);
+    };
+    AudioBufferSourceNode.prototype.stop = function (when) {
+      if (this.__testStart) window.__stops.push({ ...this.__testStart, stopClock: this.context.currentTime, requestedStop: when ?? null });
+      return sp.apply(this, arguments);
+    };
+  });
   await ctx.route('https://generativelanguage.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"models":[]}' }));
   await ctx.route(/open-meteo|binance|frankfurter|usgs|gdelt|coingecko|fonts\.g|huggingface|yahoo|jina|ntfy|er-api|truncgil/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
   const chunk = m => { const n = 12000, buf = Buffer.alloc(n * 2); for (let i = 0; i < n; i++) buf.writeInt16LE(i === 0 ? m * 100 : Math.round(Math.sin(i / 6) * 6000), i * 2); return JSON.stringify({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: buf.toString('base64') } }] } } }); };
@@ -27,24 +40,32 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   // uzun cevap: 8 parça × 0,5 sn (işaret 1..8), henüz bitmedi (turnComplete yok)
   S({ inputTranscription: { text: 'Satürn kahvenin tarihini anlat' } }); await p.waitForTimeout(150);
   for (let i = 1; i <= 8; i++) ws().send(chunk(i)); S({ outputTranscription: { text: 'Kahve Etiyopya’da keşfedildi, sonra Yemen’e geçti ve' } });
-  await p.waitForTimeout(1250);
+  // Duvar saati değil gerçek Web Audio saati: iPhone emülasyonunda oynatma geç başlayabilir.
+  await p.waitForFunction(() => { const x = window.__starts.find(x => x.m === 3); return x && window.__audioCtx?.currentTime >= x.when + 0.12; }, null, { timeout: 15000 });
   // kullanıcı söze girer: sunucu “interrupted” + sözü yazıya döker, model “Tamam” diye cevap başlatır
   S({ interrupted: true }); S({ inputTranscription: { text: 'bi dakika dur' } }); await p.waitForTimeout(100);
   ws().send(chunk(99)); S({ outputTranscription: { text: 'Tamam, bekliyorum.' } }); await p.waitForTimeout(200); S({ turnComplete: true });
   await p.waitForTimeout(800);
-  const a = await p.evaluate(() => ({ dd: store.get('oc.duraklat', null), d: window.jarvisSohbet.durum(), p: window.jarvisLive.duraklatildi(), st: window.__starts.slice() }));
-  ok('CANLI “bi dakika dur” → durakladı (kalan ses saklandı), göstergede “Durakladı”', a.p && a.dd?.tur === 'canli' && a.dd.saniye > 1.5 && a.d?.[0] === 'durakladi', JSON.stringify({ dd: a.dd, d: a.d, p: a.p }));
+  const a = await p.evaluate(() => ({ dd: store.get('oc.duraklat', null), d: window.jarvisSohbet.durum(), p: window.jarvisLive.duraklatildi(), st: window.__starts.slice(), stops: window.__stops.slice() }));
+  ok('CANLI “bi dakika dur” → durakladı (kalan ses saklandı), göstergede “Durakladı”', a.p && a.dd?.tur === 'canli' && a.dd.saniye > 0 && a.d?.[0] === 'durakladi', JSON.stringify({ dd: a.dd, d: a.d, p: a.p }));
   ok('modelin “Tamam bekliyorum” sesi çalınmadı', !a.st.some(x => x.m === 99), JSON.stringify(a.st.map(x => x.m)));
   const n0 = a.st.length; await p.waitForTimeout(1500); const n1 = await p.evaluate(() => window.__starts.length);
   ok('duraklarken ses çalınmıyor', n1 === n0, n0 + ' → ' + n1 + ' · yeni: ' + JSON.stringify(await p.evaluate(n => window.__starts.slice(n), n0)));
   // devam et
   S({ inputTranscription: { text: 'devam et' } }); await p.waitForTimeout(100); ws().send(chunk(98)); S({ outputTranscription: { text: 'Peki.' } }); await p.waitForTimeout(150); S({ turnComplete: true });
-  await p.waitForTimeout(5500);
+  await p.waitForFunction(n => { const last = window.__starts.slice(n).find(x => x.m === 8); return last && window.__ends.some(x => x.when === last.when && x.m === last.m); }, n1, {timeout: 20000}).catch(() => {});
   const c = await p.evaluate(() => window.__starts.slice()); const yeni = c.slice(n1);
   const ilk = yeni[0];
-  ok('“devam et” → kesildiği parçanın İÇİNDEN (aynı saniyeden) sürdü, baştan değil', ilk && ilk.m >= 2 && ilk.m <= 4 && !yeni.some(x => x.m === 1), JSON.stringify(yeni.slice(0, 4)));
+  const kesilen = a.stops.filter(x => x.m >= 1 && x.m <= 8 && a.st.some(y => y.m === x.m && y.when === x.when));
+  const ilkDur = kesilen.find(x => x.off + Math.max(0, (x.requestedStop ?? x.stopClock) - x.when) < x.duration);
+  const beklenenOff = ilkDur ? ilkDur.off + Math.max(0, (ilkDur.requestedStop ?? ilkDur.stopClock) - ilkDur.when) : null;
+  console.log('KESME_KANITI', JSON.stringify({ marker: ilkDur?.m, scheduled: ilkDur?.when, stop: ilkDur?.requestedStop ?? ilkDur?.stopClock, expectedOffset: beklenenOff, resumedMarker: ilk?.m, resumedOffset: ilk?.off }));
+  ok('“devam et” → kesildiği parça ve gerçek ses saatindeki konum korundu (±50 ms)', ilk && ilkDur && ilk.m === ilkDur.m && ilk.m >= 3 && beklenenOff > 0.01 && Math.abs(ilk.off - beklenenOff) <= 0.05 && Math.abs(a.dd.saniye - (0.5 * (9 - ilk.m) - beklenenOff)) <= 0.05 && yeni.slice(1).every(x => x.off === 0), JSON.stringify({ ilk, ilkDur, beklenenOff }));
   ok('kalan parçalar sırayla sona kadar çalındı; modelin “peki” sesi çalınmadı', yeni.map(x => x.m).join() === Array.from({ length: 9 - ilk?.m }, (_, i) => ilk.m + i).join() && !yeni.some(x => x.m === 98), JSON.stringify(yeni.map(x => x.m)) + ' ' + JSON.stringify(yeni.filter(x => x.m === 0).map(x => x.y)));
-  await p.waitForTimeout(600);
+  const playback = await p.evaluate(n => {const resumed=window.__starts.slice(n).filter(x=>x.m>=1&&x.m<=8);return resumed.map(x=>({m:x.m,off:x.off,when:x.when,duration:x.duration,ended:window.__ends.find(y=>y.m===x.m&&y.when===x.when)?.endClock,stopped:window.__stops.some(y=>y.m===x.m&&y.when===x.when)}));}, n1);
+  console.log('OYNUYOR_KANITI', JSON.stringify(playback));
+  ok('devam eden parçaların gerçek ses saati bitişi görüldü, erken durdurulmadı', playback.length > 0 && playback.every(x=>!x.stopped && x.ended >= x.when + x.duration - x.off - 0.05), JSON.stringify(playback));
+  await p.waitForTimeout(800);
   ok('cevap yarım kalmıştı → modele “baştan başlamadan devam et” gönderildi', L.ctxMsgs.some(x => /BAŞTAN BAŞLAMA/.test(x) && /Yemen/.test(x)), L.ctxMsgs.slice(-2).join(' | ').slice(0, 300));
   // “dur” = bekletme (iptal değil); beklerken model sesi çalınmaz; beklerken YENİ SORU → eski iptal, yeni cevap çalınır
   for (let i = 30; i <= 37; i++) ws().send(chunk(i)); await p.waitForTimeout(900);
