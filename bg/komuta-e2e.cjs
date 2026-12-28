@@ -2,7 +2,7 @@
 process.env.DEV ||= 'iPhone 14 Pro';
 const { open } = require('./ortak.cjs'); let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' → ' + JSON.stringify(x ?? null).slice(0, 500))); };
 (async () => {
-  const H = await open({ reply: () => 'Örnek yapay zekâ cevabı.', extra: { 'set.autoListen': '0', 'set.speakOn': '0', 'teklif.kapali': true } }), p = H.p; await p.waitForTimeout(2500);
+  const H = await open({ reply: () => 'Örnek yapay zekâ cevabı.', extra: { 'set.newsLive': '0', /* haber ağı bu testin komut ve pencere kayıtlarına karışmasın */ 'set.autoListen': '0', 'set.speakOn': '0', 'teklif.kapali': true } }), p = H.p; await p.waitForTimeout(2500);
   const L = await p.evaluate(() => { jarvisYerelCoz('komuta merkezi'); return [...jarvisMedya.W.find(w => w.mode === 'komuta' && !w.closed).body.querySelectorAll('div[style*=grid] button')].map(b => b.textContent.replace(/^\d+\. /, '')); });
   ok('31 düğme var', L.length === 31, L.length); const ms = 1800;
   for (let k = 0; k < L.length; k++) {

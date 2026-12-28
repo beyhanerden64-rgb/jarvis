@@ -58,3 +58,21 @@ const command=c.window.jarvisSinema.komut;
   await n.alertCheck([{url:'test',breaking:true}]);assert.equal(ticks,2);assert.equal(alerts,1);
   console.log('PASS Geç gelen film önerileri ve konu sorusu sırasında haber');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// İkinci sıra, izleme geçmişi veya önbellekteki sıralama değişse bile ekranda görünen filmdir.
+{
+  const data=new Map();
+  const sandbox={...c,window:{jarvisMedya:{cur:()=>null}},localCommand:()=>null,
+    setTimeout(){},store:{get:(k,d)=>data.get(k)??d,set:(k,v)=>data.set(k,v)}};
+  vm.runInNewContext(read('sinema.js'),sandbox);
+  const komut=sandbox.window.jarvisSinema.komut, filmler=['Metropolis','The Last Man on Earth','Plan 9 from Outer Space'];
+  for(const izlenen of ['',...filmler]) for(let s=0;s<3;s++){
+    data.clear();
+    if(izlenen)data.set('sinema.gecmis',[{ad:izlenen}]);
+    if(s)data.set('sinema.turler',{'bilim kurgu':{at:Date.now(),L:filmler.slice(s).concat(filmler.slice(0,s)).map(ad=>({ad}))}});
+    const ekran=komut('bilim kurgu filmi öner'), ac=komut('2’yi aç');
+    const ad=ekran.split('\n').find(x=>x.startsWith('2. ')).slice(3).split(' (')[0].split(' —')[0];
+    assert.equal(ac,'🎬 '+ad+' açılıyor…');
+  }
+  console.log('PASS 12 farklı geçmiş ve sıralamada ikinci film');
+}

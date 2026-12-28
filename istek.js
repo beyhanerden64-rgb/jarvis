@@ -22,6 +22,8 @@
     if (/^(?:bilgisayarimda|windows bilgisayarimda|pcde) .+ (?:ara|arat)$/.test(f) && !ozel(t))
       return {is:'yerel',q:t.replace(/^(?:bilgisayarımda|windows bilgisayarımda|pc['’]?de)\s+/iu,'bilgisayarda ')};
     if (/\b(?:aram[aı]|istemiyorum|oynatma|acma|gosterme|yapma|sakin|iptal|sil|gonder|paylas|satin al|sonra|kaydet|yayinla)\b/.test(f)) return null;
+    // Mevcut oynatıcı arşiv ve film motorunu sırayla dener.
+    if (/^(?:bir )?film (?:ac|oynat|izlet)$/.test(f)) return {is:'yerel',q:'bir film aç'};
     if (/^(?:bir |bir tane |herhangi bir )?(?:ucretsiz |bedava )?(?:yabanci )?film (?:ac|oynat|izlet|aciver|acar misin|sec ve oynat)$/.test(f)) return {is:'film'};
     if (/\b(?:full hd|1080p?|turkce dublaj|turkce alt ?yazi\w*|on ekrana yansit|ucretsiz bir platformdan)\b/.test(f)
       && !/netflix|jellyfin|youtube|amazon|disney|fragman|bilgisayar|site\w*|\.com|aboneli/.test(f) && !ozel(t)) {
@@ -79,7 +81,7 @@
       openDrawer('link');return 'Bağlantı paneli açık. Windows için Bilgisayar yardımcısını, iPhone için Kestirmeler’i kullan. Durumu görmek için “cihaz testi” de.';
     }
     if(x.is==='film') return window.jarvisSinema.serbestFilm();
-    if(x.is==='ad') return window.jarvisSinema.komut(x.q+' filmini '+(x.alt?'Türkçe altyazılı ':x.dub?'Türkçe dublaj ':'')+'aç');
+    if(x.is==='ad') return window.jarvisSinema.komut(x.q+' filmini ücretsiz '+(x.alt?'Türkçe altyazılı ':x.dub?'Türkçe dublaj ':'')+'aç');
     if(x.is==='web') return ara(x.q);
     if(x.is==='tasarim'){
       const st=window.jarvisStage;
@@ -88,7 +90,7 @@
       Promise.resolve().then(()=>st.design(x.q)).then(d=>{
         if(k!==cizim || window.jarvisUltra?.guest?.()) return;
         if(!d) throw Error('boş');
-        st.showDesign(d);bildir('Tasarım ön ekranda.');
+        st.showDesign(d);
       }).catch(()=>{if(k===cizim&&!window.jarvisUltra?.guest?.()) bildir('Tasarımı oluşturamadım. Bağlantıyı ve model kotasını kontrol et.');})
         .finally(()=>{if(k===cizim)cizim=null;});
       return '🎨 Tasarım hazırlanıyor…';

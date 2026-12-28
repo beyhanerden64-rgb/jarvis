@@ -199,7 +199,7 @@
   async function pcFilmAc(yol) { await pcCall('ac', [yol], false); try { await pcCall('pencere', ['büyüt', yol.split('\\').pop().replace(/\.\w+$/, '')], false); } catch {} return { ok: false, yari: true, dur: true, hata: 'oynatma bilgisayarın kendi oynatıcısında', metin: `💻 Bilgisayarındaki film açıldı: ${kisa(yol.split('\\').pop(), 60)}. Başladığını buradan doğrulayamam.` }; }
 
   /* ================= ANA İŞ: BUL VE OYNAT ================= */
-  async function bul(q, { dizi = false, dub = false, altIste = false, haric = [], kimlik = null, yalnizUcretsiz = true, yalnizOyna = false } = {}) {
+  async function bul(q, { dizi = false, dub = false, altIste = false, haric = [], kimlik = null, yalnizUcretsiz = false, yalnizOyna = false } = {}) {
     const n = ++nesil, liste = listeNo; calisan = q; const son = () => { if (n === nesil) calisan = null; };
     const k = kimlik || await tani(q, dizi); if (n !== nesil) return null;
     if (!kimlik && !dizi && !k.commons.length && !k.arsiv.length && /\s/.test(q)) { const L = await kisiFilmleri(q).catch(() => []); if (n !== nesil) return null; if (L.length) { if (liste !== listeNo) { son(); return null; } return turAc([k.ad, null, '', ''], L); } }
@@ -256,9 +256,9 @@
   }
   const izlenmemis = L => { const G = S.get('gecmis', []).map(x => F(x.ad).replace(/ \d{4}$/, '')); return L.filter(x => !G.includes(F(x.ad))); };
   async function benzer(k) { const t = TUR.find(x => k.turler?.includes(x[2])) || TUR[2]; return izlenmemis(await turListe(t)).filter(x => F(x.ad) !== F(k.ad)).slice(0, 3); }
-  async function oneriAc(x) { /* listedeki film: kimliği bilinen kaynağı doğrudan */
+  async function oneriAc(x, yalnizUcretsiz = false) { /* listedeki film: kimliği bilinen kaynağı doğrudan */
     if (x.yt) { const n = ++nesil; calisan = x.ad; const k = { ad: x.ad, adlar: [x.ad], tur: 'film', sure: 0 }, r = await dongu(x.ad, [{ kaynak: 'youtube', sira: 1, ad: x.yt.ch, kos: () => ytOynat(x.yt, k, `${x.ad} — ${x.yt.ch}`), ms: 30000 }], n); if (r.iptal) return null; calisan = null; S.set('son', { q: x.ad, kaynak: ['youtube'], at: Date.now() }); return r.ok ? { text: `🎬 ${x.ad} — ${x.yt.ch} (resmî YouTube)\n✓ Oynuyor (sürenin ilerlediğini ölçtüm).` } : r.yari ? { text: r.yari.r.metin, links: r.yari.r.links } : { text: `⚠ ${x.ad}: ${neden(r.D[0]?.h).metin}` }; }
-    return bul(x.yil ? `${x.ad} ${x.yil}` : x.ad);
+    return bul(x.yil ? `${x.ad} ${x.yil}` : x.ad, {yalnizUcretsiz});
   }
   const gosterilen = []; /* bu oturumda açılanlar: “başka korku filmi aç” aynısını açmasın */
   async function turAc(t, hazir, baska = false) { const liste = ++listeNo; const ele = L => baska ? L.filter(x => !gosterilen.includes(F(x.ad))) : L; let L = hazir || ele(izlenmemis(await turListe(t).catch(() => []))); if (liste !== listeNo) return null; if (!L.length) L = ele(izlenmemis(sabit(t))); if (!L.length) return `🎬 Şu an ücretsiz ${t[0]} filmi listesi alamadım. ${neden('kaynak zaman aşımı').ad}.`; S.set('oneri', { L: L.slice(0, 5), at: Date.now() }); let yari = null; const sira = [L.find(x => x.yt), ...L.filter(x => !x.yt), ...L.filter(x => x.yt).slice(1)].filter(Boolean).slice(0, 4); for (const x of [...sira, null]) { let r; if (x) { r = await oneriAc(x); if (liste !== listeNo || r === null) return null; if (!/✓ Oynuyor|bir kez dokun/.test(r.text)) { if (/Bağlantıya dokun/.test(r.text)) yari ||= r; continue; } } else r = yari; if (r && x) gosterilen.push(F(x.ad)); if (r) return { ...r, text: r.text + (L.length > 1 ? `\nBeğenmezsen: ${L.filter(y => y !== x && !r.text.includes(y.ad)).slice(0, 2).map(y => y.ad).join(', ')} ${hazir ? '(“ikincisini aç”)' : `(“başka ${t[0]} filmi aç”)`}.` : '') }; } return onerMetin(t, L); }
@@ -380,7 +380,7 @@
     const secim = adaylar.find(x=>!gosterilen.includes(F(x.ad))) || adaylar[0];
     if (!secim) return later(()=>turAc(t), '🎬 Ücretsiz film aranıyor…');
     return later(async()=>{
-      const r=await oneriAc(secim);
+      const r=await oneriAc(secim, true);
       if (r?.text?.includes('✓ Oynuyor')) gosterilen.push(F(secim.ad));
       return r;
     }, '🎬 Ücretsiz film aranıyor. Seçimim '+secim.ad+' ('+secim.yil+').');
@@ -418,7 +418,7 @@
     m = t.match(new RegExp(`^(.{2,70}?)\\s+(?:adlı\\s+|isimli\\s+)?(film|dizi|belgesel|animasyon)(?:i|in|ini|yi|sini|nin|sinin|inin|ı)?(?:\\s+(?:ücretsiz|bedava|full|tam|tek parça|türkçe dublaj(?:lı)?|türkçe altyazı(?:lı)?|internetten|ön ekranda|ekranda|benim için|bana|hemen))*\\s+${FIIL}$`, 'i')) || (/ücretsiz|bedava|üyeliksiz/i.test(t) && t.match(new RegExp(`^(.{2,70}?)()\\s+${FIIL}$`, 'i'))) || t.match(/^(film|dizi)\s+(?:aç|izlet|oynat|bul)\s*[:,]\s*(.{2,70})$/i);
     if (m) {
       const bas = /^(film|dizi)$/i.test(m[1]) && m[2] && !/^(film|dizi|belgesel|animasyon)$/i.test(m[2]), q = temizAd(bas ? m[2] : m[1]), dizi = /dizi/i.test(bas ? m[1] : m[2] || ''); if (q.length < 2 || M()?.filmLoose?.(t)?.site || /^(bu|şu|o|son|dün\S*|sonraki|önceki|kaldığım\S*|yarım\S*|kendi|arşiv\S*|bilgisayar\S*|bir|başka\S*)( |$)/i.test(q) || /['’](?:den|dan|ten|tan)\s/i.test(q)) return null;
-      return later(() => bul(q, { dizi, dub: /dublaj/i.test(t), altIste:/altyaz/i.test(t) && !/dublaj/i.test(t) }), `🎬 “${kisa(q, 50)}” için ücretsiz ve yetkili kaynaklar aranıyor…`);
+      return later(() => bul(q, { dizi, yalnizUcretsiz: /ucretsiz|bedava|uyeliksiz|aboneliksiz/.test(f), dub: /dublaj/i.test(t), altIste:/altyaz/i.test(t) && !/dublaj/i.test(t) }), `🎬 “${kisa(q, 50)}” için ücretsiz ve yetkili kaynaklar aranıyor…`);
     }
     return null;
   }

@@ -17,9 +17,10 @@ vm.runInNewContext(plus.slice(plus.indexOf('const trLower ='),plus.indexOf('cons
 vm.runInNewContext(cinema.slice(cinema.indexOf('const turkce ='),cinema.indexOf('async function ytBul(')),c);
 const sec=c.window.jarvisIstek.sec,run=c.localCommand;
 (async()=>{
-  assert.equal(run('Satürn, bir film aç.'),'film');
+  assert.equal(run('Satürn, bir film aç.'),'bir film aç');
+  assert.equal(run('ücretsiz bir platformdan bir film full HD oynat'),'film');
   assert.match(run('Ayşe, Metropolis filmini full HD Türkçe dublaj veya altyazılı ön ekranda oynat'),/^Metropolis filmini/);
-  assert.equal(run('Nosferatu filmini Türkçe altyazılı aç'),'Nosferatu filmini Türkçe altyazılı aç');
+  assert.equal(run('Nosferatu filmini Türkçe altyazılı aç'),'Nosferatu filmini ücretsiz Türkçe altyazılı aç');
   assert.equal(sec('Ücretsiz bir platformdan Avatar filmini full hd bulup oynat').q,'Avatar');
   assert.equal(sec('İnternetten Satürn halkalarını araştır ve ön ekrana getir').q,'Satürn halkalarını');
   assert.equal(sec('İnternetten hastamın telefon numarasını ara').is,'ozel');
