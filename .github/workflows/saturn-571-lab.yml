@@ -56,3 +56,20 @@ jobs:
         with:
           persist-credentials: false
       - run: python -X utf8 -B bg/saha-windows.py
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 34559dea93179817cf14b2153ce8e406a6444edf
+          persist-credentials: false
+          path: onceki
+      - run: |
+          cd bg
+          npm install --no-audit --no-fund --ignore-scripts playwright@1
+          npx playwright install --with-deps chromium webkit
+      - run: timeout 160s node bg/upgrade-live.cjs

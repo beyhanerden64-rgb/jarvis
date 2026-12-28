@@ -4,7 +4,7 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const read=f=>fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');
 const slice=(file,s,e)=>{const t=read(file),i=t.indexOf(s),j=t.indexOf(e,i);if(i<0||j<=i)throw Error('Sınama girişi bulunamadı');return t.slice(i,j)};
 const c={window:{},document:{},navigator:{onLine:true},store:{get:(k,d)=>d,set(){}},setTimeout,clearTimeout,URL,AbortController,CustomEvent,EventTarget,DOMException,performance,console,
- fetch:(url,opts={})=>fetch(url,{...opts,signal:opts.signal||AbortSignal.timeout(15000),headers:{'User-Agent':'Saturn-Integration-Tests/57.1 (https://github.com/beyhanerden64-rgb/jarvis)'}}),
+ fetch:async (url,opts={})=>{const r=await fetch(url,{...opts,signal:opts.signal||AbortSignal.timeout(15000),headers:{'User-Agent':'Saturn-Integration-Tests/57.1 (https://github.com/beyhanerden64-rgb/jarvis)'}});if(!r.ok)console.log('HTTP',new URL(url).hostname,r.status,'remaining',r.headers.get('x-ratelimit-remaining'),'retry',r.headers.get('retry-after'));return r},
  withTimeout:async(a,n)=>{let timer;try{return await Promise.race([a,new Promise((_,rej)=>{timer=setTimeout(()=>rej(Error('timeout')),n)})])}finally{clearTimeout(timer)}},
  isoLocal:d=>new Date(+d+10800000).toISOString()
 };
