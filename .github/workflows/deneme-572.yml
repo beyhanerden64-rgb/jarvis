@@ -1,7 +1,7 @@
 name: Saturn 572 yerel önizleme
 on:
   push:
-    branches: ['onizleme/57.2.0-*']
+    branches: ['denetim/57.2.0-*']
 permissions:
   contents: read
 jobs:
@@ -19,7 +19,6 @@ jobs:
           persist-credentials: false
       - shell: bash
         run: |
-          git -c core.autocrlf=false checkout-index --force -a
           python bg/derle-572.py
           python bg/pc-paket.py
           python -B bg/paket-572.py "test-local"
