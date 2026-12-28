@@ -1,0 +1,25 @@
+name: saturn-571-yerel
+on:
+  push:
+    branches: ['deney/57.1.0-yerel']
+permissions:
+  contents: read
+jobs:
+  screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd bg
+          npm install --no-audit --no-fund --ignore-scripts playwright@1
+          npx playwright install --with-deps chromium webkit
+      - run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -sf --retry 4 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/ >/dev/null
+          BR=chromium node bg/ekran-olcum.cjs
+          BR=webkit node bg/ekran-olcum.cjs
