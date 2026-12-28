@@ -1,0 +1,16 @@
+name: Saturn 572 iOS derleme ve yerel kullanım
+on:
+  push:
+    branches: ['ios/57.2.0-*']
+permissions:
+  contents: read
+jobs:
+  xcode:
+    if: github.event.repository.private == false
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash ios/test.sh
