@@ -269,12 +269,14 @@
   };
   function renderMetrics() {
     const box = $('metrics'); if (!box) return;
-    const ok = opLog.filter(o => o.status === 'başarılı').length, bad = opLog.filter(o => o.status === 'başarısız').length;
+    const ops = usageOps();
+    const ok = ops.filter(o => o.status === 'başarılı').length, bad = ops.filter(o => o.status === 'başarısız').length;
     const avg = met.ms.length ? Math.round(met.ms.reduce((a, b) => a + b, 0) / met.ms.length) : 0;
-    const fails = opLog.filter(o => o.status === 'başarısız').reduce((m, o) => (m[o.tool] = (m[o.tool] || 0) + 1, m), {});
-    const rows = [['Bugünkü model isteği', met.calls + (Number(opt('budget')) ? ' / ' + opt('budget') : '')], ['Yanıt başlama süresi (ort.)', avg ? avg + ' ms' : '—'], ['Araç başarı oranı', ok + bad ? `%${Math.round(ok / (ok + bad) * 100)} (${ok}/${ok + bad})` : '—'], ['En çok hata veren', Object.entries(fails).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => `${k} (${v})`).join(', ') || '—'], ['Kullanılan modeller', Object.entries(met.models).map(([k, v]) => `${k} ×${v}`).join(', ') || '—'], ['Geri bildirim', `👍 ${store.get('fbUp', 0)} · 👎 ${store.get('fbDown', 0)}`]];
+    const fails = ops.filter(o => o.status === 'başarısız').reduce((m, o) => (m[o.tool] = (m[o.tool] || 0) + 1, m), {});
+    const rows = [['Bugünkü model isteği', met.calls + (Number(opt('budget')) ? ' / ' + opt('budget') : '')], ['Yanıt başlama süresi (ort.)', avg ? avg + ' ms' : '—'], ['Araç başarı oranı (deneme araçları hariç)', ok + bad ? `%${Math.round(ok / (ok + bad) * 100)} (${ok}/${ok + bad})` : '—'], ['En çok hata veren', Object.entries(fails).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => `${k} (${v})`).join(', ') || '—'], ['Kullanılan modeller', Object.entries(met.models).map(([k, v]) => `${k} ×${v}`).join(', ') || '—'], ['Geri bildirim', `👍 ${store.get('fbUp', 0)} · 👎 ${store.get('fbDown', 0)}`]];
     box.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
   }
+  refreshOpMetrics = renderMetrics;
   $('opsList').before(el('h3', {}, 'PERFORMANS'), el('dl', { class: 'kv', id: 'metrics' }));
 
   /* ================= 10) ZOİ sekmesi ================= */

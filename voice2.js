@@ -61,21 +61,40 @@
   /* ---------- 1) mikrofon = CANLI ---------- */
   const isApple = /iphone|ipad|ipod|macintosh/i.test(navigator.userAgent);
   let liveBroken = '', watching = 0, userClosing = false;
+  let fallbackTimer, failureHint = '';
+  const cancelFallback = () => {
+    clearInterval(watching); clearTimeout(fallbackTimer); failureHint = '';
+  };
+  $('estop')?.addEventListener('click', cancelFallback, true);
+  $('liveBtn')?.addEventListener('click', cancelFallback, true);
+  addEventListener('jarvis-live-ended', cancelFallback);
+  const classicLater = ms => {
+    clearTimeout(fallbackTimer);
+    fallbackTimer = setTimeout(() => {
+      if (!window.jarvisLive?.active() && !(typeof recorder !== 'undefined' && recorder.active) && !(typeof voiceSession !== 'undefined' && voiceSession.active)) $('mic')?.click();
+    }, ms);
+  };
   const hasKey = () => { try { return typeof getKey === 'function' ? !!getKey() : !!store.get('key', ''); } catch { return false; } };
   /* 52.51: CANLI kotası dolduysa TSİ 11:00’e (kota yenilenene) kadar klasik yol (Groq/OpenRouter/Gemini metin + telefon sesi) — her dokunuşta CANLI’yı deneyip susmak yok */
   const kotaBitis = () => { const d = new Date(), t = new Date(d); t.setUTCHours(8, 0, 0, 0); if (t <= d) t.setUTCDate(t.getUTCDate() + 1); return t.getTime(); };
   const liveKota = () => (store.get('live.kotaUntil', 0) || 0) > Date.now();
   addEventListener('jarvis-live-ariza', e => {
-    const k = !!e.detail?.kota; if (k) store.set('live.kotaUntil', kotaBitis()); if (!e.detail?.oturumdaydi) return; /* açılış arızasını watch() bildirir ve klasiğe geçirir */
+    const k = !!e.detail?.kota; if (k) store.set('live.kotaUntil', kotaBitis()); if (!e.detail?.oturumdaydi) {
+      failureHint = k ? 'Canlı ses kotası' : /anahtar/.test(e.detail?.msg) ? 'Canlı ses erişimi' : /model bu/.test(e.detail?.msg) ? 'Model erişimi' : /sunucu cevap/.test(e.detail?.msg) ? 'Sunucu zaman aşımı' : 'Canlı bağlantı hatası';
+      return;
+    }
+    cancelFallback(); /* açılış arızasını watch() bildirir ve klasiğe geçirir */
     liveBroken = k ? 'kota' : 'koptu';
     note(k ? 'CANLI ses kotası doldu → konuşmaya KLASİK yolla devam ediyorum (yedek beyinler + telefon sesi). Kota TSİ 11:00’de yenilenince CANLI kendiliğinden döner.' : 'CANLI bağlantı koptu → konuşmaya KLASİK yolla devam ediyorum.');
     logOp('akıcı ses', ['CANLI → klasik (kesintisiz)'], 'başarısız', e.detail?.msg || '');
     if (!k) setTimeout(() => { liveBroken = ''; }, 10 * 60e3); /* geçici kopma: 10 dk sonra CANLI yeniden denenir */
-    if (e.detail?.oturumdaydi) setTimeout(() => { try { if (!window.jarvisLive.active() && !(typeof recorder !== 'undefined' && recorder.active) && !(typeof voiceSession !== 'undefined' && voiceSession.active)) $('mic')?.click(); } catch {} }, 500); /* açılışta düşerse watch() zaten klasiğe geçirir */
+    classicLater(500); /* açılışta düşerse watch() zaten klasiğe geçirir */
   });
   const useLive = () => opt('talkMode') !== 'klasik' && (!liveBroken || (liveBroken === 'kota' && !liveKota())) && !liveKota() && hasKey() && !!window.jarvisLive && !!$('liveBtn') && !(typeof recorder !== 'undefined' && recorder.active) && !(typeof voiceSession !== 'undefined' && voiceSession.active);
   document.addEventListener('click', e => {
-    if (!e.target?.closest?.('#mic') || !useLive()) return;
+    if (!e.target?.closest?.('#mic')) return;
+    clearTimeout(fallbackTimer);
+    if (!useLive()) return;
     e.stopImmediatePropagation(); e.preventDefault();
     try { window.speechSynthesis?.cancel(); } catch {} // açılış selamı okunuyorsa sustur, CANLI’yı aç
     userClosing = !!window.jarvisLive.active();
@@ -91,10 +110,11 @@
       clearInterval(watching);
       if (!act && userClosing) return; // kullanıcı kendisi kapattı
       liveBroken = 'açılamadı'; setTimeout(() => { if (liveBroken === 'açılamadı') liveBroken = ''; }, 10 * 60e3); /* 55.3.1: bir kez açılamadı diye sayfa yenilenene kadar kapalı kalmasın */
+      const hint = act ? '20 saniyede bağlantı kurulamadı' : failureHint || 'Canlı bağlantı açılamadı';
       try { if (act) window.jarvisLive.stop(); } catch {}
       note('CANLI ses şu an açılamadı; klasik dinlemeye geçtim — konuşabilirsin. (Nedenini görmek için: Ayarlar → “Ses ve CANLI testi”.)');
-      logOp('akıcı ses', ['CANLI → klasik'], 'başarısız', 'canlı bağlantı kurulamadı');
-      setTimeout(() => { try { if (!window.jarvisLive.active() && !(typeof recorder !== 'undefined' && recorder.active)) $('mic')?.click(); } catch {} }, 400); // bekletme: hemen klasik dinlemeyi başlat
+      logOp('akıcı ses', ['CANLI → klasik'], 'başarısız', hint);
+      classicLater(400); // bekletme: hemen klasik dinlemeyi başlat
     }, 500);
   }
   // canlı mod açıkken mikrofon düğmesi de "açık" görünsün
