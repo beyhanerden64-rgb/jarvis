@@ -208,7 +208,7 @@
       const tur=window.jarvisSinema?.neden?.(e.message)?.ad||'Teknik hata';
       const msg=ad+' tamamlanamadı. '+tur+'.';yaz(j,msg);sonuc(j,msg,'başarısız',[],tur);
     }).finally(()=>{if(aktif===j)aktif=null;});
-    return x.kind==='youtube'?'Video bulunuyor…':ad+' hazırlanıyor…';
+    return x.kind==='web'?'Araştırma için kaynak arıyorum…':x.kind==='youtube'?'Video bulunuyor…':ad+' hazırlanıyor…';
   }
   localCommand=t=>{
     if(typeof t!=='string'||window.jarvisUltra?.guest?.())return eski(t);

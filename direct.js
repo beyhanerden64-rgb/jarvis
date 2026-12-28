@@ -361,7 +361,7 @@
       if (r.status === 404 && /no longer available|not found/i.test(await r.clone().text())) { markGone(model); last = r; continue; }
       if ([404, 429, 500, 503].includes(r.status) || (r.status === 400 && /model/i.test(await r.clone().text()))) { last = r; if (r.status === 503) busy.push(model); continue; }
       if(body.tier==='complex' && tercih()===model) {
-        if(r.ok)bilgi.textContent=model+' yanıt başlığını gönderdi.';
+        if(r.ok)bilgi.textContent=model+' bağlantısı kuruldu.';
         else if([400,403,404,429,500,503].includes(r.status)) {
           secim.value='';bilgi.textContent=model+' kullanılamadı. Otomatik sıraya geçildi.';
           last=r;continue;
