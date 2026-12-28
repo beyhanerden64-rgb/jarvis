@@ -50,6 +50,8 @@
   let uClr = false;
   function frame() {
     requestAnimationFrame(frame);
+    // Tam ekran panelin arkasında kalan son kareyi koru. Kapanınca ilk karede çizime dön.
+    if (innerWidth <= 420 && document.getElementById('drawer')?.classList.contains('open')) return;
     if (document.hidden) return;
     if (window.jarvisEco && (ecoSkip = !ecoSkip)) return;
     { const n = performance.now(); if (n - (frame.son || 0) < 30) return; frame.son = n; if (document.querySelector('.mw.max:not(.min), #arkaGal') || (innerWidth <= 760 && document.querySelector('.mw:not(.min)'))) return; } /* 53.1: 30 kare/sn; film/sayfa ekranı kaplarken arkada çizim YOK (telefonda donma/ısınma) */

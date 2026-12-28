@@ -1,0 +1,65 @@
+name: Saturn 571 tam ekran panel testi
+on:
+  push:
+    branches: ['panel-test/57.1.0-6a84a6f']
+permissions:
+  contents: read
+jobs:
+  webkit:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        probe: [pusula-e2e]
+    env:
+      SATURN_URL: http://localhost:8000/
+      BR: webkit
+      DEV: iPhone 13
+      PROBE: ${{ matrix.probe }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          npm install --no-audit --no-fund --ignore-scripts playwright@1
+          npx playwright install --with-deps webkit
+      - name: Panel yerleşimi ve görüntüleme hızı
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('bg/pusula-e2e.cjs')
+          s=p.read_text().replace("  await p.evaluate(()=>openDrawer('system'));","""  await p.evaluate(()=>{
+            window.__frames=[];
+            window.__draw=0;
+            const g=document.getElementById('orb').getContext('2d');
+            const clear=g.clearRect.bind(g);
+            g.clearRect=(...a)=>{window.__draw++;return clear(...a)};
+            const sample=t=>{
+              const a=document.querySelector('#corePanel summary'),b=a.getBoundingClientRect();
+              const pane=document.querySelector('#p-system');
+              window.__frames.push([Math.round(t),Math.round(b.x),Math.round(b.y),Math.round(b.width),pane.hidden,document.querySelector('#drawer').className,document.visibilityState]);
+              if(window.__frames.length<240) requestAnimationFrame(sample);
+            };
+            openDrawer('system');sample(performance.now());
+          });""")
+          s=s.replace("  await panel.locator('summary').first().click({timeout:6000});","""  try {await panel.locator('summary').first().click({timeout:6000})}
+            finally{
+              console.log('POSITION',JSON.stringify(await p.evaluate(()=>({n:__frames.length,first:__frames.slice(0,2),last:__frames.slice(-3),tab:document.querySelector('.tabs button[aria-selected=true]')?.dataset.p}))));
+            }""")
+          s=s.replace("  await p.reload();","""  ok('kapalı alanda çizim yok',await p.evaluate(()=>window.__draw===0));
+            await p.locator('#drawerClose').click({timeout:6000});
+            await p.waitForFunction(()=>window.__draw>0,null,{timeout:6000});
+            ok('panel kapanınca animasyon döndü',await p.evaluate(()=>!document.querySelector('#drawer.open')));
+            await p.reload();""")
+          p.write_text(s)
+          PY
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          sleep 1
+          failed=0
+          for i in 1 2 3 4 5; do
+            echo "TRIAL $i"
+            timeout 100s node "bg/$PROBE.cjs" || failed=1
+          done
+          exit "$failed"

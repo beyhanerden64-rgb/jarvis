@@ -45,6 +45,8 @@
   function dongu(now) {
     raf = requestAnimationFrame(dongu);
     if (!SAHNE.test(oku())) { durdur(); return; } /* başka görünüm seçildi */
+    // Tam ekran panelin arkasında kalan son kareyi koru. Kapanınca ilk karede çizime dön.
+    if (innerWidth <= 420 && document.getElementById('drawer')?.classList.contains('open')) { kareT = 0; return; }
     if (document.hidden || !prog || gal || document.querySelector('.mw.max:not(.min)') || (innerWidth <= 760 && document.querySelector('.mw:not(.min)'))) { kareT = 0; return; }
     const ara = window.jarvisEco ? 100 : 32; const sabit=azalt.matches || hiz===0;
     if(!yenile && (sabit || now-son<ara))return;

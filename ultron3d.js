@@ -108,6 +108,8 @@
     const on = getMode() === 'ultron';
     if (R && !on && R.cv.style.display !== 'none') { R.cv.style.display = 'none'; if (H.on) handOff(); } /* başka yerden (ör. “arka planı ikili yıldız yap”) değiştiyse */
     if (R && on && R.cv.style.display === 'none') R.cv.style.display = 'block';
+    // Tam ekran panelin arkasında kalan son kareyi koru. Kapanınca ilk karede çizime dön.
+    if (innerWidth <= 420 && document.getElementById('drawer')?.classList.contains('open')) { last = performance.now(); return; }
     if (!R || document.hidden || !on) return;
     if (window.jarvisEco && (eco = !eco)) return;
     const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
