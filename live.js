@@ -120,7 +120,8 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   function endTurn() { if (S.turnJudged && !S.dropTurn) S.convUntil = Date.now() + 12000; S.utt = null; S.turnJudged = false; S.dropTurn = !!S.hush; S.turnUser = ''; }
 
   /* ---------- mikrofon (16 kHz PCM) ---------- */
-  async function startMic(session) {
+  async function startMic() {
+    const session = S;
     const stream = await AudioHub.mic();
     if (S !== session) return;
     try { window.jarvisDenoise?.streamReset?.(); window.jarvisVAD?.reset?.(); } catch {}
@@ -202,7 +203,8 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   const bastir = () => !!S?.yerel && !S.yerel.gitti && Date.now() - S.yerel.t < 60000 && !(S.yerel.sessiz && S.yerel.bitti) || !!(S?.filmGuard && Date.now() - S.filmGuard < 8000);
   const flushAi = () => { if (S?.aiText.trim()) { const t = S.aiText.trim(); bubble('ai', t); try { window.jarvisIz?.yanit?.(t); } catch {} try { archiveTurn(S.lastUser || '(sesli)', t); } catch {} } if (S) S.aiText = ''; window.jarvisSekil?.canliSon(); };
 
-  async function onMessage(ev, ws) {
+  async function onMessage(ev) {
+    const ws = S?.ws;
     let m; try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : await ev.data.text()); } catch { return; }
     if (!S || S.ws !== ws) return;
     if (m.setupComplete) { clearTimeout(S.dog); const wasUp = !!S.everReady; /* 55.1: atamadan ÖNCE okunmalı (ilk bağlantıda “geri geldi” diyordu) */ S.ready = S.everReady = true; S.readyAt = Date.now(); S.okModel = S.model; store.set('liveModel', S.model); S.everReady = true; S.outageT = 0; S.backoff = 0;
@@ -279,7 +281,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       return connect(mi, shape + 1); };
     S.dog = setTimeout(() => next({ code: 'timeout', reason: 'setupComplete gelmedi' }), 9000);
     ws.onopen = () => { if (!S || S.ws !== ws) return; try { const sm = setupMsg(S.model, shape); S.sentHandle = sm.setup?.sessionResumption?.handle || ''; ws.send(JSON.stringify(sm)); } catch {} };
-    ws.onmessage = ev => { if (S && S.ws === ws) onMessage(ev, ws); };
+    ws.onmessage = ev => { if (S && S.ws === ws) onMessage(ev); };
     ws.onclose = e => {
       if (!S || S.ws !== ws) return;
       if (!S.ready) return next({ code: e.code, reason: e.reason });
@@ -347,7 +349,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     setPhase('thinking', 'Canlı bağlantı kuruluyor…');
     const session = S;
     connect(); if (S !== session) return; // bağlantı mikrofon izniyle paralel kurulur (daha hızlı)
-    try { await withTimeout(startMic(session), 15000, 'mikrofon'); } catch (e) { if (S !== session) return; stop(/cevap vermedi|bulunamadı/.test(e.message) ? e.message : /mikrofon/.test(e.message) ? 'Mikrofon açılamadı (izin penceresi cevaplanmadı).' : 'Mikrofon izni verilmedi. iPhone: Ayarlar → Safari → Mikrofon → İzin Ver.'); return; }
+    try { await withTimeout(startMic(), 15000, 'mikrofon'); } catch (e) { if (S !== session) return; stop(/cevap vermedi|bulunamadı/.test(e.message) ? e.message : /mikrofon/.test(e.message) ? 'Mikrofon açılamadı (izin penceresi cevaplanmadı).' : 'Mikrofon izni verilmedi. iPhone: Ayarlar → Safari → Mikrofon → İzin Ver.'); return; }
     // bağlandıktan sonra 4 sn içinde mikrofondan ses gelmezse sessizce beklemek yerine söyle
     setTimeout(() => { if (S === session && S?.ready && !S.lastFrame) { AudioHub.ctx?.resume?.().catch(() => {}); note('Mikrofondan ses gelmiyor; CANLI düğmesine bir kez dokun.'); } }, 6000);
   }
