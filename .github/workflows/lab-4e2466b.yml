@@ -1,0 +1,81 @@
+name: saturn-571-4e2466b-lab
+on:
+  push:
+    branches: ['lab/57.1.0-4e2466b']
+permissions:
+  contents: read
+jobs:
+  services:
+    runs-on: ubuntu-latest
+    if: github.event.repository.private == false
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Hazır paket kontrolü
+        run: python3 -B baslat.py --kontrol
+      - name: Sabit örnekler ve genel kaynaklar
+        run: node bg/servis-live.cjs
+  model:
+    runs-on: ubuntu-latest
+    if: github.event.repository.private == false
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Yerel model ve yardımcı
+        run: |
+          set -euo pipefail
+          docker run --detach --name saturn-ollama --rm --memory=10g --cpus=4 --cap-drop ALL --security-opt=no-new-privileges -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 ollama/ollama:0.40.26
+          trap 'docker stop saturn-ollama >/dev/null || true' EXIT
+          curl --silent --show-error --retry 20 --retry-all-errors --max-time 5 --retry-delay 2 --fail http://127.0.0.1:11434/api/version
+          docker exec saturn-ollama ollama pull qwen2.5:7b > /tmp/model-pull.log 2>&1 || { tail -c 350 /tmp/model-pull.log; exit 1; }
+          python3 -B bg/model-live.py
+          python3 -B bg/model-olcut.py
+  reading:
+    runs-on: ubuntu-latest
+    if: github.event.repository.private == false
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd bg
+          npm install --no-audit --no-fund --ignore-scripts playwright@1
+          npx playwright install chromium
+      - run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -sf --retry 4 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/ >/dev/null
+          SATURN_URL=http://localhost:8000/ node bg/saha-live.cjs
+  system:
+    runs-on: windows-latest
+    if: github.event.repository.private == false
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -X utf8 -B bg/saha-windows.py
+  upgrade:
+    runs-on: ubuntu-latest
+    if: github.event.repository.private == false
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 34559dea93179817cf14b2153ce8e406a6444edf
+          persist-credentials: false
+          path: onceki
+      - run: |
+          cd bg
+          npm install --no-audit --no-fund --ignore-scripts playwright@1
+          npx playwright install --with-deps chromium webkit
+      - run: timeout 160s node bg/upgrade-live.cjs
