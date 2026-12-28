@@ -25,17 +25,18 @@ async function one(q){
    await ctx.addInitScript(()=>{window.open=()=>null;window.confirm=()=>false;window.prompt=()=>null});
  }});
  try{
-  const start=Date.now(),old=await h.p.locator('#feed .msg.ai,#feed .msg.note').count();
+  const answer=h.p.locator('#feed > .msg.ai > span:not(.who),#feed > .msg.note > span:not(.who)');
+  const start=Date.now(),old=await answer.count();
   armed=true;await h.p.evaluate(q=>{void typedTurn(q,false)},q);
   let t='',pass=false;
   while(Date.now()-start<22000){
-   const msgs=await h.p.locator('#feed .msg.ai,#feed .msg.note').allTextContents();
+   const msgs=await answer.allTextContents();
    const fresh=msgs.slice(old).filter(x=>!/(?:…|\.\.\.)\s*$/.test(x.trim()));t=fresh.join('\n');
-   if(fresh.some(x=>valid(q,x))&&hits.some(x=>x.endsWith('=200'))){pass=true;break}
+   if(fresh.some(x=>valid(q,x)&&(!/kac tl$/.test(q)||/\d[\d.,]*\s*TL/.test(x))&&(!/kac dolar$/.test(q)||/\d[\d.,]*\s*(?:\$|USD|USDT)/.test(x)))&&hits.some(x=>x.endsWith('=200'))){pass=true;break}
    await h.wait(400)
   }
   if(h.errs.length)pass=false;
-  console.log('ALIAS',JSON.stringify({q,pass,ms:Date.now()-start,hits:[...new Set(hits)],errors:h.errs.length,unavailable:/doğrulanamadı|alınamadı|ulaşılamıyor/i.test(t)}));
+  console.log('ALIAS',JSON.stringify({q,pass,ms:Date.now()-start,hits:[...new Set(hits)],errors:h.errs.length,answer:t.slice(0,550),unavailable:/doğrulanamadı|alınamadı|ulaşılamıyor/i.test(t)}));
   return pass;
  }finally{await h.b.close()}
 }
