@@ -72,7 +72,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   }
   /* 52.55 “BİR DAKİKA DUR → DEVAM ET”: kesilen sesin ÇALINMAMIŞ kısmı (ve o ana kadar söylenen metin) saklanır; devam edince aynı yerden çalınır. */
   const kalanAl = () => { if (!S?.out || !S.sources?.size) return null; const now = S.out.currentTime; const parts = [...S.sources].filter(s => s.buffer).sort((a, b) => (a.__at || 0) - (b.__at || 0)).map(s => ({ buf: s.buffer, off: Math.max(0, now - (s.__at || now)) })).filter(p => p.off < p.buf.duration - 0.02); return parts.length ? { parts, metin: S.aiText || '', tam: !!S.turnTamam, t: Date.now() } : null; };
-  const stopPlayback = () => { try { const k = kalanAl(); if (k && S) S.sonKesilen = k; } catch {} for (const s of S?.sources || []) { try { s.stop(); } catch {} } S?.sources.clear(); if (S) S.playAt = 0; window.jarvisAvatarLevel?.(0); };
+  const stopPlayback = () => { try { const k = kalanAl(); if (k && S) S.sonKesilen = k; } catch {} for (const s of S?.sources || []) { try { s.stop(); } catch {} } S?.sources.clear(); window.jarvisMedya?.duck?.(false); if (S) S.playAt = 0; window.jarvisAvatarLevel?.(0); };
 
   /* ---------- 52.11 SES DENETİMİ: gürültü kapısı + “sus” kipi + yönelik-olmayan konuşmayı yok sayma ----------
    * Canlı modda mikrofon sesi doğrudan modele gidiyordu; modelin kendi algılayıcısı her sese (TV, ortam sohbeti) cevap veriyordu ve “sus”tan sonra da konuşmaya devam ediyordu.
@@ -145,7 +145,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
 
   /* ---------- sohbet balonları ---------- */
   const filmReq = t => { try { const pf = window.jarvisMedya?.parseFilm?.(t) || window.jarvisMedya?.filmLoose?.(t); return pf && !/film önerisi|film öner|ne izlesem/iu.test(t) ? pf : null; } catch { return null; } };
-  const directReq = t => { try { return !!window.jarvisIstek?.sec?.(t) || !!window.jarvisSinema?.belgeselMi?.(t) || !!window.jarvisMedya?.directCmd?.(t); } catch { return false; } };
+  const directReq = t => { try { return !!window.jarvisYurut?.plan?.(t) || !!window.jarvisIstek?.sec?.(t) || !!window.jarvisSinema?.belgeselMi?.(t) || !!window.jarvisMedya?.directCmd?.(t); } catch { return false; } };
   const yerelDeneme = t => {
     // Bir komutun seçilmesi, işlemin tamamlandığını göstermez.
     S.filmGuard = 0;

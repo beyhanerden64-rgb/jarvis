@@ -25,14 +25,14 @@
     ['izin', 'Cihaz izni ya da dokunuş gerekiyor', /NotAllowed|dokun|izin (verilmedi|gerek)|permission|autoplay|otomatik oynatma/i],
     ['entegrasyon', 'Eksik bağlantı', /kurulu değil|bağlı değil|yardımcı|desteklemiyor|tanımlı değil|kurulmamış/i], ['bulunamadi', 'Kaynakta yok', /bulunamad|yok$|kısa parça|eşleşm|boş/i]];
   function neden(h) { const m = String(h || 'bilinmeyen'), s = SINIF.find(x => x[2].test(m)); return s ? { tur: s[0], ad: s[1], metin: `${s[1]}: ${kisa(m, 160)}` } : { tur: 'teknik', ad: 'Teknik hata', metin: `Teknik hata: ${kisa(m, 160)}` }; }
-  const gizle = s => String(s || '').replace(/(sk-|AIza|ghp_|gsk_|api_key=|token=|Token=")[\w-]+/gi, '$1•••').replace(/https?:\/\/\S+/g, u => { try { return new URL(u).hostname; } catch { return ''; } });
+  const gizle = s => /parola|sifre|şifre|password|bearer|cookie|authorization|api[ _-]?key|[?&]token=|oturum kod/i.test(String(s)) ? 'gizli' : String(s || '').replace(/(sk-|AIza|ghp_|gsk_|api_key=|token=|Token=")[\w-]+/gi, '$1•••').replace(/https?:\/\/\S+/g, u => { try { return new URL(u).hostname; } catch { return ''; } });
   function yaz(is, ad, ok, h) { const L = S.get('gunluk', []); L.push({ t: Date.now(), is: kisa(gizle(is), 60), ad, ok, ...(ok ? {} : { n: neden(h).tur, h: kisa(gizle(h), 100) }) }); S.set('gunluk', L.slice(-80)); }
 
   /* ================= GÖREV DÖNGÜSÜ ================= */
   let nesil = 0, calisan = null;
   // Geç dönen bir arama, kullanıcının az önce gördüğü numaralı listeyi değiştiremez.
   let listeNo = 0;
-  const iptal = () => { const v = calisan; nesil++; calisan = null; return v; };
+  const iptal = () => { const v = calisan; listeNo++; nesil++; calisan = null; return v; };
   /** Y: [{ ad, kaynak, sira, kos(durdu) → { ok, yari, metin, links } }]. Önce sıra, eşitlikte bu cihazda en çok tutan yol. En çok 8 deneme (sonsuz döngü yok). */
   async function dongu(is, Y, n) {
     const B = S.get('basari', {}), D = []; let yari = null;
@@ -42,7 +42,7 @@
       try {
         const r = await sure(y.kos(() => n !== nesil), y.ms || 45000, y.ad); if (n !== nesil) { try { r?.w && M().closeWin(r.w); } catch {} return { iptal: true, D }; }
         if (r?.ok) { B[y.kaynak] = Math.min(50, (B[y.kaynak] || 0) + 1); S.set('basari', B); yaz(is, y.ad, true); return { ok: true, y, r, D }; }
-        if (r?.yari && !yari) { yari = { y, r }; if (r.dur) break; }
+        if (r?.yari && (!yari || r.dur)) { yari = { y, r }; if (r.dur) { yaz(is,y.ad,false,r.hata); break; } }
         D.push({ ad: y.ad, h: r?.hata || 'oynatma başlamadı' }); yaz(is, y.ad, false, r?.hata || 'oynatma başlamadı');
       } catch (e) { D.push({ ad: y.ad, h: e.message }); yaz(is, y.ad, false, e.message); }
     }
@@ -82,6 +82,7 @@
   const acik = () => (M()?.W || []).filter(w => !w.closed && (w.video || (w.type === 'yt' && w.yt))).sort((a, b) => b.z - a.z)[0] || null;
   const srtVtt = s => 'WEBVTT\n\n' + String(s).replace(/\r/g, '').replace(/^WEBVTT[^\n]*\n+/, '').replace(/(\d\d:\d\d:\d\d),(\d{3})/g, '$1.$2');
   async function oynat({ url, ad, kaynakUrl, alt = [], anahtar, enAz = 1200, durdu = () => false, tam = true }) {
+    if(durdu())return {ok:false,hata:'iptal'};
     const m = M(), w = m.openWin({ type: 'web', title: ad }); for (const x of m.W.filter(x => x !== w && !x.closed && (x.type === 'yt' || x.video || x.mode === 'film'))) m.closeWin(x);
     w.mode = 'film'; w.url = kaynakUrl || url; w.tl.textContent = w.title = kisa(ad, 80); w.sinema = { anahtar, ad };
     const v = el('video', { src: url, controls: true, playsinline: true, autoplay: true, preload: 'auto', 'x-webkit-airplay': 'allow' }); w.body.replaceChildren(v); w.video = v; m.maximize(w, true); w.stat.replaceChildren(el('span', { class: 'b' }, '⏳ film yükleniyor'));
@@ -96,7 +97,7 @@
       v.addEventListener('loadeddata', () => { v.play().catch(() => { v.muted = true; v.play().catch(() => son({ ok: false, dokun: true, hata: 'otomatik oynatma için ekrana bir kez dokunman gerekiyor' })); }); });
     });
     if (!r.ok && !r.dokun) { m.closeWin(w); return r; }
-    izle(w); if (tam && r.ok && !mobil()) { try { await w.el.requestFullscreen?.(); } catch {} }
+    izle(w); if (tam && r.ok && !w.closed) { try { await m.fullscreen(w,true); } catch {} }
     return { ...r, w, sure: v.duration, bas };
   }
   /* kaldığın dakika */
@@ -139,7 +140,7 @@
     const L = [{ url: 'https://www.youtube.com/watch?v=' + v.id, title: '▶ YouTube uygulamasında aç' }];
     if (r.err) { m.closeWin(w); return { ok: false, yari: true, hata: 'YouTube hata ' + r.err + ' (gömmeye izin vermiyor)', metin: `▶ ${etiket}: tam film hak sahibinin YouTube kanalında ama YouTube burada oynatmadı. Bağlantıya dokun, YouTube’da başlar.`, links: L }; }
     w.sinema = { anahtar: 'yt:' + v.id, ad: k.ad, q: k.ad, vid: v.id }; izle(w); m.maximize(w, true);
-    if (r.ok) return { ok: true, w, sure: d, links: [] };
+    if (r.ok && !w.closed) { try { await m.fullscreen(w,true); } catch {} return { ok: true, w, sure: d, links: [] }; }
     return { ok: false, yari: true, dur: r.blocked, w, hata: r.blocked ? 'otomatik oynatma için ekrana bir kez dokunman gerekiyor' : 'YouTube oynatması doğrulanamadı', metin: r.blocked ? `▶ ${etiket} ekranda; başlaması için bir kez dokun.` : `▶ ${etiket} ekranda açıldı ama oynadığını doğrulayamadım.`, links: L };
   }
   async function commonsBilgi(dosya) {
@@ -163,9 +164,24 @@
 
   /* ---- Türkiye'de nerede: herkese açık sayfadaki yapılandırılmış veri ---- */
   const UCRETSIZ_UYE = /tabii/i, UCRETSIZ = /puhutv|pluto|plex|youtube|trt izle|rakuten.*(free|ücretsiz)/i;
+  // Başka bir site bir platformun adını taşısa bile o platform adına oturum açtırma.
+  const YAYINCI=[
+    [/netflix/i,['netflix.com']], [/prime video|amazon/i,['primevideo.com','amazon.com','amazon.com.tr']],
+    [/disney/i,['disneyplus.com']], [/youtube/i,['youtube.com','youtu.be']], [/apple/i,['tv.apple.com','itunes.apple.com']],
+    [/\bmax\b|hbo/i,['max.com','hbomax.com']], [/mubi/i,['mubi.com']], [/\btod\b/i,['todtv.com.tr']],
+    [/tv ?\+|tv plus|turkcell/i,['tvplus.com.tr']], [/tabii/i,['tabii.com']], [/plex/i,['plex.tv']],
+    [/puhu/i,['puhutv.com']], [/gain/i,['gain.tv']], [/exxen/i,['exxen.com']], [/blutv/i,['blutv.com']],
+    [/pluto/i,['pluto.tv']], [/rakuten/i,['rakuten.tv']], [/filmzie/i,['filmzie.com']], [/tubi/i,['tubitv.com']], [/trt/i,['trtizle.com','tabii.com','trt.net.tr']]
+  ];
+  function yayinci(ad,url){
+    try{
+      const u=new URL(url),liste=YAYINCI.find(([r])=>r.test(ad))?.[1];
+      return u.protocol==='https:'&&!u.port&&!u.username&&!u.password&&(!window.jarvisYurut||window.jarvisYurut.publicUrl(url))&&liste?.some(h=>u.hostname===h||u.hostname.endsWith('.'+h));
+    }catch{return false}
+  }
   function teklifOku(html) {
     const out = []; for (const m of String(html).matchAll(/<script[^>]*ld\+json[^>]*>([\s\S]*?)<\/script>/g)) { let d; try { d = JSON.parse(m[1]); } catch { continue; } for (const e of d['@graph'] || [d]) { if (!/Movie|TVSeries|TVSeason/.test(String(e['@type']))) continue; out.ad ||= e.name; out.orj ||= e.alternateName; out.yil ||= +String(e.dateCreated || e.datePublished || '').slice(0, 4) || 0;
-      for (const a of [].concat(e.potentialAction || [])) { const o = [].concat(a.expectsAcceptanceOf || [])[0] || {}, url = a.target?.urlTemplate, ad = o.offeredBy?.name || o.seller?.name || ''; if (!/^https:\/\//.test(url || '')) continue; const fn = String(o.businessFunction || ''); out.push({ ad, url, fiyat: +o.price || 0, tur: /Sell/.test(fn) ? 'satin' : /Lease/.test(fn) ? 'kira' : UCRETSIZ_UYE.test(ad) ? 'uye' : Object.values(ABONE).some(r => r.test(ad)) ? 'abone' : !+o.price || UCRETSIZ.test(ad) ? 'ucretsiz' : 'abone' }); } } }
+      for (const a of [].concat(e.potentialAction || [])) { const o = [].concat(a.expectsAcceptanceOf || [])[0] || {}, url = a.target?.urlTemplate, ad = o.offeredBy?.name || o.seller?.name || ''; if (!yayinci(ad,url)) continue; const fn = String(o.businessFunction || ''); out.push({ ad, url, fiyat: +o.price || 0, tur: /Sell/.test(fn) ? 'satin' : /Lease/.test(fn) ? 'kira' : UCRETSIZ_UYE.test(ad) ? 'uye' : Object.values(ABONE).some(r => r.test(ad)) ? 'abone' : !+o.price || UCRETSIZ.test(ad) ? 'ucretsiz' : 'abone' }); } } }
     return out;
   }
   const jina = async (u, ms = 14000) => { const r = await sure(fetch('https://r.jina.ai/' + u, { headers: { 'X-Return-Format': 'html' } }), ms, 'okuma geçidi'); if (!r.ok) throw Error('okuma geçidi HTTP ' + r.status); return r.text(); };
@@ -177,13 +193,13 @@
     if (!D) throw hata || Error('platform listesi okunamadı'); O[an] = { at: Date.now(), L: D }; S.set('nerede', Object.fromEntries(Object.entries(O).slice(-40))); return D;
   }
   const jwLink = k => ({ url: 'https://www.justwatch.com/tr/arama?q=' + encodeURIComponent(k.ad), title: '🔎 Hangi platformda? (JustWatch)' });
-  const ABONE = { netflix: /netflix/i, prime: /^(amazon )?prime video/i, disney: /disney/i, max: /hbo|\bmax\b/i, exxen: /exxen/i, tod: /\btod\b/i, gain: /\bgain\b/i, mubi: /mubi/i, apple: /apple tv\+?$/i, tvplus: /^tv ?\+|turkcell/i };
+  const ABONE = { tabii:/tabii/i, netflix: /netflix/i, prime: /^(amazon )?prime video/i, disney: /disney/i, max: /hbo|\bmax\b/i, exxen: /exxen/i, tod: /\btod\b/i, gain: /\bgain\b/i, mubi: /mubi/i, apple: /apple tv\+?$/i, tvplus: /^tv ?\+|turkcell/i };
   const aboneMi = ad => (store.get('medya.abonelik', []) || []).some(a => ABONE[a]?.test(ad));
   function sayfa(o, k, giris) { /* resmî içerik sayfası: gömülebilen ön ekranda, diğeri kendi sekmesinde/uygulamasında */
     const m = M(), L = [{ url: o.url, title: `🎬 ${o.ad}: ${kisa(k.ad, 30)}` }];
     if (/tabii|puhu/i.test(o.ad)) { const w = m.openWin({ type: 'web', title: `${k.ad} · ${o.ad}` }); m.liveLoad(w, o.url); try { w.body.querySelector('iframe')?.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-presentation'); } catch {} /* açılır pencere ve yönlendirme kapalı */ m.maximize(w, true); return { ok: false, yari: true, dur: true, w, hata: giris ? 'oturum açman gerekebilir' : 'oynatma sitenin kendi oynatıcısında', metin: `🎬 ${k.ad} — ${o.ad} sayfası ön ekranda.${giris ? ' Ücretsiz üyelikle giriş ister.' : ''} Oynatmayı oradaki ▶ başlatır; başladığını doğrulayamam.`, links: L }; }
     let ok = false; if (navigator.userActivation?.isActive) { try { const a = window.open(o.url, '_blank'); ok = !!a; try { if (a) a.opener = null; } catch {} } catch {} }
-    return { ok: false, yari: true, dur: true, hata: `${o.ad} başka uygulamada oynatmaya izin vermiyor`, metin: `🎬 ${k.ad} — ${o.ad}${aboneMi(o.ad) ? ' (aboneliğin kayıtlı)' : ''}. ${ok ? 'İçerik sayfası açıldı' : 'Bağlantıya dokun, doğrudan filmin sayfası açılır'}; oturumun açıksa izlersin.`, links: L };
+    return { ok: false, yari: true, dur: ok, hata: ok ? 'Oturum ve oynatma doğrulanamadı' : 'İçerik sayfasına geçmek için dokunman gerekiyor', metin: `🎬 ${k.ad} — ${o.ad}${aboneMi(o.ad) ? ' (aboneliğin kayıtlı)' : ''}. ${ok ? 'İçerik sayfası açıldı' : 'Bağlantıya dokun, doğrudan filmin sayfası açılır'}; oturumun açıksa izlersin.`, links: L };
   }
 
   /* ---- Jellyfin (kendi medya sunucun; resmî API) ---- */
@@ -211,16 +227,20 @@
     const AR = [...new Set([...ars.map(x => x.identifier), ...k.arsiv])].slice(0, 4); for (const id of AR) ek('arsiv', 1, 'Internet Archive', async durdu => { const b = await arsivBilgi(id); if (!yetkili(k, id, b)) return { ok: false, hata: 'telif durumu açık değil; kullanmadım' }; return oynat({ url: b.url, ad, kaynakUrl: 'https://archive.org/details/' + id, alt: b.alt, anahtar: 'arsiv:' + id, enAz, durdu }); });
     const res = yt.filter(v => v.resmi); for (const v of res.slice(0, 2)) ek('youtube', filmPuani(v) >= 5 ? 0 : 1, `${v.ch} (resmî YouTube)`, () => ytOynat(v, k, `${v.title} — ${v.ch}`), 30000);
     const uc = ner.filter(o => o.tur === 'ucretsiz' && !/justwatch/i.test(o.ad)), uy = ner.filter(o => o.tur === 'uye'), ab = ner.filter(o => o.tur === 'abone' && aboneMi(o.ad));
-    for (const o of uc) ek(o.ad, 2, o.ad, async () => sayfa(o, k, false)); for (const o of uy) ek(o.ad, 3, o.ad, async () => sayfa(o, k, true)); if (!yalnizUcretsiz) for (const o of ab) ek(o.ad, 4, o.ad, async () => sayfa(o, k, true));
-    const ji = jl.find(x => kapsar(x.Name, k.adlar) >= 0.99); if (ji) ek('jellyfin', 5, 'Jellyfin arşivin', d => jfOynat(ji, d)); if (pf[0]) ek('pc', 5, 'Bilgisayarındaki arşiv', () => pcFilmAc(pf[0]));
+    for (const o of uc) ek(o.ad, 2, o.ad, async () => sayfa(o, k, false)); for (const o of uy) ek(o.ad, 3, o.ad, async () => sayfa(o, k, true)); if (!yalnizUcretsiz) for (const o of ab) ek(o.ad, 1, o.ad, async () => sayfa(o, k, true));
+    const ji = jl.find(x => kapsar(x.Name, k.adlar) >= 0.99); if (ji) ek('jellyfin', 0, 'Jellyfin arşivin', d => jfOynat(ji, d)); if (pf[0]) ek('pc', 5, 'Bilgisayarındaki arşiv', () => pcFilmAc(pf[0]));
     const r = await dongu(q, Y, n); if (r.iptal) return null; son();
-    S.set('son', { q, dizi, dub, kaynak: r.ok ? [...haric, r.y.kaynak] : r.yari ? [...haric, r.yari.y.kaynak] : haric, at: Date.now() });
+    S.set('son', { q, dizi, dub, altIste, yalnizUcretsiz, kaynak: r.ok ? [...haric, r.y.kaynak] : r.yari ? [...haric, r.yari.y.kaynak] : haric, at: Date.now() });
     if (r.ok) { const w = r.r.w; if (w.sinema) Object.assign(w.sinema, { ad, q }); const {tr, bilgi} = oynaticiBilgi(w, altIste);
       const alt = tr && !altIste ? '' : await altyazi('tr', w, true).catch(() => '');
       if (w.closed || n !== nesil) return null;
       const dil = !tr && !alt ? 'Türkçe ses veya altyazı doğrulanamadı.' : altIste && !alt ? 'Türkçe altyazı doğrulanamadı.' : alt; return { text: `🎬 ${ad} — ${r.y.ad}${r.r.sure ? ' · ' + saat(r.r.sure) : ''}\n✓ Oynuyor (sürenin ilerlediğini ölçtüm).${r.r.bas ? ` Kaldığın yerden: ${saat(r.r.bas)}.` : ''}${' '+bilgi+'.'}${dil ? ' ' + dil : ''}`, links: [] }; }
     if (yalnizOyna) return null;
-    if (r.yari) return { text: r.yari.r.metin, links: r.yari.r.links || [] };
+    if (r.yari) {
+      const links=[...(r.yari.r.links||[])];
+      for (const o of [...uc,...uy,...(yalnizUcretsiz?[]:ab)]) if(!haric.includes(o.ad)&&!links.some(l=>l.url===o.url)) links.push({url:o.url,title:o.ad+' · içerik sayfası'});
+      return {text:r.yari.r.metin,links:links.slice(0,7)};
+    }
     /* hiçbiri olmadı: kısa ve dürüst */
     const oku = r.D.length ? '\nDenediklerim: ' + r.D.slice(0, 4).map(d => `${d.ad} → ${neden(d.h).ad.toLocaleLowerCase('tr-TR')}`).join('; ') + '.' : '', diger = ner.filter(o => o.tur === 'abone' && !aboneMi(o.ad)), al = ner.filter(o => /satin|kira/.test(o.tur)), oner = await benzer(k).catch(() => []); if (n !== nesil || liste !== listeNo) return null;
     S.set('oneri', { L: oner, at: Date.now() });
@@ -285,13 +305,17 @@
     const dugme = (yazi, fn) => { w.el.querySelector('.mw-tv')?.remove(); const b = el('button', { type: 'button', class: 'mw-snd mw-tv', onclick: ev => { ev.stopPropagation(); fn(); b.remove(); } }, yazi); w.body.append(b); };
     if (v) {
       const air = typeof v.webkitShowPlaybackTargetPicker === 'function', cast = !!v.remote?.prompt; if (!air && !cast) return pcTv();
-      const ac = () => { if (air) { v.webkitShowPlaybackTargetPicker(); return; } v.remote.prompt().then(() => bubble('ai', '📺 Televizyona bağlandı.'), e => bubble('ai', '📺 ' + (e.name === 'NotFoundError' ? 'Aynı ağda uyumlu televizyon bulunamadı.' : e.name === 'NotSupportedError' ? 'Bu tarayıcı bu videoyu yansıtamıyor.' : 'Cihaz seçilmedi.'))); };
+      const ac = () => { if (air) { v.webkitShowPlaybackTargetPicker(); return; } v.remote.prompt().then(() => bubble('ai', v.remote.state==='connected'?'📺 Televizyona bağlandı.':'📺 Aktarım istendi, bağlantı doğrulanmadı.'), e => bubble('ai', '📺 ' + (e.name === 'NotFoundError' ? 'Aynı ağda uyumlu televizyon bulunamadı.' : e.name === 'NotSupportedError' ? 'Bu tarayıcı bu videoyu yansıtamıyor.' : 'Cihaz seçilmedi.'))); };
       if (navigator.userActivation?.isActive) { ac(); return `📺 ${air ? 'AirPlay' : 'Chromecast'} cihaz listesi açılıyor; televizyonunu seç.`; } dugme('📺 Televizyonu seç', ac); return `📺 Tarayıcı cihaz listesini yalnız dokunuşla açıyor: videodaki “📺 Televizyonu seç” düğmesine dokun (${air ? 'AirPlay' : 'Chromecast'}).`;
     }
     pendingLinks.push({ url: 'https://www.youtube.com/watch?v=' + w.vid, title: '📺 YouTube’da aç (Yayınla düğmesi orada)' }); return pcTv('📺 YouTube videosunu televizyona YouTube uygulamasındaki “Yayınla” düğmesi gönderir; bağlantı hazır.');
   }
-  function pcTv(m = '📺 Bu tarayıcı televizyona aktarmayı desteklemiyor.') { return typeof pcLocal !== 'undefined' && pcLocal ? later(async () => { await pcCall('kisayol', ['win+k'], false); return '📺 Windows’un kablosuz ekran listesi (Miracast) açıldı; televizyonunu seç.'; }, m) : m; }
-  async function ekran(is) { const w = acik() || M().cur(); if (!w) return '🖥 Taşınacak açık pencere yok.'; if (!window.getScreenDetails) return '🖥 Bu tarayıcı ikinci ekrana taşımayı desteklemiyor; bilgisayarda Chrome ya da Edge gerekir.'; let d; try { d = await window.getScreenDetails(); } catch (e) { return '🖥 ' + neden('izin verilmedi: ekran yerleşimi izni').metin; } if (d.screens.length < 2) return '🖥 Tek ekran bağlı görünüyor.'; const i = is === 'ana' ? d.screens.findIndex(s => s.isPrimary) : d.screens.findIndex(s => s !== d.currentScreen); S.set('ekran', d.screens[i].label || String(i)); try { await w.el.requestFullscreen({ screen: d.screens[i] }); return `🖥 “${d.screens[i].label || 'diğer ekran'}” ekranında tam ekran. Bu tercihi hatırlayacağım.`; } catch { return '🖥 Tarayıcı bunun için bir dokunuş istiyor: penceredeki ⛶ düğmesine dokun.'; } }
+  function pcTv(m = '📺 Bu tarayıcı televizyona aktarmayı desteklemiyor.') { return typeof pcLocal !== 'undefined' && pcLocal ? later(async () => { await pcCall('kisayol', ['win+k'], false); return '📺 Windows’a Miracast kısayolu gönderildi. Listeden televizyonu seç.'; }, m) : m; }
+  async function ekran(is) { const w = acik() || M().cur(); if (!w) return '🖥 Taşınacak açık pencere yok.'; if (!window.getScreenDetails) return '🖥 Bu tarayıcı ikinci ekrana taşımayı desteklemiyor; bilgisayarda Chrome ya da Edge gerekir.'; let d; try { d = await window.getScreenDetails(); } catch (e) { return '🖥 ' + neden('izin verilmedi: ekran yerleşimi izni').metin; } if (d.screens.length < 2) return '🖥 Tek ekran bağlı görünüyor.'; const i = is === 'ana' ? d.screens.findIndex(s => s.isPrimary) : d.screens.findIndex(s => s !== d.currentScreen);
+    if(i<0) return '🖥 İstenen ekran bulunamadı.';
+    try { M().focus(w); M().maximize(w,true); await w.el.requestFullscreen({ screen: d.screens[i] });
+      if(document.fullscreenElement!==w.el) return '🖥 Ekran değişikliği doğrulanamadı.';
+      S.set('ekran',d.screens[i].label||String(i)); return `🖥 “${d.screens[i].label || 'diğer ekran'}” ekranında tam ekran. Bu tercihi hatırlayacağım.`; } catch { return '🖥 Tarayıcı bunun için bir dokunuş istiyor: penceredeki ⛶ düğmesine dokun.'; } }
   async function oneGetir() { const w = acik() || M().cur(); if (!w) return '🪟 Ön ekranda açık pencere yok.'; w.el.classList.remove('min'); M().focus(w); M().maximize(w, true); if (await pc()) try { await pcCall('pencere', ['odakla', document.title || 'SATÜRN'], false); } catch {} return `🪟 “${kisa(w.title, 50)}” önde.`; }
 
   /* ================= KALDIĞIN YER ================= */
@@ -321,9 +345,24 @@
     const w = acik(); if (!w || !w.sinema && yalinSoz(f)) return null; /* bu motorun açmadığı video: yalın “devam et” işi başlatan çekirdeğin */ const v = w.video, y = w.yt; let m; const film = new RegExp(`\\b${FILM}\\b`).test(f), konum = () => v ? v.currentTime : y.getCurrentTime?.() || 0, git = t => { t = Math.max(0, t); if (v) v.currentTime = t; else y.seekTo(t, true); return t; };
     if (/\b(ileri|geri)\b/.test(f) && /\b(al|sar|git|atla|gec|ileri|geri|don)\b/.test(f) && !/geri al$/.test(f.replace(/\d.*(dakika|dk|saniye|sn|saat).*/, '')) && f.length < 60) { const s = sureOku(f); if (s) { const on = konum(), t = git(on + (/geri/.test(f) ? -s : s)); return `${/geri/.test(f) ? '⏪' : '⏩'} ${saat(t)}`; } }
     if ((m = f.match(/\b(\d{1,3})\s*(?:inci|nci|uncu|ncu|\.)?\s*(dakika|saat)\w*\s*(?:git|gec|atla|sar|ac|basla)/)) && !/ileri|geri/.test(f)) return '⏱ ' + saat(git(+m[1] * (m[2] === 'saat' ? 3600 : 60)));
-    if (/^(?:bu |su |su anki )?(?:filmi?|film|videoyu|diziyi|bolumu|oynatmayi|yayini|bunu|sunu)?\s*(?:hemen |bir |simdi )*(durdur|duraklat|beklet|durdurur musun|duraklatir misin|dursun|pause|stop et)$/.test(f)) { if (v) v.pause(); else y.pauseVideo(); kaydet(w); return '⏸ Durduruldu.'; }
-    if (/^(?:(?:filme|filmi|film|videoya|videoyu|diziye|diziyi|izlemeye|oynatmaya)\s+)?(?:kaldigi(?:m|miz)? yerden\s+)?(?:devam(?: et| ettir| etsin| edelim)?|surdur|oynat|baslat|tekrar baslat|devam ettirir misin|play)$/.test(f)) { if (v) v.play().catch(() => {}); else y.playVideo(); return '▶ Oynatılıyor.'; }
-    if ((m = f.match(/\bses\w*\b.*?\b(\d{1,3})\b/)) || /\bses\w*\b.*\b(yariya|yarisina)\b/.test(f)) { const s = Math.min(100, m ? +m[1] : 50); if (/\b(artir|yukselt|kis|azalt|dusur)\b/.test(f) && m) return null; if (ios()) return '🔈 iPhone’da Apple ses düzeyini web uygulamasına açmıyor; yan tuşları kullan.'; if (v) { v.muted = false; v.volume = s / 100; } else { y.unMute(); y.setVolume(s); } return `🔊 Ses %${s}.`; }
+    if (/^(?:bu |su |su anki )?(?:filmi?|film|videoyu|diziyi|bolumu|oynatmayi|yayini|bunu|sunu)?\s*(?:hemen |bir |simdi )*(durdur|duraklat|beklet|durdurur musun|duraklatir misin|dursun|pause|stop et)$/.test(f)) { w.manuelDur=true;
+      if (v) v.pause(); else y.pauseVideo(); kaydet(w);
+      return (v?v.paused:y.getPlayerState?.()===2) ? '⏸ Durduruldu.' : '⏸ Duraklatma istendi.'; }
+    if (/^(?:(?:filme|filmi|film|videoya|videoyu|diziye|diziyi|izlemeye|oynatmaya)\s+)?(?:kaldigi(?:m|miz)? yerden\s+)?(?:devam(?: et| ettir| etsin| edelim)?|surdur|oynat|baslat|tekrar baslat|devam ettirir misin|play)$/.test(f)) { w.manuelDur=false;
+      const ticket=w.oynatma=(w.oynatma||0)+1, ilk=konum();
+      return later(async()=>{
+        try {
+          if(w.closed || w.manuelDur || w.oynatma!==ticket) return null;
+          if(v) await sure(v.play(),4000,'oynatma'); else y.playVideo();
+          for(let i=0;i<8;i++) {
+            await new Promise(r=>setTimeout(r,250));
+            if(w.closed || w.manuelDur || w.oynatma!==ticket) return null;
+            if(konum()>ilk && (v?!v.paused:y.getPlayerState?.()===1)) return '▶ Oynatma devam ediyor.';
+          }
+          return 'Oynatma doğrulanamadı. Oynatıcıdaki başlat düğmesine dokun.';
+        }catch(e){return neden(e.name+' '+e.message).metin;}
+      },'▶ Oynatma isteniyor…'); }
+    if ((m = f.match(/\bses\w*\b.*?\b(\d{1,3})\b/)) || /\bses\w*\b.*\b(yariya|yarisina)\b/.test(f)) { const s = Math.min(100, m ? +m[1] : 50); if (/\b(artir|yukselt|kis|azalt|dusur)\b/.test(f) && m) return null; if (ios()) return '🔈 iPhone’da Apple ses düzeyini web uygulamasına açmıyor; yan tuşları kullan.'; if (v) { v.muted = false; v.volume = s / 100; } else { y.unMute(); y.setVolume(s); } return Math.abs((v?v.volume*100:y.getVolume?.())-s)<1 ? `🔊 Ses %${s}.` : 'Ses ayarı gönderildi, değişiklik doğrulanamadı.'; }
     if (/^(?:bu |su |acik |ekrandaki )?(?:filmi|videoyu|diziyi|bolumu|belgeseli|oynaticiyi|yayini|film|video)\s*(?:hemen |artik |simdi )*(?:kapat|bitir|kapatir misin|kapatabilir misin|cikar|sonlandir)$/.test(f) || /^(?:filmden|videodan) cik$/.test(f)) { iptal(); kaydet(w); const ad = w.title; M().closeWin(w); return `✕ “${kisa(ad, 50)}” kapatıldı. Kaldığın yer kayıtlı.`; }
     if (/\b(tam ekran|ekrani kapla|butun ekran|ekrani doldur)\b/.test(f) && !/cik|kapat|kucult/.test(f) || /^(filmi|videoyu|goruntuyu) (buyut|genislet)$/.test(f)) return later(() => M().fullscreen(w, true), '⛶ Tam ekran…');
     if (/\btam ekran(dan)?\b.*\b(cik|kapat)|^(filmi|videoyu) kucult$/.test(f)) return later(() => M().fullscreen(w, false), '🗗');
@@ -395,7 +434,7 @@
     if (/^(?:filmi|videoyu|goruntuyu|pencereyi|onu|bunu) (?:one|on plana|on ekrana) (?:getir|al|cikar)$/.test(f)) return later(oneGetir, '🪟 Öne getiriliyor…');
     if (/\baltyazi\w*\b/.test(f) && !/konusma|kelime/.test(f) && /\b(ac|kapat|degistir|goster|kaldir|turkce|gec|sec|olsun|baska|istiyorum|istemiyorum)\b/.test(f) && !/film\w* .*(ac|izlet)$/.test(f)) return acik() ? later(() => altyazi(/kapat|kaldir|istemiyorum/.test(f) ? 'kapat' : /degistir|baska/.test(f) ? 'degistir' : 'tr'), '💬 Altyazı ayarlanıyor…') : '💬 Ön ekranda açık video yok; önce bir film aç.';
     if (/^(?:filmi |bunu |sesi |dili )?(?:turkce (?:dublaj|ses|seslendirme)\w*|dublaj\w*)(?: (?:olarak|ile))?(?: (?:ac|yap|izlet|gec|sec|istiyorum|olsun|cevir|degistir))?$/.test(f)) return acik() ? later(() => dublaj('tr'), '🔊 Türkçe ses aranıyor…') : '🔊 Ön ekranda açık film yok. “X filmini Türkçe dublaj aç” diyebilirsin.';
-    if (/^(?:bunu |filmi |bu filmi )?(?:baska|farkli|diger) (?:bir )?(?:platform|kaynak|site|yer)\w* (?:bul|dene|ac|ara|izlet|bak)\w*$/.test(f) || /^(?:baska kaynak|baska yer dene|diger kaynagi dene)$/.test(f)) { const s = S.get('son', null); return s?.q ? later(() => bul(s.q, { dizi: s.dizi, haric: s.kaynak || [] }), `🎬 “${kisa(s.q, 40)}” başka kaynaklarda aranıyor…`) : '🎬 Önce bir film iste; sonra başka kaynak denerim.'; }
+    if (/^(?:bunu |filmi |bu filmi )?(?:baska|farkli|diger) (?:bir )?(?:platform|kaynak|site|yer)\w* (?:bul|dene|ac|ara|izlet|bak)\w*$/.test(f) || /^(?:baska kaynak|baska yer dene|diger kaynagi dene)$/.test(f)) { const s = S.get('son', null); return s?.q ? later(() => bul(s.q, { dizi: s.dizi, haric: s.kaynak || [], dub:s.dub, altIste:s.altIste, yalnizUcretsiz:s.yalnizUcretsiz }), `🎬 “${kisa(s.q, 40)}” başka kaynaklarda aranıyor…`) : '🎬 Önce bir film iste; sonra başka kaynak denerim.'; }
     if (/^(?:son izledikler\w*|izleme gecmisi\w*|en son ne izle\w*|ne izlemistim|izledigim filmler)(?: goster| neler| listele)?$/.test(f)) return gecmisMetin();
     if (/\b(dun|gecen\w*|en son|son|yarim kalan|yarim biraktigim|onceki|kaldigim yerden|izledigim)\b/.test(f) && /\b(devam|ac|sur\w*|donelim|don|izleyelim)\b/.test(f) && /\b(film\w*|dizi\w*|video\w*|izledig\w*|kaldigim yerden devam|yarim kalan\w*)\b/.test(f) && !/muzik|sarki|bolum/.test(f)) { const L = S.get('gecmis', []).filter(x => !x.bitti), g = new Date(); g.setDate(g.getDate() - 1); const x = /\bdun\b/.test(f) ? L.find(x => new Date(x.at).toDateString() === g.toDateString()) : L[0]; if (x) return later(() => devam(x), `⏯ ${kisa(x.ad, 50)}, ${saat(x.t)}’den açılıyor…`); if (/\bdun\b/.test(f)) return `⏯ Dün yarım kalan film kaydı yok.${L[0] ? ` En son yarım kalan: ${L[0].ad}. “Kaldığım yerden devam et” de.` : ''}`; if (/film|dizi/.test(f)) return '⏯ Yarım kalan film kaydı yok.'; }
     { const o = S.get('oneri', null); if (o?.L?.length && Date.now() - o.at < 15 * 6e4 && (m = f.match(/^(?:(\d)\s*(?:inci\w*|nci\w*|uncu\w*|ncu\w*|i|yi|u|yu)?|(birinci|ikinci|ucuncu|dorduncu|besinci|ilk)\w*)(?: (?:film\w*|olan\w*))?(?: (?:ac|izlet|oynat|olsun|baslat))?$/))) { const i = m[1] ? +m[1] : { birinci: 1, ilk: 1, ikinci: 2, ucuncu: 3, dorduncu: 4, besinci: 5 }[m[2]], x = o.L[i - 1]; if (x && /\b(ac|izlet|oynat|olsun|baslat)\b|inci|uncu/.test(f)) return later(() => oneriAc(x), `🎬 ${x.ad} açılıyor…`); } }
