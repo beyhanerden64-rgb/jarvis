@@ -38,13 +38,13 @@
     const L = R.map(v => ({ ...v, _p: p(v) })).filter(v => !K.length || K.some(k => F(v.title).includes(k.slice(0, Math.max(3, k.length - 2))))).sort((a, b) => b._p - a._p); return { q, L: L.length ? L : R };
   }
   async function videoAc(v, L, tam, on = '') {
-    const r = await M().playYT(v, { kind: 'video', list: L, q: v.title }), w = r.w; let ek = '';
+    const r = await M().playYT(v, { kind: 'video', list: L, q: D.liste?.konu || v.title }), w = r.w; let ek = '';
     if (tam && w) { try { M().fullscreen(w, true); await new Promise(r => setTimeout(r, 500)); ek = document.fullscreenElement ? '\n✓ Tam ekran.' : w.el?.classList.contains('max') ? '\n⛶ Pencereyi ekranı kaplayacak kadar büyüttüm; gerçek tam ekran için tarayıcı bir dokunuş istiyor.' : '\n⚠ Tam ekran yapılamadı.'; } catch { ek = '\n⚠ Tam ekran yapılamadı.'; } }
-    if (D.liste) D.liste.i = D.liste.L.findIndex(x => x.id === v.id);
+    if (D.liste) D.liste.i = D.liste.L.findIndex(x => x.id === (w?.vid || v.id));
     const ad = w?.title || v.title; return { text: `${on}▶ ${kisa(ad, 90)}${v.ch ? ' — ' + v.ch : ''}\n${r.ok ? '✓ Oynuyor (sürenin ilerlediğini ölçtüm).' : r.err ? '⚠ YouTube bu videonun burada oynatılmasına izin vermedi. Bağlantıya dokun ya da “diğerini aç” de.' : r.blocked ? '⏯ Ekranda; başlaması için bir kez dokun.' : '▶ Ekranda açıldı ama oynadığını doğrulayamadım.'}${ek}`, links: r.ok ? [] : [{ url: 'https://www.youtube.com/watch?v=' + v.id, title: '▶ YouTube’da aç' }] };
   }
   const video = s => later(async () => {
-    const { q, L } = await videoBul(s); if (!L.length) return `🔎 “${q}” için video bulamadım.`; D.liste = { tur: 'video', L: L.slice(0, 8), i: -1, t: Date.now() };
+    const { q, L } = await videoBul(s); if (!L.length) return `🔎 “${q}” için video bulamadım.`; D.liste = { tur: 'video', konu: s.konu, L: L.slice(0, 8), i: -1, t: Date.now() };
     if (s.kip === 'liste') { const U = L.slice(0, 3); return `🎬 ${U.length} ${s.tur === 'belgesel' ? 'belgesel' : 'video'} buldum:\n${U.map((v, i) => `${i + 1}. ${kisa(v.title, 80)} — ${v.ch || 'YouTube'}${v.sec ? ' (' + sureAd(v.sec) + ')' : ''}`).join('\n')}\n“İkincisini aç” diyebilirsin.`; }
     return videoAc(L[0], L, s.tam);
   }, s.kip === 'liste' ? `🔎 ${s.konu ? '“' + kisa(s.konu, 40) + '” ' : ''}${s.tur} aranıyor…` : `🎬 ${s.konu ? '“' + kisa(s.konu, 40) + '” ' : ''}${s.tur} açılıyor…`);
@@ -100,10 +100,10 @@
       ['hatirlat.unutturma', 'hatırlatma', 'Hatırlatma kurulur', (f, t) => { if (!/\bunutturma\b/.test(f)) return null; const z = zamanAl(t.replace(/akşama/i, 'bugün akşam').replace(/sabaha/i, 'yarın sabah').replace(/unutturma/i, ' ')); return z && z.metin && { k: `${z.gun} ${z.saat} hatırlat: ${z.metin.replace(/(may|mey)[ıi]$/i, m => /a/i.test(m) ? 'mak' : 'mek')}` }; }],
       ['gorev.yaz', 'görev', 'Görev kaydedilir', (f, t) => { const m = sade(t).match(/^(?:bunu\s+)?(?:yapılacak\p{L}*|görev\p{L}*)(?:\s+list\p{L}*)?\s+ekl[ei]\p{L}*\s*[:,]\s*(.{2,160})$/iu); return m && { is: () => { saveItem({ kind: 'task', text: m[1].trim() }); return `✅ Yapılacaklara eklendi: ${m[1].trim()}.`; } }; }],
       ['gorev.sor', 'görev', 'Yapılacaklar listelenir', f => /^(bugun )?(yapmam gereken\w*|yapacaklarim|yapacak isim)( isler\w*)? (ne|neler|nedir|var mi)( var)?$/.test(f) && { k: 'görevlerim' }],
-      ['not.al', 'not', 'Not kaydedilir', (f, t) => { const m = sade(t).match(/^not\s+(?:tut|düş|et|yaz)\s*:?\s+(.{2,})$/iu); return m && { is: () => { saveItem({ kind: 'note', title: m[1].slice(0, 50), text: m[1] }); return 'Not aldım: ' + m[1]; } }; }],
+      ['not.al', 'not', 'Not kaydedilir', (f, t) => { const m = sade(t).match(/^not\s+(?:tut|düş|et|yaz)\s*[:,]?\s+(.{2,})$/iu); return m && { is: () => { saveItem({ kind: 'note', title: m[1].slice(0, 50), text: m[1] }); return 'Not aldım: ' + m[1]; } }; }],
       ['kur.sor', 'döviz', 'Güncel fiyat söylenir', f => { const m = f.match(/^(gram altin|dolar|euro|avro|sterlin|altin|bitcoin|btc|ethereum|gumus)\w* (?:bugun )?(?:dustu|cikti|artti|yukseldi) mu$|^(gram altin|dolar|euro|avro|sterlin|altin|bitcoin|btc|ethereum|gumus)\w* (?:bugun )?(?:dustu|cikti|artti|yukseldi) mi$/); return m && { k: `${PARA[m[1] || m[2]]} kaç tl` }; }],
       ['borsa', 'borsa', 'Piyasa ekranı açılır', f => /^borsa\w*( bugun)?( istanbul)?( bugun)? (nasil( gidiyor)?|ne durumda|ne alemde|durumu|bak\w*)$/.test(f) && { k: 'borsa' }],
-      ['bilgi.topla', 'araştırma', 'Kaynaklı özet gelir', (f, t) => { const m = sade(t).match(/^(.{3,80}?)\s+(?:hakkında|konusunda|ile ilgili)\s+(?:bilgi|kaynak|veri)\s+(?:topla|bul|getir|derle)\p{L}*$/iu); return m && { k: `araştır: ${m[1]}` }; }],
+      ['bilgi.topla', 'araştırma', 'Kaynaklı özet gelir', (f, t) => { t = t.replace(/^\s*(?:bana\s+)?(?:internetten|internette|google['’]?dan|webden)\s+/iu, ''); const m = sade(t).match(/^(.{3,80}?)\s+(?:hakkında|konusunda|ile ilgili)\s+(?:bilgi|kaynak|veri)\s+(?:topla|bul|getir|derle)\p{L}*$/iu); return m && { k: `araştır: ${m[1]}` }; }],
       ['ses.sus', 'ses', 'Konuşma hemen kesilir', f => /^(iki|2|1|bir)? ?(dakika|saniye|dur)? ?(sus|sessiz ol|sus artik|kes sesini)$/.test(f) && { k: 'sus' }],
       ['ses.hiz', 'ses', 'Konuşma hızı değişir', f => /^(cok|fazla) (hizli|yavas) konusuyorsun$/.test(f) && { k: /hizli/.test(f) ? 'daha yavaş konuş' : 'daha hızlı konuş' }],
       ['yetenek.sor', 'merkez', 'Yetenek durumu gösterilir', f => /^(hangi |ne )?(konularda|neler?de|ne konularda) (yardimci olabil\w*|yardim edebil\w*)$|^marifet\w*( goster| neler| say)?$|^elinden (ne|neler) gel\w*$/.test(f) && { is: () => yetenekOzet() }],
@@ -178,7 +178,7 @@
   /* ---------- ses onarımı: YALNIZ sesli sözde, YALNIZ söylenen hâliyle hiçbir iş bulunamadıysa ve düzeltilmiş hâli gerçek bir komutsa ----------
      Tablo tahmin değil: 28 Ara 2026’da 366 Türkçe kaydın Whisper yazımından çıkarıldı (bul→bu, kıs→kız, km→keme, say→sar…). */
   const SON = [[/^(bu|bula|buğ)$/, 'bul'], [/^(ağaç|arch|watch|aş|açtı)$/, 'aç'], [/^(çağ|çaldı|çar)$/, 'çal'], [/^(kız|kis)$/, 'kıs'], [/^(sar|sahip)$/, 'say'], [/^gösterdi$/, 'göster'], [/^patlar$/, 'patlat'], [/^yas$/, 'yaz'], [/^söyledi$/, 'söyle'], [/^baktı$/, 'bak'], [/^yorumlar$/, 'yorumla']];
-  const IC = [[/\bkaç\s*k[ea]m[ea]l?(?!\p{L})|(?<!\p{L})kack[ea]\p{L}*/giu, 'kaç km'], [/(?<!\p{L})kar[ea]\s?kök/giu, 'karekök'], [/(?<!\p{L})va\p{L}{0,4}\s?sa\s?p[ıi]?\s?tan(?!\p{L})/giu, 'WhatsApp’tan'], [/(?<=(?:aç|çal|bul|göster))\s+sana$/iu, 'sana'], [/(?<!\p{L})belges[iı](?:['’]?l[iı]|\s+de)(?=\s)/giu, 'belgeseli'], [/^elinde anneler/iu, 'elinden neler'], [/(?<!\p{L})şemsi['’]y[ei](?!\p{L})/giu, 'şemsiye'], [/(?<=\p{L}k)[uı]\s?m([uı])(?=\s|$)/giu, ' m$1'], [/^sistan(?=\s)/iu, 'sistem'], [/(?<!\p{L})gog+l\p{L}{0,3}['’]?\p{L}{0,3}(?!\p{L})/giu, 'Google'], [/(?<!\p{L})fahr[ea]n\p{L}*/giu, 'fahrenheit'], [/(?<!\p{L})yoğ?u?r?t\s?t[uü]b\p{L}*(?:['’]\p{L}+)?/giu, 'YouTube'], [/(?<!\p{L})hep seni(?!\p{L})/giu, 'hepsini'], [/(?<!\p{L})mere(?=\s+yorumla)/giu, 'MR'], [/(?<!\p{L})fki(?!\p{L})/giu, 'vki'], [/(?<!\p{L})dinik(?!\p{L})/giu, 'klinik'], [/(?<!\p{L})(?:satrim|satrin|saturan)(?=\s)/giu, 'Satürn'], [/(?<!\p{L})arısı(?=\s+kaç)/giu, 'arası'], [/^sorun günü$/iu, 'sorun günlüğü']];
+  const IC = [[/\bkaç\s*k[ea]m[ea]l?(?!\p{L})|(?<!\p{L})kack[ea]\p{L}*/giu, 'kaç km'], [/(?<!\p{L})kar[ea]\s?kök/giu, 'karekök'], [/(?<!\p{L})va\p{L}{0,4}\s?sa\s?p[ıi]?\s?tan(?!\p{L})/giu, 'WhatsApp’tan'], [/(?<=(?:aç|çal|bul|göster))\s+sana$/iu, 'sana'], [/(?<!\p{L})belges[iı](?:['’]?l[iı]|\s+de)(?=\s)/giu, 'belgeseli'], [/^elinde anneler/iu, 'elinden neler'], [/(?<!\p{L})şemsi['’]y[ei](?!\p{L})/giu, 'şemsiye'], [/(?<=\p{L}k)[uı]\s?m([uı])(?=\s|$)/giu, ' m$1'], [/^sistan(?=\s)/iu, 'sistem'], [/(?<!\p{L})gog+l\p{L}{0,3}['’]?\p{L}{0,3}(?!\p{L})/giu, 'Google'], [/(?<!\p{L})fahr[ea]n\p{L}*/giu, 'fahrenheit'], [/(?<!\p{L})yoğ?u?r?t\s?t[uü]b\p{L}*(?:['’]\p{L}+)?/giu, 'YouTube'], [/(?<!\p{L})hep seni(?!\p{L})/giu, 'hepsini'], [/(?<!\p{L})mere(?=\s+yorumla)/giu, 'MR'], [/(?<!\p{L})fki(?!\p{L})/giu, 'vki'], [/(?<!\p{L})dinik(?!\p{L})/giu, 'klinik'], [/(?<!\p{L})(?:satrim|satrin|saturan)(?=\s)/giu, 'Satürn'], [/(?<!\p{L})arısı(?=\s+kaç)/giu, 'arası'], [/^sorun günü$/iu, 'sorun günlüğü'], [/(?<!\p{L})andev/giu, 'randev'], [/(?<=randevu\s)var$/iu, 'ver']];
   function onar(t) {
     let s = String(t || '').trim().replace(/[.!?]+$/, ''); for (const [k, y] of IC) s = s.replace(k, y); s = s.replace(/,(?=\s*\p{L}+,?\s+kaç km)/giu, '').replace(/,\s*(?=kaç km)/giu, ' ');
     const L = s.split(/\s+/); if (L.length > 1) { const w = L.at(-1).toLocaleLowerCase('tr-TR'), e = SON.find(([k]) => k.test(w)); if (e) { L[L.length - 1] = e[1]; s = L.join(' '); } } return s;
@@ -223,8 +223,13 @@ const anlati = ANLATI(f); /* “dün video izledim”, “müzik dinlemeyi sever
     const s = sade(t); if (F(s) !== F(t0) && s.length > 2) { const r2 = cal(s); if (r2) return r2; }
     return r;
   };
+  /* “▶ Oynatılıyor.” yalnız emrin verildiğini gösterir: 2,5 sn sonra sürenin gerçekten ilerlediği ölçülür, ilerlemiyorsa düzeltilir */
+  function oynadiMi() {
+    const w = oynatici(); if (!w) return; const an = () => { try { return w.video ? w.video.currentTime : w.yt?.getCurrentTime?.() ?? null; } catch { return null; } }, a = an(), g = window.jarvisGec?.al?.();
+    setTimeout(() => { const b = an(); let st = -1; try { st = w.video ? (w.video.paused ? 2 : 1) : w.yt?.getPlayerState?.(); } catch {} if (w.closed || (b != null && b > (a || 0)) || st === 3) return; window.jarvisGec?.bas?.(g); bubble('ai', st === 2 && b > 0 ? '⏸ Video duraklatılmış görünüyor.' : '⚠ Oynatma komutunu verdim ama video ilerlemiyor. “Diğerini aç” de ya da oynatıcıya bir kez dokun.'); }, 2500);
+  }
   localCommand = t0 => {
-    const r = ana(t0); if (!sesli || ic || guest() || (r && !/^🤔/.test(String(r)))) return r;
+    const r = ana(t0); if (/^▶ Oynatılıyor\.?$/.test(String(r?.text || r || ''))) oynadiMi(); if (!sesli || ic || guest() || (r && !/^🤔/.test(String(r)))) return r;
     const s = onar(t0); if (F(s) === F(t0) || /\b(sil|gonder|sifirla|onayliyorum|kaldir|ode)\w*\b/.test(F(s))) return r;
     sesli = false; try { const x = ana(s); if (x && !/^🤔/.test(String(x))) { if (D.son) D.son.ses_onarimi = s; return x; } } finally { sesli = true; } return r;
   };
