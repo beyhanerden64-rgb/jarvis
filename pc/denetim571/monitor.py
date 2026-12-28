@@ -76,6 +76,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type',{'js':'application/javascript','html':'text/html; charset=utf-8',
             'png':'image/png','webmanifest':'application/manifest+json'}.get(key.rsplit('.',1)[-1],'application/octet-stream'))
         self.send_header('Permissions-Policy','camera=(), microphone=(), geolocation=(), display-capture=()')
+        self.send_header('Content-Security-Policy','connect-src http://'+self.server.host+' blob: data:')
         self.send_header('Cache-Control','no-store')
         self.end_headers()
         self.wfile.write(data)
@@ -152,7 +153,9 @@ def worker(lane,log,short,stop):
                 viewport={'width':390,'height':844} if lane=='webkit' else {'width':1280,'height':800})
             trace("context")
             ctx.route(re.compile('^https?://(?!'+re.escape(url[7:])+')'),lambda r:r.abort())
-            ctx.route_web_socket('**/*',lambda w:w.close())
+            # Synchronous close within the Playwright callback can deadlock.
+            # Leave sockets isolated without connecting them to a server.
+            ctx.route_web_socket('**/*',lambda w:None)
             ctx.add_init_script('('+INIT+')()')
             trace("new_page")
             page=ctx.new_page()
@@ -221,11 +224,15 @@ def audit(path,lane,trial=False):
     rows=records[1:-1]
     require(len(rows)==z['samples'] and len(rows)>=1+goal//(3 if trial else 60),'COUNT')
     prev=0
+    stamp=datetime.fromisoformat(a['utc'])
     largest=peak=0
     for n,x in enumerate(rows):
         require(x['event']=='SAMPLE' and x['seq']==n and x['origin']==a['origin'],'SESSION')
         require(0<=x['gap']<GAP and 0<=x['elapsed']-prev<GAP and x['cost']<GAP,'GAP')
         if n==0:require(x['elapsed']<1,'FIRST')
+        current=datetime.fromisoformat(x['utc'])
+        require(0<=(current-stamp).total_seconds()<GAP,'WALL_GAP')
+        stamp=current
         prev=x['elapsed']
         largest=max(largest,x['gap'])
         peak=max(peak,x.get('heap') or 0)
