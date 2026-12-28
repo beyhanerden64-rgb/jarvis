@@ -138,7 +138,11 @@ PROBE="""async i=>{
 }"""
 def worker(lane,log,short,stop):
     from playwright.sync_api import sync_playwright
+    def trace(stage):
+        if short:print(lane,stage,utc(),flush=True)
+    trace("init")
     with fixture() as (url,pc),sync_playwright() as api:
+        trace("launch")
         b=getattr(api,lane).launch(headless=True,timeout=45000)
         try:
             ctx=b.new_context(locale='tr-TR',timezone_id='Europe/Istanbul',service_workers='block',
@@ -150,12 +154,15 @@ def worker(lane,log,short,stop):
             errors=[]
             page.on('pageerror',lambda e:errors.append(type(e).__name__))
             page.set_default_timeout(20000)
+            trace("navigate")
             page.goto(url,wait_until='domcontentloaded')
+            trace("loaded")
             page.wait_for_function('()=>window.SaturnCore && window.jarvisMerkez && window.jarvisBelge')
             page.wait_for_timeout(2500)
             origin=page.evaluate('performance.timeOrigin')
             page.on('framenavigated',lambda f:errors.append('RELOAD') if f==page.main_frame else None)
             period,goal=(3,9) if short else (60,RUNS[lane]*3600)
+            trace("ready")
             start=last=clocks()
             write_line(log,dict(event='START',origin=origin,goal=goal,lane=lane,trial=short,version=b.version))
             index=0
@@ -163,6 +170,7 @@ def worker(lane,log,short,stop):
                 if stop.is_set():raise ValueError('STOPPED')
                 now=clocks()
                 elapsed,gap=measure(start,last,now)
+                trace("probe"+str(index))
                 try: row=page.evaluate(PROBE,index)
                 except Exception as exc:
                     import re
@@ -190,6 +198,9 @@ def worker(lane,log,short,stop):
 def run_child(*args):
     try:worker(*args)
     except Exception as e:
+        if args[2]:
+            import traceback
+            traceback.print_exc(limit=5)
         write_line(args[1],dict(event='FAIL',reason=safe_error(e)))
         raise SystemExit(1)
 
