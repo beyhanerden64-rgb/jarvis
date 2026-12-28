@@ -1,0 +1,41 @@
+name: Saturn 57.2.0 sensör izin ve ölçüm regresyonu
+on:
+  push:
+    branches: ['sensor/57.2.0-29aralik']
+permissions: {contents: read}
+jobs:
+  sensor:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {br: chromium, dev: ''}
+          - {br: webkit, dev: 'iPhone 13'}
+    env:
+      BR: ${{ matrix.br }}
+      DEV: ${{ matrix.dev }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false, fetch-depth: 2}
+      - run: |
+          python3 bg/derle-572.py
+          npm install --no-audit --no-fund --ignore-scripts playwright@1
+          npx playwright install --with-deps "$BR"
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/server.log 2>&1 &
+          trap 'kill $!' EXIT
+          sleep 1
+          cp algi.js /tmp/sensor-fixed.js
+          git show HEAD^:algi.js > algi.js
+          set +e
+          timeout 60s node bg/sensor-572-e2e.cjs >/tmp/sensor-before.log 2>&1
+          before=$?
+          set -e
+          cp /tmp/sensor-fixed.js algi.js
+          cat /tmp/sensor-before.log
+          if [[ "$before" != 1 ]] || ! grep -q 'Timeout' /tmp/sensor-before.log; then echo "Beklenen eski hata gözlenmedi ($before)"; exit 1; fi
+          echo "Eski izin yanıtı hatası gözlendi"
+          timeout 100s node bg/sensor-572-e2e.cjs
+          python3 bg/derle-572.py
