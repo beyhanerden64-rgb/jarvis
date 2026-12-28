@@ -1,0 +1,27 @@
+name: Saturn 571 Windows denetim provasi
+on:
+  push:
+    branches: ['izleme/57.1.0-6a84a6f']
+permissions:
+  contents: read
+jobs:
+  monitor:
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -I -X utf8 -B pc/denetim571/monitor.py --verify
+      - run: python -m pip install --only-binary=:all: playwright==1.56.0
+      - run: python -m playwright install ${{ matrix.engine }}
+      - run: python -I -X utf8 -B pc/denetim571/monitor.py --trial ${{ matrix.engine }}
