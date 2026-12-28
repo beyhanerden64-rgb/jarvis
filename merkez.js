@@ -41,7 +41,7 @@
     const r = await M().playYT(v, { kind: 'video', list: L, q: D.liste?.konu || v.title, w: D.liste?.w && !D.liste.w.closed ? D.liste.w : null }), w = r.w; let ek = '';
     if (tam && w) { try { M().fullscreen(w, true); await new Promise(r => setTimeout(r, 500)); ek = document.fullscreenElement ? '\n✓ Tam ekran.' : w.el?.classList.contains('max') ? '\n⛶ Pencereyi ekranı kaplayacak kadar büyüttüm; gerçek tam ekran için tarayıcı bir dokunuş istiyor.' : '\n⚠ Tam ekran yapılamadı.'; } catch { ek = '\n⚠ Tam ekran yapılamadı.'; } }
     if (D.liste) D.liste.i = D.liste.L.findIndex(x => x.id === (w?.vid || v.id));
-    const ad = w?.title || v.title; return { text: `${on}▶ ${kisa(ad, 90)}${v.ch ? ' — ' + v.ch : ''}\n${r.ok ? '✓ Oynuyor (sürenin ilerlediğini ölçtüm).' : r.err ? '⚠ YouTube bu videonun burada oynatılmasına izin vermedi. Bağlantıya dokun ya da “diğerini aç” de.' : r.blocked ? '⏯ Ekranda; başlaması için bir kez dokun.' : '▶ Ekranda açıldı ama oynadığını doğrulayamadım.'}${ek}`, links: r.ok ? [] : [{ url: 'https://www.youtube.com/watch?v=' + v.id, title: '▶ YouTube’da aç' }] };
+    window.jarvisMedyaKomut = Date.now(); const ad = w?.title || v.title; return { text: `${on}▶ ${kisa(ad, 90)}${v.ch ? ' — ' + v.ch : ''}\n${r.ok ? '✓ Oynuyor (sürenin ilerlediğini ölçtüm).' : r.err ? '⚠ YouTube bu videonun burada oynatılmasına izin vermedi. Bağlantıya dokun ya da “diğerini aç” de.' : r.blocked ? '⏯ Ekranda; başlaması için bir kez dokun.' : '▶ Ekranda açıldı ama oynadığını doğrulayamadım.'}${ek}`, links: r.ok ? [] : [{ url: 'https://www.youtube.com/watch?v=' + v.id, title: '▶ YouTube’da aç' }] };
   }
   const video = s => later(async () => {
     const { q, L } = await videoBul(s); if (!L.length) return `🔎 “${q}” için video bulamadım.`; D.liste = { tur: 'video', konu: s.konu, L: L.slice(0, 8), i: -1, t: Date.now() };
@@ -230,7 +230,8 @@ const anlati = ANLATI(f) && !tam(t); /* “dün video izledim”, “müzik dinl
     setTimeout(() => { const b = an(); let st = -1; try { st = w.video ? (w.video.paused ? 2 : 1) : w.yt?.getPlayerState?.(); } catch {} if (w.closed || (b != null && b > (a || 0)) || st === 3) return; window.jarvisGec?.bas?.(g); bubble('ai', st === 2 && b > 0 ? '⏸ Video duraklatılmış görünüyor.' : '⚠ Oynatma komutunu verdim ama video ilerlemiyor. “Diğerini aç” de ya da oynatıcıya bir kez dokun.'); }, 2500);
   }
   localCommand = t0 => {
-    const r = ana(t0); if (/^▶ Oynatılıyor\.?$/.test(String(r?.text || r || ''))) oynadiMi(); if (!sesli || ic || guest() || (r && !/^🤔/.test(String(r)))) return r;
+    const r = ana(t0); if (/^(?:▶|🎬|🎵|⏯)/u.test(String(r?.text || r || ''))) window.jarvisMedyaKomut = Date.now();
+    if (/^▶ Oynatılıyor\.?$/.test(String(r?.text || r || ''))) oynadiMi(); if (!sesli || ic || guest() || (r && !/^🤔/.test(String(r)))) return r;
     const s = onar(t0); if (F(s) === F(t0) || /\b(sil|gonder|sifirla|onayliyorum|kaldir|ode)\w*\b/.test(F(s))) return r;
     sesli = false; try { const x = ana(s); if (x && !/^🤔/.test(String(x))) { if (D.son) D.son.ses_onarimi = s; return x; } } finally { sesli = true; } return r;
   };

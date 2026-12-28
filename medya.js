@@ -358,7 +358,7 @@
       if (cmd === 'sonraki') return nextInQueue(w, true) || (w.cands?.length ? (playYT(w.cands.find(c => c.id !== w.vid && !(w.tried || new Set()).has(c.id)) || w.cands[1], { kind: w.kind, list: w.cands, q: w.q, w }), '⏭ Sonraki video') : 'Sırada video yok.');
       if (cmd === 'onceki') { const h = S.get('gecmis', []).filter(x => x.id !== w.vid).at(-1); if (!h) return 'Önceki video yok.'; playYT({ id: h.id, title: h.title }, { kind: h.kind, w }); return '⏮ ' + h.title; }
       if (cmd === 'basa') { p.seekTo(0, true); return '⏮ Başa alındı.'; }
-    } catch (e) { return '⚠ Oynatıcı hazır değil: ' + e.message; }
+    } catch (e) { return /is not a function|undefined|null/.test(e.message) ? '⚠ Oynatıcı henüz hazır değil; birkaç saniye sonra yeniden söyle.' : '⚠ Oynatıcı hazır değil: ' + e.message; }
     return null;
   }
 
@@ -380,7 +380,8 @@
           if (film ? player.paused || player.muted : player.getPlayerState?.()!==1 || player.isMuted?.()) return;
           const v=film?player.volume:player.getVolume();
           if (!(v>0)) return;
-          const pause=P().ios, low=film?v*.2:Math.round(v*.2);
+          const pause=P().ios; if(pause && Date.now()-(window.jarvisMedyaKomut||0)<12000) return; /* 57.0: iPhone’da “sürdürüyorum” sesi, az önce başlatılan videoyu yeniden durduruyordu */
+          const low=film?v*.2:Math.round(v*.2);
           if(pause) film?player.pause():player.pauseVideo();
           else if(film) player.volume=low;
           else player.setVolume(low);
