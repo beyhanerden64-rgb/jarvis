@@ -12,7 +12,10 @@ const {open,BR,DEV}=require('./ortak.cjs'),assert=require('node:assert/strict');
   const box=p.locator('.bd2ov');
   const openPanel=()=>p.evaluate(()=>{jarvisBeden2.examPanel();});
   const press=el=>DEV?el.tap({timeout:7000}):el.click({timeout:7000});
-  const start=()=>press(box.locator('#bd2Start'));
+  const start=async()=>{
+   assert.equal(await p.evaluate(()=>navigator.mediaDevices===window.__posturMedia && typeof navigator.mediaDevices?.getUserMedia==='function'),true,'Kamera test nesnesi kayboldu');
+   await press(box.locator('#bd2Start'));
+  };
   const close=()=>press(box.getByRole('button',{name:'Kapat',exact:true}));
   const requestCount=async n=>{
    try{await p.waitForFunction(n=>__camera.length===n,n,{timeout:8000});}
@@ -21,7 +24,10 @@ const {open,BR,DEV}=require('./ortak.cjs'),assert=require('node:assert/strict');
   await p.evaluate(()=>{
    const M=function(){};M.requestPermission=()=>Promise.resolve('denied');
    Object.defineProperty(window,'DeviceMotionEvent',{value:M,writable:true,configurable:true});
-   if(!navigator.mediaDevices)Object.defineProperty(navigator,'mediaDevices',{value:{},configurable:true});
+   // WebKit'te tarayıcı nesnesi değişse de deneme gerçek kameraya düşmemeli.
+   const testMedia = {};
+   Object.defineProperty(navigator,'mediaDevices',{value:testMedia,configurable:true});
+   window.__posturMedia = testMedia;
    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:()=>Promise.reject(new DOMException('Test','NotAllowedError'))});
   });
   await openPanel();await start();
