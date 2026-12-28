@@ -53,7 +53,8 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   ok('CANLI “dur” → bekletme (iptal değil), kalan ses saklandı', dz.p && dz.dd?.tur === 'canli', JSON.stringify(dz));
   const nz = await p.evaluate(() => window.__starts.length); ws().send(chunk(77)); await p.waitForTimeout(1200);
   ok('beklerken modelden kendiliğinden gelen ses çalınmadı', await p.evaluate(n => !window.__starts.slice(n).some(x => x.m === 77), nz));
-  S({ inputTranscription: { text: 'Satürn yarın hava nasıl olacak' } }); await p.waitForTimeout(100); ws().send(chunk(66)); S({ outputTranscription: { text: 'Yarın güneşli.' } }); await p.waitForTimeout(1500); S({ turnComplete: true }); await p.waitForTimeout(500);
+  /* 57.0: hava sorusu artık gerçek veriyle yerelden cevaplanır (canli-komut-e2e); burada modele kalan bir soru gerekir */
+  S({ inputTranscription: { text: 'Satürn yelkenli tekne rüzgâra karşı nasıl gider anlat' } }); await p.waitForTimeout(100); ws().send(chunk(66)); S({ outputTranscription: { text: 'Zikzak çizerek ilerler.' } }); await p.waitForTimeout(1500); S({ turnComplete: true }); await p.waitForTimeout(500);
   const yz = await p.evaluate(n => ({ m: window.__starts.slice(n).map(x => x.m), p: window.jarvisLive.duraklatildi(), dd: store.get('oc.duraklat', null) }), nz);
   ok('beklerken yeni soru → eski yanıt iptal, yeni cevap çalındı', yz.m.includes(66) && !yz.m.some(m => m >= 30 && m <= 37) && !yz.p && !yz.dd, JSON.stringify(yz));
   // bağlantı kesintisi göstergesi
