@@ -159,8 +159,25 @@ def mem_info():
 
 def cpu_load():
     if WIN:
+        # Çekirdek süresine boşta geçen süre dahildir. Büyük sistemlerde tüm işlemci grupları için CIM kullan.
+        if 0 < (os.cpu_count() or 0) <= 64:
+            try:
+                def counters():
+                    idle, kernel, user = (ctypes.c_ulonglong() for _ in range(3))
+                    if not ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user)):
+                        raise OSError('İşlemci sayacı okunamadı')
+                    return idle.value, kernel.value + user.value
+                idle0, total0 = counters()
+                time.sleep(0.25)
+                idle1, total1 = counters()
+                span, free = total1 - total0, idle1 - idle0
+                if span > 0 and 0 <= free <= span:
+                    return round(100 * (span - free) / span)
+            except (AttributeError, OSError):
+                pass
         try:
-            return int(float(ps('(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average', 15) or 0))
+            measured = ps('(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average', 2)
+            return int(float(measured)) if measured and measured.strip() else -1
         except Exception:
             return -1
     try:

@@ -29,7 +29,14 @@ with tempfile.TemporaryDirectory() as tmp:
         check(get({'tool':'sistem_ozet','onay':'false'})[0]==400,'metin onay değildir')
         check(get({'tool':'sistem_ozet','args':'hata'})[0]==400,'bozuk argüman reddi')
         check(get({'tool':'dosya_sil','args':[],'onay':False})[0]==422,'izinsiz silme reddi')
-        check(get({'tool':'sistem_ozet','args':[]})[1]['data']['RAM'],'yerel bellek ölçümü')
+        import time
+        for i in range(3 if J.WIN else 1):
+            start=time.monotonic()
+            metrics=get({'tool':'sistem_ozet','args':[]})[1]['data']
+            elapsed=time.monotonic()-start
+            check(metrics['RAM'] and metrics['Disk'],'yerel bellek ölçümü')
+            if J.WIN:
+                check(metrics['CPU'].startswith('%') and 0<=int(metrics['CPU'][1:])<=100 and elapsed<4,'Windows CPU RAM disk '+str(round(elapsed,3))+' sn')
         check(J.cfg['kod'] not in (D/'islem-kaydi.txt').read_text(),'günlükte erişim kodu yok')
     finally:
         srv.shutdown();srv.server_close();thread.join()
