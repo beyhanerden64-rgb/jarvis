@@ -169,7 +169,27 @@
         if (/^geri don(\s+(onceki|bir onceki)\s+(ekrana|sayfaya))?$|^bir onceki ekrana don$/.test(f)) { const r = _lc('geri'); return r || '↩ Geri dönülecek açık bir ekran yok; ana ekrandasın.'; }
         if ((m = t.replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,\s]+/i, '').match(/^(.{2,40}?)['’]?(?:[ıiuü]|y[ıiuü]|n[ıiuü])?\s+(?:durumunu\s+)?(?:kontrol et|denetle|tara|bir bak|kontrol)$/i))) { const r = ekrana(m[1]); if (r) return r; }
         if (/^fizyovita(?:['’]?(?:yı|yi|ı|i))?\s+(?:aç|ac)$|^fizyovita instagram(ı|i)?\s+(aç|ac)$/i.test(t.replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,\s]+/i, ''))) { const u = 'https://www.instagram.com/fizyo_vitaaa/'; const ok = linkAc(u, '📷 FİZYOVİTA Instagram'); return `📷 FİZYOVİTA Instagram ${ok ? 'açıldı' : 'hazır — dokun'} (@fizyo_vitaaa). Klinik web siten varsa bir kez söyle: “fizyovita adresi alanadi.com”.`; }
-        if ((m = f.match(/^(?:bilgisayarim(?:daki|da)?\s+)?(indirilenler(?:i)?|indirilen dosyalar(?:i)?|son indirilenler(?:i)?|masaustu(?:nu)?|belgelerim(?:i)?|belgeler(?:i)?)\s*(?:klasorunu|klasoru)?\s*(?:goster|ac|listele)$/))) { const T = typeof TOOLS !== 'undefined' ? TOOLS : null; const pc = /windows|mac|linux/i.test(navigator.userAgent) && !/android|iphone/i.test(navigator.userAgent); if (!pc) return '💻 Eksik olan: bu istek bilgisayarındaki klasöre bakmak; telefondan bilgisayarına doğrudan erişemem. Bilgisayarda SATÜRN yardımcısını çalıştırıp eşleştirirsen (“bilgisayarı eşleştir”) telefondan da listelerim.'; return _lc('Bilgisayarımdaki son indirilen dosyaları listele') || '💻 Bilgisayar yardımcısına soruluyor…'; }
+        if ((m = f.match(/^(?:bilgisayarim(?:daki|da)?\s+)?(indirilenler(?:i)?|indirilen dosyalar(?:i)?|son indirilenler(?:i)?|masaustu(?:nu)?|belgelerim(?:i)?|belgeler(?:i)?)\s*(?:klasorunu|klasoru)?\s*(?:goster|ac|listele)$/))) {
+          const locked=()=>window.SaturnCore?.restricted?.()||window.jarvisUltra?.guest?.()||window.document?.getElementById('lock')?.hidden===false;
+          if(locked())return 'Belgelere erişim kapalı.';
+          if(f==='belgelerimi goster')return _lc('dosya merkezi')||'Dosya merkezi şu an kullanılamıyor.';
+          const directory=m[1].startsWith('masaustu')?'Desktop':m[1].startsWith('belge')?'Documents':'Downloads';
+          const title=({Desktop:'Masaüstü',Documents:'Belgeler',Downloads:'İndirilenler'})[directory];
+          if((typeof pcLocal==='undefined'||!pcLocal)&&!(typeof sync!=='undefined'&&sync.ready?.()))return 'Bilgisayar yardımcısı bağlı değil. '+title+' klasörü okunmadı.';
+          const ticket=window.jarvisGec?.ep?.();
+          const current=()=>!locked()&&ticket===window.jarvisGec?.ep?.();
+          setTimeout(async()=>{
+            if(!current())return;
+            try{
+              const ok=await confirmAction(title+' klasöründeki en son 50 adı bu ekranda göster?',()=>{});
+              if(!current())return;
+              if(!ok){note('Klasör isteği iptal edildi.');return}
+              const result=await window.jarvisRunTools(['pc|klasor_listele|~/'+directory],{say:()=>{},voiceTurn:false});
+              if(current())note(result?.text||'Klasör listesi alınamadı.');
+            }catch{if(current())note('Klasör okunamadı. Bilgisayar bağlantısını kontrol et.')}
+          },0);
+          return title+' klasörü için onay bekleniyor.';
+        }
       }
       { const m = t.replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,\s]+/i, '').match(/^(?!(?:ön|on|ana)\s)(.{2,80}?)\s+(?:ön ekrana|on ekrana|ekrana|ön ekranda|ekranda|öne|ana ekrana)\s+(?:yansıt|yansit|getir|göster|goster|aç|ac|al|koy|çıkar|cikar|ver)$/i) || t.match(/^(?:ön ekrana|ekrana)\s+(?:yansıt|getir|göster)\s*[:,]?\s*(.{2,80})$/i);
         if (m) { let r; window.__ekranYokla = true; try { r = ekrana(m[1]); } finally { window.__ekranYokla = false; } if (r) return r;

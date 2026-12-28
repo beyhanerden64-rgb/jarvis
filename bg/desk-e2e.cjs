@@ -39,6 +39,10 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
   });
   for(const [n,v] of ret.entries())a.match(v,n===10?/bekleyen kontrol yok/:n%2?/iptal edildi/:/kontrol ediliyor/);
   a.equal(await p.evaluate(()=>SaturnDesk.pending()),null);
+  await p.evaluate(async()=>{document.getElementById('drawerClose').click();await typedTurn('Belgelerimi göster',false)});
+  await p.waitForFunction(()=>[...document.querySelectorAll('#feed .msg.ai')].some(el=>el.textContent.includes('DOSYA MERKEZİ')),null,{timeout:12000});
+  a.equal(await p.evaluate(()=>document.getElementById('feed').textContent.includes('Bilgisayar yardımcısına soruluyor')),false);
+  console.log('PASS '+BR+' · Belgelerimi göster → DOSYA MERKEZİ');
   console.log('PASS '+BR+' · çalışma masası, mobil genişlik, 22 görev, 15 ön koşul, 7 komut, iptal');
  }finally{await h.b.close()}
 })().catch(e=>{console.error('FAIL masa',e);process.exitCode=1});
