@@ -16,16 +16,19 @@ const { open } = require('./ortak.cjs'); let F = 0; const ok = (n, c, x = '') =>
     AudioHub.capture=function(...args){try{return cap.apply(this,args)}catch(e){audioTest.captureError=String(e.message||e).slice(0,135);throw e}};
     addEventListener('jarvis-live-ended',()=>audioTest.end=true);
     addEventListener('jarvis-live-ariza',e=>audioTest.failure=String(e.detail?.msg||'').slice(0,110));
-    // WebKit'te başlatma kullanıcı dokunuşu sırasında gerçekleşir.
-    const b=document.createElement('button');b.id='startSynthetic';b.textContent='Başlat';b.style.cssText='position:fixed;top:15px;left:15px;z-index:2147483647';
-    b.onclick=()=>{audioTest.gesture=navigator.userActivation?.isActive;window.startPending=jarvisLive.start();b.remove()};
-    document.body.appendChild(b);
+    // Deneme sayfasında kullanıcı etkinliği ile başlat. Tuşu komut olarak işleme.
+    window.addEventListener('keydown',e=>{
+      e.stopImmediatePropagation();e.preventDefault();
+      audioTest.gesture=navigator.userActivation?.isActive;audioTest.key=e.isTrusted;
+      window.startPending=jarvisLive.start();
+    },{capture:true,once:true});
   });
-  await p.locator('#startSynthetic').click({timeout:6000});
+  await p.keyboard.press('F8');
+  await p.waitForFunction(()=>Boolean(window.startPending),null,{timeout:12000,polling:100});
   await p.evaluate(()=>window.startPending);
   console.log('START',await p.evaluate(()=>JSON.stringify(audioTest)));
   try {
-    await p.waitForFunction(()=>jarvisLive.state()?.ready,null,{timeout:15000});
+    await p.waitForFunction(()=>jarvisLive.state()?.ready,null,{timeout:15000,polling:100});
     ok('CANLI açıldı (sahte sunucu)',true);
   } catch {
     const state=await p.evaluate(()=>({active:jarvisLive.active(),attempts:jarvisLive.state()?.attempts.map(a=>a.code),audio:AudioHub.ctx?.state,online:navigator.onLine}));
