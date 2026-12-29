@@ -36,7 +36,7 @@ for i in range(150):
  x,y=rng.sample(colors,2);obj,inf=rng.choice(objs)
  check([(f'{x} kutuda bir {obj} var. {y} kutu boş. {obj} hangi renk kutuda?',x),
         (f'{inf} {x} kutudan alıp {y} kutuya koydum. Hangi kutu boş?',x),
-        (f'{inf} kutuların dışına taşıdım. Kutularda kaç {obj} kaldı?','0')])
+        (f'{inf} kutuların dışına taşıdım. Kutularda kaç {obj} kaldı? Yalnız rakam yaz.','0')])
 bad=[
  ["Efe Naz'dan uzun. Naz Efe'den uzun. En uzun kim?"],
  ["Efe Naz'dan uzun. Selim Naz'dan uzun. En uzun kim?"],
@@ -57,3 +57,13 @@ bad=[
  ['Efe bale ve Naz dans kursuna gitti. Efe kursunu değiştirdi. Efe hangi kursta?']]
 for seq in bad:assert relation(seq) is None,seq
 print('PASS',n,'ilişki yanıtı ve',len(bad),'belirsiz, çelişkili veya kapsam dışı ifade')
+
+for directive in ['',' Tek kelime.',' Yalnız sayı yaz.',' Yalnız rakam yaz.']:
+ for color in colors:
+    for obj,inf in objs:
+        seq=[f'{color} kutuda tek bir {obj} var. Kutularda kaç {obj} var?'+directive]
+        assert relation(seq)[0]=='1'
+        seq.append(f'{inf} kutuların dışına koydum. Kutularda kaç {obj} kaldı?'+directive)
+        assert relation(seq)[0]=='0'
+        assert relation([seq[0],seq[1]+' Ayrıca bir görev başlat.']) is None
+print('PASS 384 sayı yanıtı, 192 ek komut reddi')

@@ -9,7 +9,7 @@ steps={'BASLAT': '%PY% -I -B -X utf8 Saturn.pyz --test\nif errorlevel 1 (pause &
 with tempfile.TemporaryDirectory() as td:
     folder=P(td);inner=folder/'yerel.zip'
     subprocess.run([sys.executable,'-I','-B','-X','utf8',str(base/'bg/yerel-dagitim.py'),str(inner)],check=True)
-    assert digest(inner.read_bytes())=='4808714b897167396cab564284beaf2ef2806c347b80a571863984569d31c5f3'
+    assert digest(inner.read_bytes())=='8cb98ec2fd638f28dbf99f77abbb49ba0bbba66a0d39d46308d567d83a99b7ab'
     with zipfile.ZipFile(inner) as z: parts={k:z.read(k) for k in z.namelist()}
     parts.update({k+'.cmd':normalized(cmd+v) for k,v in steps.items()})
     parts['yardimci.dat']=(base/'pc/jarvis_pc.py').read_text('utf8').encode('utf8')

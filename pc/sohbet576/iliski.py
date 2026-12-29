@@ -118,7 +118,7 @@ def relation(turns):
         answer=None
         if not isinstance(line,str) or not 0<len(line)<=240 or line.count('?')>1:
             state=None;continue
-        s=re.sub(r'[.?!]\s*(?:tek (?:kelime|sözcük)|yalnız (?:isim|ismi))(?: yaz)?[.!]?$','',norm(line))
+        s=re.sub(r'[.?!]\s*(?:tek (?:kelime|sözcük)|yalnız (?:isim|ismi|rakam|sayı))(?: yaz)?[.!]?$','',norm(line))
         for clause in re.split(r'[.!?]+\s*',s.rstrip('.!?')):
             clause=re.sub('^(?:şimdi |peki )+','',clause)
             if answer or not clause:
