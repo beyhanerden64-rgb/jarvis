@@ -1,7 +1,7 @@
 'use strict';
 /* SATÜRN 51.9 — EYLEM MOTORU: konuşmayı gerçek işleme bağlar.
  *  1 KAMERA: ön/arka kamera, kamera değiştir, geniş açı/telefoto (cihazın kamera listesinden), sesle fotoğraf çek, sesle nesne analizi
- *    (analiz: var olan görüntü yolu — setImage + typedTurn → Gemini görüntü). Fotoğraf yalnız bu cihazda; sunucuya gitmez (analiz istenmedikçe).
+ *    (analiz: var olan görüntü yolu — prepareImage + typedTurn → Gemini görüntü). Fotoğraf yalnız bu cihazda; sunucuya gitmez (analiz istenmedikçe).
  *  2 SÖYLEYİŞ YÖNLENDİRİCİ: önce VAR OLAN komutlar çalışır; hiçbiri anlamazsa farklı söyleyişler var olan karşılık fonksiyona yönlenir
  *    (konum, nöbetçi eczane, Instagram hesabım, WhatsApp’tan yaz, piyasa analizi, hesap motorları, modül durumu). Yeni kopya özellik YOK.
  *  3 “eylem testi”: 15 temel komutun bu cihazdaki GERÇEK hazırlığını ölçer (izin durumu, kamera sayısı, bağlantılar) — tahmin değil.
@@ -17,66 +17,113 @@
   /* ================= 1 KAMERA ================= */
   const C = { s: null, box: null, v: null, devs: [], facing: 'environment', label: '' };
   const camErr = e => { const n = e?.name || ''; return /NotAllowed|Security/.test(n) ? 'Kamera izni verilmedi. iPhone: Ayarlar → Safari (ya da SATÜRN) → Kamera → İzin Ver; bilgisayar: adres çubuğundaki kilit → Kamera → İzin ver. Sonra tekrar söyle.' : /NotFound|DevicesNotFound|Overconstrained/.test(n) ? 'Bu cihazda istenen kamera bulunamadı.' : /NotReadable|TrackStart/.test(n) ? 'Kamera başka bir uygulamada açık (FaceTime, Zoom, Kamera…). Onu kapatıp tekrar dene.' : 'Kamera açılamadı: ' + (e?.message || n); };
-  const isOpen = () => !!(C.s && C.s.getVideoTracks().some(t => t.readyState === 'live') && C.box?.isConnected);
-  let camTicket = 0;
-  function camClose(msg = true) { ++camTicket; try { C.s?.getTracks().forEach(t => t.stop()); } catch {} C.box?.remove(); C.s = null; C.box = null; C.v = null; return msg ? '📷 Kamera kapatıldı.' : ''; }
+  const ready = v => !!v && v.videoWidth > 0 && v.videoHeight > 0 && v.readyState >= 2;
+  const isOpen = () => !!(ready(C.v) && C.s && C.s.getVideoTracks().some(t => t.readyState === 'live') && C.box?.isConnected);
+  let camTicket = 0, opening = false, queued = 0;
+  function cameraLater(fn, msg) {
+    const order = ++camTicket;
+    queued = order;
+    return later(() => {
+      if (order !== camTicket) return '';
+      queued = 0;
+      return fn();
+    }, msg);
+  }
+  function camClose(msg = true) { ++camTicket; opening = false; queued = 0; try { C.s?.getTracks().forEach(t => t.stop()); } catch {} C.box?.remove(); C.s = null; C.box = null; C.v = null; return msg ? '📷 Kamera kapatıldı.' : ''; }
   async function devices() { try { C.devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch { C.devs = []; } return C.devs; }
   async function camOpen({ facing = 'environment', deviceId = null } = {}) {
     if (!navigator.mediaDevices?.getUserMedia) throw Error('Bu tarayıcı kameraya erişemiyor (güvenli bağlantı/HTTPS ya da tarayıcı desteği yok).');
-    camClose(false); const ticket = camTicket; try { window.jarvisUnlock?.(); } catch {}
+    camClose(false); const ticket = camTicket; opening = true; try { window.jarvisUnlock?.(); } catch {}
     const video = deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } } : { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 } };
-    let s; try { s = await navigator.mediaDevices.getUserMedia({ video, audio: false }); } catch (e) { logR('kamera', false, e?.name || ''); throw Error(camErr(e)); }
+    let s; try { s = await navigator.mediaDevices.getUserMedia({ video, audio: false }); } catch (e) { if (ticket !== camTicket) return ''; opening = false; logR('kamera', false, e?.name || ''); throw Error(camErr(e)); }
     if (ticket !== camTicket) { s.getTracks().forEach(t=>t.stop()); return ''; }
-    const tr = s.getVideoTracks()[0], st = tr.getSettings?.() || {};
-    C.s = s; C.facing = st.facingMode || (deviceId ? (/front|ön|user|facetime/i.test(tr.label) ? 'user' : 'environment') : facing); C.label = tr.label || '';
+    C.s = s;
+    const tr = s.getVideoTracks()[0];
+    const fail = (code, msg) => { camClose(false); logR('kamera', false, code); throw Error(msg); };
+    if (!tr || tr.readyState !== 'live') fail('NoVideoTrack', 'Kamera akışı başlamadı.');
+    const st = tr.getSettings?.() || {};
+    C.facing = st.facingMode || (deviceId ? (/front|ön|user|facetime/i.test(tr.label) ? 'user' : 'environment') : facing); C.label = tr.label || '';
     await devices();
     if (ticket !== camTicket) return '';
     const v = el('video', { autoplay: true, playsinline: true, muted: true }); v.srcObject = s; if (C.facing === 'user') v.style.transform = 'scaleX(-1)'; C.v = v;
     const btn = (t, f) => el('button', { type: 'button', class: 'btn', onclick: async () => { try { const r = await f(); if (r) bubble('ai', r); } catch (e) { bubble('ai', '⚠ ' + e.message); } } }, t);
     C.box = el('div', { class: 'camera', id: 'eylemCam' }, v, el('div', { class: 'row' }, btn('📸 Çek', () => photo()), btn('🔍 Analiz', () => analyze()), btn('🔄 Değiştir', () => switchCam()), btn('✕', () => camClose())));
     document.body.append(C.box);
-    for (let i = 0; i < 30 && !(v.videoWidth > 0); i++) await sleep(100);
+    for (let i = 0; i < 30 && ticket === camTicket && tr.readyState === 'live' && !ready(v); i++) await sleep(100);
     if (ticket !== camTicket) return '';
-    if (tr.readyState === 'ended') { camClose(false); throw Error('Kamera akışı kesildi.'); }
+    if (tr.readyState !== 'live') fail('TrackEnded', 'Kamera akışı kesildi.');
+    if (!isOpen()) fail('FrameTimeout', 'Kamera görüntüsü gelmedi. Kamera kapatıldı.');
+    opening = false;
     logR('kamera', true, C.facing);
     return `📷 ${C.facing === 'user' ? 'Ön' : 'Arka'} kamera açık${C.label ? ' (' + C.label + ')' : ''}${v.videoWidth ? ` · ${v.videoWidth}×${v.videoHeight}` : ''} · cihazda ${C.devs.length || '?'} kamera.\nSöyle: “fotoğraf çek”, “bunu analiz et”, “kamerayı değiştir”, “kamerayı kapat”.`;
   }
   async function frame() {
     if (!isOpen()) throw Error('Kamera açık değil.');
-    const v = C.v; for (let i = 0; i < 30 && !(v.videoWidth > 0); i++) await sleep(100);
+    const v = C.v, ticket = camTicket;
     if (!v.videoWidth) throw Error('Kamera görüntüsü gelmedi.');
     const c = document.createElement('canvas'), k = Math.min(1, 1920 / Math.max(v.videoWidth, v.videoHeight)); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
     const g = c.getContext('2d'); if (C.facing === 'user') { g.translate(c.width, 0); g.scale(-1, 1); } g.drawImage(v, 0, 0, c.width, c.height);
-    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9)); if (!b) throw Error('Fotoğraf oluşturulamadı.');
+    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9)); if (ticket !== camTicket || !isOpen()) throw Error('Çekim iptal edildi.'); if (!b) throw Error('Fotoğraf oluşturulamadı.');
     return { blob: b, w: c.width, h: c.height, url: c.toDataURL('image/jpeg', 0.6) };
   }
   async function photo() {
     const f = await frame(); stat.foto++;
     const name = `satürn-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.jpg`, u = URL.createObjectURL(f.blob);
     const b = bubble('ai', `📸 Fotoğraf çekildi (${f.w}×${f.h}, ${C.facing === 'user' ? 'ön' : 'arka'} kamera). Yalnız bu cihazda; analiz istemedikçe hiçbir yere gönderilmez.`);
-    try { b.el.append(el('img', { src: f.url, alt: 'Çekilen fotoğraf', style: 'max-width:100%;border-radius:10px;margin-top:6px' }), el('div', { class: 'tool' }, el('a', { href: u, download: name, class: 'btn' }, '⬇ Kaydet'), el('button', { type: 'button', onclick: () => analyzeBlob(f.blob) }, '🔍 Analiz et'))); } catch {}
+    try { b.el.append(el('img', { src: f.url, alt: 'Çekilen fotoğraf', style: 'max-width:100%;border-radius:10px;margin-top:6px' }), el('div', { class: 'tool' }, el('a', { href: u, download: name, class: 'btn' }, '⬇ Kaydet'), el('button', { type: 'button', onclick: () => analyzeBlob(f.blob).catch(e => bubble('ai','⚠ ' + e.message)) }, '🔍 Analiz et'))); } catch {}
     logR('foto', true, `${f.w}x${f.h}`); return '';
   }
   async function analyzeBlob(blob, q) {
-    stat.analiz++; await setImage(new File([blob], 'kamera.jpg', { type: 'image/jpeg' }), 'Kamera');
-    typedTurn(q || 'Bu kamera görüntüsündeki nesne(ler)i tanımla. Ne olduğunu, varsa markasını/modelini, görünür yazıları ve dikkat çeken özelliklerini söyle. Emin olmadığın şeyi tahmin olarak belirt; ölçü verme (kalibrasyon yok).', false);
-    logR('analiz', true); return '';
+    if (pendingImage) throw Error('Önce ekli görseli gönder veya kaldır.');
+    const ticket = camTicket;
+    let image;
+    try {
+      image = await prepareImage(new File([blob], 'kamera.jpg', { type: 'image/jpeg' }));
+    } catch {
+      logR('analiz', false, 'ImageDecode');
+      throw Error('Kamera görüntüsü hazırlanamadı. Görsel gönderilmedi.');
+    }
+    if (ticket !== camTicket || pendingImage || turnNoImage || guest()) {
+      URL.revokeObjectURL(image.url);
+      throw Error('Görüntü işlemi değişti. Fotoğraf gönderilmedi.');
+    }
+    pendingImage = image;
+    try {
+      await typedTurn(q || 'Bu kamera görüntüsündeki nesne(ler)i tanımla. Ne olduğunu, varsa markasını/modelini, görünür yazıları ve dikkat çeken özelliklerini söyle. Emin olmadığın şeyi tahmin olarak belirt; ölçü verme (kalibrasyon yok).', false);
+      if (!cameraReplies.has(image)) throw Error('Görüntü yanıtı doğrulanamadı.');
+      stat.analiz++; logR('analiz', true, 'ModelReply'); return '';
+    } catch (e) {
+      logR('analiz', false, 'ImageReplyMissing');
+      throw e;
+    } finally {
+      if (pendingImage === image) { pendingImage = null; URL.revokeObjectURL(image.url); }
+    }
   }
   async function analyze(q) { const f = await frame(); camClose(false); return analyzeBlob(f.blob, q); }
   async function switchCam() {
+    const ticket = camTicket;
     await devices();
+    if (ticket !== camTicket) return '';
     if (C.devs.length > 1 && C.s) { const cur = C.s.getVideoTracks()[0]?.getSettings?.().deviceId; const i = C.devs.findIndex(d => d.deviceId === cur); const nx = C.devs[(i + 1) % C.devs.length]; return camOpen({ deviceId: nx.deviceId }); }
     return camOpen({ facing: C.facing === 'user' ? 'environment' : 'user' });
   }
   async function lens(kind) {
-    if (!C.devs.length || !C.devs.some(d => d.label)) { await camOpen({ facing: 'environment' }); await devices(); }
+    if (!C.devs.length || !C.devs.some(d => d.label)) { if (!await camOpen({ facing: 'environment' })) return ''; }
     const re = kind === 'genis' ? /ultra|ultra wide|ultra geniş|ultra-wide|0\.5/i : kind === 'tele' ? /tele|zoom/i : /wide|geniş/i;
     const d = C.devs.find(x => re.test(x.label) && !/front|ön/i.test(x.label));
     if (!d) return `📷 Bu cihazda “${kind === 'genis' ? 'ultra geniş açı' : 'telefoto'}” adlı ayrı bir kamera tarayıcıya bildirilmiyor. Bildirilen kameralar: ${C.devs.map(x => x.label || 'adsız').join(' · ') || 'yok'}.`;
     return camOpen({ deviceId: d.deviceId });
   }
   async function camList() { await devices(); if (!C.devs.length) return '📷 Tarayıcıya bildirilen kamera yok.'; const named = C.devs.some(d => d.label); return `📷 KAMERALAR (${C.devs.length})\n` + C.devs.map((d, i) => `${i + 1}. ${d.label || 'ad gizli'}`).join('\n') + (named ? '' : '\n(Adlar kamera izni verildikten sonra görünür — önce “arka kamerayı aç”.)'); }
-  async function snapFlow(facing, analyzeToo) { if (!isOpen() || (facing && C.facing !== facing)) { await camOpen({ facing: facing || 'environment' }); await sleep(900); } return analyzeToo ? analyze() : photo(); }
+  async function snapFlow(facing, analyzeToo) {
+    if (!isOpen() || (facing && C.facing !== facing)) {
+      if (!await camOpen({ facing: facing || 'environment' })) return 'Çekim iptal edildi.';
+      const ticket = camTicket;
+      await sleep(900);
+      if (ticket !== camTicket || !isOpen()) return 'Çekim iptal edildi.';
+    }
+    return analyzeToo ? analyze() : photo();
+  }
 
   /* ================= 2 SÖYLEYİŞ YÖNLENDİRİCİ (yalnız var olan komutlar anlamazsa) ================= */
   const run = q => { const r = localCommand(q); return r == null ? null : r; };
@@ -122,7 +169,7 @@ Bunu iPhone’da gerçekten sağlayan tek yol, Xcode ile derlenip App Store/Test
     const R = [
       ['Ön kamerayı aç', !!navigator.mediaDevices?.getUserMedia && cam === 'granted' && devs.length>0, `${devs.length || '?'} kamera · ${P(cam)}`],
       ['Arka kamera + fotoğraf', cam==='granted' && devs.some(d=>/rear|back|arka|environment/i.test(d.label)), 'Arka lens ve fotoğraf ayrıca sınanmalı'],
-      ['Görüntüdeki nesneyi analiz', typeof setImage === 'function' && !!store.get('key','') && navigator.onLine, 'Gemini görüntü analizi (anahtar ' + (store.get('key', '') ? 'var' : 'YOK') + ')'],
+      ['Görüntüdeki nesneyi analiz', typeof prepareImage === 'function' && !!store.get('key','') && navigator.onLine, 'Gemini görüntü analizi (anahtar ' + (store.get('key', '') ? 'var' : 'YOK') + ')'],
       ['YouTube aç + video bul', !!window.jarvisMedya?.playQuery, 'ön ekranda gömülü oynatıcı'],
       ['Filmi platformda/ön ekranda aç', !!window.jarvisMedya?.parseFilm, 'tam hâli YouTube’da; söylenen sitede arama; platform bağlantısı'],
       ['WhatsApp aç + mesaj hazırla', typeof waMsg==='function' && typeof window.open==='function', 'wa.me bağlantısı; gönderme senin onayınla'],
@@ -160,16 +207,16 @@ Denetim: “eylem testi” (15 temel komutun bu cihazdaki gerçek hazırlığı)
     if (guest()) return _lc(t0);
     const raw = String(t0 || '').trim().replace(/[.!?]+$/, ''), f = F(raw).replace(/^(jarvis|saturn)\s+/, '');
     // KAMERA: kesin kamera komutları önce (eski yollar bunları yapay zekâya bırakıyordu)
-    if (/^(on kamera(yi)? ac|on kamera|selfie kamerasi(ni)? ac|on kamerayi calistir|on kameraya gec)$/.test(f)) return later(() => camOpen({ facing: 'user' }), '📷 Ön kamera açılıyor…');
-    if (/^(arka kamera(yi)? ac|arka kamera|arka kameraya gec|kamera(yi)? ac|kamerayi baslat|kamerayi calistir)$/.test(f)) return later(() => camOpen({ facing: 'environment' }), '📷 Arka kamera açılıyor…');
-    if (/^(arka kamera(yi)? ac ve fotograf cek|fotograf cek|foto cek|resim cek|bir fotograf cek|fotografini cek|cek)$/.test(f) && (f !== 'cek' || isOpen())) return later(() => snapFlow(isOpen() ? null : 'environment', false), '📸 Fotoğraf çekiliyor…');
-    if (/^(selfie cek|on kamerayla fotograf cek|fotografimi cek|on kamera(yi)? ac ve fotograf cek)$/.test(f)) return later(() => snapFlow('user', false), '📸 Selfie çekiliyor…');
-    if (/^(kamera goruntusundeki nesneyi analiz et|kameradaki nesneyi analiz et|nesneyi analiz et|goruntuyu analiz et|bunu analiz et|kameradakini analiz et|bu nesne ne|bu ne|bu nedir|kamerada ne goruyorsun)$/.test(f) && (isOpen() || !/^(bu ne|bu nedir)$/.test(f))) return later(() => snapFlow(isOpen() ? null : 'environment', true), '🔍 Görüntü analiz ediliyor…');
-    if (/^(kamerayi degistir|kamerayi cevir|diger kamera|kamera degistir|diger kameraya gec)$/.test(f)) return later(() => switchCam(), '🔄 Kamera değiştiriliyor…');
-    if (/^(genis aci kamera(yi)? ac|ultra genis (aci )?kamera(yi)? ac|0 5 kamera(yi)? ac)$/.test(f)) return later(() => lens('genis'), '📷 Geniş açı kamera aranıyor…');
-    if (/^(telefoto kamera(yi)? ac|yakinlastirma kamerasi(ni)? ac|zoom kamera(yi)? ac)$/.test(f)) return later(() => lens('tele'), '📷 Telefoto kamera aranıyor…');
+    if (/^(on kamera(yi)? ac|on kamera|selfie kamerasi(ni)? ac|on kamerayi calistir|on kameraya gec)$/.test(f)) return cameraLater(() => camOpen({ facing: 'user' }), '📷 Ön kamera açılıyor…');
+    if (/^(arka kamera(yi)? ac|arka kamera|arka kameraya gec|kamera(yi)? ac|kamerayi baslat|kamerayi calistir)$/.test(f)) return cameraLater(() => camOpen({ facing: 'environment' }), '📷 Arka kamera açılıyor…');
+    if (/^(arka kamera(yi)? ac ve fotograf cek|fotograf cek|foto cek|resim cek|bir fotograf cek|fotografini cek|cek)$/.test(f) && (f !== 'cek' || isOpen())) return cameraLater(() => snapFlow(isOpen() ? null : 'environment', false), '📸 Fotoğraf çekiliyor…');
+    if (/^(selfie cek|on kamerayla fotograf cek|fotografimi cek|on kamera(yi)? ac ve fotograf cek)$/.test(f)) return cameraLater(() => snapFlow('user', false), '📸 Selfie çekiliyor…');
+    if (/^(kamera goruntusundeki nesneyi analiz et|kameradaki nesneyi analiz et|nesneyi analiz et|goruntuyu analiz et|bunu analiz et|kameradakini analiz et|bu nesne ne|bu ne|bu nedir|kamerada ne goruyorsun)$/.test(f) && (isOpen() || !/^(bu ne|bu nedir)$/.test(f))) return cameraLater(() => snapFlow(isOpen() ? null : 'environment', true), '🔍 Görüntü analiz ediliyor…');
+    if (/^(kamerayi degistir|kamerayi cevir|diger kamera|kamera degistir|diger kameraya gec)$/.test(f)) return cameraLater(() => switchCam(), '🔄 Kamera değiştiriliyor…');
+    if (/^(genis aci kamera(yi)? ac|ultra genis (aci )?kamera(yi)? ac|0 5 kamera(yi)? ac)$/.test(f)) return cameraLater(() => lens('genis'), '📷 Geniş açı kamera aranıyor…');
+    if (/^(telefoto kamera(yi)? ac|yakinlastirma kamerasi(ni)? ac|zoom kamera(yi)? ac)$/.test(f)) return cameraLater(() => lens('tele'), '📷 Telefoto kamera aranıyor…');
     if (/^(kameralari listele|hangi kameralar var|kameralarim|kamera listesi)$/.test(f)) return later(camList, '📷 Kameralar okunuyor…');
-    if (/^(kamerayi kapat|kamera kapat|kamerayi durdur)$/.test(f) && isOpen()) return camClose();
+    if (/^(kamerayi kapat|kamera kapat|kamerayi durdur)$/.test(f) && (queued || opening || C.s || C.box)) return camClose();
     if (/^(eylem motoru komutlari|eylem komutlari)$/.test(f)) return HELP;
     if (/^(eylem testi|15 komut testi|komut hazirlik testi|eylem hazirligi)$/.test(f)) return later(actionTest, '🧭 15 temel komut bu cihazda ölçülüyor…');
     if (/^(eylem motoru testi)$/.test(f)) return later(async () => (await selfTest()).text, '🧪 Sınanıyor…');
@@ -180,6 +227,6 @@ Denetim: “eylem testi” (15 temel komutun bu cihazdaki gerçek hazırlığı)
     for (const [re, fn] of RULES) if (re.test(f)) { stat.yon++; logR('yonlendir', true, f); return fn(); }
     return null;
   };
-  try { Object.assign(TOOLS, { kamera_ac: { d: 'kamera_ac|on ya da arka — kamerayı gerçekten açar', run: async a => camOpen({ facing: /on|ön|user|selfie/i.test(String(a?.[0] || '')) ? 'user' : 'environment' }) }, fotograf_cek: { d: 'fotograf_cek|on/arka — kamerayla fotoğraf çeker (cihazda kalır)', run: async a => { await snapFlow(/on|ön|selfie/i.test(String(a?.[0] || '')) ? 'user' : null, false); return 'Fotoğraf çekildi ve ekranda.'; } }, kamera_analiz: { d: 'kamera_analiz|soru — kameradan kare alıp görüntü analizine gönderir', run: async a => { await snapFlow(null, true); return 'Görüntü analize gönderildi.'; } } }); } catch {}
+  try { Object.assign(TOOLS, { kamera_ac: { d: 'kamera_ac|on ya da arka — kamerayı gerçekten açar', run: async a => camOpen({ facing: /on|ön|user|selfie/i.test(String(a?.[0] || '')) ? 'user' : 'environment' }) }, fotograf_cek: { d: 'fotograf_cek|on/arka — kamerayla fotoğraf çeker (cihazda kalır)', run: async a => { return (await snapFlow(/on|ön|selfie/i.test(String(a?.[0] || '')) ? 'user' : null, false)) || 'Fotoğraf çekildi ve ekranda.'; } }, kamera_analiz: { d: 'kamera_analiz|soru — kameradan kare alıp görüntü analizine gönderir', run: async a => { return (await snapFlow(null, true)) || 'Görüntü için modelden yanıt alındı.'; } } }); } catch {}
   window.jarvisEylem = { camOpen, camClose, photo, analyze, switchCam, lens, camList, actionTest, engines, selfTest, stat: () => stat, isOpen };
 })();

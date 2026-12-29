@@ -153,7 +153,7 @@
   const IMP = /(vergi|ödeme|öde|fatura|sözleşme|rapor|sunum|teklif|müşteri|sağlık|doktor|banka|kredi|sınav|başvuru|son gün|önemli|acil|maaş|kira|sigorta|noter|mahkeme|resmi|e-devlet|pasaport|vize)/i;
   function matrix() {
     const open = items.filter(i => i.kind === 'task' && !i.done); if (!open.length) return 'Açık görev yok. 🎉';
-    const soon = i => i.due && new Date(i.due) - Date.now() < 2 * DAY, imp = i => IMP.test(i.text) || (i.due && new Date(i.due) - Date.now() < 7 * DAY && /!|önem/.test(i.text));
+    const soon = i => i.due && dueInstant(i.due) - Date.now() < 2 * DAY, imp = i => IMP.test(i.text) || (i.due && dueInstant(i.due) - Date.now() < 7 * DAY && /!|önem/.test(i.text));
     const Q = { a: [], b: [], c: [], d: [] }; for (const i of open) Q[imp(i) ? (soon(i) ? 'a' : 'b') : (soon(i) ? 'c' : 'd')].push(i);
     const fmt = L => L.length ? L.slice(0, 6).map(i => '  • ' + i.text + (i.due ? ` (${i.due.slice(5, 16).replace('T', ' ')})` : '')).join('\n') : '  —';
     return `🧭 ÖNCELİK MATRİSİ (${open.length} açık görev)\n🔴 ŞİMDİ YAP — önemli + acil\n${fmt(Q.a)}\n🟡 PLANLA — önemli, acil değil\n${fmt(Q.b)}\n🟠 DEVRET / HIZLI BİTİR — acil, önemsiz\n${fmt(Q.c)}\n⚪ ERTELE / SİL — ne acil ne önemli\n${fmt(Q.d)}\nİpucu: “günümü planla” kırmızıları ilk bloklara koyar.`;

@@ -45,7 +45,7 @@
   function focus() {
     const L = arr('hedef').filter(g => g.durum === 'açık'), T = tasks().filter(t => !t.done), blocked = new Set(depState().engelli.map(x => x.id));
     const hedefler = [...L].sort((a, b) => score(b, L) - score(a, L)).slice(0, 3);
-    const tscore = t => { const due = t.due ? Math.max(0.5, (Date.parse(t.due) - NOW()) / DAY) : 14; const g = hedefler.find(h => fold(t.text).split(/\s+/).some(w => w.length > 3 && fold(h.ad).includes(w))); return (g ? score(g, L) : 1) * (1 + 3 / due); };
+    const tscore = t => { const due = t.due ? Math.max(0.5, (dueInstant(t.due).getTime() - NOW()) / DAY) : 14; const g = hedefler.find(h => fold(t.text).split(/\s+/).some(w => w.length > 3 && fold(h.ad).includes(w))); return (g ? score(g, L) : 1) * (1 + 3 / due); };
     const ts = T.filter(t => !blocked.has(t.id)).sort((a, b) => tscore(b) - tscore(a)).slice(0, 3);
     return `🧭 BUGÜNÜN ODAĞI\nHedefler: ${hedefler.map(h => `${h.ad} (${h.onem})`).join(' · ') || 'tanımlı hedef yok'}\nŞimdi yapılacak 3 iş (bağımlılığı çözülmüş, hedefe ve son tarihe göre):\n${ts.map((t, i) => `${i + 1}. ${short(t.text, 70)}${t.due ? ' · ' + t.due.slice(0, 10) : ''}`).join('\n') || '• açık görev yok'}${blocked.size ? `\n⛓ Engelli (önce bağımlılığı bitmeli): ${blocked.size} görev — “görev sırası”` : ''}`;
   }

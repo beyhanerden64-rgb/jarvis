@@ -35,13 +35,15 @@ const store = {
     if (window.__yedekYuklendi) return false;
     const key = 'jarvisapp.' + k, val = JSON.stringify(v);
     try { localStorage.setItem(key, val); if ((k === 'ledger' || k === 'stock') && !this._kasa) { this._kasa = true; try { window.jarvisKasaReload?.(); } finally { this._kasa = false; } } /* 55.9.1: kasa kaydı başka modülden silinince bellekteki eski liste sonraki kayıtta onu geri getiriyordu */ return true; } catch (e) {
+      const quota = e?.name === 'QuotaExceededError' || e?.code === 22 || e?.code === 1014 || /quota/i.test(e?.message || '');
       try {
-        const CACHE = /^jarvisapp\.(newsTr|newsFeed|ytCache|ytHist|webResHist|pkLast|mktLast|metrics|voiceLog|usageLog|oplog|ultronHist|ultronFaults|pulse)$/;
+        if (!quota) throw e;
+        const CACHE = /^jarvisapp\.(newsTr|newsFeed|ytCache|pkLast|mktLast)$/;
         Object.keys(localStorage).filter(x => x !== key && CACHE.test(x)).forEach(x => localStorage.removeItem(x));
         localStorage.setItem(key, val); console.warn('[store] hafıza doluydu; önbellekler temizlendi'); return true;
       } catch {
         window.__storeFull = Date.now(); window.__storeFullKey = k;
-        try { if (!store._warned || Date.now() - store._warned > 6e5) { store._warned = Date.now(); setTimeout(() => { try { note('⚠️ Telefon hafızası dolu: “' + k + '” kaydedilemedi. Ayarlar → Yedek al, sonra eski görsel/arşivi sil.'); } catch {} }, 0); } } catch {}
+        try { if (!store._warned || Date.now() - store._warned > 6e5) { store._warned = Date.now(); setTimeout(() => { try { note(!quota ? 'Kayıt alanına yazılamadı. Tarayıcının depolama ayarlarını kontrol et.' : '⚠️ Telefon hafızası dolu: “' + k + '” kaydedilemedi. Ayarlar → Yedek al, sonra eski görsel/arşivi sil.'); } catch {} }, 0); } } catch {}
         return false;
       }
     }
@@ -254,7 +256,7 @@ function answerTools(el, text) {
   const bar = document.createElement('div'); bar.className = 'tool';
   const mk = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn; bar.append(b); };
   mk('Kopyala', () => { const p = navigator.clipboard?.writeText(text); if (p) p.then(() => note('Kopyalandı.'), () => note('Kopyalanamadı.')); });
-  mk('Not olarak kaydet', () => { saveItem({ kind: 'note', text, title: text.split(/[.\n]/)[0].slice(0, 60) }); note('Not kaydedildi.'); });
+  mk('Not olarak kaydet', () => { if(!saveItem({ kind: 'note', text, title: text.split(/[.\n]/)[0].slice(0, 60) }))return; note('Not kaydedildi.'); });
   mk('Sesli oku', () => { stopAll(); voiceSession.read(text); });
   mk('WhatsApp', () => { const a = document.createElement('a'); a.href = 'https://wa.me/?text=' + encodeURIComponent(text); a.target = '_blank'; a.rel = 'noopener'; a.click(); });
   mk('Yazdır', () => printText(text));
@@ -447,9 +449,13 @@ function greeting() {
 }
 
 /* ================= items ================= */
-const isLate = i => i.kind === 'task' && !i.done && i.due && new Date(i.due) <= now();
+// Hatırlatmalar İstanbul saatinde kaydedilir. Açık saat dilimi olan kayıtları olduğu gibi oku.
+function dueInstant(value){
+  return new Date(typeof value==='string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?$/.test(value)?value+'+03:00':value);
+}
+const isLate = i => i.kind === 'task' && !i.done && i.due && dueInstant(i.due) <= now();
 function dueText(due) {
-  const d = new Date(due); if (isNaN(d)) return due;
+  const d = dueInstant(due); if (isNaN(d)) return due;
   return d.toLocaleString('tr-TR', { weekday: 'short', day: 'numeric', month: 'short', ...(String(due).includes('T') ? { hour: '2-digit', minute: '2-digit' } : {}), ...TZ });
 }
 function renderItems() {
@@ -459,7 +465,7 @@ function renderItems() {
   const row = i => {
     const li = document.createElement('li'); li.className = 'item' + (i.done ? ' done' : '') + (isLate(i) ? ' late' : '');
     let lead;
-    if (i.kind === 'task') { lead = document.createElement('input'); lead.type = 'checkbox'; lead.checked = !!i.done; lead.setAttribute('aria-label', 'Tamamlandı'); lead.onchange = () => saveItem({ ...i, done: lead.checked }); }
+    if (i.kind === 'task') { lead = document.createElement('input'); lead.type = 'checkbox'; lead.checked = !!i.done; lead.setAttribute('aria-label', 'Tamamlandı'); lead.onchange = () => { if(!saveItem({ ...i, done: lead.checked }))lead.checked=!!i.done; }; }
     else { lead = document.createElement('span'); lead.textContent = i.kind === 'note' ? '▪' : '•'; }
     const p = document.createElement('div');
     if (i.kind === 'note') { const d = document.createElement('details'); const s = document.createElement('summary'); s.textContent = i.title || i.text.slice(0, 60); const t = document.createElement('p'); t.textContent = i.text; d.append(s, t); p.append(d); }
@@ -496,38 +502,92 @@ function renderItems() {
   const next = open.filter(i => i.due && !isLate(i)).sort((a, b) => String(a.due).localeCompare(String(b.due)))[0];
   $('hNext').textContent = next ? `${dueText(next.due)} · ${next.text}` : late ? 'Gecikmiş görevlerin var.' : 'Yaklaşan görev yok.';
 }
-function persist() { updated = Date.now(); store.set('items', items); store.set('history', chat.messages.slice(-28)); store.set('summary', chat.summary); store.set('updated', updated); renderItems(); sysInfo(); scheduleSync(); }
+function commitRecords(next,history,summary,stamp,settings={}){
+  if(window.__yedekYuklendi)return false;
+  const writes={items:next,history:history.slice(-28),summary,updated:stamp,...settings};
+  const prior=new Map(),done=[];
+  try{
+    for(const key of Object.keys(writes))prior.set(key,localStorage.getItem('jarvisapp.'+key));
+    for(const [key,value] of Object.entries(writes)){
+      const name='jarvisapp.'+key;
+      if(localStorage.getItem(name)!==prior.get(key)||store.set(key,value)!==true)throw Error('Yazılamadı');
+      done.push(key);
+      if(localStorage.getItem(name)!==JSON.stringify(value))throw Error('Kayıt doğrulanamadı');
+    }
+    return true;
+  }catch{
+    let lost=false;
+    for(const key of done.reverse()){
+      try{
+        const name='jarvisapp.'+key,old=prior.get(key);
+        if(localStorage.getItem(name)!==JSON.stringify(writes[key])){lost=true;continue}
+        if(old===null)localStorage.removeItem(name);else localStorage.setItem(name,old);
+        if(localStorage.getItem(name)!==old)lost=true;
+      }catch{lost=true}
+    }
+    window.__storeFull=Date.now();
+    note(lost?'Geri alma tamamlanamadı. Kayıtları denetleyin.':'Kaydedilemedi. Depolama alanını ve tarayıcı izinlerini kontrol edin.');
+    return false;
+  }
+}
+function persist(next=items) {
+  const stamp=Math.max(updated+1,Date.now());
+  if(!commitRecords(next,chat.messages,chat.summary,stamp))return false;
+  items=next;updated=stamp;renderItems();sysInfo();scheduleSync();return true;
+}
 function saveItem(i) {
   const id = i.id || (i.kind[0] + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
   const clean = { id, kind: i.kind, text: String(i.text).slice(0, 4000), title: String(i.title || '').slice(0, 120), due: i.due || '', done: !!i.done, doneAt: i.done ? (i.doneAt || Date.now()) : 0, created: i.created || Date.now(), mt: Date.now(), private: !!i.private, src: String(i.src || '').slice(0, 40) };
-  items = items.filter(x => x.id !== id).concat(clean); persist(); return id;
+  if(!persist(items.filter(x=>x.id!==id).concat(clean)))return null;
+  return id;
 }
-function removeItem(id) { items = items.filter(x => x.id !== id); persist(); }
-$('addTask').onsubmit = e => { e.preventDefault(); const v = $('taskInput').value.trim(); if (!v) return; saveItem({ kind: 'task', text: v, due: $('taskDue').value || '' }); $('taskInput').value = ''; $('taskDue').value = ''; };
-$('addMemory').onsubmit = e => { e.preventDefault(); const v = $('memoryInput').value.trim(); if (v) { saveItem({ kind: 'memory', text: v, src: 'elle' }); $('memoryInput').value = ''; } };
+function removeItem(id) { return persist(items.filter(x=>x.id!==id)); }
+$('addTask').onsubmit = e => { e.preventDefault(); const v = $('taskInput').value.trim(); if (!v) return; if(!saveItem({ kind: 'task', text: v, due: $('taskDue').value || '' }))return; $('taskInput').value = ''; $('taskDue').value = ''; };
+$('addMemory').onsubmit = e => { e.preventDefault(); const v = $('memoryInput').value.trim(); if (v) { if(!saveItem({ kind: 'memory', text: v, src: 'elle' }))return; $('memoryInput').value = ''; } };
 
 /* ================= sync (optional, server KV) ================= */
 let syncTimer = null, syncing = false;
 function scheduleSync() { if (window.jarvisSync?.enabled()) { store.set('sync.pending',Math.max(Date.now(),Number(store.get('sync.pending',0)) + 1 || 1)); clearTimeout(syncTimer); syncTimer = setTimeout(() => window.jarvisSync.push().then(done => chip('cMem', done?'Hafıza: eşitlendi':'Hafıza: yeni kayıt bekliyor', done), () => {window.jarvisSync.retryLater?.();chip('cMem', 'Hafıza: eşitlenemedi', false)}), 2500); return; } if (!server.sync) return; clearTimeout(syncTimer); syncTimer = setTimeout(pushSync, 1500); }
 async function pushSync() {
-  if (!server.sync || syncing) return; syncing = true;
-  try { await api('/api/sync', { method: 'PUT', body: JSON.stringify({ items, chat: { messages: chat.messages.slice(-28), summary: chat.summary }, updated }) }); chip('cMem', 'Hafıza: eşitlendi', true); }
-  catch { chip('cMem', 'Hafıza: bu cihaz', false); } finally { syncing = false; }
+  if (!server.sync) return false;
+  if (syncing) { chip('cMem','Hafıza: yeni kayıt bekliyor',false); return false; }
+  syncing = true;
+  const stamp = updated;
+  try {
+    const r = await api('/api/sync', { method: 'PUT', body: JSON.stringify({ items, chat: { messages: chat.messages.slice(-28), summary: chat.summary }, updated }) });
+    if (!r.ok) throw Error('Eşitleme reddedildi');
+    const done = updated === stamp;
+    chip('cMem', done ? 'Hafıza: eşitlendi' : 'Hafıza: yeni kayıt bekliyor', done);
+    return done;
+  } catch { chip('cMem', 'Hafıza: eşitlenemedi', false); return false; }
+  finally { syncing = false; if (updated !== stamp) scheduleSync(); }
 }
 async function pullSync() {
-  if (window.jarvisSync?.enabled()) { if (answering) return; try { await window.jarvisSync.pull(); const pending=store.get('sync.pending',0); chip('cMem',pending?'Hafıza: yeni kayıt bekliyor':'Hafıza: eşitlendi',!pending); } catch { chip('cMem', 'Hafıza: eşitlenemedi', false); } return; }
-  if (!server.sync || answering) return;
+  if (window.jarvisSync?.enabled()) {
+    if (answering) { chip('cMem','Hafıza: konuşma sürüyor',false); return false; }
+    try {
+      const result = await window.jarvisSync.pull();
+      const done = result !== 'pending' && !store.get('sync.pending',0);
+      chip('cMem',done?'Hafıza: eşitlendi':'Hafıza: yeni kayıt bekliyor',done);
+      return done;
+    } catch { chip('cMem','Hafıza: eşitlenemedi',false); return false; }
+  }
+  if (!server.sync || answering || syncing) return;
+  const stamp = updated;
   try {
-    const r = await api('/api/sync'); if (!r.ok) return;
+    const r = await api('/api/sync'); if (!r.ok) throw Error('Eşitleme okunamadı');
     const d = await r.json();
-    if (d && d.updated > updated) {
-      items = Array.isArray(d.items) ? d.items : items;
-      if (d.chat) { chat.messages = Array.isArray(d.chat.messages) ? d.chat.messages : chat.messages; chat.summary = d.chat.summary || chat.summary; }
-      updated = d.updated; store.set('items', items); store.set('history', chat.messages); store.set('summary', chat.summary); store.set('updated', updated);
-      renderItems(); renderChat(); $('summary').textContent = chat.summary || $('summary').textContent; sysInfo();
-    } else if (d && d.updated < updated) pushSync();
+    if (updated !== stamp || syncing || answering) { chip('cMem','Hafıza: yeni kayıt bekliyor',false); return; }
+    if (!d || !Number.isSafeInteger(d.updated) || d.updated < 0) throw Error('Geçersiz eşitleme zamanı');
+    if (d.updated > updated) {
+      const next=d.items??items,history=d.chat?.messages??chat.messages,summary=d.chat?.summary??chat.summary;
+      window.SaturnDesk.validateBackup({jarvis:'yedek',veri:{'jarvisapp.items':JSON.stringify(next),'jarvisapp.history':JSON.stringify(history),'jarvisapp.summary':JSON.stringify(summary)}});
+      if(!commitRecords(next,history,summary,d.updated))throw Error('Eşitleme kaydedilemedi');
+      items=next;chat.messages=history;chat.summary=summary;updated=d.updated;
+      renderItems(); renderChat(); $('summary').textContent = chat.summary || 'Sohbetler uzadıkça eski kısımları buraya özetlerim.'; sysInfo();
+    } else if (d.updated < updated) return await pushSync();
     chip('cMem', 'Hafıza: eşitlendi', true);
-  } catch {}
+  } catch { chip('cMem','Hafıza: eşitlenemedi',false); }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pullSync(); });
 setInterval(() => { if (!document.hidden) pullSync(); }, 60000);
@@ -599,14 +659,14 @@ ${typeof toolsPrompt === 'function' ? toolsPrompt() : ''}`;
 function applyActions(text) {
   for (const [, kind, raw] of text.matchAll(ACTION)) {
     const [a = '', b = ''] = raw.split('|').map(s => s.trim());
-    if (kind === 'HAFIZA' && a) { const id = saveItem({ kind: 'memory', text: a, src: 'konuşmadan' }); note('Hafızaya eklendi: ' + a, () => removeItem(id)); }
+    if (kind === 'HAFIZA' && a) { const id = saveItem({ kind: 'memory', text: a, src: 'konuşmadan' }); if(!id)return; note('Hafızaya eklendi: ' + a, () => removeItem(id)); }
     if (kind === 'GOREV' && a) { let due = /^\d{4}-\d{2}-\d{2}/.test(b) ? b : '', ek = ''; /* 55.9.3: tarihi bozuk/geçmiş görev sessizce “Tamam” denip kaybolmasın */
       if (!due && b) { try { const z = window.jarvisGunSaat?.(b + ' iş'); if (z?.at) due = isoLocal(z.at); } catch {} }
-      if (due.length > 10 && new Date(due) < Date.now() - 6e4) { ek = ` · ⚠ verilen saat geçmişte (${dueText(due)}); tarihsiz kaydedildi. Ne zaman olsun?`; due = ''; } else if (!due && b) ek = ' · ⚠ zamanı anlaşılamadı; tarihsiz kaydedildi. “yarın 9’da … hatırlat” de.';
-      const id = saveItem({ kind: 'task', text: a, due }); note('Görev: ' + a + (due ? ' · ' + dueText(due) : ek), () => removeItem(id)); }
-    if (kind === 'NOT' && (a || b)) { const id = saveItem({ kind: 'note', title: a, text: b || a }); note('Not kaydedildi: ' + (a || b.slice(0, 40)), () => removeItem(id)); }
-    if (kind === 'TAMAM') { const it = items.find(i => i.id === a && i.kind === 'task'); if (it) { saveItem({ ...it, done: true }); note('Tamamlandı: ' + it.text, () => saveItem({ ...it, done: false })); } }
-    if (kind === 'SIL') { const it = items.find(i => i.id === a); if (it) { removeItem(a); note('Silindi: ' + (it.title || it.text), () => saveItem(it)); } }
+      if (due.length > 10 && dueInstant(due) < Date.now() - 6e4) { ek = ` · ⚠ verilen saat geçmişte (${dueText(due)}); tarihsiz kaydedildi. Ne zaman olsun?`; due = ''; } else if (!due && b) ek = ' · ⚠ zamanı anlaşılamadı; tarihsiz kaydedildi. “yarın 9’da … hatırlat” de.';
+      const id = saveItem({ kind: 'task', text: a, due }); if(!id)return; note('Görev: ' + a + (due ? ' · ' + dueText(due) : ek), () => removeItem(id)); }
+    if (kind === 'NOT' && (a || b)) { const id = saveItem({ kind: 'note', title: a, text: b || a }); if(!id)return; note('Not kaydedildi: ' + (a || b.slice(0, 40)), () => removeItem(id)); }
+    if (kind === 'TAMAM') { const it = items.find(i => i.id === a && i.kind === 'task'); if (it) { if(!saveItem({ ...it, done: true }))return; note('Tamamlandı: ' + it.text, () => saveItem({ ...it, done: false })); } }
+    if (kind === 'SIL') { const it = items.find(i => i.id === a); if (it) { if(!removeItem(a))return; note('Silindi: ' + (it.title || it.text), () => saveItem(it)); } }
     if (kind === 'MOD' && a in PERSONA) { $('persona').value = a; store.set('set.persona', a); note('Uzman modu: ' + $('persona').selectedOptions[0].text); sysInfo(); }
   }
 }
@@ -630,7 +690,7 @@ function localCommand(text) {
   if ((m = t.match(/^(?:jarvis\s+)?(?:haritada|haritadan)\s+(.+?)\s+(?:göster|bul|aç)$/))) { pendingLinks.push({ url: 'https://www.google.com/maps/search/' + encodeURIComponent(m[1]), title: 'Harita: ' + m[1] }); return `${m[1]} için harita bağlantısı hazır.`; }
   const apps = { whatsapp: 'https://web.whatsapp.com/', instagram: 'https://www.instagram.com/', youtube: 'https://www.youtube.com/', gmail: 'https://mail.google.com/', takvim: 'https://calendar.google.com/', harita: 'https://www.google.com/maps' };
   if ((m = t.match(/^(?:jarvis\s+)?(whatsapp|instagram|youtube|gmail|takvim|harita)(?:'?[ıiyu]?)?\s*(?:aç|başlat)$/))) { pendingLinks.push({ url: apps[m[1]], title: m[1][0].toUpperCase() + m[1].slice(1) }); return `${m[1][0].toUpperCase() + m[1].slice(1)} bağlantısı hazır; açmak için dokun.`; }
-  if ((m = text.match(/^\s*(?:jarvis[,\s]+)?(?:sesli\s+)?not\s+al[:,\s]+(.{3,})$/i))) { saveItem({ kind: 'note', title: m[1].slice(0, 50), text: m[1] }); window.jarvisLogOp?.('not', [m[1]], 'başarılı', 'Not kaydedildi'); return 'Not aldım: ' + m[1]; }
+  if ((m = text.match(/^\s*(?:jarvis[,\s]+)?(?:sesli\s+)?not\s+al[:,\s]+(.{3,})$/i))) { if(!saveItem({ kind: 'note', title: m[1].slice(0, 50), text: m[1] }))return 'Not kaydedilemedi.'; window.jarvisLogOp?.('not', [m[1]], 'başarılı', 'Not kaydedildi'); return 'Not aldım: ' + m[1]; }
   const len = v => { $('length').value = v; store.set('set.length', v); };
   if (/^(?:jarvis\s+)?(?:kısa (?:cevap|yanıt) ver|kısa konuş|kısa tut)$/.test(t)) { len('kisa'); return 'Tamam, kısa yanıt vereceğim.'; }
   if (/^(?:jarvis\s+)?(?:detaylı|ayrıntılı|uzun) (?:anlat|cevap ver|yanıt ver)$/.test(t)) { len('detay'); return 'Tamam, ayrıntılı anlatacağım.'; }
@@ -777,6 +837,13 @@ function yerelCoz0(t) {
   if (text && (!local || /^🤔/.test(String(local)))) { const e = esle(text); if (e && typeof e === 'object') return { text, local: e.soz }; if (e) { const l2 = localCommand(e); if (l2 && !/^🤔/.test(String(l2))) { local = l2; text = e; } } }
   if (text && (!local || /^🤔/.test(String(local)))) { const d = String(text).replace(/\p{L}+/gu, w => (katSoz && katSoz.has(katFold(w))) ? w : w.replace(/(\p{L})\1+/gu, '$1')); /* 54.5: bilinen kelimeye dokunma (“hakkında” → “hakında” olunca bilgi isteği site aramasına düşüyordu) */ if (d !== text) { try { const l2 = localCommand(d); if (l2 && !/^🤔/.test(String(l2))) { local = l2; text = d; } } catch {} } } /* yedek: hiç eşleşme yoksa tüm çift harfleri teke indirip bir kez dene */
   if (text && (!local || /^🤔/.test(String(local)))) { const d = harfDuzelt(text); if (d !== text) { try { const l2 = localCommand(d); if (l2 && !/^🤔/.test(String(l2))) { local = l2; text = d; } } catch {} } }
+  // Açık anatomiyi veya kamerayı yöneten komutlar önce kendi bağlamında çalışır.
+  // Bağlam yoksa tek sözcükle bir işlem başlatma ve modeli çağırma.
+  if (!local && !window.jarvisUltra?.guest?.()) {
+    if (z === 'topla') local = 'Neyi toplayayım? Sayıları yazabilir veya açık anatomi modelinin parçalarını birleştirebilirsin.';
+    if (z === 'zoom') local = 'Neyi yakınlaştırayım? Anatomi modelini mi, kamerayı mı, Zoom uygulamasını mı kastediyorsun?';
+    if (z === 'cek') local = 'Ne çekeyim? Fotoğraf için önce kamerayı açıp “çek” diyebilirsin.';
+  }
   return { text, local };
 }
 window.jarvisYerelCoz = yerelCoz; window.jarvisHarfDuzelt = harfDuzelt; window.jarvisOnIsle = onIsle; window.jarvisCiftHarf = ciftHarf;
@@ -866,6 +933,7 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
     answerTools(out.el, c);
     applyActions(full);
     remember(text || '(görsel gönderdi)', c);
+    if (image && shown.trim() && !ctl.signal.aborted) cameraReplies.add(image);
     return c;
   } catch (e) {
     if (ctl.signal.aborted || e.name === 'AbortError') { if (controller === ctl) store.set('pendingTask', null); const yeni = ctl.yeniSoru; out.body.textContent = yeni ? (shown ? shown + '\n⏹ (yeni soru geldi — bu cevap iptal edildi)' : '⏹ (yeni soru geldi — bu cevap iptal edildi)') : shown ? shown + '\n⏹ (yarıda durduruldu — cevap tamamlanmadı)' : '(durduruldu)'; out.el.classList.add('yarim'); return null; }
@@ -977,7 +1045,7 @@ const recorder = {
     watch(stream);
     const floor = { min: Infinity, blocks: [], noise: 0.004, ticks: 0 };
     let heard = false, voiced = 0, last = Date.now(), lastFrameAt = Date.now();
-    const begun = Date.now(); this.heardAt = 0; window.jarvisVAD?.reset?.();
+    const begun = Date.now(); this.heardAt = 0; this.turnQ = null; window.jarvisVAD?.reset?.();
     const al = (f, rate) => {
       if (!this.active || request !== this.request) return;
       this.rate = rate; lastFrameAt = Date.now();
@@ -989,10 +1057,16 @@ const recorder = {
       if (++floor.ticks >= 3) { floor.blocks.push(floor.min); if (floor.blocks.length > 6) floor.blocks.shift(); if (floor.blocks.length >= 3) floor.noise = Math.min(0.03, Math.min(...floor.blocks) * 1.1); floor.min = Infinity; floor.ticks = 0; }
       const ms = f.length / rate * 1000;
       const VD = window.jarvisVAD; VD?.push?.(f, rate);
-      if (VD?.ready && VD.state.frames > 4) { /* 52.41 Silero sinirsel algılayıcı: yalnız insan konuşması sayılır, söz bitince ≈0,6 sn'de gönderilir */
+      // Geç başlayan VAD henüz bu sözü duymadıysa sıfır zamanını uzun bir sessizlik sanma.
+      if (VD?.ready && VD.state.frames > 4 && (!voiced || VD.state.lastSpeechAt >= last)) { /* 52.41 Silero sinirsel algılayıcı: yalnız insan konuşması sayılır, söz bitince ≈0,6 sn'de gönderilir */
         if (VD.state.speechMs >= 160) heard = true;
         const sus = Date.now() - VD.state.lastSpeechAt;
-        if (heard && VD.turnReady) { /* 52.45 akıllı söz sonu: 250 ms sessizlikte Smart Turn'e sor — cümle bittiyse hemen gönder, yarımsa 1,8 sn'ye kadar bekle */
+        // Dengeli ve Rahat seçimleri, erken bitiş tahmininden önceliklidir.
+        const pause = Number(setting('pause'));
+        const longPause = pause === 1400 || pause === 2100;
+        if (heard && longPause) {
+          if (sus > pause) this.finish();
+        } else if (heard && VD.turnReady) { /* 52.45 akıllı söz sonu: 250 ms sessizlikte Smart Turn'e sor — cümle bittiyse hemen gönder, yarımsa 1,8 sn'ye kadar bekle */
           const T = this.turnQ || (this.turnQ = { at: 0, p: null, busy: false });
           if (sus > 250 && !T.busy && T.at !== VD.state.lastSpeechAt) { T.busy = true; T.at = VD.state.lastSpeechAt; T.p = null;
             const all = this.chunks.slice(-Math.ceil(8 * rate / f.length)), n = all.reduce((a, c) => a + c.length, 0), m = new Float32Array(n); let o = 0; for (const c of all) { m.set(c, o); o += c.length; }
@@ -1207,6 +1281,7 @@ $('clearChat').onclick = () => { chat.messages = []; persist(); renderChat(); no
 $('testVoice').onclick = () => { window.jarvisUnlock(); stopAll(); voiceSession.read('Merhaba Beyhan, ben Jarvis. Sesim böyle; hızımı ve tonumu buradan değiştirebilirsin.'); };
 
 /* images: resize on the phone before sending (faster, cheaper, within API limits) */
+const cameraReplies = new WeakSet();
 async function prepareImage(file) {
   const bmp = await createImageBitmap(file).catch(() => null);
   if (!bmp) throw Error('Görsel açılamadı.');
@@ -1242,7 +1317,7 @@ function checkReminders() {
     bubble('alarm', '⏰ Hatırlatma: ' + i.text + ' · ' + dueText(i.due));
     beep();
     try { if (window.Notification?.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification('SATÜRN hatırlatma', { body: i.text, icon: 'icon-192.png', tag: i.id })); } catch {}
-    if (Date.now() - new Date(i.due) < 3600000 && setting('speakOn') === '1') window.jarvisDuyur('Beyhan, hatırlatma: ' + i.text + '.');
+    if (Date.now() - dueInstant(i.due) < 3600000 && setting('speakOn') === '1') window.jarvisDuyur('Beyhan, hatırlatma: ' + i.text + '.');
   }
   if (due.length) store.set('announced', [...announced].slice(-300));
   renderItems();
@@ -1275,18 +1350,30 @@ $('backupSave').onclick = () => {
 $('backupLoad').onclick = () => $('backupFile').click();
 $('backupFile').onchange = async () => {
   const f = $('backupFile').files[0]; $('backupFile').value = ''; if (!f) return;
+  if (f.size > 16*1024*1024) { note('Yedek dosyası 16 MiB sınırını aşıyor.'); return; }
+  let full = false;
   try {
     const d = JSON.parse(await f.text());
-    if (d.jarvis === 'yedek' && window.jarvisUltra?.restore) { await window.jarvisUltra.restore(f); return; }
+    if (d.jarvis === 'yedek' && window.jarvisUltra?.restore) { full = true; await window.jarvisUltra.restore(f,d); return; }
     if (d.app !== 'jarvis' || !Array.isArray(d.items)) throw 0;
-    const byId = new Map(items.map(i => [i.id, i])); for (const i of d.items) if (i && i.id && i.kind) byId.set(i.id, i);
-    items = [...byId.values()];
-    if (d.chat?.messages?.length > chat.messages.length) chat.messages = d.chat.messages.filter(m => m && typeof m.content === 'string');
-    if (d.chat?.summary && !chat.summary) chat.summary = d.chat.summary;
-    for (const [k, v] of Object.entries(d.settings || {})) if ($(k) && [...$(k).options].some(o => o.value === v)) { $(k).value = v; store.set('set.' + k, v); }
-    persist(); renderChat(); $('summary').textContent = chat.summary || $('summary').textContent;
+    if(d.chat!==undefined&&(!d.chat||typeof d.chat!=='object'||Array.isArray(d.chat)))throw Error('Sohbet biçimi');
+    const messages=d.chat?.messages===undefined?[]:d.chat.messages;
+    const summary=d.chat?.summary===undefined?'':d.chat.summary;
+    window.SaturnDesk.validateBackup({jarvis:'yedek',veri:{'jarvisapp.items':JSON.stringify(d.items),'jarvisapp.history':JSON.stringify(messages),'jarvisapp.summary':JSON.stringify(summary)}});
+    const byId=new Map(items.map(i=>[i.id,i]));
+    for(const i of d.items)byId.set(i.id,i);
+    const merged=[...byId.values()],history=messages.length>chat.messages.length?messages:chat.messages;
+    const memo=chat.summary||summary,stamp=Math.max(Date.now(),updated+1),settings={};
+    const known=['speakOn','voice','rate','pause','depth','length','learn','persona','micMode','autoListen','web','transLang','listenLang'];
+    for(const [k,v] of Object.entries(d.settings||{})){
+      if(known.includes(k)&&Array.from($(k)?.options||[]).some(o=>o.value===v))settings['set.'+k]=v;
+    }
+    if(!commitRecords(merged,history,memo,stamp,settings))return;
+    items=merged;chat.messages=history;chat.summary=memo;updated=stamp;
+    for(const [k,v] of Object.entries(settings))$(k.slice(4)).value=v;
+    renderItems();sysInfo();scheduleSync();renderChat();$('summary').textContent=chat.summary||'Sohbetler uzadıkça eski kısımları buraya özetlerim.';
     note(`Yedek yüklendi: ${d.items.length} kayıt.`);
-  } catch { note('Bu dosya bir SATÜRN yedeği değil.'); }
+  } catch (e) { note(full ? 'Yedek geri yüklenemedi. ' + e.message : 'Bu dosya bir SATÜRN yedeği değil.'); }
 };
 
 /* ================= status ================= */
@@ -1320,7 +1407,7 @@ function boot(info) {
   chip('cBrain', server.provider === 'gemini' ? 'Beyin: Gemini (ücretsiz)' : 'Beyin: Claude', true);
   chip('cMic', Recognition ? 'Mikrofon: hazır' : server.stt ? 'Mikrofon: kayıt' : 'Mikrofon: yok', !!Recognition || server.stt);
   chip('cVoice', server.speech && setting('voice') === 'natural' ? 'Ses: doğal' : 'Ses: cihaz', true);
-  chip('cMem', server.sync || window.jarvisSync?.enabled() ? 'Hafıza: eşitleniyor' : 'Hafıza: bu cihaz', server.sync || !!window.jarvisSync?.enabled());
+  chip('cMem', server.sync || window.jarvisSync?.enabled() ? 'Hafıza: eşitleniyor' : 'Hafıza: bu cihaz', false);
   if (!Recognition && !server.stt) $('mLive').disabled = true;
   $('micMode').querySelector('[value="record"]').disabled = !server.stt;
   if (!server.stt && setting('micMode') === 'record') $('micMode').value = 'auto';

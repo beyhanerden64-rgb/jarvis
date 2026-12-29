@@ -107,7 +107,7 @@
   const nextBtn = el('button', { id: 'satNext', type: 'button', onclick: () => { $id('drawer')?.classList.add('open'); $id('t-tasks')?.click(); } });
   document.body.append(nextBtn);
   function nextTick() {
-    const t0 = Date.now(), up = items.filter(i => i.kind === 'task' && !i.done && i.due).map(i => ({ i, t: new Date(i.due).getTime() })).filter(x => x.t > t0 - 10 * 60000 && x.t < t0 + 3 * 3600000).sort((a, b) => a.t - b.t)[0];
+    const t0 = Date.now(), up = items.filter(i => i.kind === 'task' && !i.done && i.due).map(i => ({ i, t: dueInstant(i.due).getTime() })).filter(x => x.t > t0 - 10 * 60000 && x.t < t0 + 3 * 3600000).sort((a, b) => a.t - b.t)[0];
     if (!up) { nextBtn.style.display = 'none'; return; }
     const m = Math.round((up.t - t0) / 60000); nextBtn.style.display = 'block';
     nextBtn.textContent = `⏰ ${up.i.due.slice(11, 16)} ${short(up.i.title || up.i.text, 34)} · ${m <= 0 ? 'şimdi' : m < 60 ? m + ' dk' : Math.floor(m / 60) + ' sa ' + (m % 60) + ' dk'}`;

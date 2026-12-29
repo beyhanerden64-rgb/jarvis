@@ -18,7 +18,11 @@
   const later = (fn, msg) => { const __gk = window.jarvisGec?.al?.(); setTimeout(async () => { try { const t = await fn(); if (t) window.jarvisGec?.bas?.(__gk); if (t) show(t); } catch (e) { window.jarvisGec?.bas?.(__gk); show('⚠ ' + e.message); } }, 10); return msg; };
   const pc = x => '%' + Math.round(x * 100);
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const timeout = (p, ms, what) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(Error(what + ' zaman aşımı (internet yavaş olabilir)')), ms))]);
+  async function timeout(p,ms,what) {
+    let timer;
+    try {return await Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(what+' zaman aşımı (internet yavaş olabilir)')),ms)})])}
+    finally {clearTimeout(timer)}
+  }
 
   /* ---------------- motorlar (ilk kullanımda bir kez indirilir, sonra tarayıcı önbelleğinde) ---------------- */
   const CDN = 'https://cdn.jsdelivr.net/npm/', MP = '0.10.35', FA = '1.7.15';
@@ -34,7 +38,7 @@
     async vision() {
       if (this._v) return this._v;
       try {
-        const m = await timeout(import(URLS.vision), 40000, 'görüntü motoru'), fs = await m.FilesetResolver.forVisionTasks(URLS.visionWasm);
+        const m = await timeout(import(URLS.vision), 40000, 'görüntü motoru'), fs = await timeout(m.FilesetResolver.forVisionTasks(URLS.visionWasm),40000,'görüntü altyapısı');
         const mk = delegate => m.ObjectDetector.createFromOptions(fs, { baseOptions: { modelAssetPath: URLS.det, delegate }, runningMode: 'IMAGE', scoreThreshold: 0.35, maxResults: 8 });
         const d = await timeout(mk('GPU').catch(() => mk('CPU')), 60000, 'nesne modeli');
         let mode = 'IMAGE';
@@ -46,7 +50,7 @@
     async audio() {
       if (this._a) return this._a;
       try {
-        const m = await timeout(import(URLS.audio), 40000, 'ses motoru'), fs = await m.FilesetResolver.forAudioTasks(URLS.audioWasm);
+        const m = await timeout(import(URLS.audio), 40000, 'ses motoru'), fs = await timeout(m.FilesetResolver.forAudioTasks(URLS.audioWasm),40000,'ses altyapısı');
         const c = await timeout(m.AudioClassifier.createFromOptions(fs, { baseOptions: { modelAssetPath: URLS.yamnet }, maxResults: 6, scoreThreshold: 0.05 }), 60000, 'ses modeli');
         this._a = { classify: (buf, sr) => (c.classify(buf, sr) || []).map(r => (r.classifications?.[0]?.categories || []).map(k => ({ en: k.categoryName, skor: k.score }))) };
         delete this.err.audio; return this._a;
@@ -57,13 +61,23 @@
       try {
         const fa = await timeout(import(URLS.face), 40000, 'yüz motoru');
         /* 55.9.5: TF arka ucu hazır olmadan model çalışmaz (“backend 'wasm' has not yet been initialized”) */
-        if (fa.tf) { try { await timeout(Promise.resolve(fa.tf.ready()), 20000, 'yüz arka ucu'); } catch {} if (!fa.tf.getBackend?.() || fa.tf.getBackend() === 'wasm') for (const b of ['webgl', 'cpu']) { try { if (await fa.tf.setBackend(b)) { await fa.tf.ready(); break; } } catch {} } }
+        if (fa.tf) { try { await timeout(Promise.resolve(fa.tf.ready()), 20000, 'yüz arka ucu'); } catch {} if (!fa.tf.getBackend?.() || fa.tf.getBackend() === 'wasm') for (const b of ['webgl', 'cpu']) { try { if (await timeout(fa.tf.setBackend(b),20000,'yüz arka ucu')) { await timeout(fa.tf.ready(),20000,'yüz arka ucu'); break; } } catch {} } }
         await timeout(Promise.all([fa.nets.tinyFaceDetector.loadFromUri(URLS.faceModels), fa.nets.faceLandmark68Net.loadFromUri(URLS.faceModels), fa.nets.faceRecognitionNet.loadFromUri(URLS.faceModels)]), 90000, 'yüz modelleri');
         this._f = { desc: async src => { const r = await fa.detectSingleFace(src, new fa.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })).withFaceLandmarks().withFaceDescriptor(); return r ? { d: Array.from(r.descriptor), skor: r.detection.score, box: [r.detection.box.x, r.detection.box.y, r.detection.box.width, r.detection.box.height] } : null; } };
         delete this.err.face; return this._f;
       } catch (e) { this.err.face = e.message; throw Error('Yüz doğrulama motoru yüklenemedi (' + e.message + '). İlk kullanımda ~7 MB indirilir.'); }
     }
   };
+
+  // Aynı motorun eşzamanlı yüklemeleri bir kez çalışır. Hata kalıcı olarak saklanmaz.
+  for (const name of ['vision','audio','face']) {
+    const init=ENG[name];
+    let pending;
+    ENG[name]=function(){
+      if(!pending)pending=init.call(ENG).finally(()=>{pending=null});
+      return pending;
+    };
+  }
 
   /* ---------------- Türkçe adlar ---------------- */
   const COCO = { person: 'insan', bicycle: 'bisiklet', car: 'araba', motorcycle: 'motosiklet', airplane: 'uçak', bus: 'otobüs', train: 'tren', truck: 'kamyon', boat: 'tekne', 'traffic light': 'trafik ışığı', 'fire hydrant': 'yangın musluğu', 'stop sign': 'dur levhası', 'parking meter': 'parkmetre', bench: 'bank', bird: 'kuş', cat: 'kedi', dog: 'köpek', horse: 'at', sheep: 'koyun', cow: 'inek', elephant: 'fil', bear: 'ayı', zebra: 'zebra', giraffe: 'zürafa', backpack: 'sırt çantası', umbrella: 'şemsiye', handbag: 'el çantası', tie: 'kravat', suitcase: 'bavul', frisbee: 'frizbi', skis: 'kayak', snowboard: 'snowboard', 'sports ball': 'top', kite: 'uçurtma', 'baseball bat': 'beyzbol sopası', 'baseball glove': 'beyzbol eldiveni', skateboard: 'kaykay', surfboard: 'sörf tahtası', 'tennis racket': 'tenis raketi', bottle: 'şişe', 'wine glass': 'kadeh', cup: 'fincan', fork: 'çatal', knife: 'bıçak', spoon: 'kaşık', bowl: 'kase', banana: 'muz', apple: 'elma', sandwich: 'sandviç', orange: 'portakal', broccoli: 'brokoli', carrot: 'havuç', 'hot dog': 'sosisli', pizza: 'pizza', donut: 'donut', cake: 'pasta', chair: 'sandalye', couch: 'kanepe', 'potted plant': 'saksı bitkisi', bed: 'yatak', 'dining table': 'masa', toilet: 'klozet', tv: 'televizyon', laptop: 'dizüstü bilgisayar', mouse: 'fare', remote: 'kumanda', keyboard: 'klavye', 'cell phone': 'cep telefonu', microwave: 'mikrodalga', oven: 'fırın', toaster: 'tost makinesi', sink: 'lavabo', refrigerator: 'buzdolabı', book: 'kitap', clock: 'saat', vase: 'vazo', scissors: 'makas', 'teddy bear': 'oyuncak ayı', 'hair drier': 'saç kurutma makinesi', toothbrush: 'diş fırçası' };
@@ -386,10 +400,16 @@
   }
 
   /* ---------------- durum ve canlı test ---------------- */
-  async function selfCheck(load = true) {
+  const checks = new Map();
+  function selfCheck(load = true) {
+    const key=!!load;
+    if(!checks.has(key))checks.set(key,runCheck(key).finally(()=>checks.delete(key)));
+    return checks.get(key);
+  }
+  async function runCheck(load) {
     const R = [];
     const T = async (no, ad, fn) => { const t0 = performance.now(); try { const r = await fn(); R.push({ no, ad, ok: r.ok, k: r.k, ms: Math.round(performance.now() - t0) }); } catch (e) { R.push({ no, ad, ok: false, k: e.message, ms: Math.round(performance.now() - t0) }); } };
-    const cams = navigator.mediaDevices?.enumerateDevices ? (await navigator.mediaDevices.enumerateDevices().catch(() => [])) : [];
+    const cams = navigator.mediaDevices?.enumerateDevices ? (await timeout(navigator.mediaDevices.enumerateDevices(),10000,'cihaz listesi').catch(() => [])) : [];
     const hasCam = cams.some(d => d.kind === 'videoinput'), hasMic = cams.some(d => d.kind === 'audioinput');
     await T(71, 'Nesne tanıma', async () => { if (!load) return { ok: !!ENG._v, k: ENG._v ? 'motor yüklü' : 'ilk kullanımda yüklenecek' }; const v = await ENG.vision(); const c = document.createElement('canvas'); c.width = 64; c.height = 64; c.getContext('2d').fillRect(0, 0, 64, 64); const d = await v.detect(c); return { ok: Array.isArray(d), k: `motor çalışıyor (${hasCam ? 'kamera var' : 'kamera bulunamadı — fotoğrafla çalışır'})` }; });
     await T(72, 'Gerçek zamanlı görüntü', async () => ({ ok: hasCam && (!!ENG._v || !load), k: !hasCam ? 'kamera yok' : ENG._v ? 'canlı döngü saniyede ~4 kare (“kamerayla bak”)' : 'görüntü motoru ilk “kamerayla bak”ta yüklenecek (internet)' })); /* 52.19: motor tembel yüklenir — yüklenmemiş olması hata değil */

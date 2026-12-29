@@ -283,6 +283,25 @@
     if(!j||j.jarvis!=='yedek'||!j.veri||Array.isArray(j.veri)||typeof j.veri!=='object')throw Error('Saturn yedeği gerekli');
     const pairs=Object.entries(j.veri);
     if(!pairs.length||pairs.some(([k,v])=>!k.startsWith('jarvisapp.')||typeof v!=='string'))throw Error('Eksik veya hatalı kayıt');
+    // Bu alanlar yerel depoda JSON olarak tutulur. Dış zarf tek başına yeterli olmaz.
+    for(const [key,raw] of pairs){
+      const name=key.slice('jarvisapp.'.length);
+      if(!['items','history','summary','updated'].includes(name))continue;
+      const v=JSON.parse(raw);
+      if(name==='items'){
+        const ids=new Set();
+        if(!Array.isArray(v))throw Error('Görev listesi bozuk');
+        for(const item of v){
+          if(!item || typeof item.id!=='string'||!item.id.trim()||ids.has(item.id)||
+             typeof item.kind!=='string'||!item.kind.trim()||typeof item.text!=='string'||
+             (item.due!=null&&item.due!==''&&(typeof item.due!=='string'||!Number.isFinite(Date.parse(item.due)))))throw Error('Geçersiz veya yinelenen kayıt');
+          ids.add(item.id);
+        }
+      }
+      if(name==='history'&&(!Array.isArray(v)||v.some(m=>!m||typeof m.content!=='string'||!['user','assistant','model','system'].includes(m.role))))throw Error('Sohbet geçmişi bozuk');
+      if(name==='summary'&&typeof v!=='string')throw Error('Özet bozuk');
+      if(name==='updated'&&(!Number.isSafeInteger(v)||v<0))throw Error('Kayıt zamanı bozuk');
+    }
     const trial=new Map(pairs);
     if(trial.size!==pairs.length||!pairs.every(([k,v])=>trial.get(k)===v))throw Error('Yedek karşılaştırması başarısız');
     return pairs.length;
@@ -323,18 +342,26 @@
   }
   // Aktif sayfa yaşam süresi. Cihazları veya ayrı oturumları birleştirme.
   function continuity(){
-    let first=null,last=null,wall=null,samples=0,gaps=0,best=0,points=[],head=0;
+    let first=null,firstWall=null,last=null,wall=null,samples=0,gaps=0,best=0,points=[],head=0;
+    let completed=null;
     function stop(){
+      if(first!==null&&last-first>=86400000){
+        const prior=evidence(last,wall);
+        if(prior.reached24h&&(!completed||prior.seconds>completed.seconds))completed=prior;
+      }
       if(first!==null)gaps++;
-      first=last=wall=null;samples=0;points=[];head=0;
+      first=firstWall=last=wall=null;samples=0;points=[];head=0;
     }
     function sample(now,utc,active){
       if(!active||!Number.isFinite(now)||!Number.isFinite(utc)){stop();return}
-      if(last!==null&&(now<last||utc<wall||now-last>90000||utc-wall>90000||Math.abs((now-last)-(utc-wall))>5000))stop();
-      if(first===null)first=now;
+      if(last!==null&&(now<last||utc<wall||now-last>90000||utc-wall>90000||Math.abs((now-last)-(utc-wall))>5000||
+          Math.abs((now-first)-(utc-firstWall))>5000))stop();
+      const prev=points[points.length-1];
+      if(prev&&(now-prev[0]>90000||utc-prev[1]>90000||Math.abs((now-prev[0])-(utc-prev[1]))>5000))stop();
+      if(first===null){first=now;firstWall=utc}
       if(!points.length||now-points[points.length-1][0]>=10000){
         points.push([now,utc]);
-        if(points.length-head>28000)head++;
+        if(points.length-head>28000){head++;[first,firstWall]=points[head]}
         if(head>=4096){points=points.slice(head);head=0}
       }
       last=now;wall=utc;samples++;best=Math.max(best,last-first);
@@ -352,14 +379,15 @@
       let valid=rows.length>0;
       for(let i=1;i<rows.length;i++){
         const [m,w]=rows[i],prev=rows[i-1];
-        if(m<=prev[0]||w<=prev[1]||m-prev[0]>90000||w-prev[1]>90000||Math.abs((w-a[1])-(m-a[0]))>5000)valid=false;
+        if(m<=prev[0]||w<=prev[1]||m-prev[0]>90000||w-prev[1]>90000||Math.abs((w-prev[1])-(m-prev[0]))>5000||Math.abs((w-a[1])-(m-a[0]))>5000)valid=false;
       }
-      return {scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
+      return {release:'bf6741086ff1d578b79db694b4b3fb3843155dd66485aa164adafaf8d34be4c0',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
         current:status.current,gapsBeforeSegment:gaps,seconds:span,consistent:valid,
+        reached24h:valid&&span>=86400&&rows.length>=1441,
         reached72h:valid&&span>=259200&&rows.length>=4321,
         columns:['monotonicMs','epochMs'],rows};
     }
-    return {sample,read,stop,evidence};
+    return {sample,read,stop,evidence,completed:()=>completed};
   }
   const duration=continuity();
   async function deviceReport(){
@@ -430,7 +458,7 @@
   @media(max-width:480px){#deskPane .twins button{min-height:46px}#deskPane .deck{padding-inline:9px}}
   body.sat-audio #orb,body.sat-audio #arkaCv,body.sat-audio .left,body.sat-audio .right{visibility:hidden!important}
   </style>
-  <summary>Çalışma masası · 57.6.4</summary>
+  <summary>Çalışma masası · 57.6.5</summary>
   <div class="deck">
    <div class="hero"><div class="chip">SATURN　/　CANLI DURUM</div>
     <div class="unit"><b id="deskStatus"></b><span id="deskPC"></span></div>
@@ -454,6 +482,11 @@
    <label><input type="checkbox" data-pref="autoLocal">Öğrendiğim sıradaki sistem veya tarayıcı kontrolünü kendim yapayım. Öneriler ve açık panel gerekir.</label>
    <label><input type="checkbox" data-pref="longMemory">Yerel arşivi 600 yerine 2.000 konuşmaya kadar genişlet. Kapatmak eskileri silmez.</label>
    <output id="deskPrefs"></output>
+   <label>CANLI boşta bekleme <select id="deskIdle"><option value="120000">2 dakika</option><option value="300000">5 dakika</option><option value="600000">10 dakika</option></select></label>
+   <label>CANLI arka plan sınırı <select id="deskHidden"><option value="45000">45 saniye</option><option value="90000">90 saniye</option><option value="180000">3 dakika</option></select></label>
+   <p>Uzun oturum daha fazla kota kullanabilir. Cihaz arka planda ses akışını askıya alabilir.</p>
+   <button id="deskPrevious">Önceki tamamlanmış süreyi indir</button>
+   <p>Bu sekme açık kaldığı sürece en az 24 saati geçen en uzun eski dönem ayrı tutulur. Oturumlar toplanmaz.</p>
    <button id="deskDuration" type="button">Görünür süre kaydını indir</button>
    <p>Yalnız açık sekmedeki son kesintisiz dönem ve zaman damgaları. Cihaz kilitlenir, sekme gizlenir veya yenilenirse süre baştan başlar. Ses, mesaj veya konum eklenmez.</p>
    <button id="deskObserver">Windows nöbetçisinin son ölçümünü göster</button>
@@ -533,15 +566,26 @@
   function clearAdvice(){
     deviceRun++;proposal=null;ui('Advice').textContent='';ui('Apply').hidden=true;
   }
-  ui('Duration').onclick=()=>{
+  for(const [key,field,def] of [['live.bosKapanma','Idle',120000],['live.gizliKapanma','Hidden',45000]]){
+    const select=ui(field);
+    select.value=String(store.get(key,def));
+    if(!select.value)select.value=String(def);
+    select.onchange=()=>{
+      if(core.restricted()||!store.set(key,Number(select.value)))select.value=String(store.get(key,def));
+    };
+  }
+  ui('Duration').onclick=()=>downloadDuration(false);
+  ui('Previous').onclick=()=>downloadDuration(true);
+  function downloadDuration(previous){
     if(core.restricted()||!visible()||document.hidden||W.jarvisOmega?.stopped?.())return;
-    const data=duration.evidence(performance.now(),date());
+    const data=previous?duration.completed():duration.evidence(performance.now(),date());
+    if(!data){ui('Observation').textContent='Bu sekmede bitmiş 24 saatlik ayrı bir ölçüm yok.';return}
     if(!data.current){ui('Observation').textContent='Güncel ölçüm yok. Bir sonraki örneği bekle.';return}
     const file=new Blob([JSON.stringify({version:APP_V,...data})],{type:'application/json'});
     const url=URL.createObjectURL(file),a=document.createElement('a');
-    a.href=url;a.download='Saturn-Sure-'+APP_V+'-'+date()+'.json';
+    a.href=url;a.download=(previous?'Saturn-Sure-Onceki-':'Saturn-Sure-')+APP_V+'-'+date()+'.json';
     a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
-    ui('Observation').textContent=data.seconds+' sn · '+data.rows.length+' kayıt · '+(data.reached72h?'72 saat görünür sekme süresi ölçüldü':'72 saat henüz doğrulanmadı');
+    ui('Observation').textContent=data.seconds+' sn · '+data.rows.length+' kayıt · '+'görünür sekme · 24 saat '+(data.reached24h?'ölçüldü':'bekliyor')+' · 72 saat '+(data.reached72h?'ölçüldü':'henüz doğrulanmadı');
   };
   let pollId=0;
   ui('Observer').onclick=async()=>{
@@ -602,7 +646,7 @@
     const file=e.target.files?.[0];if(!file)return;
     let text='Yedek okunamadı.';
     try{
-      if(file.size>16*1024*1024)throw Error('boyut');
+      if(file.size>16*1024*1024){text='Yedek dosyası 16 MiB sınırını aşıyor.';throw Error('boyut')}
       const n=validateBackup(JSON.parse(await file.text()));
       text=n+' kayıt, yapı uygun. Geri yükleme yapılmadı.';
     }catch{}

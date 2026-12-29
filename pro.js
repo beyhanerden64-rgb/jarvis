@@ -219,7 +219,7 @@
     const nowT = Date.now(), msgs = [];
     for (const i of items) {
       if (i.kind !== 'task' || i.done || !i.due || !i.due.includes('T')) continue;
-      const t = new Date(i.due).getTime(), k = 'y:' + i.id + i.due;
+      const t = dueInstant(i.due).getTime(), k = 'y:' + i.id + i.due;
       if (t > nowT && t - nowT <= 15 * MIN && !pulseSeen[k]) { pulseSeen[k] = nowT; msgs.push(`${Math.max(1, Math.round((t - nowT) / MIN))} dakika sonra: ${i.text}`); }
     }
     const lateN = items.filter(isLate).length, day = local(nowT).toISOString().slice(0, 10);

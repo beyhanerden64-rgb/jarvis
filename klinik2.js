@@ -224,7 +224,11 @@
     if (guest()) return;
     const last = store.get('k2.lastCloud', 0);
     if (window.jarvisSync?.enabled?.()) {
-      if (Date.now() - last > DAY) { try { await window.jarvisSync.push(); store.set('k2.lastCloud', Date.now()); logOp('bulut yedeği', [], 'başarılı', 'günlük'); } catch (e) { once('bkerr', () => note('Bulut yedeği alınamadı: ' + e.message)); } }
+      if (Date.now() - last > DAY) { try { if (!await window.jarvisSync.push()) {
+        window.jarvisSync.retryLater?.();
+        return;
+      }
+      store.set('k2.lastCloud', Date.now()); logOp('bulut yedeği', [], 'başarılı', 'günlük'); } catch (e) { once('bkerr', () => note('Bulut yedeği alınamadı: ' + e.message)); } }
     } else if ((patients.length || store.get('ledger', []).length) && Date.now() - store.get('k2.bkNag', 0) > 7 * DAY && !chatting()) {
       store.set('k2.bkNag', Date.now());
       const n = bubble('ai', '🛡 Verilerin (hastalar, kasa, stok) şu an yalnız bu telefonda. Telefon kaybolur/bozulursa gider. Ücretsiz şifreli bulut yedeğini kur (Ayarlar → BAĞLANTI → Eşitleme: GitHub belirteci + yedek parolası) ya da şimdilik dosya yedeği al.');

@@ -52,7 +52,7 @@
       return L.length ? '🗒 SON NOTLAR\n' + L.map((i, n) => `${n + 1}. ${short(i.text || i.title || '', 120)}`).join('\n') : '🗒 Henüz not yok. “not al …” diyerek ekleyebilirsin.';
     }
     if ((m = l.match(/^(?:görev ekle|görev:|yapılacak ekle|yapılacaklara ekle|yapılacaklar listesine ekle|iş ekle|listeme ekle)[:,\s]+(.{3,})$/)) || (m = l.match(/^(.{3,80}?)\s+(?:görevini|işini)\s+ekle$/))) {
-      const text = cap(m[1].trim()); saveItem({ kind: 'task', text, due: '' }); window.jarvisLogOp?.('görev', [text], 'başarılı', 'görev eklendi');
+      const text = cap(m[1].trim()); if(saveItem({ kind: 'task', text, due: '' })==null)return 'Kayıt yapılamadı. Depolama alanını kontrol edin.'; window.jarvisLogOp?.('görev', [text], 'başarılı', 'görev eklendi');
       return `✅ Görev eklendi: ${text}`;
     }
     if (/^(gorevlerim|yapilacaklar|yapilacaklarim|yapilacaklar listem|yapilacak isler|islerim)$/.test(f) && typeof items !== 'undefined') {
@@ -95,7 +95,7 @@
     if ((m = f.match(/^(?:el )?fener(?:i|ini)? (ac|kapat|yak|sondur)$/))) { if (!ios()) return '🔦 Fener yalnız iPhone’da (Kestirmeler ile) açılır.'; return T(`iphone|fener|${/ac|yak/.test(m[1]) ? 'ac' : 'kapat'}`, '🔦 Fener kestirmesi hazırlanıyor…'); }
     /* ---- kalıcı hafıza: “hatırla: …” / “beni hatırla, adım …” / “unutma: …” yapay zekâya gitmeden anında kaydedilir ---- */
     if ((m = l.match(/^(?:beni |bunu |şunu |şunu da )?(?:hat[ıi]rla(?![tmy])|unutma(?![ky]))[:,]?\s+(.{3,400})$/)) && typeof saveItem === 'function') {
-      const rc = String(raw || '').trim().replace(/[?!.,]+$/g, ''), tail = rc.slice(rc.length - m[1].length), bilgi = (tail.toLocaleLowerCase('tr-TR') === m[1] ? tail : m[1]).replace(/^(ki|şunu|bunu)\s+/i, '').trim(); /* büyük harfler (isimler) korunur */ const id = saveItem({ kind: 'memory', text: bilgi, src: 'komut' });
+      const rc = String(raw || '').trim().replace(/[?!.,]+$/g, ''), tail = rc.slice(rc.length - m[1].length), bilgi = (tail.toLocaleLowerCase('tr-TR') === m[1] ? tail : m[1]).replace(/^(ki|şunu|bunu)\s+/i, '').trim(); /* büyük harfler (isimler) korunur */ const id = saveItem({ kind: 'memory', text: bilgi, src: 'komut' }); if(id==null)return 'Hafıza kaydı yapılamadı.';
       try { note('Hafızaya eklendi: ' + bilgi, () => removeItem(id)); } catch {}
       return `🧠 Kalıcı hafızaya kaydettim: “${bilgi}”. (“benim hakkımda ne biliyorsun” ile görebilirsin.)`;
     }
@@ -106,7 +106,7 @@
       if (z) {
         const at = z.at, txt = z.metin; if (!txt) return '⏰ Neyi hatırlatayım? Örnek: “yarın 9’da toplantıyı hatırlat”.';
         const due = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
-        saveItem({ kind: 'task', text: txt, due });
+        if(saveItem({ kind: 'task', text: txt, due })==null)return 'Kayıt yapılamadı. Depolama alanını kontrol edin.';
         return `⏰ Hatırlatma kuruldu: ${txt} · ${typeof dueText === 'function' ? dueText(due) : due.replace('T', ' ')}`;
       }
     }
@@ -167,7 +167,7 @@
     /* hatırlatma / sayaç */
     if (/^(hatirlatmalarim|hatirlatmalarimi goster|hatirlatmalar|hatirlaticilarim|hatirlaticilarimi goster|hatirlaticilar|hatirlatmalari goster|hatirlatmalarimi ac|hatirlaticilarimi ac|alarm kurduklarimi goster|kurdugum alarmlari goster|alarmlarimi goster|kurdugum hatirlatmalar|sayaclarim|zamanlayicilarim|alarmlarim|kurulu alarmlar|kurdugum alarmlar)$/.test(f)) {
       const now = Date.now(), A = (typeof timers !== 'undefined' ? timers : []).map(t => `⏱ ${t.label} — ${Math.max(1, Math.round((t.end - now) / 60000))} dk kaldı`);
-      const B = (typeof items !== 'undefined' ? items : []).filter(i => !i.done && i.due && new Date(i.due).getTime() > now - 3600e3).sort((a, b) => String(a.due).localeCompare(String(b.due))).slice(0, 12).map(i => `🔔 ${typeof dueText === 'function' ? dueText(i.due) : String(i.due).replace('T', ' ').slice(0, 16)} — ${short(i.text || i.title, 90)}`);
+      const B = (typeof items !== 'undefined' ? items : []).filter(i => !i.done && i.due && dueInstant(i.due).getTime() > now - 3600e3).sort((a, b) => String(a.due).localeCompare(String(b.due))).slice(0, 12).map(i => `🔔 ${typeof dueText === 'function' ? dueText(i.due) : String(i.due).replace('T', ' ').slice(0, 16)} — ${short(i.text || i.title, 90)}`);
       return A.length || B.length ? '⏰ KURULU HATIRLATMA/SAYAÇLAR\n' + [...A, ...B].join('\n') : '⏰ Kurulu hatırlatma ya da sayaç yok.';
     }
     if (/^(hatirlatmayi|hatirlatmalari|alarmi|alarmlari|zamanlayiciyi|zamanlayicilari) (iptal et|sil|kapat|durdur)$/.test(f)) return window.__base.localCommand('sayaçları iptal et');
@@ -181,7 +181,7 @@
     /* görev tamamla / listele */
     if ((m = l.match(/^(?:görevimi|görevi|işi)\s+(?:tamamladım|bitirdim|yaptım)[:,\s]+(.{2,})$/)) || (m = l.match(/^(.{2,60}?)\s+(?:görevini|işini)\s+(?:tamamladım|bitirdim|yaptım|tamamla)$/)) || ((m = l.match(/^(.{2,60}?)\s+(?:tamamlandı|bitti|yapıldı)$/)) && !/seans|tedavi/.test(l) /* 55.9.1: “Ali seans yapıldı” seans kaydıdır; gelecek randevuyu tamamlandı sayıyordu */)) {
       const q = fold(m[1]).replace(/^(bu|su|o)\s+/, ''); const L = items.filter(i => i.kind === 'task' && !i.done); const it = L.find(i => fold(i.text || '').includes(q)) || L.find(i => { const W = q.split(' ').filter(w => w.length > 2); return W.length && W.every(w => fold(i.text || '').includes(w.slice(0, 5))); });
-      if (it) { saveItem({ ...it, done: true }); try { note('Tamamlandı: ' + it.text, () => saveItem({ ...it, done: false })); } catch {} return `✅ Tamamlandı: ${it.text}`; }
+      if (it) { if(saveItem({ ...it, done: true })==null)return 'Kayıt yapılamadı. Depolama alanını kontrol edin.'; try { note('Tamamlandı: ' + it.text, () => saveItem({ ...it, done: false })); } catch {} return `✅ Tamamlandı: ${it.text}`; }
       if (/tamamlandi|bitti|yapildi/.test(f)) return null; return `“${m[1]}” adında açık görev bulamadım. “görevlerim” ile listeye bakabilirsin.`;
     }
     if (/^(yapilacaklarimi goster|gorevlerimi goster|bugun neler yapmam lazim|bugun ne yapmam lazim|yapacaklarim|bekleyen islerim|acik gorevler)$/.test(f)) {

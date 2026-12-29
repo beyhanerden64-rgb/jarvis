@@ -105,7 +105,7 @@
     const D = [], H = K()?.habits?.() || [];
     for (const g of H.filter(g => g.n >= 5).slice(0, 3)) D.push({ tur: 'iş akışı', sorun: `“${short(g.k, 40)}” işini ${g.n} kez elle yaptın (çoğunlukla ${g.saat}:00)`, kur: () => Y().flowCreate(`her gün ${String(g.saat).padStart(2, '0')}:00 ${g.k}`).text, ozet: `her gün ${String(g.saat).padStart(2, '0')}:00 otomatik “${short(g.k, 30)}”` });
     for (const p of (I()?.problems?.() || []).filter(p => /Yapamadığım istek/.test(p.sorun)).slice(0, 2)) D.push({ tur: 'yetenek', sorun: p.sorun, kur: null, ozet: p.cozum, cmd: p.cozum.match(/“(.+?)”/)?.[1] });
-    const late = (typeof items !== 'undefined' ? items : []).filter(i => i.kind === 'task' && !i.done && i.due && Date.parse(i.due) < Date.now() - DAY);
+    const late = (typeof items !== 'undefined' ? items : []).filter(i => i.kind === 'task' && !i.done && i.due && dueInstant(i.due).getTime() < Date.now() - DAY);
     if (late.length >= 3) D.push({ tur: 'plan', sorun: `${late.length} gecikmiş iş`, kur: null, ozet: 'bugünün boş saatlerine yerleştir', cmd: 'günü planla' });
     return D;
   }

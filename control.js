@@ -38,7 +38,7 @@
     if (!topic()) throw Error('Bildirim kanalı yok');
     // JSON publishing (UTF-8 safe titles; HTTP headers cannot carry Turkish characters)
     const body = { topic: topic(), message: String(msg).slice(0, 3800), title, tags: [tags], click };
-    if (at) body.delay = String(Math.floor(new Date(at).getTime() / 1000));
+    if (at) body.delay = String(Math.floor((typeof dueInstant==='function'?dueInstant(at):new Date(at)).getTime() / 1000));
     const r = await withTimeout(fetch('https://ntfy.sh/', { method: 'POST', body: JSON.stringify(body) }), 10000, 'Bildirim sunucusu yanıt vermedi');
     if (!r.ok) throw Error('Bildirim gönderilemedi (' + r.status + ')');
     return (await r.json()).id;
@@ -49,7 +49,7 @@
     if (opt('ntfyOn') !== '1') return;
     const lim = Date.now() + 3 * 86400000 - 60000;
     for (const i of items.filter(x => x.kind === 'task' && !x.done && x.due && x.due.includes('T'))) {
-      const t = new Date(i.due).getTime(), key = i.id + '@' + i.due;
+      const t = (typeof dueInstant==='function'?dueInstant(i.due):new Date(i.due)).getTime(), key = i.id + '@' + i.due;
       if (scheduled[key] || t <= Date.now() + 60000 || t > lim) continue;
       try { await pushPhone('⏰ ' + i.text, { title: 'SATÜRN hatırlatma', at: i.due, tags: 'alarm_clock' }); scheduled[key] = Date.now(); } catch { break; }
     }
@@ -57,7 +57,7 @@
     store.set('ntfySched', scheduled);
   }
   setInterval(scheduleReminders, 5 * 60000); setTimeout(scheduleReminders, 6000);
-  const _persist = persist; persist = () => { _persist(); clearTimeout(window.__schedT); window.__schedT = setTimeout(scheduleReminders, 1500); };
+  const _persist = persist; persist = (...args) => { const saved=_persist(...args); if(saved){clearTimeout(window.__schedT);window.__schedT=setTimeout(scheduleReminders,1500)}return saved; };
 
   /* ================= 3) iPhone kontrol paketi (Kestirmeler) ================= */
   const PACK = [

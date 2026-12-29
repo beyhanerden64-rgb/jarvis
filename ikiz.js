@@ -72,7 +72,7 @@
   /* ================= 5 + 12: FIRSAT ÜRETİMİ + KENDİLİĞİNDEN İNOVASYON ================= */
   function create(now = new Date()) {
     const F = [], it = typeof items !== 'undefined' ? items : [];
-    const wk = it.filter(i => i.kind === 'task' && /T\d/.test(i.due || '') && Date.parse(i.due) > now && Date.parse(i.due) < now.getTime() + 7 * DAY).length;
+    const wk = it.filter(i => i.kind === 'task' && /T\d/.test(i.due || '') && dueInstant(i.due).getTime() > now && dueInstant(i.due).getTime() < now.getTime() + 7 * DAY).length;
     if (wk < 25) F.push({ tur: 'boş kapasite', ne: `Önümüzdeki 7 günde yalnız ${wk} randevu var → boş saatler için 1 haftalık “erken randevu” kampanyası`, adim: 'toplu mesaj kampanya (onaylı) + Instagram hikâyesi', cmd: 'toplu mesaj kampanya' });
     const prom = (store.get('patients', []) || []).filter(p => +p.anket?.tavsiye >= 9).length;
     if (prom) F.push({ tur: 'memnun hasta', ne: `${prom} hasta seni 9–10 puanla tavsiye ediyor → Google yorumu + tavsiye programı (getirene 1 ücretsiz kontrol)`, adim: 'yorum iste', cmd: 'yorum iste' });
@@ -90,7 +90,7 @@
     for (const [t, n] of Object.entries(fail).filter(([, n]) => n >= 3)) P.push({ sorun: `“${t}” son 30 günde ${n} kez başarısız`, cozum: 'bağlantı/anahtar kontrolü + yedek yol (rüya motoru hata analizi) — “süpervizör raporu”' });
     for (const g of (store.get('omega.gaps', []) || []).slice(-5)) P.push({ sorun: `Yapamadığım istek: “${g.ad}” (${g.n} kez)`, cozum: `“yetenek kazan: ${short(g.ad, 40)}” → testli yeni araç` });
     for (const g of (K()?.habits?.() || []).filter(g => g.n >= 5).slice(0, 3)) P.push({ sorun: `“${short(g.k, 40)}” işini ${g.n} kez elle yaptın`, cozum: `“kısa yol” ya da “iş akışı oluştur: her gün ${g.saat}:00 ${short(g.k, 30)}”` });
-    const late = (typeof items !== 'undefined' ? items : []).filter(i => i.kind === 'task' && !i.done && i.due && Date.parse(i.due) < Date.now() - DAY).length; if (late >= 3) P.push({ sorun: `${late} gecikmiş iş`, cozum: '“günü planla” ile boş saatlere yerleştir + akıllı hatırlama' });
+    const late = (typeof items !== 'undefined' ? items : []).filter(i => i.kind === 'task' && !i.done && i.due && dueInstant(i.due).getTime() < Date.now() - DAY).length; if (late >= 3) P.push({ sorun: `${late} gecikmiş iş`, cozum: '“günü planla” ile boş saatlere yerleştir + akıllı hatırlama' });
     return P;
   }
 

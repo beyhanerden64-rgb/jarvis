@@ -18,6 +18,27 @@ function harness(){
  return {win,s,audio,sends,timers,starts,stops,bubbles,flush};
 }
 const tests=[
+ ['40 konumda iki kez dur ve devam',()=>{for(let i=0;i<40;i++){
+   const h=harness();h.flush('devam et');h.audio.currentTime+=.06+i*.025;
+   h.flush('dur');const k=h.s.duraklat;assert.ok(k.parts.length);
+   h.flush('dur');assert.equal(h.s.duraklat,k);
+   const n=h.starts.length;h.flush('devam et');
+   assert.equal(h.starts.length-n,k.parts.length);assert.equal(h.starts[n].off,k.parts[0].off);
+ }}],
+ ['yeni soru ve yerel komut 40 konumda eski kesintiyi geri getirmez',()=>{
+   for(const cmd of ['yeni soru','yerel komut'])for(let i=0;i<40;i++){
+    const h=harness();h.flush('devam et');h.audio.currentTime+=.06+i*.025;
+    h.win.__test.stopPlayback();h.flush(cmd);h.flush('dur');
+    const n=h.starts.length;h.flush('devam et');assert.equal(h.starts.length,n);assert.equal(h.s.sources.size,0);
+   }
+ }],
+ ['sunucu sözü kestiğinde dur komutu kalan sesi saklar',()=>{
+   const h=harness();h.flush('devam et');h.audio.currentTime+=.25;
+   h.win.__test.stopPlayback();h.flush('dur');h.flush('devam et');assert.equal(h.s.sources.size,2);
+ }],
+ ['durakladığında yeni soru bekleyen yanıtı bırakır',()=>{
+   const h=harness();h.flush('yeni soru');assert.equal(h.win.jarvisLive.devamEt(),false);assert.equal(h.starts.length,0);
+ }],
  ['devam komutu yeni ses kuyruğunu durdurmaz',()=>{const h=harness();h.flush('devam et');assert.equal(h.starts.length,2);assert.equal(h.stops.length,0);assert.equal(h.s.sources.size,2);assert.equal(h.starts[0].off,.25);assert.ok(h.starts[1].at>=h.starts[0].at+.75)}],
  ['yarım cevap yalnız bir kez tamamlanır',()=>{const h=harness();h.flush('devam et');const t=h.timers[0];t.f();t.f();assert.equal(h.sends.filter(x=>x.includes('BAŞTAN BAŞLAMA')).length,1)}],
  ['yeni soru eski tamamlama isteğini iptal eder',()=>{const h=harness();h.win.jarvisLive.devamEt();const t=h.timers[0];h.flush('yeni soru');t.f();assert.equal(h.sends.length,0)}],

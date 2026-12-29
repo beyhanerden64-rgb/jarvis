@@ -55,7 +55,7 @@
       const fresh = i && /^(memory|note)$/.test(i.kind) && !(i.id && items.some(x => x.id === i.id)) && !String(i.id || '').startsWith('__') && !selfWrite;
       const pool = fresh ? items.filter(x => /^(memory|note)$/.test(x.kind)) : null;
       const id = _save(i);
-      if (pool && pool.length && !guest()) try {
+      if (id && pool && pool.length && !guest()) try {
         const R = review(i.text, pool, store.get('omega.decisions', []) || []);
         if (R.eskimis.length + R.celiski.length + R.kararlar.length + R.etkilenen.length) {
           const L = S.get('ag', []); L.push({ t: Date.now(), id, yeni: short(i.text, 140), ...R, etkilenen: R.etkilenen.slice(0, 8) }); S.set('ag', L.slice(-30));

@@ -73,6 +73,10 @@
       let frames = 0;
       proc.onaudioprocess = e => { frames++; const samples=new Float32Array(e.inputBuffer.getChannelData(0)); try{window.SaturnDesk?.meter(samples,ctx.sampleRate)}catch{} onFrame(samples,ctx.sampleRate); };
       src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
+      // İşlemci bağlıyken hazırla. Yerel modeller ses akışının başlamasını bekletmesin.
+      for (const engine of [window.jarvisVAD,window.jarvisDenoise]) {
+        try { engine?.load?.()?.catch?.(()=>{}); } catch {}
+      }
       return { get frames() { return frames; }, stop() { try { proc.onaudioprocess = null; src.disconnect(); proc.disconnect(); mute.disconnect(); } catch {} } };
     },
     // Float32 parçaları → 16 kHz mono 16-bit WAV (Blob)

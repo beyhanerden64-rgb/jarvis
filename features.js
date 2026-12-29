@@ -56,7 +56,7 @@
   };
   // app.js keeps only 4000 chars per item; documents need more.
   const _save = saveItem;
-  saveItem = i => { if (i.kind !== 'doc') return _save(i); const id = i.id || uid('d'); const clean = { id, kind: 'doc', title: String(i.title || 'Belge').slice(0, 120), text: String(i.text).slice(0, 20000), due: '', done: false, created: i.created || Date.now(), src: 'belge' }; items = items.filter(x => x.id !== id).concat(clean); persist(); return id; };
+  saveItem = i => { if (i.kind !== 'doc') return _save(i); const id = i.id || uid('d'); const clean = { id, kind: 'doc', title: String(i.title || 'Belge').slice(0, 120), text: String(i.text).slice(0, 20000), due: '', done: false, created: i.created || Date.now(), src: 'belge' }; return persist(items.filter(x=>x.id!==id).concat(clean))?id:null; };
   function renderDocs() {
     const box = $('docList'); if (!box) return;
     const docs = items.filter(i => i.kind === 'doc');

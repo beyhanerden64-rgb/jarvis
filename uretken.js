@@ -234,7 +234,7 @@
     const al = recs().reduce((a, r) => a + due(r), 0);
     const fl = focusLog(), fm = Object.entries(fl).filter(([d]) => new Date(d).getTime() >= t0 - DAY).reduce((a, [, m]) => a + m, 0);
     const H = habits().map(h => `${h.name} ${Object.keys(h.days).filter(d => new Date(d).getTime() >= t0 - DAY).length}/7`);
-    const nextW = items.filter(i => i.kind === 'task' && !i.done && i.due && i.due >= isoLocal(now()) && new Date(i.due) - Date.now() < 7 * DAY).length;
+    const nextW = items.filter(i => i.kind === 'task' && !i.done && i.due && i.due >= isoLocal(now()) && dueInstant(i.due) - Date.now() < 7 * DAY).length;
     const lateN = items.filter(i => i.kind === 'task' && !i.done && typeof isLate === 'function' && isLate(i)).length;
     return [`📊 HAFTALIK ÖZET — ${new Date(t0).toLocaleDateString('tr-TR')} – ${new Date().toLocaleDateString('tr-TR')}`,
       `Klinik: ${ses} seans · ${yeni} yeni hasta`,

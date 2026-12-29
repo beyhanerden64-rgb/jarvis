@@ -66,9 +66,19 @@
   async function syncText(now = false) {
     const on = !!window.jarvisSync?.enabled?.();
     if (!on) return '🔄 CİHAZLAR ARASI EŞİTLEME: kurulmamış.\nKurmak için: Ayarlar → Bağlantı → Eşitleme (GitHub erişim anahtarı + eşitleme parolası). Notlar, görevler, hafıza, hastalar, kasa uçtan uca ŞİFRELİ olarak (ücretsiz GitHub Gist) telefon ve bilgisayar arasında eşitlenir.';
-    let r = ''; if (now) { try { r = await window.jarvisSync.pull() || 'güncel'; if (r !== 'pulled') await window.jarvisSync.push(); S.set('lastSync', Date.now()); } catch (e) { r = 'HATA: ' + e.message; } }
+    let r = '';
+    if (now) {
+      try {
+        r = await window.jarvisSync.pull() || 'güncel';
+        const pending = () => !!store.get('sync.pending',0);
+        const needsPush = r === 'güncel' || pending();
+        if (r === 'pending' || (needsPush && !await window.jarvisSync.push()) || pending())
+          return 'BEKLEMEDE — Yeni kayıt bekliyor. Eşitleme henüz doğrulanamadı.';
+        S.set('lastSync', Date.now());
+      } catch (e) { return 'BAŞARISIZ — Eşitleme tamamlanamadı. Bağlantıyı ve eşitleme ayarlarını kontrol et.'; }
+    }
     const last = S.get('lastSync', 0), it = typeof items !== 'undefined' ? items : [];
-    return `🔄 CİHAZLAR ARASI EŞİTLEME: AÇIK (uçtan uca şifreli)\n• ${now ? 'Şimdi eşitlendi: ' + (r === 'pulled' ? 'diğer cihazdaki yeni veriler alındı' : r === 'pushed' ? 'bu cihazdaki yeniler gönderildi' : r) : 'Son elle eşitleme: ' + (last ? new Date(last).toLocaleString('tr-TR') : '—') + ' (açılışta ve değişiklikte kendiliğinden eşitlenir)'}\n• Eşitlenen: ${it.filter(i => i.kind === 'task' && !i.done).length} açık görev · ${it.filter(i => i.kind === 'memory').length} hafıza · ${it.filter(i => i.kind === 'note').length} not · ${(typeof patients !== 'undefined' ? patients : []).length} hasta · sohbet geçmişi\n• Telefondan bilgisayara komut da bu şifreli kanaldan gider.`;
+    return `🔄 CİHAZLAR ARASI EŞİTLEME: AÇIK (uçtan uca şifreli)\n• ${now ? 'Şimdi eşitlendi: ' + (r === 'pulled' ? 'diğer cihazdaki yeni veriler alındı' : r === 'pushed' ? 'bu cihazdaki yeniler gönderildi' : r === 'merged' ? 'kayıtlar birleştirildi' : r) : 'Son elle eşitleme: ' + (last ? new Date(last).toLocaleString('tr-TR') : '—') + ' (açılışta ve değişiklikte kendiliğinden eşitlenir)'}\n• Eşitlenen: ${it.filter(i => i.kind === 'task' && !i.done).length} açık görev · ${it.filter(i => i.kind === 'memory').length} hafıza · ${it.filter(i => i.kind === 'note').length} not · ${(typeof patients !== 'undefined' ? patients : []).length} hasta · sohbet geçmişi\n• Telefondan bilgisayara komut da bu şifreli kanaldan gider.`;
   }
 
   /* ---------------- cihaz testi 91–100 ---------------- */

@@ -69,9 +69,9 @@
   /* ---------------- 144: unutulanlar ---------------- */
   function forgotten() {
     const T = tasks().filter(t => !t.done), now = Date.now();
-    const late = T.filter(t => t.due && new Date(t.due).getTime() < now), stale = T.filter(t => !t.due && now - (t.updated || t.created || now) > 14 * DAY);
+    const late = T.filter(t => t.due && dueInstant(t.due).getTime() < now), stale = T.filter(t => !t.due && now - (t.updated || t.created || now) > 14 * DAY);
     const promise = (typeof chat !== 'undefined' ? chat.messages : []).filter(m => m.role === 'user' && /\b(yarın|haftaya|sonra|unutma|söz|halledeceğim|yapacağım|arayacağım)\b/i.test(m.content || '')).slice(-30).filter(m => !T.some(t => fold(t.text || '').slice(0, 12) && fold(m.content || '').includes(fold(t.text || '').slice(0, 12)))).slice(-3);
-    return { late, stale, promise, text: `🧷 UNUTULMUŞ OLABİLECEKLER\n${late.length ? `GECİKMİŞ (${late.length}):\n${late.slice(0, 6).map(t => `• ${t.text} — ${Math.max(1, Math.round((now - new Date(t.due)) / DAY))} gün gecikti`).join('\n')}` : '• Gecikmiş görev yok ✓'}\n${stale.length ? `14+ GÜNDÜR DOKUNULMAMIŞ (${stale.length}):\n${stale.slice(0, 6).map(t => `• ${t.text} — ${Math.round((now - (t.updated || t.created)) / DAY)} gün`).join('\n')}` : '• Uzun süredir bekleyen görev yok ✓'}${promise.length ? `\nSÖZ VERİP KAYDETMEDİĞİN OLABİLİR:\n${promise.map(m => '• “' + String(m.content).slice(0, 80) + '”').join('\n')}\n(Görev yapmamı istersen “görev: …” de.)` : ''}` };
+    return { late, stale, promise, text: `🧷 UNUTULMUŞ OLABİLECEKLER\n${late.length ? `GECİKMİŞ (${late.length}):\n${late.slice(0, 6).map(t => `• ${t.text} — ${Math.max(1, Math.round((now - dueInstant(t.due)) / DAY))} gün gecikti`).join('\n')}` : '• Gecikmiş görev yok ✓'}\n${stale.length ? `14+ GÜNDÜR DOKUNULMAMIŞ (${stale.length}):\n${stale.slice(0, 6).map(t => `• ${t.text} — ${Math.round((now - (t.updated || t.created)) / DAY)} gün`).join('\n')}` : '• Uzun süredir bekleyen görev yok ✓'}${promise.length ? `\nSÖZ VERİP KAYDETMEDİĞİN OLABİLİR:\n${promise.map(m => '• “' + String(m.content).slice(0, 80) + '”').join('\n')}\n(Görev yapmamı istersen “görev: …” de.)` : ''}` };
   }
   function forgotTick() {
     if (guest() || quiet() || document.hidden || store.get('set.ongoruOn', '1') === '0') return;
@@ -84,7 +84,7 @@
   /* ---------------- 146: erken uyarı panosu ---------------- */
   async function earlyWarn() {
     const W = [], add = (s, t) => W.push({ s, t }), now = Date.now();
-    tasks().filter(t => !t.done && t.due && new Date(t.due).getTime() > now && new Date(t.due).getTime() - now < 48 * 3600e3).forEach(t => add('orta', `48 saat içinde: ${t.text} (${new Date(t.due).toLocaleString('tr-TR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })})`));
+    tasks().filter(t => !t.done && t.due && dueInstant(t.due).getTime() > now && dueInstant(t.due).getTime() - now < 48 * 3600e3).forEach(t => add('orta', `48 saat içinde: ${t.text} (${dueInstant(t.due).toLocaleString('tr-TR', { timeZone:'Europe/Istanbul', weekday: 'short', hour: '2-digit', minute: '2-digit' })})`));
     (store.get('stock', []) || []).filter(s => +s.q <= +(s.min ?? 0)).forEach(s => add('orta', `Stok azaldı: ${s.n} (${s.q}, en az ${s.min})`));
     try { const b = await navigator.getBattery?.(); if (b && b.level < 0.2 && !b.charging) add('düşük', `Pil %${Math.round(b.level * 100)} — şarj et`); } catch {}
     if (!window.jarvisSync?.enabled?.()) add('düşük', 'Bulut eşitleme kapalı — telefon kaybolursa veriler gider');

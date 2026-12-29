@@ -17,15 +17,15 @@ const source=[
  part('otocekirdek','const F =').split('\n')[0],
  part('otocekirdek','const DUR =','const later ='),
  'window.jarvisOtoCekirdek={yakala};',
- part('live','const FN =','async function startMic()'),
+ part('live','function stopPlayback(','async function startMic()'),
  part('live','const filmReq =','/* 52.9 KÖK NEDEN'),
  'globalThis.eventIn=onMessage;'
 ].join('\n');
 async function run(q, answer='işleme alındı', extra={}){
- const calls=[],log=[],bubbles=[],tools=[],noop=()=>{}, state={ready:extra.ready!==false,turnUser:'',aiText:'',userText:'',ws:{send:noop}};
+ const calls=[],log=[],bubbles=[],tools=[],noop=()=>{}, state={sources:new Set(),playAt:0,ready:extra.ready!==false,turnUser:'',aiText:'',userText:'',ws:{send:noop}};
  const c={S:state, window:{jarvisRunTools:async(items)=>{tools.push(...items);return {text:answer}}}, phase:'listening',cam:null,
    P:()=>({mobile:true}),calan:()=>false,addEventListener:noop,store:{get:(_,d)=>d,set:noop},
-   stopPlayback:noop,setPhase:noop,archiveTurn:noop,note:noop,short:s=>s,
+   setPhase:noop,archiveTurn:noop,note:noop,short:s=>s,
    bubble:(who,t)=>bubbles.push([who,t]),logOp:(...r)=>log.push(r),
    localCommand:t=>{calls.push(t);if(answer instanceof Error) throw answer;return answer}};
  vm.runInNewContext(source,c,{timeout:500});

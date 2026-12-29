@@ -165,7 +165,7 @@
     const it = typeof items !== 'undefined' ? items : [], H = store.get('yasam.kmt', []) || [], led = store.get('ledger', []) || [];
     const sik = {}; for (const i of it.filter(i => /^(patient|hasta|note)$/.test(i.kind))) for (const w of fold((i.text || '') + ' ' + (i.title || '')).match(/\b(bel|boyun|diz|omuz|kalca|ayak|bilek|fitik|skolyoz|menisk|tendinit|felc|sporcu|postur)\w*/g) || []) sik[w.slice(0, 5)] = (sik[w.slice(0, 5)] || 0) + 1;
     const icerik = H.filter(x => /video|gönderi|tasarım|youtube|instagram/i.test(x.k)).length, ilgi = (store.get('yasam.ilgi', []) || []).map(i => i.ad), saat = {}; for (const x of led.filter(x => x.type === 'gelir')) { const d = new Date(x.d + 'T12:00').getDay(); saat[d] = (saat[d] || 0) + (+x.amt || 0); }
-    const bos = it.filter(i => i.kind === 'task' && /T\d/.test(i.due || '') && Date.parse(i.due) > Date.now() && Date.parse(i.due) < Date.now() + 7 * DAY).length;
+    const bos = it.filter(i => i.kind === 'task' && /T\d/.test(i.due || '') && dueInstant(i.due).getTime() > Date.now() && dueInstant(i.due).getTime() < Date.now() + 7 * DAY).length;
     return { sikayet: Object.entries(sik).sort((a, b) => b[1] - a[1]).slice(0, 4), icerik, ilgi, gelirGun: Object.entries(saat).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([d]) => ['pazar', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi'][d]), bos };
   }
   async function fuseOpps() {

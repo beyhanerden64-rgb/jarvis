@@ -20,8 +20,9 @@
   const _lc = localCommand;
   localCommand = t => {
     const f = fold(String(t || '')).replace(/[?!.]+$/, '').replace(/^(saturn|jarvis)[, ]+/, '').trim();
-    if (/^(sorun gunlugu|sorun gunlugunu (goster|ac)|hata gunlugu|son sorunlar)$/.test(f)) return rapor();
-    if (/^(sorun|hata) gunlugunu (temizle|sil)$/.test(f)) { store.set(K, []); return '🧹 Sorun günlüğü temizlendi.'; }
+    if (f === 'hata gunlugu') return [window.jarvisKurtarma?.errorReport?.(), rapor()].filter(Boolean).join('\n\n');
+    if (/^(sorun gunlugu|sorun gunlugunu (goster|ac)|son sorunlar)$/.test(f)) return rapor();
+    if (/^(sorun|hata) gunlugunu (temizle|sil)$/.test(f)) { return store.set(K, []) ? '🧹 Sorun günlüğü temizlendi.' : 'Sorun günlüğü temizlenemedi.'; }
     return _lc(t);
   };
   window.jarvisSorun = { yaz, rapor, oku };

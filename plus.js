@@ -30,6 +30,15 @@ const usageOps = () => opLog.filter(o => validOp(o)&&o.t<=Date.now()&&!isProbeOp
 function opReason(o){
   if(o.kapali)return 'Ayrıntı gizli';
   const x=String(o.result||'').slice(0,400).toLocaleLowerCase('tr-TR');
+  if(o.tool==='eylem:analiz' && /imagedecode|ımagedecode/.test(x))return 'Kamera görüntüsü hazırlanamadı';
+  if(o.tool==='eylem:analiz' && /imagereplymissing|ımagereplymissing/.test(x))return 'Görüntü yanıtı doğrulanamadı';
+  if(o.tool==='eylem:kamera'){
+    if(/notfound|overconstrained/.test(x))return 'Uygun kamera bulunamadı';
+    if(/notreadable|trackstart/.test(x))return 'Kamera okunamadı';
+    if(/novideotrack|trackended/.test(x))return 'Kamera akışı yok';
+    if(/frametimeout/.test(x))return 'Kamera görüntüsü zamanında gelmedi';
+    if(/security|notallowed/.test(x))return 'Kamera erişimi engellendi';
+  }
   if(/429|kota|quota|rate limit/i.test(x))return 'Kota veya istek sınırı';
   if(/401|403|yetkisiz|erişim redd|izin|notallowed/i.test(x))return 'İzin veya erişim sorunu';
   if(/timeout|timed out|zaman aşımı/i.test(x))return 'Zaman aşımı';
@@ -43,7 +52,7 @@ function opReport(rows=usageOps()){
   if(!failures.length)return rows.length?'Kayıtlı başarısız işlem yok.':'İşlem kaydı yok.';
   const last=failures.at(-1);
   const labels=new Set(['teşhis','gündem','akıcı ses','ses testi','canlı araç','canlı yerel','hesapla','otonom bakım','nöbet onarımı','rutin','pro','ultra','entegrasyon','hava_tahmini','web_ara']);
-  const name=labels.has(last.tool)?last.tool:last.tool.startsWith('pc · ')?'Bilgisayar':'Diğer araç';
+  const name=['eylem:kamera','eylem:analiz'].includes(last.tool)?'Kamera':labels.has(last.tool)?last.tool:last.tool.startsWith('pc · ')?'Bilgisayar':'Diğer araç';
   const later=rows.some(x=>x.t>last.t&&x.tool===last.tool&&x.status==='başarılı');
   return ['Geçmişte '+failures.length+' başarısız işlem. Son hata · '+dateTR(last.t)+' · '+name+' · '+opReason(last)+'.',
     later?'Aynı araç daha sonra sonuç verdi. Eski işlemin tamamlandığı doğrulanmadı.':'Aynı araç için sonraki bir başarı kaydedilmedi.'].join(' ');
@@ -375,7 +384,8 @@ function linkChip(url, title) { pendingLinks.push({ url, title }); }
 const PC = 'http://127.0.0.1:8765';
 const PC_RISKY = new Set(['klasor_duzenle', 'klasor_geri_al', 'servis', 'kapat', 'powershell', 'temizlik_sil', 'tarama', 'yaz', 'yedekle', 'dosya_olustur', 'word_olustur', 'excel_olustur', 'donustur', 'tikla', 'kur', 'yazdir', 'surec_kapat', 'guc', 'dosya_tasi', 'dosya_kopyala', 'dosya_sil', 'dosya_kaydet']);
 let pcLocal = false, pcEpoch=0, lastInbox=0;
-window.saturnMailReady=()=>pcLocal && lastInbox>0 && Date.now()-lastInbox<300000;
+let inboxAttempt=0;
+window.saturnMailReady=()=>!!pcLocal && lastInbox>0 && Date.now()>=lastInbox && Date.now()-lastInbox<300000;
 async function pcLocalCall(tool, args, onay) {
   const r = await withTimeout(fetch(PC + '/run', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jarvis-Token': opt('pcToken') || '' }, body: JSON.stringify({ tool, args, onay }) }), tool === 'powershell' || tool === 'tarama' ? 70000 : 30000, 'Bilgisayar yanıt vermedi');
   const d = await r.json().catch(() => ({}));
@@ -408,9 +418,9 @@ async function pcUpgrade() {
 }
 async function pcPing() {
   const ping=++pcEpoch;
-  if (!opt('pcToken') || /android|iphone|ipad|ipod/i.test(navigator.userAgent)) { pcLocal = false; $('pcState').textContent = opt('pcToken') ? 'telefon: bilgisayara eşitleme köprüsüyle ulaşılır' : 'bağlı değil · erişim kodu girilmedi'; return false; }
+  if (!opt('pcToken') || /android|iphone|ipad|ipod/i.test(navigator.userAgent)) { ++inboxAttempt; lastInbox=0; pcLocal = false; $('pcState').textContent = opt('pcToken') ? 'telefon: bilgisayara eşitleme köprüsüyle ulaşılır' : 'bağlı değil · erişim kodu girilmedi'; return false; }
   try { const r = await withTimeout(fetch(PC + '/durum', { headers: { 'X-Jarvis-Token': opt('pcToken') || '' } }), 2500); if(ping!==pcEpoch)return pcLocal; if(!r.ok)throw Error('Yardımcı yanıt vermedi'); const d=await r.json();if(ping!==pcEpoch)return pcLocal; if(d?.ok!==true||typeof d.version!=='string')throw Error('Geçersiz yanıt');pcLocal=true;{ $('pcState').textContent = 'bağlı · ' + (d.pc || 'bilgisayar') + (d.version ? ' · yardımcı ' + d.version : '') + (d.relay ? ' · telefondan komut açık' : ''); pcPair(); if (verLt(d.version, PC_MIN)) pcOutdated(d.version); } }
-  catch { if(ping!==pcEpoch)return pcLocal;lastInbox=0;pcLocal = false; $('pcState').textContent = sync.ready() ? 'bu cihazdan doğrudan yok · telefon köprüsü ile denenir' : 'bağlı değil'; }
+  catch { if(ping!==pcEpoch)return pcLocal;++inboxAttempt;lastInbox=0;pcLocal = false; $('pcState').textContent = sync.ready() ? 'bu cihazdan doğrudan yok · telefon köprüsü ile denenir' : 'bağlı değil'; }
   return pcLocal;
 }
 async function pcPair() { // give the helper the sync settings so the phone can send commands through the gist
@@ -582,6 +592,9 @@ window.jarvisRunTools = async (calls, ctx) => {
         if (risky && onay !== 'toplu' && lock.on() && !(await lock.reauth())) { updateOp(op, 'iptal', 'kimlik doğrulanmadı'); return { text: `${name0}: İPTAL — kimlik doğrulaması yapılmadı.` }; }
       }
       if (opt('dryRun') === '1' && (writes || risky)) { updateOp(op, 'iptal', 'deneme modu'); return { text: `${name0}: DENEME MODU — gerçekte yapılmadı (Bağlantı → Deneme modu kapalıyken yapılır).` }; }
+      const inbox = name==='pc' && /^(posta_oku|posta|eposta|gelen_kutusu)$/.test(sub);
+      const requestId = inbox ? ++inboxAttempt : 0;
+      if (inbox) lastInbox=0;
       let text, image;
       for (let attempt = 0; ; attempt++) {
         try {
@@ -603,7 +616,17 @@ window.jarvisRunTools = async (calls, ctx) => {
       }
       if(ctx?.signal?.aborted)throw new DOMException('İptal','AbortError');
       const yanit = String(text ?? '').trim();
-      if(name==='pc' && pcLocal && /^(posta_oku|posta|eposta|gelen_kutusu)$/.test(sub) && /^(GELEN KUTUSU|OUTLOOK)/i.test(yanit) && !/hesap yok|okunamadı|boş ya da/i.test(yanit))lastInbox=Date.now();
+      if (inbox) {
+        const header=yanit.split(/\r?\n/,1)[0];
+        if (!/^GELEN KUTUSU \(son [1-9]\d*, [^)]*\):$/i.test(header) || !/\n•\s+\S/.test(yanit)) {
+          throw Error('Outlook okuması doğrulanamadı. Gelen kutusu boş olabilir. Hesabın bağlı olduğunu kontrol et.');
+        }
+        if (pcLocal && requestId===inboxAttempt) lastInbox=Date.now();
+      }
+      if ((name==='kamera_ac' && !yanit) || (['fotograf_cek','kamera_analiz'].includes(name) && yanit==='Çekim iptal edildi.')) {
+        updateOp(op,'iptal','Kamera isteği iptal edildi.');
+        return {text:name0+': İPTAL — Kamera isteği iptal edildi.'};
+      }
       if (name === 'hesapla' && (/^⚠/u.test(yanit) || /=\s*(?:[-+]?∞|tanımsız)(?:\s|$)/iu.test(yanit))) {
         const reason='Sonlu bir sayısal sonuç alınamadı. ' + yanit.slice(0,160);
         updateOp(op,'başarısız',reason);
@@ -619,7 +642,9 @@ window.jarvisRunTools = async (calls, ctx) => {
       if(ctx?.signal?.aborted||e.name==='AbortError'){updateOp(op,'iptal','Bekleme iptal edildi.');return {text:name0+': İPTAL — bitmiş işlemler geri alınmaz.'}}
       updateOp(op, 'başarısız', e.message);
       let fz = ''; try { if (name !== 'pc') fz = window.jarvisBreaker?.fail(name, e, tool) || ''; } catch {}
-      return { text: `${name0}: BAŞARISIZ — ${e.message} (doğru kullanım: ${tool.d})${fz ? ' · ' + fz : ''}` };
+      // Günlükte özgün hatayı koru. Durum başlığı sonuç satırında tek kez yer alsın.
+      const detail = String(e.message || '').replace(/^(?:BAŞARISIZ\s*—\s*)+/u, '') || 'İşlem tamamlanamadı.';
+      return { text: `${name0}: BAŞARISIZ — ${detail} (doğru kullanım: ${tool.d})${fz ? ' · ' + fz : ''}` };
     }
   }));
   return { text: results.map(r => r.text).join('\n'), image: results.find(r => r.image)?.image || null };
@@ -674,38 +699,93 @@ window.jarvisSync = {
     /* “known”: bu cihazın GÖRDÜĞÜ kimlikler. Karşı taraf bir kaydı “silinmiş” sayabilmek için bu cihazın onu görmüş olmasını şart koşar —
        eşzamanlı yazışta (iki cihaz aynı anda) öbürünün yeni kaydı kaybolmaz. */
     const kn = store.get('syncKnown', null) || {}; sn.known = {}; for (const k of Object.keys(cur)) sn.known[k] = [...new Set([...(kn[k] || []), ...(prev[k] || []), ...cur[k]])].slice(-3000);
-    store.set('syncKnown', sn.known); /* yalnız büyür: silinen kaydın kimliği de “görüldü” kalır ki silme karşıya yayılsın */
+    if (store.set('syncKnown', sn.known) === false) throw Error('Görülen kayıtlar saklanamadı.'); /* yalnız büyür: silinen kaydın kimliği de “görüldü” kalır ki silme karşıya yayılsın */
     sn.oplogFloor=sn.oplog.length===100?sn.oplog[0].t:0;
     sn.archiveFloor=sn.archive.length===400?sn.archive[0].t:0;
     sn.known={...sn.known,archive:sn.known.archive.filter(id=>Number(String(id).split('|')[0])>=sn.archiveFloor).slice(-400)};
-    await sync.writeFile('jarvis.enc', await sync.encrypt(sn)); try { store.set('syncBase', cur); } catch {} }, /* 48.3: gönderilen = karşı tarafla ortak taban */
+    await sync.writeFile('jarvis.enc', await sync.encrypt(sn));
+    // Gönderim sırasında yeni kayıt gelebilir. Yalnız gönderilen kopyayı ortak taban yap.
+    if (store.set('syncBase', cur) === false) throw Error('Eşitleme tabanı kaydedilemedi.');
+  },
   push() { return this._lock(async () => {
     const stamp=store.get('sync.pending',0);
     const r = await this._pull();
+    if (r === 'pending') return false;
     if (r !== 'merged' && r !== 'pushed') await this._raw();
     if(stamp && stamp===store.get('sync.pending',0)) store.set('sync.pending',0);
     return !store.get('sync.pending',0);
   }); },
   pull() { return this._lock(() => this._pull()); },
   async _pull() {
-    const raw = await sync.readFile('jarvis.enc'); if (!raw) return;
+    const before = updated, pending = store.get('sync.pending',0);
+    const raw = await sync.readFile('jarvis.enc');
+    if (!raw) throw Error('Eşitleme dosyası boş veya bulunamadı.');
     const d = await sync.decrypt(raw);
+    if (!d || !Number.isSafeInteger(d.updated) || d.updated < 0) throw Error('Geçersiz eşitleme zamanı.');
+    for (const k of Object.keys(CRDT_KEY)) {
+      if (!(k in d)) continue; // Önceki sürümler tüm listeleri içermeyebilir.
+      if (!Array.isArray(d[k]) || d[k].some(x => !x || typeof x !== 'object' || Array.isArray(x)))
+        throw Error('Geçersiz eşitleme listesi.');
+    }
+    if (before !== updated || pending !== store.get('sync.pending',0)) return 'pending';
     /* 48.3 CRDT benzeri ÜÇ YOLLU BİRLEŞTİRME: iki cihaz çevrimdışıyken ikisi de kayıt eklediyse ikisi de korunur (eskiden yeni anlık görüntü eskisini EZİYORDU).
        Taban = son başarılı eşitlemede bilinen kimlikler → tabanda olup bir tarafta olmayan = o tarafta SİLİNMİŞ; tabanda olmayan = YENİ. Çakışmada görevlerde son değişiklik (mt) kazanır. */
     const L = { ...snapshot(), archive, oplog: opLog }, M = crdtMerge(store.get('syncBase', null), L, d, d.updated > updated, store.get('syncKnown', null));
     const changedLocal = JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive, M.oplog]) !== JSON.stringify([L.items, L.patients, L.ledger, L.stock, L.archive, L.oplog]);
-    const remoteBehind = JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive.slice(-400), M.oplog.slice(-100)]) !== JSON.stringify([d.items || [], d.patients || [], d.ledger || [], d.stock || [], (d.archive || []).slice(-400), (d.oplog || []).slice(-100)]);
+    // Görev listeleri değişmeden de özet, konuşma veya etkin proje değişebilir.
+    const localChatNewer = updated > d.updated && (
+      L.chat.summary !== (d.chat?.summary ?? '') ||
+      JSON.stringify(L.chat.messages) !== JSON.stringify(d.chat?.messages ?? []) ||
+      L.activeProject !== (d.activeProject ?? ''));
+    const remoteBehind = localChatNewer || JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive.slice(-400), M.oplog.slice(-100)]) !== JSON.stringify([d.items || [], d.patients || [], d.ledger || [], d.stock || [], (d.archive || []).slice(-400), (d.oplog || []).slice(-100)]);
     if (changedLocal || d.updated > updated) {
-      items = M.items; patients = M.patients; archive = M.archive; opLog = validLog(M.oplog);
-      if (d.updated > updated) { chat.messages = d.chat?.messages || chat.messages; chat.summary = d.chat?.summary || chat.summary; if (d.activeProject) store.set('activeProject', d.activeProject); }
-      store.set('items', items); store.set('history', chat.messages); store.set('summary', chat.summary); store.set('archive', archive); store.set('patients', patients); store.set('oplog', opLog);
-      store.set('ledger', M.ledger); store.set('stock', M.stock); try { window.jarvisKasaReload?.(); } catch {}
-      updated = Math.max(updated, d.updated || 0); store.set('updated', updated);
-      renderItems(); renderChat(); renderProjects(); renderPatients(); renderOps(); $('summary').textContent = chat.summary || $('summary').textContent;
+      const newer = d.updated > updated;
+      const next = {
+        items: M.items, history: newer && Array.isArray(d.chat?.messages) ? d.chat.messages : chat.messages,
+        summary: newer && typeof d.chat?.summary === 'string' ? d.chat.summary : chat.summary,
+        archive: M.archive, patients: M.patients, oplog: validLog(M.oplog),
+        ledger: M.ledger, stock: M.stock,
+        ...(newer && typeof d.activeProject === 'string' ? {activeProject:d.activeProject} : {}),
+        updated: Math.max(updated, d.updated)
+      };
+      // Saat en son yazılır. Başarısızlıkta eski değerleri geri yüklemeyi dene.
+      const saved = [];
+      try {
+        for (const [key, value] of Object.entries(next)) {
+          const old = store.get(key, null);
+          if (store.set(key, value) === false) throw Error('Yerel kayıt tamamlanamadı.');
+          saved.push([key, old]);
+        }
+      } catch (err) {
+        for (const [key, old] of saved.reverse()) {
+          try {
+            if (old === null && typeof localStorage !== 'undefined') localStorage.removeItem('jarvisapp.' + key);
+            else store.set(key, old);
+          } catch {}
+        }
+        try { window.jarvisKasaReload?.(); } catch {}
+        throw err;
+      }
+      items = next.items; patients = next.patients; archive = next.archive; opLog = next.oplog;
+      chat.messages = next.history; chat.summary = next.summary; updated = next.updated;
+      try { window.jarvisKasaReload?.(); } catch {}
+      renderItems(); renderChat(); renderProjects(); renderPatients(); renderOps(); $('summary').textContent = chat.summary || 'Sohbetler uzadıkça eski kısımları buraya özetlerim.';
     }
-    { const kn = store.get('syncKnown', null) || {}, ob = store.get('syncBase', null) || {}, nb = crdtBase(M); for (const k of Object.keys(nb)) kn[k] = [...new Set([...(kn[k] || []), ...(ob[k] || []), ...nb[k]])].slice(-3000); store.set('syncKnown', kn); }
-    store.set('syncBase', crdtBase(M));
-    if (remoteBehind) { updated = Date.now(); store.set('updated', updated); await this._raw(); return changedLocal ? 'merged' : 'pushed'; }
+    // Ortak taban, iki cihazın da aldığı doğrulanan kayıtlardır. Eski uzak
+    // biçimlerde erken güncellemek, yeniden denemede yerel eklemeyi siler.
+    if (remoteBehind) {
+      const stamp = Math.max(updated, Date.now());
+      if (store.set('updated', stamp) === false) throw Error('Eşitleme zamanı kaydedilemedi.');
+      updated = stamp;
+      await this._raw();
+      return changedLocal ? 'merged' : 'pushed';
+    }
+    const base = crdtBase(M), prior = store.get('syncBase',null) || {};
+    const seen = { ...(store.get('syncKnown',null) || {}) };
+    for (const key of Object.keys(base))
+      seen[key] = [...new Set([...(seen[key] || []), ...(prior[key] || []), ...base[key]])].slice(-3000);
+    if (store.set('syncKnown', seen) === false || store.set('syncBase', base) === false)
+      throw Error('Eşitleme bilgileri kaydedilemedi.');
     return changedLocal ? 'pulled' : undefined;
   },
   merge: (...a) => crdtMerge(...a), base: m => crdtBase(m)
@@ -715,6 +795,8 @@ function crdtBase(M) { const b = {}; for (const k of Object.keys(CRDT_KEY)) b[k]
 function crdtMerge(base, L, R, remoteNewer, LKN) {
   const out = {};
   for (const [k, key] of Object.entries(CRDT_KEY)) {
+    // Gönderilmeyen bir liste silme bildirimi değildir. Açıkça gönderilen [] birleşimden geçer.
+    if (!Object.prototype.hasOwnProperty.call(R,k)) { out[k] = (L[k] || []).slice(); continue; }
     const uniq = k !== 'stock', RK = uniq && R.known && Array.isArray(R.known[k]) ? new Set(R.known[k]) : null, LK = uniq && LKN && Array.isArray(LKN[k]) ? new Set(LKN[k]) : null, B = new Set((base && base[k]) || []), lm = new Map((L[k] || []).map(x => [key(x), x])), rm = new Map((R[k] || []).map(x => [key(x), x])), res = [];
     const floor=k==='oplog'?(R.oplogFloor??(rm.size===100?R.oplog[0].t:0)):k==='archive'?(R.archiveFloor??(rm.size>=400?R.archive[0].t:0)):0;
     for (const id of new Set([...lm.keys(), ...rm.keys()])) {
@@ -854,8 +936,19 @@ function renderLockState() { $('lockState').textContent = store.get('lockCred', 
     n.addEventListener('change', () => { store.set('set.' + id, n.value.trim()); if (id === 'syncPass' || id === 'ghToken') { sync.key = null; } if (id === 'theme') applyTheme(); if (id === 'elevenKey') note('Doğal ses anahtarı kaydedildi; uygulamayı yeniden açınca etkin olur.'); sysInfo(); });
   }
   $('syncSetup').onclick = async () => {
-    try { $('syncState').textContent = 'kuruluyor…'; await sync.setup(); await pullSync(); $('syncState').textContent = 'açık'; note('Eşitleme açık. Diğer cihazda aynı anahtar ve şifreyi gir.'); chip('cMem', 'Hafıza: eşitleniyor', true); pcPing(); }
-    catch (e) { $('syncState').textContent = 'hata'; note('Eşitleme kurulamadı: ' + e.message); }
+    try {
+      $('syncState').textContent = 'kuruluyor…';
+      await sync.setup();
+      if (await pullSync() !== true) {
+        $('syncState').textContent = 'doğrulanamadı';
+        note('Ayarlar kaydedildi. Eşitleme henüz doğrulanamadı. Şimdi eşitle ile yeniden dene.');
+        return;
+      }
+      $('syncState').textContent = 'açık';
+      note('Eşitleme açık. Diğer cihazda aynı anahtar ve şifreyi gir.');
+      pcPing();
+    }
+    catch (e) { chip('cMem','Hafıza: eşitlenemedi',false); $('syncState').textContent = 'hata'; note('Eşitleme kurulamadı: ' + e.message); }
   };
   // HUD cards: agents/ops and PC resources, emergency stop
   const right = document.querySelector('.right');

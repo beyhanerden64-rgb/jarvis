@@ -63,8 +63,10 @@
     if (/bilgisayar|pc/.test(fold(target)) && opt('pcToken') && TOOLS.pc_ajan) { L.push({ t: Date.now(), task: short(task, 80), hedef: 'bilgisayar' }); S.set('aktarim', L.slice(-30)); const r = await window.jarvisRunTools([`pc_ajan|${task}`], {}); return `🖥 Bilgisayara aktarıldı: “${short(task, 60)}” — yardımcı ekranı görerek sürdürüyor (kritik adımda onay ister).\n${short(r?.text || '', 500)}`; }
     const id = saveItem({ kind: 'task', text: `[AKTARIM:${DEV}] ${short(task, 300)}` });
     L.push({ t: Date.now(), task: short(task, 80), hedef: 'diğer cihaz', id }); S.set('aktarim', L.slice(-30));
-    let sync = 'kapalı'; try { if (window.jarvisSync?.enabled?.()) { await window.jarvisSync.push(); sync = 'gönderildi'; } } catch (e) { sync = 'hata: ' + short(e.message, 40); }
-    return `📲 Aktarım hazır: “${short(task, 60)}”\n• Şifreli eşitleme: ${sync}${sync === 'kapalı' ? ' — açmak için Ayarlar → Eşitleme (aynı parola iki cihazda)' : ''}\n• Diğer cihazda Satürn açılınca “burada sürdür?” kartı çıkar ve iş kaldığı yerden devam eder.${/bilgisayar|pc/.test(fold(target)) && !opt('pcToken') ? '\n(Bilgisayar yardımcısı kurulu olsaydı doğrudan bilgisayarda ekranı görerek sürerdi.)' : ''}\nDürüst not: bulutta yapay zekâ ile kendi başına çalışan bir sunucumuz yok; aktarım cihazlar arası.`;
+    let sync = 'kapalı'; try { if (window.jarvisSync?.enabled?.()) { sync = await window.jarvisSync.push() ? 'gönderildi' : 'yeni kayıt bekliyor'; } } catch (e) { sync = 'hata: ' + short(e.message, 40); }
+    if (sync !== 'gönderildi')
+      return 'BEKLEMEDE — Görev yerel listeye eklendi. Diğer cihaza aktarım doğrulanamadı. Eşitleme: ' + sync + (sync === 'kapalı' ? ' (Ayarlar → Eşitleme)' : '');
+    return `📲 Aktarım hazır: “${short(task, 60)}”\n• Şifreli eşitleme: ${sync}\n• Diğer cihazda Satürn açılınca “burada sürdür?” kartı çıkar ve iş kaldığı yerden devam eder.${/bilgisayar|pc/.test(fold(target)) && !opt('pcToken') ? '\n(Bilgisayar yardımcısı kurulu olsaydı doğrudan bilgisayarda ekranı görerek sürerdi.)' : ''}\nDürüst not: bulutta yapay zekâ ile kendi başına çalışan bir sunucumuz yok; aktarım cihazlar arası.`;
   }
   function incoming() { return (typeof items !== 'undefined' ? items : []).filter(i => i.kind === 'task' && !i.done && /^\[AKTARIM:([^\]]+)\]/.test(i.text || '') && RegExp.$1 !== DEV && !(S.get('alindi', []).includes(i.id))); }
   function offerIncoming() { const I = incoming(); if (!I.length) return 0; const A = S.get('alindi', []); for (const i of I.slice(0, 2)) { A.push(i.id); const task = i.text.replace(/^\[AKTARIM:[^\]]+\]\s*/, ''); try { const b = bubble('ai', `📲 Diğer cihazda başlattığın iş: “${short(task, 80)}” — burada sürdüreyim mi?`); b.el.append(el('div', { class: 'tool' }, el('button', { type: 'button', class: 'btn', onclick: e => { e.target.parentElement.remove(); try { const it = items.find(x => x.id === i.id); if (it) { it.done = true; persist(); } } catch {} typedTurn(task, false); } }, '▶ Burada sürdür'), el('button', { type: 'button', class: 'btn ghost', onclick: e => e.target.parentElement.remove() }, 'Sonra'))); } catch {} } S.set('alindi', A.slice(-100)); return I.length; }
@@ -132,7 +134,7 @@
   function weekly(n = 12, now = Date.now()) {
     const w0 = now - n * WEEK, idx = t => Math.floor((t - w0) / WEEK), mk = () => Array(n).fill(0), M = { gelir: mk(), gider: mk(), randevu: mk(), hata: mk(), yeni_is: mk() };
     for (const x of store.get('ledger', []) || []) { const t = Date.parse(x.d + 'T12:00'), i = idx(t); if (i >= 0 && i < n) M[x.type === 'gider' ? 'gider' : 'gelir'][i] += +x.amt || 0; }
-    for (const it of typeof items !== 'undefined' ? items : []) { if (it.kind !== 'task') continue; if (/T\d/.test(it.due || '')) { const i = idx(Date.parse(it.due)); if (i >= 0 && i < n) M.randevu[i]++; } const j = idx(it.created || 0); if (j >= 0 && j < n) M.yeni_is[j]++; }
+    for (const it of typeof items !== 'undefined' ? items : []) { if (it.kind !== 'task') continue; if (/T\d/.test(it.due || '')) { const i = idx(dueInstant(it.due).getTime()); if (i >= 0 && i < n) M.randevu[i]++; } const j = idx(it.created || 0); if (j >= 0 && j < n) M.yeni_is[j]++; }
     for (const o of typeof opLog !== 'undefined' ? opLog : []) if (/başarısız/i.test(o.status || '')) { const i = idx(o.t || 0); if (i >= 0 && i < n) M.hata[i]++; }
     return M;
   }
@@ -145,7 +147,7 @@
       const bad = (k === 'gelir' || k === 'randevu') ? ch < 0 : ch > 0;
       OUT.push({ k, tur: bad ? 'RİSK' : 'FIRSAT', text: `${lab[k]} ${ch > 0 ? 'artıyor' : 'düşüyor'}: ort. ${nf(T.my, 1)} → 4 hafta sonra ~${nf(Math.max(0, p4), 1)} (%${Math.round(ch * 100)}, eğilim güveni ${guv}, R²=${nf(T.r2, 2)})`, ch, r2: T.r2 });
     }
-    const up = (typeof items !== 'undefined' ? items : []).filter(i => i.kind === 'task' && /T\d/.test(i.due || '') && Date.parse(i.due) > Date.now() && Date.parse(i.due) < Date.now() + 2 * WEEK).length, avgR = M.randevu.slice(-6).reduce((a, b) => a + b, 0) / 6;
+    const up = (typeof items !== 'undefined' ? items : []).filter(i => i.kind === 'task' && /T\d/.test(i.due || '') && dueInstant(i.due).getTime() > Date.now() && dueInstant(i.due).getTime() < Date.now() + 2 * WEEK).length, avgR = M.randevu.slice(-6).reduce((a, b) => a + b, 0) / 6;
     if (avgR >= 3 && up < avgR * 2 * 0.6) OUT.push({ k: 'doluluk', tur: 'RİSK', text: `önümüzdeki 2 haftada ${up} randevu var; normalde ~${nf(avgR * 2, 0)} → boşluk OLUŞMADAN kampanya/hatırlatma zamanı`, ch: -0.4, r2: 0.5 });
     OUT.sort((a, b) => (a.tur === 'RİSK' ? 0 : 1) - (b.tur === 'RİSK' ? 0 : 1) || Math.abs(b.ch) - Math.abs(a.ch));
     const L = S.get('ongoru', []); L.push({ t: Date.now(), n: OUT.length }); S.set('ongoru', L.slice(-30));

@@ -68,8 +68,8 @@
   const paidToday = (p, d) => store.get('ledger', []).some(x => x.d === d && x.type === 'gelir' && fold(x.desc || '').includes(fold(p.ad).split(' ')[0]));
   function priorities() {
     const t0 = Date.now(), d = ymd(new Date()), A = [];
-    const late = items.filter(i => i.kind === 'task' && !i.done && i.due && new Date(i.due).getTime() < t0 - 30 * 60000);
-    const soon = items.filter(i => i.kind === 'task' && !i.done && i.due && new Date(i.due).getTime() >= t0 - 10 * 60000 && new Date(i.due).getTime() < t0 + 2 * 3600000).sort((a, b) => a.due.localeCompare(b.due));
+    const late = items.filter(i => i.kind === 'task' && !i.done && i.due && dueInstant(i.due).getTime() < t0 - 30 * 60000);
+    const soon = items.filter(i => i.kind === 'task' && !i.done && i.due && dueInstant(i.due).getTime() >= t0 - 10 * 60000 && dueInstant(i.due).getTime() < t0 + 2 * 3600000).sort((a, b) => a.due.localeCompare(b.due));
     if (soon.length) { const m = Math.round((new Date(soon[0].due) - t0) / 60000); A.push({ s: 100 - Math.max(0, m) / 3, icon: '⏰', text: `${soon[0].due.slice(11, 16)} — ${short(soon[0].title || soon[0].text, 50)} (${m <= 0 ? 'şimdi' : m + ' dk sonra'})`, label: 'Bugünün programı', cmd: 'bugün ne var' }); }
     const unpaid = P().filter(p => (p.seanslar || []).some(s => ymd(new Date(s.t)) === d) && !(p.paket && p.paketBas) && !paidToday(p, d));
     if (unpaid.length) A.push({ s: 80, icon: '🧾', text: `Bugün seansı yapılıp ödemesi kasada görünmeyen: ${unpaid.slice(0, 5).map(nm).join(', ')}`, label: `${unpaid[0].ad.split(' ')[0]} ödemesini yaz`, prefill: `${unpaid[0].ad.split(' ')[0]} ` + (avgFee() || 1000) + ' ödedi' });

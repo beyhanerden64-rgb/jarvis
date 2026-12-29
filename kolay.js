@@ -34,7 +34,7 @@
     if (now.getTime() - typingAt < 60000) why.push('yazıyorsun');
     try { if (typeof answering !== 'undefined' && answering) why.push('cevap veriyorum'); } catch {}
     try { if (/listen|speak|dinliyor|konuş/i.test(document.body.dataset.phase || '')) why.push('sesli konuşma sürüyor'); } catch {}
-    const busy = (typeof items !== 'undefined' ? items : []).some(i => i.kind === 'task' && !i.done && /T\d/.test(i.due || '') && Math.abs(Date.parse(i.due) + 15 * 60000 - now.getTime()) < 30 * 60000);
+    const busy = (typeof items !== 'undefined' ? items : []).some(i => i.kind === 'task' && !i.done && /T\d/.test(i.due || '') && Math.abs(dueInstant(i.due).getTime() + 15 * 60000 - now.getTime()) < 30 * 60000);
     if (busy) why.push('randevu/toplantı saatindesin');
     return { quiet: why.length > 0, why };
   }
@@ -55,8 +55,8 @@
   function anticipate(now = new Date()) {
     const C = [], h = now.getHours(), it = typeof items !== 'undefined' ? items : [];
     for (const g of habits()) if (g.saatPay >= 0.5 && g.saat === h && (g.gunPay < 0.5 || g.gun === now.getDay())) C.push({ id: 'al:' + norm(g.k), ne: `Genelde bu saatte “${short(g.k, 50)}” istiyorsun — hazırlayayım mı?`, cmd: g.k });
-    const soon = it.filter(i => i.kind === 'task' && !i.done && /T\d/.test(i.due || '') && Date.parse(i.due) - now.getTime() > 0 && Date.parse(i.due) - now.getTime() < 90 * 60000);
-    for (const i of soon) C.push({ id: 'ra:' + i.id, ne: `${new Date(i.due).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} “${short(i.text, 40)}” yaklaşıyor — hazırlık listesini çıkardım`, cmd: 'yarına hazırla', prep: true });
+    const soon = it.filter(i => i.kind === 'task' && !i.done && /T\d/.test(i.due || '') && dueInstant(i.due).getTime() - now.getTime() > 0 && dueInstant(i.due).getTime() - now.getTime() < 90 * 60000);
+    for (const i of soon) C.push({ id: 'ra:' + i.id, ne: `${dueInstant(i.due).toLocaleTimeString('tr-TR', { timeZone:'Europe/Istanbul', hour: '2-digit', minute: '2-digit' })} “${short(i.text, 40)}” yaklaşıyor — hazırlık listesini çıkardım`, cmd: 'yarına hazırla', prep: true });
     if (h >= 18 && h < 21 && !it.some(i => i.kind === 'note' && /gün sonu/i.test(i.text || '') && ymd(i.created) === ymd(now))) C.push({ id: 'gs:' + ymd(now), ne: 'Gün bitiyor — gün sonu özetini hazırlayayım mı?', cmd: 'gün sonu' });
     const draft = S.get('taslak', null); if (draft && now - draft.t < 3 * DAY) C.push({ id: 'ts:' + draft.t, ne: `Yarım kalan yazın var: “${short(draft.v, 50)}”`, draft: draft.v });
     const shown = S.get('gosterildi', {}); return C.filter(c => !shown[c.id]);
@@ -141,7 +141,7 @@
   const CHECK = [[/seans|hasta|tedavi|kontrol|muayene/i, ['hasta dosyası ve son ölçümler', 'önceki seans notu (SOAP)', 'ev egzersiz programı çıktısı', 'ödeme/paket durumu']], [/toplantı|görüşme|sunum/i, ['gündem maddeleri', 'önceki kararlar', 'gerekli belgeler', 'sorulacak 3 soru']], [/vergi|sgk|muhasebe|beyanname/i, ['kasa özeti (gelir/gider)', 'faturalar ve makbuzlar', 'son ödeme tarihi', 'muhasebeci iletişim']], [/yolculuk|seyahat|uçak|otobüs/i, ['kimlik ve bilet', 'şarj aleti', 'hava durumu', 'gidilecek adres']], [/banka|kredi|noter|tapu|resmi/i, ['kimlik', 'ilgili sözleşme/belge', 'ödeme dekontu', 'açılış saatleri']]];
   function prep(now = new Date()) {
     const it = typeof items !== 'undefined' ? items : [], end = now.getTime() + 36 * 3600e3, docs = store.get('docs', []) || [];
-    const T = it.filter(i => i.kind === 'task' && !i.done && i.due && Date.parse(i.due) >= now.getTime() - 3600e3 && Date.parse(i.due) < end).sort((a, b) => a.due.localeCompare(b.due));
+    const T = it.filter(i => i.kind === 'task' && !i.done && i.due && dueInstant(i.due).getTime() >= now.getTime() - 3600e3 && dueInstant(i.due).getTime() < end).sort((a, b) => a.due.localeCompare(b.due));
     return T.map(i => { const ch = (CHECK.find(([re]) => re.test(i.text)) || [null, ['gerekli belge/araç', 'adres ve saat teyidi']])[1]; const w = fold(i.text).split(/[^\p{L}\d]+/u).filter(x => x.length > 3); const d = docs.filter(x => w.some(y => fold(x.name || x.ad || x.title || '').includes(y))).map(x => x.name || x.ad || x.title).slice(0, 3); const pat = it.find(p => (p.kind === 'patient' || p.kind === 'hasta') && w.some(y => fold(p.title || p.text || '').startsWith(y))); return { i, ch, d, pat }; });
   }
   function prepText() { const P = prep(); return `🧳 AKILLI HAZIRLIK — önümüzdeki 36 saat (${P.length} iş)\n${P.map(x => `• ${x.i.due.replace('T', ' ').slice(0, 16)} ${short(x.i.text, 60)}\n  ☐ ${x.ch.join('\n  ☐ ')}${x.d.length ? `\n  📎 ilgili belge: ${x.d.join(', ')}` : ''}${x.pat ? `\n  🩺 hasta dosyası: ${short(x.pat.title || x.pat.text, 40)} (“randevular yarın” ile durum)` : ''}`).join('\n') || '• Yaklaşan iş yok.'}`; }
