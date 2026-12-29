@@ -1,0 +1,32 @@
+name: Satürn 57.6.4 • Eşzamanlı haber istekleri ve kesinti
+on:
+  push:
+    branches: ['denetim/57.6.4-haber-akisi']
+permissions:
+  contents: read
+jobs:
+  sure:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      BR: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          cd bg && npm init -y >/dev/null && npm install --no-audit --no-fund --ignore-scripts playwright@1.56.0
+          npx playwright install --with-deps "$BR"
+          export SATURN_URL=http://127.0.0.1:8000/
+          python3 -B -m http.server 8000 --bind 127.0.0.1 --directory .. >/tmp/http-test.log 2>&1 &
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 1 "${SATURN_URL}paket.json" -o /tmp/main.json || { tail /tmp/http-test.log; exit 1; }
+          cmp /tmp/main.json ../paket.json
+          sha256sum ../paket.json
+          timeout 105 node haber-es-5764.cjs
+          node kos.cjs esitle-ekran-5764.cjs

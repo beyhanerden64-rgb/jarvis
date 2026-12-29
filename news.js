@@ -178,29 +178,34 @@
   }
 
   /* ---------- akış ---------- */
-  let busy = false;
+  let pendingNews = null;
   // tek istekte tüm gündem: başlıkların ana terimleri birleştirilir (GDELT 5 sn sınırı → 12 istek yerine 1), sonra her habere başlık etiketi verilir
   const SON_Q = '("Federal Reserve" OR "central bank" OR "interest rate" OR inflation OR economy OR recession OR outbreak OR "World Health Organization" OR president OR election OR sanctions OR earthquake OR flood OR Kremlin OR Beijing OR "European Union" OR "White House" OR NATO OR "Merkez Bankası" OR ekonomi OR enflasyon OR deprem OR seçim OR "son dakika")';
   const TERMS = Object.fromEntries(Object.entries(CATS).map(([k, c]) => [k, c.q.replace(/[()]/g, '').split(/\s+OR\s+/).map(x => fold(x.replace(/"/g, '').trim())).filter(x => x.length > 2)]));
   const catOf = title => { const f = fold(title); const c = Object.keys(TERMS).filter(k => TERMS[k].some(w => f.includes(w))); return c.length ? c.slice(0, 3) : ['siyaset']; };
   async function breaking(opts = {}) {
+    // İlk tarama bitmeden gelen istekler de aynı sonucu bekler. Boş önbellek hata sayılmaz.
+    if (pendingNews) return pendingNews;
+    const request = Promise.resolve().then(() => loadBreaking(opts));
+    pendingNews = request;
+    try { return await request; }
+    finally { if (pendingNews === request) pendingNews = null; }
+  }
+  async function loadBreaking(opts) {
     const { status = () => {} } = opts;
-    if (busy) return recentNews(); busy = true;
-    try {
-      status('Dünya gündemi taranıyor…');
-      let all = [];
-      try { all = cluster(await collect('son', SON_Q, '6h')).map(i => ({ ...i, cats: catOf(i.title) })); } catch {}
-      // önceden açılmış başlık akışlarını da kat (taze olanlar)
-      for (const [k, f] of Object.entries(feed)) if (freshNews(f,1800000)) for (const i of f.items) all.push({ ...i, cats: [k] });
-      if (!all.length) all = (await viaSearch('siyaset').catch(() => [])).map(i => ({ ...i, cats: ['siyaset'] }));
-      const merged = [];
-      for (const i of all.sort((a, b) => b.src - a.src)) { const t = toks(i.title); const m = merged.find(x => sim(toks(x.title), t) >= 0.5); if (m) { m.cats = [...new Set([...m.cats, ...i.cats])]; m.src = Math.max(m.src, i.src); m.breaking ||= i.breaking; } else merged.push({ ...i }); }
-      const top = merged.sort((a, b) => (b.breaking - a.breaking) || (b.src - a.src) || (b.t - a.t)).slice(0, 25);
-      const tr = opts.translate === false ? top.map(i => ({ ...i, tr: i.tr || trCache[i.title] || i.title })) : await translate(top);
-      if (tr.length) store.set('newsBreaking', { t: Date.now(), items: tr.slice(0, 15) });
-      alertCheck(tr);
-      return tr;
-    } finally { busy = false; }
+    status('Dünya gündemi taranıyor…');
+    let all = [];
+    try { all = cluster(await collect('son', SON_Q, '6h')).map(i => ({ ...i, cats: catOf(i.title) })); } catch {}
+    // önceden açılmış başlık akışlarını da kat (taze olanlar)
+    for (const [k, f] of Object.entries(feed)) if (freshNews(f,1800000)) for (const i of f.items) all.push({ ...i, cats: [k] });
+    if (!all.length) all = (await viaSearch('siyaset').catch(() => [])).map(i => ({ ...i, cats: ['siyaset'] }));
+    const merged = [];
+    for (const i of all.sort((a, b) => b.src - a.src)) { const t = toks(i.title); const m = merged.find(x => sim(toks(x.title), t) >= 0.5); if (m) { m.cats = [...new Set([...m.cats, ...i.cats])]; m.src = Math.max(m.src, i.src); m.breaking ||= i.breaking; } else merged.push({ ...i }); }
+    const top = merged.sort((a, b) => (b.breaking - a.breaking) || (b.src - a.src) || (b.t - a.t)).slice(0, 25);
+    const tr = opts.translate === false ? top.map(i => ({ ...i, tr: i.tr || trCache[i.title] || i.title })) : await translate(top);
+    if (tr.length) store.set('newsBreaking', { t: Date.now(), items: tr.slice(0, 15) });
+    alertCheck(tr);
+    return tr;
   }
   function fmt(items, n = 10) {
     return items.slice(0, n).map(i => `${i.breaking ? '🔴 SON DAKİKA · ' : '• '}${i.tr || i.title} — ${i.domain}${i.src > 1 ? ` (+${i.src - 1} kaynak)` : ''} · ${ago(i.t)}${i.cats ? ' · ' + i.cats.map(c => CATS[c].ad).join('/') : ''}`).join('\n');
