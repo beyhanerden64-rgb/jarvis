@@ -17,6 +17,14 @@ with isolated() as pc,patch('builtins.input',side_effect=AssertionError()):
         assert [m['role'] for m in calls[-1]['messages']]==['system','user','assistant','user']
     dialogue(pc,'check',[('uzun'*50,'z'*300)],'son soru',send)
     assert len(calls[-1]['messages'])==2
+    assert calls[-1]['messages'][1]['content']=='Önceki ileti: '+'uzun'*50+'\nson soru'
+    dialogue(pc,'plan',[('İlk şart','y'*525),('Yeni değer','kısa')],'son soru',send)
+    payload=calls[-1]['messages']
+    assert [r['content'] for r in payload[1:]]==['Önceki ileti: İlk şart\nYeni değer','kısa','son soru']
+    dialogue(pc,'check',[('En eski','kısa'),('Son bilgi','k'*525)],'devam',send)
+    assert [r['content'] for r in calls[-1]['messages'][1:]]==['En eski','kısa','Önceki ileti: Son bilgi\ndevam']
+    for packet in calls:
+        assert len('\n'.join(r['content'] for r in packet['messages']))<=600
     for bad in [{'done_reason':'length'},{'model':'c'},{'done':False},{'message':{'role':'user','content':'a'}},{'message':{'role':'assistant','content':'x','tool_calls':[1]}}]:
         def invalid(path,body=None):
             data=send(path,body)

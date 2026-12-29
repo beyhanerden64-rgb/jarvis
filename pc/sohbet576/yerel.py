@@ -49,15 +49,26 @@ def exchange(path, payload=None):
 def dialogue(pc,role,history,q,send=exchange):
     """Model seçimi ve içerik sınırları mevcut yardımcıdan, önceki turlar ayrı iletiler."""
     instruction='Türkçe ve kısa yanıt ver. Son soruyu yanıtlarken değişen bilgileri izle. İstenen biçimi koru. Araç kullanma.'
+    # Soru metni korunurken uzun bir yanıt önceki öncülleri silemesin.
+    # Tam iletiler halinde, önce en uzun kullanıcı geçmişi, sonra son yanıtlar.
+    from itertools import product
+    turns=list(history)[-3:]
     rows=[{'role':'user','content':q}]
-    for user,answer in reversed(history):
-        if answer is None:
-            # Eksik asistan yanıtı uydurma. Ardışık kullanıcı iletilerini tek iletide tut.
-            candidate=[{'role':'user','content':'Önceki ileti: '+user+'\n'+rows[0]['content']}]+rows[1:]
-        else:
-            candidate=[{'role':'user','content':user},{'role':'assistant','content':answer}]+rows
-        if len(instruction)+sum(len(m['content'])+1 for m in candidate)>599:break
-        rows=candidate
+    for start in range(len(turns)):
+        tail=turns[start:]
+        choices=[(True,False) if answer else (False,) for _,answer in reversed(tail)]
+        for keep in product(*choices):
+            candidate=[{'role':'user','content':q}]
+            for (user,answer),include in zip(reversed(tail),keep):
+                if include:
+                    candidate=[{'role':'user','content':user},{'role':'assistant','content':answer}]+candidate
+                else:
+                    candidate[0]['content']='Önceki ileti: '+user+'\n'+candidate[0]['content']
+            if len(instruction)+sum(len(m['content'])+1 for m in candidate)<=599:
+                rows=candidate
+                break
+        else:continue
+        break
     rows.insert(0,{'role':'system','content':instruction})
     content='\n'.join(m['content'] for m in rows)
     def call(path,payload=None):

@@ -98,14 +98,41 @@ def offline():
             assert len(rows)==2
             if r:assert key(r[0])==key(a),(i+1,j+1,r[0],a)
             scored.append(int(bool(r)))
-    print('LOCAL',len(scored),sum(scored[:168]),sum(scored[168:204]),sum(scored[204:228]),sum(scored[228:]))
-    assert sum(scored[:168])==144
-if __name__=='__main__' and '--offline' in sys.argv:
-    offline();sys.exit()
+    print('LOCAL',len(scored),sum(scored[:168]),sum(scored[168:204]),sum(scored[204:228]),sum(scored[228:234]),sum(scored[234:258]),sum(scored[258:270]),sum(scored[270:]))
+    assert sum(scored[:168])==144 and sum(scored[234:258])==24
 testset=testset+[[('Dilek bugün 31 yaşında. Emel Dilek’ten 6 yaş genç. Emel kaç yaşında?', '25'), ('5 yıl önce yaş toplamı kaçtı?', '46'), ('O zaman yaş farkı kaçtı?', '6')], [('Dilek 31 yaşında ve Emel ondan altı yaş küçük. Emel şimdi kaç yaşında?', '25'), ('Beş sene geriye gidersek ikisinin yaşları toplamı kaç eder?', '46'), ('Peki o zaman aralarında kaç yaş vardı?', '6')], [('Bugün salı ise dün hangi gündü?', 'pazartesi'), ('O günden 13 gün sonra hangi gün olur?', 'pazar'), ('Bugünden 18 gün önce hangi gündü?', 'cuma')], [('Bugünün salı olduğunu varsay. Dün günlerden neydi?', 'pazartesi'), ('Buna on üç gün eklersek hangi güne geliriz?', 'pazar'), ('Şimdi başa dön, bugünden 18 gün geriye gidersem hangi gün çıkar?', 'cuma')], [('Vapur her 25 dakikada bir kalkıyor. İlk sefer 22:57. Üçüncü sefer saat kaçta?', '23:47'), ('Dördüncü sefer iptal edildi. Üçüncü seferden sonraki sefer saat kaçta?', '00:37'), ('İlk seferle bu sefer arasında kaç dakika geçer?', '100')], [('İlk vapur 22.57’de kalkıyor, sonra 25 dakikada bir vapur var. Üçüncüsü kaçta?', '23:47'), ('Dördüncüyü iptal etmişler. Üçüncüyü kaçırırsam en erken kaçta binebilirim?', '00:37'), ('İlk vapurdan beri kaç dakika geçmiş olur?', '100')], [('A bölümünde 8 kalem var, B bölümünde 4 kalem var. Toplam kaç kalem var?', '12'), ('A bölümünden B bölümüne iki kalem aktardım. İki bölümdeki kalem sayısı eşit mi?', 'evet'), ('B bölümünden 3 kalem alındı. A bölümünde kaç kalem kaldı?', '6')], [('A kutusunda sekiz, B kutusunda dört kalemim var. Hepsi kaç kalem?', '12'), ('A’dan B’ye iki tane koydum. Artık ikisinde eşit sayıda kalem mi var?', 'evet'), ('B’den üç tane aldım. A’da kaç kalem oldu?', '6')]]
 assert len(testset)==86
+other=[
+ [('Onur 42 yaşında, Leyla ondan sekiz yaş daha genç. Leyla bugün kaç yaşında?', '34'),
+ ('Dokuz yıl ileriye gidersek ikisinin yaşları toplamı ne eder?', '94'),
+ ('Peki, o zaman aralarında kaç yaş olacak?', '8')],
+ [('Bugünün cumartesi olduğunu düşün. Öbür gün günlerden ne olacak?', 'pazartesi'),
+ ('O güne on altı gün eklersek hangi güne denk gelir?', 'çarşamba'),
+ ('Başa dön, bugünden 6 gün geriye gidersek hangi güne geliriz?', 'pazar')],
+ [('İlk otobüs 21:54’te hareket ediyor, her 31 dakikada bir sefer var. Dördüncüsü saat kaçta?', '23:27'),
+ ('Beşinciyi iptal ettiler. Dördüncüyü kaçırırsam sonraki kaçta?', '00:29'),
+ ('İlk otobüsten beri kaç dakika geçer?', '155')],
+ [('D kutusunda on bir ve V kutusunda beş defterim var. İkisinde toplam kaç defter var?', '16'),
+ ('D’den V’ye 3 adet aktardım. İkisinde de eşit sayıda defter mi var?', 'evet'),
+ ('V’ye iki tane ekledim. V’de kaç defter oldu?', '10')],
+ [('Ablam benden 7 yaş büyük, ben 26 yaşındayım. Ablam kaç yaşında? Yalnız sayı.', '33'),
+ ('İki yıl evvel ikimizin yaşlarının toplamı kaçtı? Yalnız sayı.', '55'),
+ ('Şu andan on yıl sonra aramızdaki yaş farkı kaç olacak? Yalnız sayı.', '7')],
+ [('Dün perşembeydi diyelim. Yarın günlerden ne? Tek sözcük.', 'cumartesi'),
+ ('Yarından itibaren üç gün daha geçsin. Hangi gündeyiz? Tek sözcük.', 'salı'),
+ ('Başlangıçtaki perşembeden iki gün gerisi hangi gün? Tek sözcük.', 'salı')],
+ [('Sabah yediden itibaren her on iki dakikada bir servis geçiyor. Saat 07:26’dan sonraki ilk servis kaçta? SS:DD yaz.', '07:36'),
+ ('O servis kalkmadı. Bir sonrakine binersem saat kaçta yola çıkarım? SS:DD yaz.', '07:48'),
+ ('Yediden itibaren toplam kaç dakika beklemiş olurum? Yalnız sayı.', '48')],
+ [('Çantada 13 boncuk vardı, masada da 7. Toplam kaç boncuğum var? Sadece sayı.', '20'),
+ ('Çantadan üç boncuğu masaya bıraktım. Sayıları eşitlendi mi? Sadece evet veya hayır.', 'evet'),
+ ('Masadakilerin yarısını arkadaşıma verdim. Çantayla masada toplam kaç boncuk kaldı? Sadece sayı.', '15')]]
+testset+=other
+assert len(testset)==94 and len({q for b in testset for q,a in b})==282
+if __name__=='__main__' and '--offline' in sys.argv:
+    offline();sys.exit()
 def run():
-    start,end={'dil':(78,86),'ilk':(0,18),'orta':(18,37),'son':(37,56),'farkli':(56,68),'aktarim':(68,78)}[sys.argv[2]]
+    start,end={'yeni':(86,94),'dil':(78,86),'ilk':(0,18),'orta':(18,37),'son':(37,56),'farkli':(56,68),'aktarim':(68,78)}[sys.argv[2]]
     with ZipFile(sys.argv[1]) as z:blob=z.read('Saturn.pyz')
     print('ARCHIVE',hashlib.sha256(blob).hexdigest(),flush=True)
     with tempfile.TemporaryDirectory() as d:
@@ -117,11 +144,14 @@ def run():
         ids={};records=[]
         with isolated() as pc:
             c=Chat(pc)
-            replies={};stops={}
+            replies={};stops={};coverage={}
             def query(role,memory,q):
                 def send(route,payload=None):
                     r=exchange(route,payload)
-                    if route=='/api/chat':stops[role]=r.get('done_reason','?')
+                    if route=='/api/chat':
+                        stops[role]=r.get('done_reason','?')
+                        users='\n'.join(x['content'] for x in payload['messages'] if x['role']=='user')
+                        coverage[role]=[len(memory),sum(user in users for user,_ in memory)]
                     return r
                 result=dialogue(pc,role,memory,q,send)
                 identifier=[result['data']['model'],result['data']['digest']]
@@ -133,7 +163,7 @@ def run():
             for i in range(start,end):
                 c.clear()
                 for j,(q,a) in enumerate(testset[i]):
-                    replies.clear();stops.clear()
+                    replies.clear();stops.clear();coverage.clear()
                     t=time.monotonic()
                     try:rows,proof=c.respond(q,True)
                     except (ValueError,TimeoutError,OSError,RuntimeError):rows,proof=[],None
@@ -148,6 +178,7 @@ def run():
                     joint=complete and all(strict)
                     result=key(proof[0])==key(a) if proof else joint
                     row=[3*i+j+1,*strict,joint,bool(proof),result,agree,complete,pair,elapsed,old,all(values) and tr(values[0])==tr(values[1]),[stops.get(k) for k in roles]]
+                    row.append([coverage.get(k) for k in roles])
                     print('ROW',json.dumps(row),flush=True);records.append(row)
             print('IDS',json.dumps(ids),flush=True)
             print('STATS',len(records),[sum(x[k] for x in records) for k in range(1,8)],flush=True)

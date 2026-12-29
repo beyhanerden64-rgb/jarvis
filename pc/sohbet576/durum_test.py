@@ -211,3 +211,32 @@ negative=[
  ["A bölümü boş, B bölümünde 3 top var. A kaç top fazla içeriyor?"]]
 for lines in negative:assert not scenario(lines),lines
 print('SUREC',context_count,'yanıt ve',len(negative),'çekimser')
+old_count=context_count
+for n in range(2,30):
+    flow((f"Ayla {2*n} yaşında ve Mete ondan {n} yaş küçük. Mete kaç yaşında?",n),
+         (f"{n-1} sene geriye gidersek yaşları toplamı kaç eder?",n+2),
+         ("Peki o zaman aralarında kaç yaş vardı?",n))
+    flow((f"R sepetinde {n}, T sepetinde {n+2} elmam var. Hepsi kaç elma?",2*n+2),
+         ("T’den R’ye bir tane taşıdım. Artık ikisinde eşit sayıda elma mı var?","evet"),
+         (f"R’den {n} tane aldım. R’de kaç elma kaldı?",1))
+    flow((f"İlk tren 23.55’te kalkıyor, sonra {n} dakikada bir tren var. İkincisi kaçta?",clock_minutes(1435+n)),
+         ("Üçüncüyü iptal etmişler. İkinciyi kaçırırsam en erken kaçta binebilirim?",clock_minutes(1435+3*n)),
+         ("İlk trenden beri kaç dakika geçmiş olur?",3*n))
+    flow((f"Bugünün {days[n%7]} olduğunu varsay. Dün günlerden neydi?",days[(n-1)%7]),
+         (f"Buna {n} gün eklersek hangi güne geliriz?",days[(2*n-1)%7]),
+         (f"Bugünden {n} gün geriye gidersem hangi gün çıkar?",days[0]))
+bad=[
+ "Ayla 8 yaşında ve Mete ondan dokuz yaş küçük. Mete kaç yaşında?",
+ "Ayla 13 yaşında ve Ayla ondan üç yaş küçük. Ayla kaç yaşında?",
+ "Ayla 13 yaşında ve Mete ondan üç yaş küçük değil. Mete kaç yaşında?",
+ "İlk tren 23:55'te kalkıyor, sonra 5 dakikada bir vapur var. İkincisi kaçta?",
+ "İlk tren 23:55'te kalkıyor, sonra 0 dakikada bir tren var. İkincisi kaçta?",
+ "İlk tren 23:55'te kalkıyor, sonra 5 dakikada bir tren var. İkinciyi iptal etmediler. İkincisi kaçta?",
+ "Bugünün cuma olduğunu varsay. Buna iki gün eklersek hangi güne geliriz?",
+ "Bugünün cuma olmadığını varsay. Dün günlerden neydi?",
+ "A kutusunda 3, B kutusunda 2 kalemim var. A’dan B’ye beş tane koydum. Hepsi kaç kalem?",
+ "A kutusunda 3, B kutusunda 2 kalemim var. A’dan A’ya bir tane koydum. Hepsi kaç kalem?",
+ "A kutusunda 3, B kutusunda 2 kalemim var. B’den bir elma aldım. B’de kaç kalem kaldı?",
+ "A kutusunda 3, B kutusunda 2 kalemim var. C’den bir tane aldım. B’de kaç kalem kaldı?"]
+for q in bad:assert scenario([q]) is None,q
+print('GUNLUK',context_count-old_count,'yanıt ve',len(bad),'çekimser')

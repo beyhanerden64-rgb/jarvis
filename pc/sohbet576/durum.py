@@ -296,6 +296,15 @@ class RelativeAges:
         self.offset=None
 
     def step(self,s):
+        # İkinci kişi aynı cümledeyse "ondan" yalnız ilk kişiye bağlanır.
+        m=re.fullmatch(rf"({WORD}) (?:bugün |şimdi )?({N}) yaşında(?: ve|,) ({WORD}) ondan ({N}) yaş (?:daha )?(büyük|küçük|genç|yaşlı)",s)
+        if m and not self.ages:
+            return self.step(f"{m[1]} {m[2]} yaşında") and self.step(f"{m[3]} {m[1]}'den {m[4]} yaş {m[5]}")
+        s=re.sub(r"^peki,? ","",s)
+        m=re.fullmatch(rf"({N}) (?:sene|yıl) (geriye|ileriye) gidersek (.+)",s)
+        if m:s=f"{m[1]} yıl "+("önce " if m[2]=="geriye" else "sonra ")+m[3]
+        s=re.sub(r"aralarında kaç yaş (?:var|olur|vardı|olacak)$","yaş farkı kaç",s)
+        s=re.sub(r"(yaşları toplamı|yaş toplamı|yaş farkı) (?:kaç|ne) eder$",r"\1 kaç",s)
         m=re.fullmatch(rf"({WORD}) (?:şu anda |bugün |şimdi )?({N}) yaşında",s)
         if m and simple(m[1]) and number(m[2])<=130 and m[1] not in self.ages and len(self.ages)<2:
             self.ages[m[1]]=number(m[2])
@@ -344,6 +353,21 @@ class Recurring:
         self.latest=None
 
     def step(self,s):
+        m=re.fullmatch(r"ilk (tren|otobüs|vapur|minibüs|servis) ([0-9]{1,2}[:.][0-9]{2})(?:'(?:da|de|ta|te))? (?:kalkar|kalkıyor|hareket ediyor), (?:sonra )?(?:her )?("+N+r") dakikada bir (?:\1|sefer) var",s)
+        if m and not self.step_size:
+            return self.step(f"{m[1]} her {m[3]} dakikada bir kalkıyor") and self.step("ilk sefer "+m[2])
+        if self.step_size:
+            from mantik import rank
+            for ordinal in rank[1:]:
+                suffix='ü' if ordinal[-1]=='ü' else ('ı' if ordinal[-1]=='ı' else 'i')
+                if s in (ordinal+'s'+suffix+' kaçta',ordinal+'s'+suffix+' saat kaçta',ordinal+'s'+suffix+' kaçta kalkar'):
+                    s=ordinal+' sefer saat kaçta'
+                elif re.fullmatch(ordinal+'y'+suffix+r' iptal (?:ettiler|etmişler|ettik)',s):
+                    s=ordinal+' sefer iptal edildi'
+                elif re.fullmatch(ordinal+'y'+suffix+r' kaçırırsam (?:en erken )?(?:kaçta binebilirim|sonraki kaçta)',s):
+                    s=ordinal+' seferden sonraki sefer saat kaçta'
+            if re.fullmatch(rf"ilk (?:{self.transport}|sefer)(?:den|dan|ten|tan) beri kaç dakika (?:geçer|geçmiş olur)",s):
+                s="ilk seferle bu sefer arasında kaç dakika geçer"
         from mantik import rank,opts
         order=opts(rank)
         m=re.fullmatch(rf"(?:bir )?(tren|otobüs|vapur|minibüs|servis) her ({N}) dakikada bir (?:kalkıyor|hareket ediyor|kalkar)",s)
@@ -388,6 +412,21 @@ class RelativeDates:
     def __init__(self):self.today=self.last=None
     def step(self,s):
         from mantik import D,days
+        m=re.fullmatch(rf"bugünün ({D}) olduğunu (?:varsay|düşün|kabul et)",s)
+        if m:
+            self.today=days.index(m[1])
+            self.last=None
+            return True
+        if self.today is not None:
+            m=re.fullmatch(r"(bugün|yarın|dün|öbür gün|evvelsi gün) (?:günlerden (?:ne|neydi|ne olur|ne olacak)|hangi gün(?:dü|dür| olur)?)",s)
+            if m:
+                self.last=(self.today+{'bugün':0,'dün':-1,'yarın':1,'öbür gün':2,'evvelsi gün':-2}[m[1]])%7
+                return days[self.last],f'Bugün {days[self.today]}'
+            m=re.fullmatch(rf"(buna|bu güne|o güne|bugüne) ({N}) (gün|hafta) eklersek hangi (?:güne geliriz|gün olur|güne denk gelir)",s)
+            if m:s=('bugünden' if m[1]=='bugüne' else 'o günden')+f" {m[2]} {m[3]} sonra hangi gün olur"
+            m=re.fullmatch(rf"(?:(?:şimdi )?başa dön, )?bugünden ({N}) (gün|hafta) (geriye|ileriye) (?:gidersem|gidersek) hangi (?:gün çıkar|güne geliriz|gün olur)",s)
+            if m:s=f"bugünden {m[1]} {m[2]} "+("önce" if m[3]=="geriye" else "sonra")+" hangi gün olur"
+            if self.last is None and not s.startswith("bugünden "):return False
         m=re.fullmatch(rf"(bugün|dün|yarın|öbür gün|evvelsi gün) ({D}) (?:ise|olursa) (bugün|dün|yarın|öbür gün|evvelsi gün) hangi gün(?:dü|dür| olacak| olur)?",s)
         if m:
             shifts={'bugün':0,'dün':-1,'yarın':1,'öbür gün':2,'evvelsi gün':-2}
@@ -414,6 +453,25 @@ class Compartments:
         self.qty={}
         self.item=None
     def step(self,s):
+        # Nesnenin iyelik ekini ancak adı da açıkça verilen türlerde çıkar.
+        m=re.fullmatch(rf"({CODE}) (kutusunda|bölümünde|sepetinde) ({N})(?:,| ve) ({CODE}) \2 ({N}) ({WORD}) var",s)
+        if m and not self.qty:
+            stems={'kalemim':'kalem','defterim':'defter','kitabım':'kitap','bilyem':'bilye','elmam':'elma','topum':'top','silgim':'silgi','oyuncağım':'oyuncak','taşım':'taş'}
+            item=stems.get(m[6],m[6])
+            s=f"{m[1]} bölümünde {m[3]} {item} var, {m[4]} bölümünde {m[5]} {item} var"
+        if self.qty:
+            m=re.fullmatch(rf"({CODE})'(?:dan|den|tan|ten) ({CODE})'(?:ya|ye|a|e) ({N}) (?:tane|adet|{self.item}) (?:taşıdım|geçirdim|aktardım|koydum)",s)
+            if m:s=f"{m[1]} bölümünden {m[2]} bölümüne {m[3]} {self.item} aktardım"
+            m=re.fullmatch(rf"({CODE})'(?:dan|den|tan|ten) ({N}) (?:tane|adet|{self.item}) (?:aldım|çıkardım)",s)
+            if m:s=f"{m[1]} bölümünden {m[2]} {self.item} çıkarıldı"
+            m=re.fullmatch(rf"({CODE})'(?:ya|ye|a|e) ({N}) (?:tane|adet|{self.item}) (?:ekledim|koydum)",s)
+            if m:s=f"{m[1]} bölümüne {m[2]} {self.item} eklendi"
+            if re.fullmatch(rf"(?:hepsi|toplamda|ikisinde toplam) kaç {self.item}(?: var| eder| oldu)?",s):
+                s=f"toplam kaç {self.item} var"
+            if re.fullmatch(rf"(?:artık |şimdi )?ikisinde (?:de )?eşit sayıda {self.item} (?:mi|mı|mu|mü) var",s):
+                s=f"iki bölümdeki {self.item} sayısı eşit mi"
+            m=re.fullmatch(rf"({CODE})'(?:da|de|ta|te) kaç {self.item} (?:kaldı|var|oldu)",s)
+            if m:s=f"{m[1]} bölümünde kaç {self.item} kaldı"
         m=re.fullmatch(rf"(?:(?:bir )?(?:depoda|dolapta|kutuda) )?({CODE}) (?:bölümü boş|bölümünde ({N}) ({WORD}) var), ({CODE}) bölümünde ({N}) ({WORD}) var",s)
         if m and not self.qty and m[1]!=m[4] and (not m[3] or m[3]==m[6]) and simple(m[6]):
             self.qty={m[1]:number(m[2]) if m[2] else 0,m[4]:number(m[5])}

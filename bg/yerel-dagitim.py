@@ -1,7 +1,7 @@
 from pathlib import Path as P
 import zipfile,os,hashlib,ast,io,subprocess,sys,tempfile,textwrap
 root=P(__file__).resolve().parents[1]/'pc';src=root/'sohbet576'
-sha='denetim/57.6.4-surec'
+sha='denetim/57.6.4-gundelik-dil'
 pc=(root/'jarvis_pc.py').read_text()
 assert hashlib.sha256(pc.encode('utf8')).hexdigest()=='076b7ac8c728e5ca6c9b4bd650533e73d2f581b31ef5f1af9962d1bf1098c9ea'
 needed={'mem_info','CounterPrompt','local_model'}
@@ -67,7 +67,7 @@ if errorlevel 1 (
 )
 {end}
 """
-info="""SATÜRN   /   Windows yerel sohbet denemesi   /   57.6.4 • surec-5764
+info="""SATÜRN   /   Windows yerel sohbet denemesi   /   57.6.4 • gundelik-dil-5764
 
 Bu bağımsız deneme web uygulamasını güncellemez. Bilgisayara hizmet kurmaz,
 başlangıç ayarlarını değiştirmez ve açık ölçümlere müdahale etmez.
@@ -93,7 +93,16 @@ Kısa yanıt, çok satırlı yanıt ve eksik yanıt ayrı değerlendirilir.
 Yerel örnekler yalnızca verdiğiniz öncülleri kullanır. Gerçek tren,
 vapur ve otobüs tarifesi sorgulanmaz. Örnekteki seferler varsayımsaldır.
 
+Sohbet geçmişi sınırlıdır. Yerel modele iletilecek metin uzunsa
+son kullanıcı sorularını tutmak için önce eski yanıtlar elenebilir.
+Soru ve cevaplar kelimenin ortasından kesilmez.
+Günlük dildeki her ifade tanınmayabilir. Bir soruyu farklı bir şekilde
+ifade etmeniz veya bir konuyu baştan anlatmanız gerekebilir.
+
 Örnekler
+   Banu 20 yaşında ve Mert ondan dört yaş büyük. Mert kaç yaşında?
+   On yıl geriye gidersek yaşları toplamı kaç eder?
+   /unut
    Bir vapur her 25 dakikada bir kalkar. İlk sefer 23:45. İkinci sefer saat kaçta?
    Üçüncü sefer iptal edildi. İkinci seferden sonraki kalkış saati ne?
    /unut
@@ -155,7 +164,7 @@ bu ortamda fiziksel bilgisayarda denenmedi. Kontrol, Python kodunu ve
 benzetilmiş model yanıtlarını sınar. Bağımsız güvenlik denetimi değildir.
 
 Teknik bilgi
-Sohbet ve hesap kodu surec-5764 test sürümünden paketlendi. Paketleme sırasında
+Sohbet ve hesap kodu gundelik-dil-5764 test sürümünden paketlendi. Paketleme sırasında
 tam bilgisayar yardımcısından yalnız bellek ölçümü ile yerel model seçimi
 alındı. Kaynak ve paket çalıştırıcıları bu nedenle byte düzeyinde farklıdır.
 Kaynak https://github.com/beyhanerden64-rgb/jarvis/tree/"""+sha+"""
