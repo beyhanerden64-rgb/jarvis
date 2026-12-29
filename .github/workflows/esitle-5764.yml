@@ -1,0 +1,75 @@
+name: Satürn 57.6.4 • konuşma, komut, bellek, eşitleme ve onarım
+on:
+  push:
+    branches: ['denetim/57.6.4-esitle']
+permissions:
+  contents: read
+jobs:
+  cekirdek:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          node bg/canli-devam-yaris-test.cjs
+          node bg/dayaniklilik-kanit-test.cjs
+          node --test bg/esitle-5764.cjs bg/kanit-5763.cjs bg/birlik-5763.cjs bg/kamera-akis-5763.cjs
+          for file in connection-test core-test denge-575 guncelleme-5722 tur-koruma istek-test desk-test sayim-test; do node "bg/$file.cjs"; done
+          python3 -I -B pc/sohbet576/olc.py
+          python3 -I -B bg/pc-test.py
+          python3 -I -B pc/sohbet576/sure_test.py
+          python3 -I -B pc/sohbet576/ileti_test.py
+          python3 -I -B pc/sohbet576/mantik_test.py
+          python3 -I -B pc/sohbet576/konum_test.py
+          sha256sum paket.json pc/jarvis_pc.py
+          python3 -B - <<'PYTHON'
+          from pathlib import Path
+          import json,hashlib
+          manifest=json.loads(Path('paket.json').read_text())
+          assert len(manifest)==235
+          for path,sha in manifest.items():assert hashlib.sha256(Path(path).read_bytes()).hexdigest()==sha,path
+          print('PASS 235 dosya')
+          PYTHON
+
+  profiller:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      BR: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          python3 -B bg/yerel-5763.py > /tmp/test.log 2>&1 &
+          cd bg && npm init -y >/dev/null && npm install --no-audit --no-fund --ignore-scripts playwright@1.56.0
+          npx playwright install --with-deps "$BR"
+          sha256sum ../paket.json
+          node kos.cjs esitle-ekran-5764.cjs
+  konusma:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    env:
+      BR: chromium
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          python3 -B bg/yerel-5763.py > /tmp/test.log 2>&1 &
+          cd bg && npm init -y >/dev/null && npm install --no-audit --no-fund --ignore-scripts playwright@1.56.0
+          npx playwright install chromium
+          sha256sum ../paket.json
+          node kos.cjs canli-komut-e2e.cjs komuta-e2e.cjs

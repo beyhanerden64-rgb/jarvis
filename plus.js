@@ -705,14 +705,24 @@ window.jarvisSync = {
   push() { return this._lock(async () => {
     const stamp=store.get('sync.pending',0);
     const r = await this._pull();
+    if (r === 'pending') return false;
     if (r !== 'merged' && r !== 'pushed') await this._raw();
     if(stamp && stamp===store.get('sync.pending',0)) store.set('sync.pending',0);
     return !store.get('sync.pending',0);
   }); },
   pull() { return this._lock(() => this._pull()); },
   async _pull() {
-    const raw = await sync.readFile('jarvis.enc'); if (!raw) return;
+    const before = updated, pending = store.get('sync.pending',0);
+    const raw = await sync.readFile('jarvis.enc');
+    if (!raw) throw Error('Eşitleme dosyası boş veya bulunamadı.');
     const d = await sync.decrypt(raw);
+    if (!d || !Number.isSafeInteger(d.updated) || d.updated < 0) throw Error('Geçersiz eşitleme zamanı.');
+    for (const k of Object.keys(CRDT_KEY)) {
+      if (!(k in d)) continue; // Önceki sürümler tüm listeleri içermeyebilir.
+      if (!Array.isArray(d[k]) || d[k].some(x => !x || typeof x !== 'object' || Array.isArray(x)))
+        throw Error('Geçersiz eşitleme listesi.');
+    }
+    if (before !== updated || pending !== store.get('sync.pending',0)) return 'pending';
     /* 48.3 CRDT benzeri ÜÇ YOLLU BİRLEŞTİRME: iki cihaz çevrimdışıyken ikisi de kayıt eklediyse ikisi de korunur (eskiden yeni anlık görüntü eskisini EZİYORDU).
        Taban = son başarılı eşitlemede bilinen kimlikler → tabanda olup bir tarafta olmayan = o tarafta SİLİNMİŞ; tabanda olmayan = YENİ. Çakışmada görevlerde son değişiklik (mt) kazanır. */
     const L = { ...snapshot(), archive, oplog: opLog }, M = crdtMerge(store.get('syncBase', null), L, d, d.updated > updated, store.get('syncKnown', null));
@@ -738,6 +748,8 @@ function crdtBase(M) { const b = {}; for (const k of Object.keys(CRDT_KEY)) b[k]
 function crdtMerge(base, L, R, remoteNewer, LKN) {
   const out = {};
   for (const [k, key] of Object.entries(CRDT_KEY)) {
+    // Gönderilmeyen bir liste silme bildirimi değildir. Açıkça gönderilen [] birleşimden geçer.
+    if (!Object.prototype.hasOwnProperty.call(R,k)) { out[k] = (L[k] || []).slice(); continue; }
     const uniq = k !== 'stock', RK = uniq && R.known && Array.isArray(R.known[k]) ? new Set(R.known[k]) : null, LK = uniq && LKN && Array.isArray(LKN[k]) ? new Set(LKN[k]) : null, B = new Set((base && base[k]) || []), lm = new Map((L[k] || []).map(x => [key(x), x])), rm = new Map((R[k] || []).map(x => [key(x), x])), res = [];
     const floor=k==='oplog'?(R.oplogFloor??(rm.size===100?R.oplog[0].t:0)):k==='archive'?(R.archiveFloor??(rm.size>=400?R.archive[0].t:0)):0;
     for (const id of new Set([...lm.keys(), ...rm.keys()])) {
@@ -877,8 +889,19 @@ function renderLockState() { $('lockState').textContent = store.get('lockCred', 
     n.addEventListener('change', () => { store.set('set.' + id, n.value.trim()); if (id === 'syncPass' || id === 'ghToken') { sync.key = null; } if (id === 'theme') applyTheme(); if (id === 'elevenKey') note('Doğal ses anahtarı kaydedildi; uygulamayı yeniden açınca etkin olur.'); sysInfo(); });
   }
   $('syncSetup').onclick = async () => {
-    try { $('syncState').textContent = 'kuruluyor…'; await sync.setup(); await pullSync(); $('syncState').textContent = 'açık'; note('Eşitleme açık. Diğer cihazda aynı anahtar ve şifreyi gir.'); chip('cMem', 'Hafıza: eşitleniyor', true); pcPing(); }
-    catch (e) { $('syncState').textContent = 'hata'; note('Eşitleme kurulamadı: ' + e.message); }
+    try {
+      $('syncState').textContent = 'kuruluyor…';
+      await sync.setup();
+      if (await pullSync() !== true) {
+        $('syncState').textContent = 'doğrulanamadı';
+        note('Ayarlar kaydedildi. Eşitleme henüz doğrulanamadı. Şimdi eşitle ile yeniden dene.');
+        return;
+      }
+      $('syncState').textContent = 'açık';
+      note('Eşitleme açık. Diğer cihazda aynı anahtar ve şifreyi gir.');
+      pcPing();
+    }
+    catch (e) { chip('cMem','Hafıza: eşitlenemedi',false); $('syncState').textContent = 'hata'; note('Eşitleme kurulamadı: ' + e.message); }
   };
   // HUD cards: agents/ops and PC resources, emergency stop
   const right = document.querySelector('.right');

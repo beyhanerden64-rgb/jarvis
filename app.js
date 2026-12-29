@@ -524,14 +524,22 @@ async function pushSync() {
   finally { syncing = false; if (updated !== stamp) scheduleSync(); }
 }
 async function pullSync() {
-  if (window.jarvisSync?.enabled()) { if (answering) return; try { await window.jarvisSync.pull(); const pending=store.get('sync.pending',0); chip('cMem',pending?'Hafıza: yeni kayıt bekliyor':'Hafıza: eşitlendi',!pending); } catch { chip('cMem', 'Hafıza: eşitlenemedi', false); } return; }
+  if (window.jarvisSync?.enabled()) {
+    if (answering) { chip('cMem','Hafıza: konuşma sürüyor',false); return false; }
+    try {
+      const result = await window.jarvisSync.pull();
+      const done = result !== 'pending' && !store.get('sync.pending',0);
+      chip('cMem',done?'Hafıza: eşitlendi':'Hafıza: yeni kayıt bekliyor',done);
+      return done;
+    } catch { chip('cMem','Hafıza: eşitlenemedi',false); return false; }
+  }
   if (!server.sync || answering || syncing) return;
   const stamp = updated;
   try {
     const r = await api('/api/sync'); if (!r.ok) throw Error('Eşitleme okunamadı');
     const d = await r.json();
     if (updated !== stamp || syncing || answering) { chip('cMem','Hafıza: yeni kayıt bekliyor',false); return; }
-    if (!d || typeof d.updated !== 'number' || !Number.isFinite(d.updated)) throw Error('Geçersiz eşitleme zamanı');
+    if (!d || !Number.isSafeInteger(d.updated) || d.updated < 0) throw Error('Geçersiz eşitleme zamanı');
     if (d.updated > updated) {
       items = Array.isArray(d.items) ? d.items : items;
       if (Array.isArray(d.chat?.messages)) chat.messages = d.chat.messages;
