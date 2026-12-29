@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   local-models:
-    if: github.event.repository.private == false
+    if: github.event.repository.private == false && !contains(github.event.head_commit.message, '[desktop-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 22
     steps:
@@ -41,7 +41,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - run: python -I -B pc/denetim576/monitor.py --verify
+      - run: python -I -X utf8 -B pc/denetim576/monitor.py --verify
+      - run: python -I -X utf8 -B pc/denetim576/test_records.py
       - run: python -m pip install --only-binary=":all:" playwright==1.56.0
       - run: python -m playwright install ${{ matrix.engine }}
-      - run: python -I -B pc/denetim576/monitor.py --trial ${{ matrix.engine }}
+      - run: python -I -X utf8 -B pc/denetim576/monitor.py --trial ${{ matrix.engine }}

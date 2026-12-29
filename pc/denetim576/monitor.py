@@ -341,6 +341,7 @@ def supervise(folder,trial=False,lanes=None):
         return int(any(s['result'] not in ('PASS','TRIAL_OK') for s in status.values()))
 
 if __name__=='__main__':
+    if hasattr(sys.stdout,'reconfigure'):sys.stdout.reconfigure(encoding='utf-8',errors='replace')
     if (ROOT.parent/'browsers').exists() and ROOT.name=='app':os.environ['PLAYWRIGHT_BROWSERS_PATH']=str(ROOT.parent/'browsers')
     mp.freeze_support()
     args=argparse.ArgumentParser()
