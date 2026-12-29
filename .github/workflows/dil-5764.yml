@@ -1,11 +1,15 @@
-name: Satürn 57.6.4 • Son soruya odaklanma denemesi
+name: Satürn • Aynı işlemi günlük Türkçeyle sorma
 on:
   push:
-    branches: ['denetim/57.6.4-ileti-sirasi']
+    branches: ['denetim/57.6.4-dil']
 permissions:
   contents: read
 jobs:
   local-models:
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [dil]
     if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 22
@@ -28,6 +32,6 @@ jobs:
             echo "READY $tag"
           done
           python3 -I -B bg/yerel-dagitim.py Saturn-Yerel.zip
-          echo "8cb98ec2fd638f28dbf99f77abbb49ba0bbba66a0d39d46308d567d83a99b7ab  Saturn-Yerel.zip" | sha256sum -c
+          echo "785a643eb827aa164699107df8f7758678945440b1aeb22362b1c8d14a01fb55  Saturn-Yerel.zip" | sha256sum -c
           sha256sum paket.json
-          python3 -I -B bg/dil-5764.py Saturn-Yerel.zip
+          python3 -I -B bg/eslesme-5764.py Saturn-Yerel.zip dil

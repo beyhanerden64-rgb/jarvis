@@ -102,8 +102,10 @@ def offline():
     assert sum(scored[:168])==144
 if __name__=='__main__' and '--offline' in sys.argv:
     offline();sys.exit()
+testset=testset+[[('Dilek bugün 31 yaşında. Emel Dilek’ten 6 yaş genç. Emel kaç yaşında?', '25'), ('5 yıl önce yaş toplamı kaçtı?', '46'), ('O zaman yaş farkı kaçtı?', '6')], [('Dilek 31 yaşında ve Emel ondan altı yaş küçük. Emel şimdi kaç yaşında?', '25'), ('Beş sene geriye gidersek ikisinin yaşları toplamı kaç eder?', '46'), ('Peki o zaman aralarında kaç yaş vardı?', '6')], [('Bugün salı ise dün hangi gündü?', 'pazartesi'), ('O günden 13 gün sonra hangi gün olur?', 'pazar'), ('Bugünden 18 gün önce hangi gündü?', 'cuma')], [('Bugünün salı olduğunu varsay. Dün günlerden neydi?', 'pazartesi'), ('Buna on üç gün eklersek hangi güne geliriz?', 'pazar'), ('Şimdi başa dön, bugünden 18 gün geriye gidersem hangi gün çıkar?', 'cuma')], [('Vapur her 25 dakikada bir kalkıyor. İlk sefer 22:57. Üçüncü sefer saat kaçta?', '23:47'), ('Dördüncü sefer iptal edildi. Üçüncü seferden sonraki sefer saat kaçta?', '00:37'), ('İlk seferle bu sefer arasında kaç dakika geçer?', '100')], [('İlk vapur 22.57’de kalkıyor, sonra 25 dakikada bir vapur var. Üçüncüsü kaçta?', '23:47'), ('Dördüncüyü iptal etmişler. Üçüncüyü kaçırırsam en erken kaçta binebilirim?', '00:37'), ('İlk vapurdan beri kaç dakika geçmiş olur?', '100')], [('A bölümünde 8 kalem var, B bölümünde 4 kalem var. Toplam kaç kalem var?', '12'), ('A bölümünden B bölümüne iki kalem aktardım. İki bölümdeki kalem sayısı eşit mi?', 'evet'), ('B bölümünden 3 kalem alındı. A bölümünde kaç kalem kaldı?', '6')], [('A kutusunda sekiz, B kutusunda dört kalemim var. Hepsi kaç kalem?', '12'), ('A’dan B’ye iki tane koydum. Artık ikisinde eşit sayıda kalem mi var?', 'evet'), ('B’den üç tane aldım. A’da kaç kalem oldu?', '6')]]
+assert len(testset)==86
 def run():
-    start,end={'ilk':(0,18),'orta':(18,37),'son':(37,56),'farkli':(56,68),'aktarim':(68,78)}[sys.argv[2]]
+    start,end={'dil':(78,86),'ilk':(0,18),'orta':(18,37),'son':(37,56),'farkli':(56,68),'aktarim':(68,78)}[sys.argv[2]]
     with ZipFile(sys.argv[1]) as z:blob=z.read('Saturn.pyz')
     print('ARCHIVE',hashlib.sha256(blob).hexdigest(),flush=True)
     with tempfile.TemporaryDirectory() as d:
