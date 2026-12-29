@@ -30,6 +30,13 @@ const usageOps = () => opLog.filter(o => validOp(o)&&o.t<=Date.now()&&!isProbeOp
 function opReason(o){
   if(o.kapali)return 'Ayrıntı gizli';
   const x=String(o.result||'').slice(0,400).toLocaleLowerCase('tr-TR');
+  if(o.tool==='eylem:kamera'){
+    if(/notfound|overconstrained/.test(x))return 'Uygun kamera bulunamadı';
+    if(/notreadable|trackstart/.test(x))return 'Kamera okunamadı';
+    if(/novideotrack|trackended/.test(x))return 'Kamera akışı yok';
+    if(/frametimeout/.test(x))return 'Kamera görüntüsü zamanında gelmedi';
+    if(/security|notallowed/.test(x))return 'Kamera erişimi engellendi';
+  }
   if(/429|kota|quota|rate limit/i.test(x))return 'Kota veya istek sınırı';
   if(/401|403|yetkisiz|erişim redd|izin|notallowed/i.test(x))return 'İzin veya erişim sorunu';
   if(/timeout|timed out|zaman aşımı/i.test(x))return 'Zaman aşımı';
@@ -43,7 +50,7 @@ function opReport(rows=usageOps()){
   if(!failures.length)return rows.length?'Kayıtlı başarısız işlem yok.':'İşlem kaydı yok.';
   const last=failures.at(-1);
   const labels=new Set(['teşhis','gündem','akıcı ses','ses testi','canlı araç','canlı yerel','hesapla','otonom bakım','nöbet onarımı','rutin','pro','ultra','entegrasyon','hava_tahmini','web_ara']);
-  const name=labels.has(last.tool)?last.tool:last.tool.startsWith('pc · ')?'Bilgisayar':'Diğer araç';
+  const name=last.tool==='eylem:kamera'?'Kamera':labels.has(last.tool)?last.tool:last.tool.startsWith('pc · ')?'Bilgisayar':'Diğer araç';
   const later=rows.some(x=>x.t>last.t&&x.tool===last.tool&&x.status==='başarılı');
   return ['Geçmişte '+failures.length+' başarısız işlem. Son hata · '+dateTR(last.t)+' · '+name+' · '+opReason(last)+'.',
     later?'Aynı araç daha sonra sonuç verdi. Eski işlemin tamamlandığı doğrulanmadı.':'Aynı araç için sonraki bir başarı kaydedilmedi.'].join(' ');
