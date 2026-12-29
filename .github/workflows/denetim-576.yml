@@ -1,0 +1,107 @@
+name: Satürn 57.6.3 tam kabul ölçümleri
+on:
+  push:
+    branches: ['denetim/57.6.3-sonuc']
+permissions:
+  contents: read
+jobs:
+  local-models:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 -B pc/denetim576/monitor.py --verify
+      - name: İki gerçek yerel model ve tarayıcısız yardımcı
+        run: |
+          set -euo pipefail
+          docker run --detach --name saturn-ollama --rm --memory=11g --cpus=4 --cap-drop ALL --security-opt=no-new-privileges -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 -e OLLAMA_MAX_LOADED_MODELS=2 ollama/ollama@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
+          trap 'docker stop saturn-ollama >/dev/null || true' EXIT
+          curl -fsS --retry 15 --retry-all-errors --max-time 5 --retry-delay 2 http://127.0.0.1:11434/api/version
+          for tag in gemma3:4b qwen3:4b-instruct-2507-q4_K_M; do
+            docker exec saturn-ollama ollama pull "$tag" >/tmp/pull.log 2>&1 || { tail -c 320 /tmp/pull.log; exit 1; }
+          done
+          docker exec saturn-ollama ollama list
+          for tag in gemma3:4b qwen3:4b-instruct-2507-q4_K_M; do
+            curl --silent --show-error --fail --max-time 120 http://127.0.0.1:11434/api/generate -H "Content-Type: application/json" -d "{\"model\":\"$tag\",\"stream\":false,\"keep_alive\":\"3m\",\"options\":{\"num_ctx\":2048}}" > /tmp/load.json
+            echo "READY $tag"
+          done
+          python3 -B pc/denetim576/models.py
+          python3 -B pc/denetim576/turkce.py
+          python3 -B pc/denetim576/background.py
+  desktop:
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python -I -X utf8 -B pc/denetim576/monitor.py --verify
+      - run: python -I -X utf8 -B pc/denetim576/test_records.py
+      - run: python -m pip install --only-binary=":all:" playwright==1.56.0
+      - run: python -m playwright install ${{ matrix.engine }}
+      - run: python -I -X utf8 -B pc/denetim576/monitor.py --trial ${{ matrix.engine }}
+  Windows:
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 7
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: Copy-Item pc/jarvis_pc.py pc/saha576/yardimci.dat
+      - run: python -I -X utf8 -B pc/saha576/test_izle.py
+      - run: python -m pip install --only-binary=":all:" "cryptography>=42"
+      - run: python -I -X utf8 -B bg/pc-test.py
+  Chromium:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 4
+      - run: npm install --ignore-scripts --no-audit --no-save playwright@1.56.0 && npx playwright install chromium
+      - run: |
+          set -euo pipefail
+          mkdir /tmp/once /tmp/sonra
+          git archive db9fcef87c4162b52980cdeed6c58ef63c535dfd | tar -x -C /tmp/once
+          git archive 95b861aa1b1881904dabf26fff27d5342c4de11c | tar -x -C /tmp/sonra
+          node bg/gecis-5763.cjs /tmp/once /tmp/sonra
+  sohbet:
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [0,1,2,3,4,5,6,7,8,9,10,11]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: npm install --ignore-scripts --no-audit --no-save playwright@1.56.0 && npx playwright install chromium
+      - name: Yerel ve yalıtılmış sohbet
+        env:
+          N: ${{ matrix.n }}
+        run: |
+          set -euo pipefail
+          python3 -B bg/yerel-5763.py >/tmp/http.log 2>&1 &
+          sleep 1
+          a=$((225*N))
+          node bg/tam-5763.cjs "$a" "$((a+112))" & p=$!
+          node bg/tam-5763.cjs "$((a+112))" "$((a+225))"
+          wait "$p"
