@@ -22,12 +22,24 @@ with isolated() as pc:
  probe.answer('İlk deneme',True);probe.answer('İkinci deneme',True)
  probe.clear();assert not probe.history and not probe.review_history
  print('PASS İki modelin önceki yanıtları birbirine karışmadı, iki bellek de temizlendi.')
+ long='En başta verilen bilgi kaybolmasın. '+'Nokta. '*12+'Sondaki belirteç.'
+ class Full:
+    def local_model(self,prompt,review):
+        assert len(prompt)<=600
+        if 'devam sorusu' in prompt:assert long in prompt
+        return {'text':'Tamam','data':{'model':review,'digest':review}}
+ full=Chat(Full())
+ for _ in range(5):full.answer('x'*240,True)
+ full.answer(long,True);full.answer('devam sorusu',True)
+ print('PASS 600 karakter sınırı, tam konuşma turları ve son bilgi korundu')
  if '--models' not in sys.argv:sys.exit(0)
  cases=[
  [('Kutu mavi, kalem sarı. Kutunun rengi ne? Tek kelime.', 'mavi'),('Peki kalemin rengi neydi? Tek kelime.', 'sari'),('Kutuyu şimdi yeşile boyadım. Son rengi ne? Tek kelime.', 'yesil')],
  [('Badem, Limon ve Elma bir sırada. Limon ortada. Badem ilk. Sonuncu kim? Tek kelime.','elma'),('İlk ve son yer değiştirdi. İlk kim oldu? Tek kelime.','elma'),('Peki ortada kim kaldı? Tek kelime.','limon')],
  [('Bir rafta yedi kitap var, iki kitap alındı. Rafta kaç kitap kaldı? Yalnız rakam yaz.','5'),('Aynı rafa üç kitap eklendi. Şimdi kaç kitap var? Yalnız rakam yaz.','8'),('Raftaki kitap sayısının yarısını rakamla yaz.','4')],
  [('Bugün pazartesi. İki gün sonrası hangi gün? Tek kelime.','carsamba'),('Bugün hâlâ pazartesi. Dün hangi gündü? Tek kelime.','pazar'),('Pazartesiden tam bir hafta sonrası hangi gün? Tek kelime.','pazartesi')]
+ , [('Selin bir bahçeye papatya, Bora ise başka bir bahçeye lale dikti. Bora ne dikti? Tek kelime yaz.', 'lale'),('Selin ne dikmişti? Tek kelime yaz.', 'papatya'),('Laleyi kim dikti? Yalnız ismi yaz.', 'bora')],
+ [('Masanın üstünde iki yeşil, dört beyaz bardak var. Toplam kaç bardak var? Yalnız rakam yaz.','6'),('Beyaz bardaklardan birini kaldırdım. Kaç beyaz bardak kaldı? Yalnız rakam yaz.','3'),('Şimdi masada toplam kaç bardak var? Yalnız rakam yaz.','5')]
  ]
  import json,re
  ids=None;score=[0,0];together=0
@@ -44,6 +56,8 @@ with isolated() as pc:
         flags=[v==expected for v in got]
         for k,result in enumerate(flags):score[k]+=int(result)
         together+=int(all(flags))
+        if not all(flags):print('UYUSMAZLIK',i+1,j+1,[re.sub(r'[^a-z0-9 ]','',v)[:48] for v in got],flush=True)
         print('DIALOG',i+1,j+1,json.dumps(flags),round(time.monotonic()-start,2),flush=True)
+    if i==3:print('TEKRAR',score,'BOTH',together,'QUESTIONS',12,flush=True)
  print('SCORE',score,'BOTH',together,'QUESTIONS',sum(map(len,cases)),flush=True)
  assert together==sum(map(len,cases)),'En az bir yanıt beklenen tam karşılığı sağlamadı'

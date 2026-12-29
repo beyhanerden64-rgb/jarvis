@@ -48,9 +48,16 @@
 
   /* ================= E-POSTA OKUMA (bilgisayardaki Outlook) ================= */
   async function mailRead(n = 10) {
-    const r = await window.jarvisRunTools([`pc|posta_oku|${n}`], {}); const t = String(r?.text || '').replace(/^pc[^:]*:\s*(BAŞARILI|BAŞARISIZ)\s*—\s*/, '');
-    if (/BAŞARISIZ|bağlı değil|ulaşılamadı|yardımcı/i.test(r?.text || '') && !/GELEN KUTUSU/.test(t)) return `✉ E-postaları okuyamadım: ${short(t, 200)}\nE-posta okuma, bilgisayarında Outlook kuruluyken Satürn yardımcısı (9.3+) üzerinden çalışır; telefonda da eşitleme köprüsüyle gelir. Gmail/iCloud için posta kutusu bağlantısı web uygulamasına açık değil.`;
-    return t;
+    const r = await window.jarvisRunTools([`pc|posta_oku|${n}`], {});
+    const body=String(r?.text || '').trim();
+    if (/^pc[^:]*:\s*(?:İPTAL|ENGELLENDİ|DENEME MODU)/.test(body))
+      throw new DOMException('E-posta okuma iptal edildi.','AbortError');
+    const ok=/^pc[^:]*:\s*BAŞARILI\s*—\s*/.exec(body);
+    if (!ok) {
+      const why=body.replace(/^pc[^:]*:\s*BAŞARISIZ\s*—\s*/, '').split(' (doğru kullanım:')[0];
+      throw Error('E-postaları okuyamadım. '+short(why || 'Bilgisayar yanıt vermedi.',200)+' Windows yardımcısı ve Outlook bağlantısını kontrol et.');
+    }
+    return body.slice(ok[0].length);
   }
 
   async function selfTest() {

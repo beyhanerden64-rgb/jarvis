@@ -384,7 +384,8 @@ function linkChip(url, title) { pendingLinks.push({ url, title }); }
 const PC = 'http://127.0.0.1:8765';
 const PC_RISKY = new Set(['klasor_duzenle', 'klasor_geri_al', 'servis', 'kapat', 'powershell', 'temizlik_sil', 'tarama', 'yaz', 'yedekle', 'dosya_olustur', 'word_olustur', 'excel_olustur', 'donustur', 'tikla', 'kur', 'yazdir', 'surec_kapat', 'guc', 'dosya_tasi', 'dosya_kopyala', 'dosya_sil', 'dosya_kaydet']);
 let pcLocal = false, pcEpoch=0, lastInbox=0;
-window.saturnMailReady=()=>pcLocal && lastInbox>0 && Date.now()-lastInbox<300000;
+let inboxAttempt=0;
+window.saturnMailReady=()=>!!pcLocal && lastInbox>0 && Date.now()>=lastInbox && Date.now()-lastInbox<300000;
 async function pcLocalCall(tool, args, onay) {
   const r = await withTimeout(fetch(PC + '/run', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jarvis-Token': opt('pcToken') || '' }, body: JSON.stringify({ tool, args, onay }) }), tool === 'powershell' || tool === 'tarama' ? 70000 : 30000, 'Bilgisayar yanıt vermedi');
   const d = await r.json().catch(() => ({}));
@@ -417,9 +418,9 @@ async function pcUpgrade() {
 }
 async function pcPing() {
   const ping=++pcEpoch;
-  if (!opt('pcToken') || /android|iphone|ipad|ipod/i.test(navigator.userAgent)) { pcLocal = false; $('pcState').textContent = opt('pcToken') ? 'telefon: bilgisayara eşitleme köprüsüyle ulaşılır' : 'bağlı değil · erişim kodu girilmedi'; return false; }
+  if (!opt('pcToken') || /android|iphone|ipad|ipod/i.test(navigator.userAgent)) { ++inboxAttempt; lastInbox=0; pcLocal = false; $('pcState').textContent = opt('pcToken') ? 'telefon: bilgisayara eşitleme köprüsüyle ulaşılır' : 'bağlı değil · erişim kodu girilmedi'; return false; }
   try { const r = await withTimeout(fetch(PC + '/durum', { headers: { 'X-Jarvis-Token': opt('pcToken') || '' } }), 2500); if(ping!==pcEpoch)return pcLocal; if(!r.ok)throw Error('Yardımcı yanıt vermedi'); const d=await r.json();if(ping!==pcEpoch)return pcLocal; if(d?.ok!==true||typeof d.version!=='string')throw Error('Geçersiz yanıt');pcLocal=true;{ $('pcState').textContent = 'bağlı · ' + (d.pc || 'bilgisayar') + (d.version ? ' · yardımcı ' + d.version : '') + (d.relay ? ' · telefondan komut açık' : ''); pcPair(); if (verLt(d.version, PC_MIN)) pcOutdated(d.version); } }
-  catch { if(ping!==pcEpoch)return pcLocal;lastInbox=0;pcLocal = false; $('pcState').textContent = sync.ready() ? 'bu cihazdan doğrudan yok · telefon köprüsü ile denenir' : 'bağlı değil'; }
+  catch { if(ping!==pcEpoch)return pcLocal;++inboxAttempt;lastInbox=0;pcLocal = false; $('pcState').textContent = sync.ready() ? 'bu cihazdan doğrudan yok · telefon köprüsü ile denenir' : 'bağlı değil'; }
   return pcLocal;
 }
 async function pcPair() { // give the helper the sync settings so the phone can send commands through the gist
@@ -591,6 +592,9 @@ window.jarvisRunTools = async (calls, ctx) => {
         if (risky && onay !== 'toplu' && lock.on() && !(await lock.reauth())) { updateOp(op, 'iptal', 'kimlik doğrulanmadı'); return { text: `${name0}: İPTAL — kimlik doğrulaması yapılmadı.` }; }
       }
       if (opt('dryRun') === '1' && (writes || risky)) { updateOp(op, 'iptal', 'deneme modu'); return { text: `${name0}: DENEME MODU — gerçekte yapılmadı (Bağlantı → Deneme modu kapalıyken yapılır).` }; }
+      const inbox = name==='pc' && /^(posta_oku|posta|eposta|gelen_kutusu)$/.test(sub);
+      const requestId = inbox ? ++inboxAttempt : 0;
+      if (inbox) lastInbox=0;
       let text, image;
       for (let attempt = 0; ; attempt++) {
         try {
@@ -612,7 +616,17 @@ window.jarvisRunTools = async (calls, ctx) => {
       }
       if(ctx?.signal?.aborted)throw new DOMException('İptal','AbortError');
       const yanit = String(text ?? '').trim();
-      if(name==='pc' && pcLocal && /^(posta_oku|posta|eposta|gelen_kutusu)$/.test(sub) && /^(GELEN KUTUSU|OUTLOOK)/i.test(yanit) && !/hesap yok|okunamadı|boş ya da/i.test(yanit))lastInbox=Date.now();
+      if (inbox) {
+        const header=yanit.split(/\r?\n/,1)[0];
+        if (!/^GELEN KUTUSU \(son [1-9]\d*, [^)]*\):$/i.test(header) || !/\n•\s+\S/.test(yanit)) {
+          throw Error('Outlook okuması doğrulanamadı. Gelen kutusu boş olabilir. Hesabın bağlı olduğunu kontrol et.');
+        }
+        if (pcLocal && requestId===inboxAttempt) lastInbox=Date.now();
+      }
+      if ((name==='kamera_ac' && !yanit) || (['fotograf_cek','kamera_analiz'].includes(name) && yanit==='Çekim iptal edildi.')) {
+        updateOp(op,'iptal','Kamera isteği iptal edildi.');
+        return {text:name0+': İPTAL — Kamera isteği iptal edildi.'};
+      }
       if (name === 'hesapla' && (/^⚠/u.test(yanit) || /=\s*(?:[-+]?∞|tanımsız)(?:\s|$)/iu.test(yanit))) {
         const reason='Sonlu bir sayısal sonuç alınamadı. ' + yanit.slice(0,160);
         updateOp(op,'başarısız',reason);
