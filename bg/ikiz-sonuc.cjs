@@ -8,6 +8,9 @@ let fails=0;const check=(name,v)=>{if(!v)fails++;console.log(v?'PASS':'FAIL',nam
    await ctx.route('**/*',r=>{const u=new URL(r.request().url());return u.origin===new URL(process.env.SATURN_URL).origin? r.fallback() : r.fulfill({status:503,body:'test'})});
  }});
  const {p}=h;
+ console.log('OPEN',h.errs.map(x=>x.slice(0,110)));
+ p.on('pageerror',e=>console.log('PAGE',String(e.message).slice(0,100),String(e.stack).split('\n').slice(1,3).map(x=>x.slice(0,130))));
+ p.on('console',e=>{if(e.text().startsWith('DIAG')) console.log(e.text().slice(0,320))});
  try{
  for(const [index,kind] of [[16,'items'],[22,'ledger']]){
   const r=await p.evaluate(async([index,kind])=>{
@@ -30,12 +33,24 @@ let fails=0;const check=(name,v)=>{if(!v)fails++;console.log(v?'PASS':'FAIL',nam
       const elapsed=Math.round(t()-start),v=w.body.querySelector('.ksSonuc'),text=v?.textContent||'';
       const child=frame()?.contentWindow;
       if(child){frameSeen=true;if(child.__IKIZ&&child.jarvisTarama){
-          ready??=elapsed;
+          if(!ready){
+            ready=elapsed;
+            const orig=child.localCommand;
+            child.localCommand=(q,...args)=>{
+             const answer=orig(q,...args);
+             if(/deneme/i.test(q))console.log('DIAG cmd',q.slice(0,80),typeof answer,String(answer).slice(0,120));
+             return answer;
+            }
+          }
           const list=JSON.parse(child.localStorage.getItem('jarvisapp.'+kind)||'[]');
+          if(!changed&&list.length&&kind==='items'){
+           const shape=list.map(obj=>[obj.kind,(obj.text||'').slice(0,50),obj.due]);if(window.__shape!==JSON.stringify(shape)){window.__shape=JSON.stringify(shape);console.log('DIAG items',window.__shape)}
+          }
           if(list.some(obj=>kind==='items'?obj.kind==='task'&&/deneme/i.test(obj.text):JSON.stringify(obj).includes('200')&&/deneme/i.test(JSON.stringify(obj))))changed??=elapsed;
       }}
       if(/açılıyor|deneniyor|Çalışıyor/.test(text))progress??=elapsed;
       if(/DİJİTAL İKİZDE DENENDİ/.test(text)&&text.includes('SONUÇ')&&text.includes('DEĞİŞECEK VERİLER')){
+         if(!report)console.log('DIAG result',text.split('SONUÇ:').at(-1).slice(0,235));
          report=true;error=/HATA:|İkizde hata|SONUÇ:\s*(?:DEĞİŞECEK|\(yapay zekâya gitti\))/.test(text);
          const rect=v.getBoundingClientRect();
          for(let y=Math.max(5,rect.top+6);y<Math.min(innerHeight-5,rect.bottom);y+=10){
