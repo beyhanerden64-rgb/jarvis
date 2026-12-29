@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory() as tmp:
         client.close()
         return out
     try:
-        check(get()[1]['version']=='9.8.4','yardımcı sürümü, HTTP')
+        check(get()[1]['version']=='9.8.5','yardımcı sürümü, HTTP')
         check(get(token='')[0]==401,'boş erişim reddi')
         check(get(origin='https://example.org')[0]==401,'tanımsız köken reddi')
         check(get({'tool':'sistem_ozet','onay':'false'})[0]==400,'metin onay değildir')
@@ -133,3 +133,21 @@ with tempfile.TemporaryDirectory() as tmp:
     obs.review(t+130,answer)
     check(obs.report(t+130)['review']['models']==2,'yerel inceleme sonucu ölçüme bağlanır')
     check(not J.tool('yerel_gozlem',[],False)['data']['enabled'],'model otomatik açılmaz')
+
+    check(J.check_counts(dict(counts,ok=-1),answer)['models']==0,'negatif sayaç engellendi')
+    def partial(q,review):
+        if review=='risk':raise TimeoutError()
+        return answer(q,review)
+    check(J.check_counts(counts,partial)['state']=='eksik yanıt','eksik üçüncü yanıt eşleşme değildir')
+    with patch.object(J.urllib.request,'urlopen',side_effect=AssertionError('beklenmeyen ağ')) as http:
+        J.cfg.update(gemini='test',yerel_gozlem=True,nobet_ai=True)
+        J.nb_ai(inc)
+        J.cfg.pop('nobet_ai')
+        J.cfg['yerel_gozlem']=False
+        J.nb_ai(inc)
+        check(not http.called,'yerel tercih veya eksik izinle dış teşhis kapalı')
+    with patch.object(J.urllib.request,'urlopen',return_value=io.BytesIO(b'{"candidates":[{"content":{"parts":[{"text":"OK"}]}}]}')) as http:
+        J.cfg['nobet_ai']=True
+        J.nb_ai(dict(inc,mesaj='özel metin 121212',ad='kişisel kayıt',grup='dosya adım'))
+        encoded=json.loads(http.call_args.args[0].data)['contents'][0]['parts'][0]['text']
+        check(all(x not in encoded for x in ['121212','kişisel kayıt','dosya adım']),'açık tercihte serbest olay bilgisi dışarı çıkmaz')

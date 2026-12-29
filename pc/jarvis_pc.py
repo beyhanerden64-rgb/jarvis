@@ -12,7 +12,7 @@ if __import__("os").name == "nt":
 import base64, ctypes, datetime, hashlib, hmac, json, os, platform, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = '9.8.4'
+VERSION = '9.8.5'
 PORT = 8765
 ORIGINS = {'https://beyhanerden64-rgb.github.io', 'http://localhost:8080', 'http://127.0.0.1:8080'}
 HOME = os.path.expanduser('~')
@@ -841,8 +841,13 @@ def verify_update(code):
     public.verify(signature, code)
 
 
+class CounterPrompt(str):
+    """Typed internally only. User questions always remain free text."""
+
+
 def local_model(question, call=None, review=''):
     """Yalnızca yerelde kurulu metin modeli. Model indirme, araçlar ve bulut geçişi yok."""
+    classifier = isinstance(question, CounterPrompt)
     question = question.strip()
     if not 1 <= len(question) <= 600 or re.search(r'(?i)hast[aâ]|şifre|password|api.?key|token|[0-9]{9,}|@', question):
         raise ValueError('Kişisel bilgi içermeyen kısa bir soru gerekli')
@@ -890,10 +895,18 @@ def local_model(question, call=None, review=''):
         model = list(choices.values())[order[review] % len(choices)]
     else:
         model = options[-1 if len(question)>170 else 0]['name']
-    data = call('/api/generate', {'model':model,'prompt':question,'stream':False,'options':{'num_predict':192,'temperature':0,'num_ctx':2048},'keep_alive':'1m'})
+    payload = {'model':model,'prompt':question,'stream':False,'options':{'num_predict':192,'temperature':0,'num_ctx':2048},'keep_alive':'1m'}
+    if classifier:
+        payload['format']={'type':'string','enum':['ERROR','INCOMPLETE','HEALTHY']}
+        payload['options']['num_predict']=16
+    data = call('/api/generate',payload)
     answer = str(data.get('response') or '').strip()
     if data.get('model',model)!=model or data.get('done') is not True or not answer:
         raise ValueError('Yerel model yanıtı eksik')
+    if classifier:
+        answer={'ERROR':'sorun','INCOMPLETE':'eksik','HEALTHY':'normal'}.get(json.loads(answer))
+        if not answer:
+            raise ValueError('Geçersiz sınıflandırma')
     digest=next((m.get('digest','') for m in options if m['name']==model),'')
     return {'text': answer[:3000], 'data': {'model': model, 'digest':digest}}
 
@@ -902,25 +915,39 @@ def local_model(question, call=None, review=''):
 # Sadece sayılar modele girer. Çıktının araçlara, komutlara veya bildirimlere yolu yoktur.
 def check_counts(counts, ask=None):
     ask = ask or local_model
+    fields=(('sorun','FAILED'),('atla','SKIPPED'),('bekliyor','PENDING'),('ok','PASSED'))
+    if not isinstance(counts,dict) or any(type(counts.get(k)) is not int or not 0<=counts[k]<=1000000 for k,_ in fields):
+        return {'state':'geçersiz ölçüm','models':0}
     expected = 'sorun' if counts['sorun'] else ('eksik' if counts['atla'] or counts['bekliyor'] or not counts['ok'] else 'normal')
-    question = ('Sadece bir kelime yaz. Sorun sayısı sıfırdan büyükse sorun yaz. '
-                'Yoksa atlanan veya bekleyen varsa ya da başarılı sayısı sıfır ise eksik yaz. '
-                'Diğer durumda normal yaz. Başarılı {ok}, sorun {sorun}, atlanan {atla}, bekleyen {bekliyor}.').format(**counts)
+    # Send only actual categories, in fixed order. Never include the expected label.
+    events=', '.join(f'{label} x {counts[key]}' for key,label in fields if counts[key]) or 'EMPTY'
+    question=CounterPrompt(
+        'Classify a batch of system checks. Reply with one JSON string. '
+        'Use the FIRST matching rule. 1. Any FAILED means "ERROR", even with other events. '
+        '2. SKIPPED, PENDING or EMPTY means "INCOMPLETE". '
+        '3. Only PASSED means "HEALTHY". '
+        'Events: '+events+'. JSON result:')
     outputs = {}
+    incomplete=False
     for role in ('plan','check','risk'):
         try:
             result = ask(question,review=role)
             digest = str(result['data'].get('digest','')).lower().removeprefix('sha256:')
             if not re.fullmatch('[a-f0-9]{64}',digest):
+                incomplete=True
                 continue
             answer = result['text'].casefold().strip().rstrip('.')
             if answer in ('normal','eksik','sorun'):
                 if digest in outputs and outputs[digest]!=answer:
                     return {'state':'uyuşmazlık','models':len(outputs)}
                 outputs[digest]=answer
+            else:
+                incomplete=True
         except (OSError,ValueError,KeyError,TypeError,AttributeError):
+            incomplete=True
             continue
     state = ('uyuşmazlık' if any(value!=expected for value in outputs.values()) else
+             'eksik yanıt' if incomplete and outputs else
              'eşleşti' if len(outputs)>=2 else 'ikinci model gerekli' if outputs else 'model doğrulanamadı')
     return {'state':state, 'models':len(outputs)}
 
@@ -1932,7 +1959,7 @@ def nb_approve(iid, yes):
 def nb_ai(inc):
     """Gerçek sorunda Gemini ile kısa teşhis (günlük 30 istek bütçesi)."""
     key = cfg.get('gemini')
-    if not key or cfg.get('nobet_ai') is False:
+    if not key or cfg.get('nobet_ai') is not True or cfg.get('yerel_gozlem') is True:
         return
     day = datetime.date.today().isoformat()
     if NB['ai_day'] != day:
@@ -1940,14 +1967,13 @@ def nb_ai(inc):
     if NB['ai_used'] >= 30:
         return
     NB['ai_used'] += 1
-    ctx = ''
-    try:
-        if WIN:
-            ctx = ps("Get-WinEvent -FilterHashtable @{LogName='System','Application';Level=1,2;StartTime=(Get-Date).AddHours(-1)} -MaxEvents 8 -ErrorAction SilentlyContinue | ForEach-Object { $_.ProviderName + ': ' + ($_.Message -split \"`n\")[0] }", 20)[:2500]
-    except Exception:
-        pass
-    prompt = (f'Windows bilgisayarda izleme ajanı bir sorun buldu.\nAjan: {inc["ad"]} ({inc["grup"]})\nBulgu: {inc["mesaj"]}\nOnarım: {inc["onarim"] or "yok"} · durum: {inc["durum"]} {inc["sonuc"]}\n'
-              f'Son hata kayıtları:\n{ctx}\n\nTürkçe, en fazla 3 kısa cümle: olası neden, ne kadar ciddi, Beyhan ne yapmalı. Emin değilsen söyle.')
+    # No event logs, paths, command lines or free-form incident text leave this process.
+    group=inc.get('grup','')
+    category=group if group in ('Bellek','Disk','Ağ','Sistem','Güvenlik','İnternet','Pil','İşlemci') else 'Sistem'
+    level=inc.get('onem')
+    if level not in ('bilgi','uyarı','kritik'):
+        level='uyarı'
+    prompt=f'Windows denetimi. Kategori {category}, önem {level}. Genel öneri ver. Türkçe, en fazla 3 kısa cümle. Kesin tanı koyma.'
     body = json.dumps({'contents': [{'role': 'user', 'parts': [{'text': prompt}]}], 'generationConfig': {'maxOutputTokens': 300}}).encode('utf-8')
     for model in ('gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-flash-latest'):
         try:
