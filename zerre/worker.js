@@ -96,20 +96,35 @@ async function synthesize(phones, voice, speed) {
 async function speak({ id, text, voice, speed }) {
   const started = performance.now();
   const sentences = text.replace(/\s+/g, " ").trim().split(/(?<=[.!?…])\s+/).filter(Boolean);
-  const chunks = [];
-  let phonemeTime = 0;
+  const chunks = [], pieces = [];
+  // Çalmaya başlamadan tüm cümleleri hazırla. Uzun cümleleri sözcük
+  // sınırlarında böl. Tek sözcük bile sığmazsa sessizce atlama.
+  function prepare(sentence) {
+    const phones = globalThis.zerre.phonemize(sentence, lexicon, symbols);
+    if (phones.ids.length < 3) return !/[\p{L}\p{N}]/u.test(sentence);
+    if (phones.ids.length <= config.max_tokens) {
+      pieces.push(phones);
+      return true;
+    }
+    const middle = Math.floor(sentence.length / 2);
+    const left = sentence.lastIndexOf(" ", middle), right = sentence.indexOf(" ", middle);
+    const cut = left < 0 ? right : right < 0 || middle-left <= right-middle ? left : right;
+    return cut > 0 && prepare(sentence.slice(0,cut)) && prepare(sentence.slice(cut+1));
+  }
+  if (!sentences.every(prepare)) {
+    postMessage({ type: "error", id, message: "Metin ses modelinin sınırını aşıyor.", plain: true });
+    return;
+  }
+  const phonemeTime = performance.now() - started;
   let modelTime = 0;
-  for (let index = 0; index < sentences.length; index++) {
-    const mark = performance.now();
-    const phones = globalThis.zerre.phonemize(sentences[index], lexicon, symbols);
-    phonemeTime += performance.now() - mark;
-    if (phones.ids.length < 3 || phones.ids.length > config.max_tokens) continue;
+  for (let index = 0; index < pieces.length; index++) {
+    const phones = pieces[index];
     const before = performance.now();
     const audio = await synthesize(phones, voice, speed);
     modelTime += performance.now() - before;
     chunks.push(audio);
     const heard = limitPeak(audio.slice());
-    postMessage({ type: "sentence", id, index, total: sentences.length,
+    postMessage({ type: "sentence", id, index, total: pieces.length,
       phonemes: phones.symbols.join(" "), audio: heard, sampleRate: config.sample_rate }, [heard.buffer]);
   }
   if (!chunks.length) {

@@ -15,7 +15,10 @@
   function normalize(t) {
     return String(t || '')
       .replace(/[*_#`>|~]+/g, ' ').replace(/https?:\/\/\S+/g, ' bağlantı ')
-      .replace(/(\d{1,2})[:.](\d{2})(?!\d)/g, (m, h, d) => sayi(+h) + (+d ? ' ' + sayi(+d) : ''))
+      // Noktalı sayıları yalnız açık saat bağlamında saat olarak oku.
+      .replace(/(\bsaat\s+)([01]?\d|2[0-3])\.([0-5]\d)(?!\d)/gi, '$1$2:$3')
+      .replace(/(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?!\d)/g, (m, h, d) =>
+        sayi(+h) + (+d ? ' ' + (+d < 10 ? 'sıfır ' : '') + sayi(+d) : ''))
       .replace(/%\s?(\d+(?:[.,]\d+)?)/g, (m, x) => 'yüzde ' + x).replace(/(\d+(?:[.,]\d+)?)\s?%/g, (m, x) => 'yüzde ' + x).replace(/(^|[\s(])[-−](\d)/g, '$1eksi $2').replace(/(?<![\d.,])0(\d{3,})/g, (m, r) => 'sıfır ' + r) /* 55.1: “50%”, “-5”, “0530” */
       .replace(/(\d+)[.,](\d+)/g, (m, a, b) => /^\d{3}$/.test(b) && m.includes('.') ? sayi(+(a + b)) : sayi(+a) + ' virgül ' + (/^0/.test(b) ? b.split('').map(c => sayi(+c)).join(' ') : sayi(+b))) /* 55.1: “0,05” sıfır virgül beş okunuyordu */
       .replace(/\d+/g, m => sayi(+m))
