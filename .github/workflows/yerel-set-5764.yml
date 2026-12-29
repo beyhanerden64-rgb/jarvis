@@ -1,0 +1,52 @@
+name: Satürn • Windows tek paket ve yeniden başlatma
+on:
+  push:
+    branches: ['denetim/57.6.4-yerel-set']
+permissions:
+  contents: read
+jobs:
+  deneme:
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: '1'
+      BR: chromium
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+        with:
+          path: test
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          ref: bad2ff6b3e1b4b265a3f4e2aaa87d5f259064181
+          path: kaynak
+          persist-credentials: false
+      - name: Sabit sürüm, aynı arşiv
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd kaynak
+          git rev-parse HEAD
+          cp ../test/bg/deneme-{paketi,sina}-5764.py bg/
+          python -I -B bg/derle-572.py
+          python -I -B bg/alan-5764.py Yardimci.zip
+          python -I -B bg/deneme-paketi-5764.py Deneme.zip Yardimci.zip
+          echo "02122e964274a8c0061fcfc7a68ebe40a5ab9585a1a13fc985c6d75085de817d  Deneme.zip" | sha256sum -c
+      - name: Yerel sunucu ve iki geçici tarayıcı profili
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd kaynak/bg
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund --ignore-scripts playwright@1.56.0
+          npx playwright install chromium
+          cd ..
+          python -I -B bg/deneme-sina-5764.py Deneme.zip --tarayici
+      - name: Windows doğrulama başlatıcısı
+        shell: cmd
+        run: |
+          cd kaynak\demo
+          echo. | call DOGRULA.cmd
+          if errorlevel 1 exit /b 1
