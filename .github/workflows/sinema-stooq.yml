@@ -1,0 +1,24 @@
+name: Satürn • oynatıcı ve pencere denetimi
+on:
+  push:
+    branches: ['denetim/57.6.3-sinema-stooq']
+permissions:
+  contents: read
+jobs:
+  ekran-2:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    env:
+      BR: chromium
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          python3 -B bg/derle-572.py && python3 -B bg/pc-paket.py
+          python3 -B -m http.server 8000 --bind 127.0.0.1 > /tmp/test.log 2>&1 &
+          cd bg && npm init -y >/dev/null && npm install --no-audit --no-fund --ignore-scripts playwright@1
+          npx playwright install chromium
+          node kos.cjs sinema-e2e.cjs pencere-e2e.cjs site-e2e.cjs hiz-e2e.cjs canli-surdurme-e2e.cjs

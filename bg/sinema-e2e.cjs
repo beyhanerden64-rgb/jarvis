@@ -65,7 +65,10 @@ let teklif = [['HBO Max', 'https://www.hbomax.com/tr/film/x', 229.9, 'ProvideSer
     const C = [], g = pcCall, o = pcLocal, wait = () => new Promise(resolve => setTimeout(resolve, 100));
     let prices=0;
     pcCall = async (t, a=[]) => {
-      if (t==='web_al' && String(a[0]).startsWith('https://query1.finance.yahoo.com/v8/finance/chart/')) prices++;
+      if (t==='web_al' && a.length===1 && (
+        String(a[0]).startsWith('https://query1.finance.yahoo.com/v8/finance/chart/') ||
+        /^https:\/\/stooq\.com\/q\/d\/l\/\?s=[a-z0-9-]+\.(?:us|de|uk|jp|hk|fr|nl|ch|it|es)&i=d$/.test(String(a[0]))
+      )) prices++;
       else C.push([t, ...a].join('|'));
       return {text:'tamam'};
     };
