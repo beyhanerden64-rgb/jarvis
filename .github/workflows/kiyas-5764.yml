@@ -1,0 +1,66 @@
+name: Satürn • Yayındaki ve aday web dosyalarından aynı testler
+on:
+  push:
+    branches: ['denetim/57.6.4-iki-kopya']
+permissions:
+  contents: read
+jobs:
+  kopya:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: yayin
+            revision: 200df3989a4589a99cfbbd73f33d5ace70b0ade2
+            digest: 11c9feefcba6a1bf4bd056be467186a0124c314e7c502ff423b200286fe9eeab
+          - name: aday
+            revision: 7e6cbd57e8223c7ec54f4225ab7cd7351cb5a87c
+            digest: f41505cbe576204bb83a51ac0eced50c4365f699b6c39c6e5683e76ca56a7e88
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          path: denetim
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+          path: kaynak
+      - id: verify
+        run: |
+          set -euo pipefail
+          cd kaynak
+          git rev-parse HEAD
+          echo "${{ matrix.digest }}  paket.json" | sha256sum -c
+          python3 -B - <<'PY'
+          import json,hashlib,shutil,pathlib
+          P=pathlib.Path
+          manifest=json.loads(P('paket.json').read_text())
+          assert len(manifest)==235
+          for file,h in manifest.items():
+              assert hashlib.sha256(P(file).read_bytes()).hexdigest()==h,file
+          print('PASS 235 dosya')
+          PY
+          cp ../denetim/bg/{birlik-5763,esitle-5764,kamera-akis-5763,kanit-5763}.cjs bg/
+      - name: İki yapay profilde eşitleme ve arıza bildirimi
+        run: |
+          set -euo pipefail
+          cd denetim/bg
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund --ignore-scripts playwright@1.56.0
+          npx playwright install chromium
+          python3 -B -m http.server 8000 --bind 127.0.0.1 --directory ../../kaynak >/tmp/web.log 2>&1 &
+          trap 'kill "$!" || true' EXIT
+          export SATURN_URL=http://127.0.0.1:8000/
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 1 "${SATURN_URL}paket.json" -o /tmp/manifest.json
+          cmp /tmp/manifest.json ../../kaynak/paket.json
+          timeout 100 node ekran-kiyas-5764.cjs
+      - name: 77 birim testi
+        if: always() && steps.verify.outcome == 'success'
+        run: |
+          cd kaynak
+          node --test --test-reporter=tap bg/{birlik-5763,esitle-5764,kamera-akis-5763,kanit-5763}.cjs
