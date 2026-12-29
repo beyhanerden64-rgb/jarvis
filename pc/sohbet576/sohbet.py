@@ -14,6 +14,51 @@ def text(s):
     return ''.join(c for c in str(s) if c in '\n\t' or unicodedata.category(c)[0]!='C').strip()
 def tr(s):
     return ' '.join(s.lower().replace('i\u0307','i').translate(str.maketrans('çğıöşü','cgiosu')).split()).rstrip('?.!')
+def answer_key(value):
+    """Yanıt eşitliği. Komutlardaki aksan sadeleştirmesi burada kullanılmaz."""
+    if not isinstance(value,str):return ''
+    value=unicodedata.normalize('NFC',value).strip()
+    if any(unicodedata.category(c).startswith('C') for c in value):return ''
+    # Soruyu, olumsuzluğu veya matematik işaretlerini düz cevaba dönüştürme.
+    if re.fullmatch(r'[^.!?]+\.',value):value=value[:-1].rstrip()
+    if value.startswith('**') and value.endswith('**') and '*' not in value[2:-2]:
+        value=value[2:-2].strip()
+    if not value or not any(c.isalnum() for c in value):return ''
+    return ' '.join(value.replace('I','ı').replace('İ','i').lower().split())
+
+def verdict(rows,proof=None):
+    """Yalnız metin benzerliğini ve yerel sonuçla uyumu bildirir."""
+    if len(rows)!=2:return 'incomplete'
+    ids=[]
+    for name,ans,digest in rows:
+        if not isinstance(digest,str):return 'identity'
+        key=digest.lower().removeprefix('sha256:')
+        if not re.fullmatch('[0-9a-f]{64}',key):return 'identity'
+        if not isinstance(name,str) or not name.strip():return 'identity'
+        ids.append((name.strip().lower(),key))
+    if ids[0][0]==ids[1][0] or ids[0][1]==ids[1][1]:return 'identity'
+    replies=[answer_key(r[1]) for r in rows]
+    if not all(replies):return 'incomplete'
+    if proof:
+        key=answer_key(proof[0])
+        if not key:return 'incomplete'
+        return ('neither','one','both')[replies.count(key)]
+    return 'same' if replies[0]==replies[1] else 'different'
+
+LABEL={
+    'incomplete':'İki eksiksiz model yanıtı alınamadı. Karşılaştırma tamamlanmadı.',
+    'identity':'İki farklı model kimliği doğrulanamadı. Karşılaştırma geçersiz.',
+    'same':'İki yanıt yazım bakımından eşleşiyor. Doğruluğu ayrıca kontrol edilmeli.',
+    'different':'Yanıtlar farklı. Hangisinin doğru olduğu doğrulanamadı.',
+    'neither':'Model yanıtlarının hiçbiri yerel sonuçla eşleşmiyor.',
+    'one':'Yalnızca bir model yerel sonuçla eşleşiyor.',
+    'both':'İki modelin yanıtı da yerel sonuçla eşleşiyor.'
+}
+
+def show_reply(name,answer):
+    # Çok satırlı model metninde her satırın kaynağı belli kalsın.
+    for line in answer.splitlines():print(name,'>',line)
+
 def sure(s):
     f=tr(s)
     m=re.fullmatch(r'(?:saat |gece )?(\d{1,2})[.:](\d\d) ile (sonraki gun )?(\d{1,2})[.:](\d\d) (?:arasinda|arasindaki sure) kac dakika(?: var| gecer|dir)?',f)
@@ -160,16 +205,9 @@ def cli():
                 if proof:
                     print('Yerel sonuç >',proof[0],' · ',proof[1])
                     if both and not rows:print('İki modelden yanıt alınamadı. Yalnızca yerel kural uygulandı.')
-                for name,ans,_ in rows:print(name,'>',ans)
-                if both and len(rows)==1 and rows[0][0]!='Yerel hesap':
-                    print('Yalnız bir model yanıtladı. İki modelle karşılaştırma tamamlanmadı.')
-                if len(rows)==2:
-                    if not all(x[2] for x in rows) or rows[0][2]==rows[1][2]:print('İki ayrı model doğrulanamadı.')
-                    elif proof:
-                        matches=sum(tr(x[1].strip('*'))==tr(proof[0]) for x in rows)
-                        print('Yerel sonuçla eşleşen yanıt sayısı',matches,'/ 2')
-                    elif tr(rows[0][1])!=tr(rows[1][1]):print('Yanıtlar farklı. Hangisinin doğru olduğu doğrulanamadı.')
-                    else:print('İki yanıt aynı görünüyor. Doğruluk ayrıca kontrol edilmeli.')
+                for name,ans,_ in rows:show_reply(name,ans)
+                if both and rows and not (len(rows)==1 and rows[0][0]=='Yerel hesap'):
+                    print(LABEL[verdict(rows,proof)])
             except (EOFError,KeyboardInterrupt):break
             except (ValueError,TimeoutError,OSError,RuntimeError):
                 print('Yanıt alınamadı. Soru uzunluğunu ve içeriğini, yerel Ollama hizmetini, kurulu modeli ve belleği kontrol edin.')
