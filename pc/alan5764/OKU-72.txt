@@ -1,5 +1,5 @@
 SATÜRN 57.6.4 · Windows ölçümü ve terminal sohbeti
-Ölçülen sohbet kodu 3adca9e1, Windows yardımcısı 9.8.5
+Ölçülen sohbet arşivi 91ed785c34f9, Windows yardımcısı 9.8.5
 
 Windows 10/11, Python 3.10 veya üzeri. Tüm ZIP’i yeni bir klasöre çıkarın.
 Başka bir ölçüm açıksa onu kapatmayın. Bu paket kurulum yapmaz.

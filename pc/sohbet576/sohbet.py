@@ -7,6 +7,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from yerel import isolated, verify_code
 from mantik import solve
 from konum import positions
+from iliski import relation
 
 def text(s):
     return ''.join(c for c in str(s) if c in '\n\t' or unicodedata.category(c)[0]!='C').strip()
@@ -84,7 +85,7 @@ class Chat:
     def respond(self,q,both=False):
         q=self.checked(q)
         recent=[u for u,_ in self.history]+[q]
-        proof=solve(recent) or positions(recent)
+        proof=solve(recent) or positions(recent) or relation(recent)
         duration=sure(q)
         # Geçersiz ve belirsiz saatler açıklama olarak kalır, sayısal sonuç sayılmaz.
         if both and duration and re.fullmatch(r'[0-9]+(?:/[0-9]+)? (?:saat|gün|dakika|saniye)',duration):
@@ -109,14 +110,17 @@ class Chat:
             self.review_history.append((q,deterministic))
             return [('Yerel hesap',deterministic,'')]
         out=[]
+        question=q
+        if compare_time and both and deterministic:
+            question+=' Yalnızca sonucu sayı ve istenen birimle yaz.'
         for role in (['plan','check'] if both else ['plan']):
             memory=self.history if role=='plan' else self.review_history
             if hasattr(self.pc,'dialogue'):
-                r=self.pc.dialogue(role,memory,q)
+                r=self.pc.dialogue(role,memory,question)
             else:
                 past=[f'Soru: {u}\nYanıt: {a}\n' if a is not None else f'Önceki soru: {u}\n' for u,a in memory]
                 prompt='Türkçe ve kısa yaz. Sadece sohbet et. Araç kullanamazsın. İşlem yapmış gibi konuşma.\n'
-                last=f'Soru: {q}\nYanıt:'
+                last=f'Soru: {question}\nYanıt:'
                 while past and len(prompt)+sum(map(len,past))+len(last)>600:
                     past.pop(0)
                 prompt+=''.join(past)+last
