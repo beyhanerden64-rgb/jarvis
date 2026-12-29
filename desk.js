@@ -356,6 +356,7 @@
       }
       return {scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
         current:status.current,gapsBeforeSegment:gaps,seconds:span,consistent:valid,
+        reached24h:valid&&span>=86400&&rows.length>=1441,
         reached72h:valid&&span>=259200&&rows.length>=4321,
         columns:['monotonicMs','epochMs'],rows};
     }
@@ -430,7 +431,7 @@
   @media(max-width:480px){#deskPane .twins button{min-height:46px}#deskPane .deck{padding-inline:9px}}
   body.sat-audio #orb,body.sat-audio #arkaCv,body.sat-audio .left,body.sat-audio .right{visibility:hidden!important}
   </style>
-  <summary>Çalışma masası · 57.6.4</summary>
+  <summary>Çalışma masası · 57.6.5</summary>
   <div class="deck">
    <div class="hero"><div class="chip">SATURN　/　CANLI DURUM</div>
     <div class="unit"><b id="deskStatus"></b><span id="deskPC"></span></div>
@@ -541,7 +542,7 @@
     const url=URL.createObjectURL(file),a=document.createElement('a');
     a.href=url;a.download='Saturn-Sure-'+APP_V+'-'+date()+'.json';
     a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
-    ui('Observation').textContent=data.seconds+' sn · '+data.rows.length+' kayıt · '+(data.reached72h?'72 saat görünür sekme süresi ölçüldü':'72 saat henüz doğrulanmadı');
+    ui('Observation').textContent=data.seconds+' sn · '+data.rows.length+' kayıt · '+'görünür sekme · 24 saat '+(data.reached24h?'ölçüldü':'bekliyor')+' · 72 saat '+(data.reached72h?'ölçüldü':'henüz doğrulanmadı');
   };
   let pollId=0;
   ui('Observer').onclick=async()=>{
@@ -602,7 +603,7 @@
     const file=e.target.files?.[0];if(!file)return;
     let text='Yedek okunamadı.';
     try{
-      if(file.size>16*1024*1024)throw Error('boyut');
+      if(file.size>16*1024*1024){text='Yedek dosyası 16 MiB sınırını aşıyor.';throw Error('boyut')}
       const n=validateBackup(JSON.parse(await file.text()));
       text=n+' kayıt, yapı uygun. Geri yükleme yapılmadı.';
     }catch{}

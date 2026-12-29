@@ -35,13 +35,15 @@ const store = {
     if (window.__yedekYuklendi) return false;
     const key = 'jarvisapp.' + k, val = JSON.stringify(v);
     try { localStorage.setItem(key, val); if ((k === 'ledger' || k === 'stock') && !this._kasa) { this._kasa = true; try { window.jarvisKasaReload?.(); } finally { this._kasa = false; } } /* 55.9.1: kasa kaydı başka modülden silinince bellekteki eski liste sonraki kayıtta onu geri getiriyordu */ return true; } catch (e) {
+      const quota = e?.name === 'QuotaExceededError' || e?.code === 22 || e?.code === 1014 || /quota/i.test(e?.message || '');
       try {
-        const CACHE = /^jarvisapp\.(newsTr|newsFeed|ytCache|ytHist|webResHist|pkLast|mktLast|metrics|voiceLog|usageLog|oplog|ultronHist|ultronFaults|pulse)$/;
+        if (!quota) throw e;
+        const CACHE = /^jarvisapp\.(newsTr|newsFeed|ytCache|pkLast|mktLast)$/;
         Object.keys(localStorage).filter(x => x !== key && CACHE.test(x)).forEach(x => localStorage.removeItem(x));
         localStorage.setItem(key, val); console.warn('[store] hafıza doluydu; önbellekler temizlendi'); return true;
       } catch {
         window.__storeFull = Date.now(); window.__storeFullKey = k;
-        try { if (!store._warned || Date.now() - store._warned > 6e5) { store._warned = Date.now(); setTimeout(() => { try { note('⚠️ Telefon hafızası dolu: “' + k + '” kaydedilemedi. Ayarlar → Yedek al, sonra eski görsel/arşivi sil.'); } catch {} }, 0); } } catch {}
+        try { if (!store._warned || Date.now() - store._warned > 6e5) { store._warned = Date.now(); setTimeout(() => { try { note(!quota ? 'Kayıt alanına yazılamadı. Tarayıcının depolama ayarlarını kontrol et.' : '⚠️ Telefon hafızası dolu: “' + k + '” kaydedilemedi. Ayarlar → Yedek al, sonra eski görsel/arşivi sil.'); } catch {} }, 0); } } catch {}
         return false;
       }
     }
@@ -1275,9 +1277,11 @@ $('backupSave').onclick = () => {
 $('backupLoad').onclick = () => $('backupFile').click();
 $('backupFile').onchange = async () => {
   const f = $('backupFile').files[0]; $('backupFile').value = ''; if (!f) return;
+  if (f.size > 16*1024*1024) { note('Yedek dosyası 16 MiB sınırını aşıyor.'); return; }
+  let full = false;
   try {
     const d = JSON.parse(await f.text());
-    if (d.jarvis === 'yedek' && window.jarvisUltra?.restore) { await window.jarvisUltra.restore(f); return; }
+    if (d.jarvis === 'yedek' && window.jarvisUltra?.restore) { full = true; await window.jarvisUltra.restore(f,d); return; }
     if (d.app !== 'jarvis' || !Array.isArray(d.items)) throw 0;
     const byId = new Map(items.map(i => [i.id, i])); for (const i of d.items) if (i && i.id && i.kind) byId.set(i.id, i);
     items = [...byId.values()];
@@ -1286,7 +1290,7 @@ $('backupFile').onchange = async () => {
     for (const [k, v] of Object.entries(d.settings || {})) if ($(k) && [...$(k).options].some(o => o.value === v)) { $(k).value = v; store.set('set.' + k, v); }
     persist(); renderChat(); $('summary').textContent = chat.summary || $('summary').textContent;
     note(`Yedek yüklendi: ${d.items.length} kayıt.`);
-  } catch { note('Bu dosya bir SATÜRN yedeği değil.'); }
+  } catch (e) { note(full ? 'Yedek geri yüklenemedi. ' + e.message : 'Bu dosya bir SATÜRN yedeği değil.'); }
 };
 
 /* ================= status ================= */

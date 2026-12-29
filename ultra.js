@@ -91,16 +91,17 @@
     logOp('yedek', [withSecrets ? 'anahtarlarla' : 'anahtarsız'], 'başarılı', Object.keys(data).length + ' kayıt'); store.set('lastBackup', Date.now());
     return Object.keys(data).length;
   }
-  async function restore(file) {
-    if(file.size>16*1024*1024)throw Error('Dosya çok büyük');
-    const j = JSON.parse(await file.text());
+  async function restore(file,parsed) {
+    if(file.size>16*1024*1024)throw Error('Yedek dosyası 16 MiB sınırını aşıyor.');
+    let j;
+    try { j = parsed ?? JSON.parse(await file.text()); } catch { throw Error('Yedek dosyası okunamadı. JSON biçimini kontrol et.'); }
     window.SaturnDesk.validateBackup(j);
     if (j?.jarvis !== 'yedek' || typeof j.veri !== 'object') throw Error('Bu bir SATÜRN yedeği değil');
-    if (!(await confirmAction(`${dateTR(j.tarih)} tarihli yedek geri yüklensin mi? Bu cihazdaki şimdiki veriler yedektekilerle değiştirilir (önce otomatik yedek alınır).`))) return;
+    if (!(await confirmAction(`${dateTR(j.tarih)} tarihli yedek geri yüklensin mi? Aynı anahtarlı kayıtların üzerine yazılır. Yedekte bulunmayan kayıtlar korunur. Önce gizli anahtarlar hariç otomatik yedek indirmesi başlatılır.`))) return;
     backup(false);
     window.SaturnDesk.applyBackup(j,localStorage);
     window.__yedekYuklendi = true; /* bellekteki eski kayıtlar yeniden başlayana dek yenilerin üstüne yazılmasın (store.set durur) */
-    note('Yedek geri yüklendi; SATÜRN yeniden başlıyor…'); setTimeout(() => location.reload(), 1500);
+    note('Yedek birleştirildi. SATÜRN yeniden başlıyor…'); setTimeout(() => location.reload(), 1500);
   }
   function exportOps() {
     const rows = [['zaman', 'araç', 'durum', 'ayrıntı', 'sonuç'], ...opLog.map(o => [new Date(o.t).toLocaleString('tr-TR'), o.tool, o.status, o.args, o.result])];
