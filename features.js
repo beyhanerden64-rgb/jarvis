@@ -116,13 +116,37 @@
 
   /* ================= 5) klinik: randevular, eksik programlar, kasa, envanter ================= */
   let ledger = store.get('ledger', []), stock = store.get('stock', []);
+  // Yalnız açılışta okunan ve kullanılabilir satırı olmayan bozuk liste kurtarılır.
+  // Eski sekme, sonradan değişen kaydı veya daha önce saklanan kopyayı ezemez.
+  const clinicRecovery = new Map();
+  for (const [key,list] of [['ledger',ledger],['stock',stock]]) {
+    if (!Array.isArray(list) || list.length) continue;
+    try {
+      const raw = localStorage.getItem('jarvisapp.' + key);
+      if (raw === null || raw === '[]') continue;
+      let parsed;
+      try { parsed = JSON.parse(raw); } catch {}
+      if (!Array.isArray(parsed) || parsed.every(row => row === null)) clinicRecovery.set(key,raw);
+    } catch {}
+  }
+  function preserveInvalidList(key,current) {
+    if (!clinicRecovery.has(key) || current !== clinicRecovery.get(key)) return false;
+    const backup = 'jarvisapp.bozuk.' + key;
+    try {
+      if (localStorage.getItem(backup) === null) localStorage.setItem(backup,current);
+      if (localStorage.getItem(backup) !== current)
+        throw Error('Kopya doğrulanamadı');
+      return localStorage.getItem('jarvisapp.' + key) === current;
+    } catch { throw Error('KAYDEDİLEMEDİ. Eski verinin tam kopyası saklanamadı.'); }
+  }
   // Ekrana ancak yeni listeyi depodan doğruladıktan sonra yansıt.
   function saveClinicList(key, before, next) {
     const name = 'jarvisapp.' + key;
     let current;
     try { current = localStorage.getItem(name); }
     catch { throw Error('KAYDEDİLEMEDİ. Kayıt alanına erişilemiyor.'); }
-    if ((current === null ? '[]' : current) !== JSON.stringify(before)) {
+    if ((current === null ? '[]' : current) !== JSON.stringify(before) &&
+        !(before.length === 0 && preserveInvalidList(key,current))) {
       throw Error('KAYDEDİLEMEDİ. Kayıt değişti. Listeyi yenileyip kontrol edin.');
     }
     let written = false;
@@ -134,6 +158,7 @@
       try { window.jarvisKasaReload?.(); } catch {}
       throw Error('Kayıt doğrulanamadı. Tekrar denemeden önce listeyi kontrol edin.');
     }
+    clinicRecovery.delete(key);
     if (key === 'ledger') ledger = next; else stock = next;
     try { if (key === 'ledger') renderKasa(); else renderStock(); }
     catch { try { note('Kayıt yazıldı. Liste görünümünü yenileyin.'); } catch {} }

@@ -49,3 +49,35 @@ const format=vm.runInNewContext('('+part(app,'function bubble(kind, text, opts =
 a.doesNotMatch(format('ai','Kaydedildi.'),/kaydedildi/i);
 a.equal(format('ai',msg),msg);a.equal(format('ai','Not aldım: test'),'Not aldım: test');
 console.log('PASS',count,'kasa ve stok hatası, başarılı yazma, iptal, kota sonrası tek kayıt, eşzamanlı değişim ve not yanıtı');
+
+// Tekrar üretim: ilk okumada hatalı liste, yedek dolu, sessiz yazma ve iki sekme.
+function brokenList(key,raw,fail='') {
+ const name='jarvisapp.'+key, backup='jarvisapp.bozuk.'+key;
+ const map=new Map([[name,raw]]);
+ if(fail==='existing')map.set(backup,'ilk kopya');
+ const c={...ctx,window:{},TOOLS:{},localStorage:{getItem:k=>map.get(k)??null,setItem(k,v){
+   if(k===backup&&fail==='quota')throw Error('quota');
+   if(k===backup&&fail==='silent')return;
+   if(k===name&&fail==='ignore')return;
+   map.set(k,v);
+   if(k===backup&&fail==='race')map.set(name,'[{"id":"diger"}]');
+ }}};
+ vm.runInNewContext(code,c);
+ const add=()=>key==='ledger'?c.TOOLS.kasa.run(['gelir','17','test']):c.TOOLS.envanter.run(['test','2','1']);
+ return {map,add,name,backup};
+}
+for(const key of ['ledger','stock']){
+ for(const raw of ['null','{}','"bozuk"','[null]','{eksik','[null,null]']){
+  const {map,add,name,backup}=brokenList(key,raw);
+  add();a.equal(map.get(backup),raw);a.equal(JSON.parse(map.get(name)).length,1);
+ }
+ for(const fail of ['existing','quota','silent','ignore','race']){
+  const {map,add,name,backup}=brokenList(key,'null',fail);
+  a.throws(add,/KAYDEDİLEMEDİ/);
+  a.equal(map.get(name),fail==='race'?'[{"id":"diger"}]':'null');
+  if(fail==='existing')a.equal(map.get(backup),'ilk kopya');
+ }
+ const stale=brokenList(key,'null');stale.map.set(stale.name,'{}');
+ a.throws(stale.add,/Kayıt değişti/);a.equal(stale.map.get(stale.name),'{}');
+}
+console.log('PASS 24 bozuk liste, tam kopya, kota ve çakışma senaryosu');
