@@ -1,0 +1,50 @@
+name: Satürn 57.6.3 WebKit normal ve azaltılmış hareket karşılaştırması
+on:
+  push:
+    branches: ['denetim/57.6.3-webkit-hareket']
+permissions:
+  contents: read
+jobs:
+  ses:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit]
+        case: [normal, reduce]
+    env:
+      BR: ${{ matrix.engine }}
+      CHECK: ${{ matrix.case }}
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 19
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: npm install --ignore-scripts --no-audit --no-save playwright@1.56.0 && npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Yerel ve yalıtılmış sohbet
+        run: |
+          set -euo pipefail
+          python3 -B bg/yerel-5763.py >/tmp/http.log 2>&1 &
+          sleep 1
+          python3 -B bg/derle-572.py
+          ulimit -c 0
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          p=Path('bg/sessiz-5763.cjs')
+          s=p.read_text().replace("const h=await open({extra:{", "const h=await open({ctxOpts:{reducedMotion:process.env.CHECK==='reduce'?'reduce':'no-preference'}, extra:{")
+          assert 'reducedMotion:' in s
+          p.with_name('tekrar.cjs').write_text(s)
+          PYTHON
+          failed=0
+          for trial in 1 2 3; do
+            echo "SERIES $CHECK $trial"
+            cat /sys/fs/cgroup/memory.events 2>/dev/null || true
+            status=0
+            DEBUG=pw:browser timeout 95 node bg/tekrar.cjs > /tmp/web.log 2>&1 || status=$?
+            grep -E '^(PASS |TURN |SESSIZ |CRASH |Error |CLOSED|DISCONNECTED|page[.]|AssertionError)|signal=|Out of memory|[Kk]illed|abort trap|SIG(SEGV|TRAP|KILL|ABRT)|WebProcess.*(exit|crash)' /tmp/web.log | tail -28 | cut -c1-210 || true
+            echo "RESULT $CHECK $trial $status"
+            if [ "$status" != 0 ]; then failed=$((failed+1)); fi
+          done
+          cat /sys/fs/cgroup/memory.events 2>/dev/null || true
+          test "$failed" = 0
