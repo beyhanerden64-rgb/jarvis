@@ -1,7 +1,7 @@
 name: Satürn 57.6.4 • prova kayıt ve hata izlemesi
 on:
   push:
-    branches: ['denetim/57.6.4-ikiz-sonuc']
+    branches: ['denetim/57.6.4-ikiz-kayit-iki']
 permissions:
   contents: read
 jobs:
