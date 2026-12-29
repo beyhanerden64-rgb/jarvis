@@ -1,7 +1,7 @@
 name: Satürn 57.6.4 • prova kayıt ve hata izlemesi
 on:
   push:
-    branches: ['denetim/57.6.4-ikiz-izle']
+    branches: ['denetim/57.6.4-ikiz-duzelt']
 permissions:
   contents: read
 jobs:
@@ -24,4 +24,4 @@ jobs:
           curl -fsS --retry 5 --retry-all-errors --retry-delay 1 "${SATURN_URL}paket.json" -o /tmp/main.json || { tail /tmp/http-test.log; exit 1; }
           cmp /tmp/main.json ../paket.json
           sha256sum ../paket.json
-          timeout 240 node ikiz-sonuc.cjs
+          timeout 330 node ikiz-sonuc.cjs

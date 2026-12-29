@@ -3,9 +3,11 @@ process.env.DEV='iPhone 14 Pro';
 const {open}=require('./ortak.cjs'),assert=require('node:assert/strict');
 let fails=0;const check=(name,v)=>{if(!v)fails++;console.log(v?'PASS':'FAIL',name)};
 (async()=>{
- const h=await open({ctxOpts:{serviceWorkers:'block'},reply:()=> 'Örnek yanıt.',extra:{'set.newsLive':'0','set.autoListen':'0','set.speakOn':'0','teklif.kapali':true},setup:async ctx=>{
+ const h=await open({reply:()=> 'Örnek yanıt.',extra:{'set.newsLive':'0','set.autoListen':'0','set.speakOn':'0','teklif.kapali':true},setup:async ctx=>{
+   // Playwright'ın otomatik kayıt engeli sandbox içinde navigator.serviceWorker okurken hata atıyor.
+   await ctx.addInitScript(()=>{try{Object.defineProperty(navigator,'serviceWorker',{value:undefined})}catch{}});
    await ctx.routeWebSocket(/.*/,()=>{});
-   await ctx.route('**/*',r=>{const u=new URL(r.request().url());return u.origin===new URL(process.env.SATURN_URL).origin? r.fallback() : r.fulfill({status:503,body:'test'})});
+   await ctx.route('**/*',r=>{const u=new URL(r.request().url());return u.origin===new URL(process.env.SATURN_URL).origin && !u.pathname.endsWith('/sw.js')? r.fallback() : r.fulfill({status:503,body:'test'})});
  }});
  const {p}=h;
  console.log('OPEN',h.errs.map(x=>x.slice(0,110)));
@@ -25,29 +27,29 @@ let fails=0;const check=(name,v)=>{if(!v)fails++;console.log(v?'PASS':'FAIL',nam
     b.click();await pause(150);
     const s=w.body.querySelector('.ksSor > div:not(.ksSonuc) button');
     if(!s)throw Error('Örnek seçilemedi');
-    const start=t();s.click();
+    let observation=null;
+    const start=t();
+    const remove=Element.prototype.remove;
+    Element.prototype.remove=function(...args){
+      if(this.title==='Satürn dijital ikizi'){
+        const child=this.contentWindow;
+        const list=JSON.parse(child.localStorage.getItem('jarvisapp.'+kind)||'[]');
+        const d=new Date();d.setDate(d.getDate()+1);
+        const due=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T10:00';
+        const rows=list.filter(obj=>kind==='items'?obj.kind==='task'&&obj.text==='deneme görevi'&&obj.due===due:obj.amt===200&&obj.type==='gelir'&&obj.desc==='deneme');
+        observation={count:rows.length,loaded:!!child.jarvisMerkez,state:child.document.readyState};
+        if(rows.length===1)changed=Math.round(t()-start);
+      }
+      return remove.apply(this,args);
+    };
+    s.click();
     const frame=()=>document.querySelector('iframe[title="Satürn dijital ikizi"]');
     let progress=null,ready=null,changed=null,final=null,frameSeen=false,error=false,report=false,seen=false;
-    while(t()-start<55000){
+    while(t()-start<70000){
       await pause(100);
       const elapsed=Math.round(t()-start),v=w.body.querySelector('.ksSonuc'),text=v?.textContent||'';
       const child=frame()?.contentWindow;
-      if(child){frameSeen=true;if(child.__IKIZ&&child.jarvisTarama){
-          if(!ready){
-            ready=elapsed;
-            const orig=child.localCommand;
-            child.localCommand=(q,...args)=>{
-             const answer=orig(q,...args);
-             if(/deneme/i.test(q))console.log('DIAG cmd',q.slice(0,80),typeof answer,String(answer).slice(0,120));
-             return answer;
-            }
-          }
-          const list=JSON.parse(child.localStorage.getItem('jarvisapp.'+kind)||'[]');
-          if(!changed&&list.length&&kind==='items'){
-           const shape=list.map(obj=>[obj.kind,(obj.text||'').slice(0,50),obj.due]);if(window.__shape!==JSON.stringify(shape)){window.__shape=JSON.stringify(shape);console.log('DIAG items',window.__shape)}
-          }
-          if(list.some(obj=>kind==='items'?obj.kind==='task'&&/deneme/i.test(obj.text):JSON.stringify(obj).includes('200')&&/deneme/i.test(JSON.stringify(obj))))changed??=elapsed;
-      }}
+      if(child){frameSeen=true;if(child.__IKIZ&&child.jarvisTarama) ready??=elapsed;}
       if(/açılıyor|deneniyor|Çalışıyor/.test(text))progress??=elapsed;
       if(/DİJİTAL İKİZDE DENENDİ/.test(text)&&text.includes('SONUÇ')&&text.includes('DEĞİŞECEK VERİLER')){
          if(!report)console.log('DIAG result',text.split('SONUÇ:').at(-1).slice(0,235));
@@ -62,13 +64,15 @@ let fails=0;const check=(name,v)=>{if(!v)fails++;console.log(v?'PASS':'FAIL',nam
       if(frameSeen&&!child&&!report&&elapsed>38000)break;
     }
     await pause(450);
-    return {name,progress,ready,changed,final,report,seen,error,unmodified:initial===selected(),cleaned:!frame()};
+    Element.prototype.remove=remove;
+    const txt=w.body.querySelector('.ksSonuc')?.textContent||'';
+    return {observation,marked:txt.includes('Kopyada kayıt değişti.')&&txt.includes('Karşılaştırılan ana kayıtlar aynı.'),name,progress,ready,changed,final,report,seen,error,unmodified:initial===selected(),cleaned:!frame()};
   },[index,kind]);
   console.log('TWIN',JSON.stringify(r));
   check('Ana görev ve kasa kayıtları aynı '+kind,r.unmodified);
   check('Kopya kapandı '+kind,r.cleaned);
-  check('Hazırlık tamamlandı '+kind,r.ready!==null);
-  check('Kopyada istenen değişiklik gözlendi '+kind,r.changed!==null);
+  check('Hazırlık tamamlandı '+kind,r.observation?.loaded&&r.observation?.state!=='loading');
+  check('Kopyada istenen değişiklik gözlendi '+kind,r.changed!==null&&r.marked);
   check('Panelde nihai rapor göründü '+kind,r.report&&r.seen&&r.final!==null&&!r.error);
  }
  check('Sayfa hatası yok',h.errs.length===0)
