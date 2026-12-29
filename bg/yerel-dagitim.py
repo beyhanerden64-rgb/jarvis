@@ -134,12 +134,16 @@ with tempfile.TemporaryDirectory() as tmp:
     if not args:assert r.stdout.count('> masada ')==2
  if os.name=='nt':
     for batch in ['KONTROL.cmd','SOHBET.cmd']:
-        inp='x\r\n' if batch=='KONTROL.cmd' else '\r\n'.join(tests)+'\r\n'
+        inp='x\n' if batch=='KONTROL.cmd' else '\n'.join(tests)+'\n'
         r=subprocess.run(['cmd.exe','/d','/c',batch],cwd=tmp,input=inp,encoding='utf-8',errors='replace',capture_output=True,timeout=60)
-        print('CMD',batch,r.returncode,r.stdout[-420:],r.stderr[:200])
+        print('CMD',batch,r.returncode,r.stdout,r.stderr[:200])
         assert r.returncode==0
         if batch=='KONTROL.cmd':assert '1008' in r.stdout and '1287' in r.stdout
-        else:assert '60 dakika' in r.stdout and r.stdout.count('> masada ')==2
+        else:
+            assert r.stdout.count('Siz >')==len(tests)
+            assert 'Yanıt alınamadı' not in r.stdout and 'Traceback' not in r.stderr
+            for text in ['60 dakika','pazartesi','> 7 ','> 11 ','temizlendi']:assert text in r.stdout
+            assert r.stdout.count('> masada ')==2
  assert len(list(P(tmp).iterdir()))==4
 if len(sys.argv)==2:
  with P(sys.argv[1]).open('xb') as f:f.write(z)
