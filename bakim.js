@@ -146,13 +146,26 @@
   async function watchdog(force = false) {
     const bad = CORE().filter(c => !c[1]).map(c => c[0]), storm = (store.get('appErrors', []) || []).filter(e => e.t >= BOOT - 5000 && /is not a function|is not defined|TypeError|ReferenceError|SyntaxError/.test(e.m || '') && !/tatbikat|vizyon|__/.test(e.m || ''));
     const r = { t: NOW(), v: O()?.APPV, bad, storm: storm.length, eylem: 'yok' };
-    if ((bad.length || storm.length >= 6) && !stopped() && O()?.versionCheck && S.get('golgeV', '') !== O()?.APPV) { r.eylem = 'sürüm sağlık kontrolü → gerekirse kararlı sürüme dönüş'; S.set('golgeV', O()?.APPV); log('gölge sistem', `çekirdek: ${bad.join(', ') || 'tamam'} · hata fırtınası ${storm.length}`); try { await O().versionCheck(true); } catch {} }
-    else if (force) r.eylem = 'sağlam — devreye girmesi gerekmedi';
+    if (bad.length || storm.length >= 6) {
+      const engine = O();
+      if (stopped()) r.eylem = 'Arıza tespit edildi. Otomatik onarım durdurulmuş.';
+      else if (!engine?.APPV || typeof engine.versionCheck !== 'function') r.eylem = 'Arıza tespit edildi. Sürüm denetimi kullanılamıyor.';
+      else if (S.get('golgeV','') === engine.APPV) r.eylem = 'Arıza belirtisi var. Bu sürüm daha önce denetlendi.';
+      else {
+        log('gölge sistem', 'Eksik bileşen sayısı '+bad.length+', kod hatası '+storm.length);
+        try {
+          const h = await engine.versionCheck(true);
+          if (typeof h?.ok !== 'boolean') throw Error('Denetim sonucu eksik');
+          S.set('golgeV',engine.APPV);
+          r.eylem = h.ok ? 'Sürüm denetimi geçti. İlk uyarının giderildiği doğrulanmadı.' : 'Sürüm denetimi sorun bildirdi. Onarım doğrulanmadı.';
+        } catch { r.eylem = 'Sürüm denetimi tamamlanamadı. Yeniden denenebilir.'; }
+      }
+    } else if (force) r.eylem = 'sağlam — devreye girmesi gerekmedi';
     S.set('golge', r); return r;
   }
   function shadowText() {
     const V = store.get('omega.ver', {}) || {}, RB = store.get('omega.rollback', null), g = S.get('golge', null), C = CORE();
-    return `🌑 GÖLGE SİSTEM — ${C.every(c => c[1]) ? 'ana sistem SAĞLAM' : 'ANA SİSTEMDE ARIZA'} · v${O()?.APPV || '?'}\n• Çekirdek: ${C.map(([a, ok]) => (ok ? '✓ ' : '✗ ') + a).join(' · ')}\n` +
+    return `🌑 GÖLGE SİSTEM — ${!C.every(c => c[1]) ? 'ANA SİSTEMDE ARIZA' : g?.storm >= 6 ? 'KOD HATALARI ALGILANDI' : 'çekirdek bileşenler hazır'} · v${O()?.APPV || '?'}\n• Çekirdek: ${C.map(([a, ok]) => (ok ? '✓ ' : '✗ ') + a).join(' · ')}\n` +
       `• Yedek katmanlar: (1) önceki kararlı sürüm ${V.prevGood ? 'v' + V.prevGood : V.good && V.good !== O()?.APPV ? 'v' + V.good : '(telefonda saklanınca)'} — yeni sürüm sağlık kontrolünden kalırsa OTOMATİK dönüş · (2) yapay zekâ kesilirse egemen yerel zekâ · (3) araç bozulursa muadil/önceki sürüm · (4) internet yoksa çevrimdışı kuyruk\n` +
       `• Açılış bekçisi: ${g ? `${ago(g.t)} önce — ${g.bad.length ? 'eksik: ' + g.bad.join(', ') : 'çekirdek tam'}, hata fırtınası ${g.storm} → ${g.eylem}` : 'ilk denetim açılıştan 40 sn sonra'}\n• Son geri dönüş: ${RB ? `v${RB.from} → v${RB.to} (${ago(RB.t)} önce: ${(RB.why || []).join('; ')})` : 'hiç gerekmedi'}\nElle: “önceki sürüme dön” · “en son sürüme geç”.`;
   }
