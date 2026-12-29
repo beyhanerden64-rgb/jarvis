@@ -1,0 +1,23 @@
+name: Satürn çevrimdışı sürüm geçişi
+on:
+  push:
+    branches: ['inceleme/57.6.3-etkin']
+permissions:
+  contents: read
+jobs:
+  Chromium:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - run: npm install --ignore-scripts --no-audit --no-save playwright@1.56.0 && npx playwright install chromium
+      - run: |
+          set -euo pipefail
+          mkdir /tmp/once /tmp/sonra
+          git archive db9fcef87c4162b52980cdeed6c58ef63c535dfd | tar -x -C /tmp/once
+          git archive 339812878d920124b0282a22de7d7f41d57b2f01 | tar -x -C /tmp/sonra
+          node bg/gecis-5763.cjs /tmp/once /tmp/sonra
