@@ -55,7 +55,7 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
       return JSON.parse(await file.text());
     }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click}
   });
-  a.equal(evidence.version,'57.6.3');a.equal(evidence.reached72h,false);a.ok(evidence.rows.length>0);
+  a.equal(evidence.version,'57.6.4');a.equal(evidence.reached72h,false);a.ok(evidence.rows.length>0);
   a.ok(evidence.rows.every(x=>x.length===2&&x.every(Number.isFinite)));
   a.deepEqual(Object.keys(evidence).sort(),['columns','consistent','current','gapsBeforeSegment','reached72h','rows','scope','seconds','version']);
   console.log('PASS '+BR+' · süre kaydında yalnız sürüm, kapsam ve ölçüm var');

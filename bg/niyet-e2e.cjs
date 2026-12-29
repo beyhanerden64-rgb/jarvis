@@ -1,10 +1,10 @@
-// 57.6.3 denetimini mevcut tarayıcı kapısına ekle. Ana testler korunur.
-const extraChecks=['sonuc-5763.cjs','islem-5762.cjs','rapor-5761.cjs','oturum-576.cjs','denge-575.cjs','matrix-573.cjs','kesif-573-e2e.cjs','pusula-e2e.cjs','desk-e2e.cjs','sensor-572-e2e.cjs','postur-572-e2e.cjs'];
+// 57.6.4 denetimini mevcut tarayıcı kapısına ekle. Ana testler korunur.
+const extraChecks=['canli-devam-yaris-test.cjs','dayaniklilik-kanit-test.cjs','sonuc-5763.cjs','islem-5762.cjs','rapor-5761.cjs','oturum-576.cjs','denge-575.cjs','matrix-573.cjs','kesif-573-e2e.cjs','pusula-e2e.cjs','desk-e2e.cjs','sensor-572-e2e.cjs','postur-572-e2e.cjs'];
 if(process.env.BR!=='webkit') extraChecks.push('guncelleme-5722.cjs','sensor-postur-572-unit.cjs','regression-5721.cjs','model-5721.cjs','dosya-rota.cjs','desk-test.cjs','sayim-test.cjs','core-test.cjs','connection-test.cjs','dil-lab.cjs','http-lab.cjs');
 if(process.env.BR!=='webkit')require('node:child_process').execFileSync('python3',['-B',require('node:path').join(__dirname,'../deney/test_takip.py')],{stdio:'inherit'});
 for(const file of extraChecks){
   try{require('node:child_process').execFileSync(process.execPath,[require('node:path').join(__dirname,file)],{stdio:'inherit',cwd:require('node:path').resolve(__dirname,'..')})}
-  catch{console.log('FAIL 57.6.3 '+file);process.exitCode=1}
+  catch{console.log('FAIL 57.6.4 '+file);process.exitCode=1}
 }
 require('node:child_process').execFileSync(process.execPath,[require('node:path').join(__dirname,'palet-e2e.cjs')],{stdio:'inherit'});
 // CI (57.0): 250'yi aşkın doğal Türkçe söz → doğru iş (yazılı + sesli yol), konuşma bağlamı zinciri, eksik bilgi sorusu, yanlış tetikleme, arka arkaya 50 komut, gecikme ölçümü.
