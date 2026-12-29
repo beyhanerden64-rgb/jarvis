@@ -2,9 +2,27 @@
 const { open } = require('./ortak.cjs'); let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' → ' + JSON.stringify(x ?? null).slice(0, 700))); };
 (async () => {
   const L = { ws: null, gelen: [] };
-  const H = await open({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'], perms: ['microphone'], extra: { 'set.autoListen': '0', 'teklif.kapali': true }, setup: async c => { await c.routeWebSocket(/BidiGenerateContent/, ws => { L.ws = ws; ws.onMessage(raw => { let m = {}; try { m = JSON.parse(raw); } catch { return; } if (m.setup) return ws.send(JSON.stringify({ setupComplete: {} })); if (!m.realtimeInput) L.gelen.push(m); }); }); } });
+  const H = await open({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'], perms: ['microphone'], extra: { 'set.autoListen': '0', 'teklif.kapali': true }, ctxOpts: {serviceWorkers:'block'}, setup: async c => {
+    // Ses donanımı kurulumu ayrı test edilir. Bu test sesli komutun metin sonrası yolunu sınar.
+    await c.addInitScript(()=>{
+      const md=navigator.mediaDevices;
+      if(md)Object.defineProperty(md,'getUserMedia',{configurable:true,value:async c=>{
+        if(!c.audio||c.video)throw new Error('Yalnız test sesi');
+        const ac=new AudioContext();const out=ac.createMediaStreamDestination();
+        out.stream.getAudioTracks()[0].addEventListener('ended',()=>ac.close(),{once:true});
+        return out.stream;
+      }});
+    });
+    await c.routeWebSocket(/BidiGenerateContent/, ws => { L.ws = ws; ws.onMessage(raw => { let m = {}; try { m = JSON.parse(raw); } catch { return; } if (m.setup) return ws.send(JSON.stringify({ setupComplete: {} })); if (!m.realtimeInput) L.gelen.push(m); }); }); } });
   const p = H.p, yolla = o => L.ws.send(JSON.stringify(o)), ses = { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: Buffer.alloc(4800).toString('base64') } }] } };
-  await p.evaluate(() => jarvisLive.start()); ok('CANLI açıldı (sahte sunucu)', await p.waitForFunction(() => jarvisLive.state?.()?.ready, null, { timeout: 15000 }).then(() => true, () => false));
+  await p.evaluate(() => jarvisLive.start());
+  try {
+    await p.waitForFunction(()=>jarvisLive.state()?.ready,null,{timeout:15000});
+    ok('CANLI açıldı (sahte sunucu)',true);
+  } catch {
+    const state=await p.evaluate(()=>({active:jarvisLive.active(),attempts:jarvisLive.state()?.attempts.map(a=>a.code),audio:AudioHub.ctx?.state,online:navigator.onLine}));
+    throw Error('CANLI kurulamadı '+JSON.stringify({...state,socket:!!L.ws,errors:H.errs.length}));
+  }
   const tur = async (soz, { arac = '', cevap = 'Tamam, yaptım.', bekle = 1400 } = {}) => {
     const g0 = L.gelen.length, n0 = await p.evaluate(() => document.getElementById('feed').children.length); yolla({ serverContent: { inputTranscription: { text: soz } } }); await p.waitForTimeout(120);
     if (arac) { yolla({ toolCall: { functionCalls: [{ id: 'f1', name: 'jarvis_arac', args: { komut: arac } }] } }); await p.waitForTimeout(150); }

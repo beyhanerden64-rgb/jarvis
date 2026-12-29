@@ -1,6 +1,16 @@
-# Saturn 57.5.0 · Çalışma masası ve yayın takibi
+# Satürn 57.6.0 · Bağlantı ve yerel denetim
 
-- Sistem → Çalışma masası → Sıradaki kontrolü öner. Öncelik sırası: yarım kontrol, 15 dakikada art arda 3 hata, aynı zaman diliminde 2 ayrı gün kullanılan araçlar. Öneri kendi başına işlem başlatmaz.
+Bu adayın Windows yardımcısı 9.8.4 sürümüdür. Yeni bir yardımcı kurmak veya çalışan uygulamayı yenilemek önceki süre ölçümünü kesebilir. Eski çalışmanın kanıtlarını ayrı tutun.
+
+- Sistem → Çalışma masası, öneri durumunu ve bu tarayıcıdaki arşiv sınırını gösterir. Bağlama göre öner ile otomatik sıra seçilirse iki ayrı günde öğrenilen sıranın sadece sistem sağlığı veya tarayıcı adımı açık panelde bir kez denenir. Özel kayıt, kamera ve mikrofon görevleri bu yolla başlatılmaz.
+- Cihazı ve önbelleği denetle seçeneği, açık sekmede 30 saniyelik aralıklarla alınan örnekleri gösterir. Gizleme, kilit, 90 saniye üzeri duraklama veya saat sıçraması seriyi keser. Yenilemede ölçüm başa döner.
+- Windows nöbetçisinin son ölçümünü göster düğmesi bağlı yerel yardımcıya sorar. Süre, aynı süreçteki nöbetçi turlarını kapsar. Örnekler arasında 90 saniyeyi aşan fark veya saat sıçraması seriyi keser. Yardımcı yeniden başlarsa seri sıfırdan başlar. Bu sayaç telefon, ses veya model kalitesi hakkında sonuç vermez.
+- Windows yardımcısı çalıştığı sürece tarayıcı kapalıyken de nöbetçi çalışır. İsteğe bağlı yerel sayaç incelemesi için yardımcı kapalıyken kendi klasöründe `python jarvis_pc.py --yerel-inceleme ac` komutu kullanılır. Kapatmak için aynı komutun sonunda `kapat` yazılır. Sonraki açılışta etkinleşir. Yalnız önceden kurulu ve belleğe sığan Ollama modelleri kullanılır. En fazla yarım saatte bir dört toplam sayı değerlendirilir. Model yanıtlarıyla işlem yapılmaz. İki ayrı model kimliği ve kural ile aynı sınıflandırma aranır. Bu dar test genel bilgi doğruluğunu ölçmez.
+- `node bg/oturum-576.cjs` ağ geri dönüşü, oturum iptali ve mikrofon sınırlarını simüle eder. `python bg/pc-test.py` geçici klasörde çalışır. Süre testi sentetik saat, model testi taklit yanıt kullanır.
+
+## Çalışma masası ve yayın takibi
+
+- Sistem → Çalışma masası → Sıradaki kontrolü öner. Öncelik sırası: yarım kontrol, 15 dakikada art arda 3 hata, aynı zaman diliminde 2 ayrı gün kullanılan araçlar. Otomatik sıra ayrı tercihtir.
 - Ağ geri geldiğinde devam, yalnız kutu işaretlenmişse ve masa görünüyorsa 30 dakika içinde bir kez denenir. Kişisel görevler ve bilgisayar işlemleri otomatik tekrarlanmaz.
 - Yerel model bölümünde Windows yardımcısı ve Ollama ile plan, sınama ve risk için ayrı yanıtlar alınır. Yanıt tekrarı tespiti yazı karşılaştırmasıdır; anlamsal veya bilimsel doğrulama değildir.
 - Cihaz denetimi kamerayı veya mikrofonu açmadan izin durumunu ve bu sürümün önbellek kapsamını sorgular. Gerçek telefonda ayrıca uçak modunda yeniden açılış ve konuşmayı deneyin.

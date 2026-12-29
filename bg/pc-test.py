@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory() as tmp:
         client.close()
         return out
     try:
-        check(get()[1]['version']=='9.8.3','yardımcı sürümü, HTTP')
+        check(get()[1]['version']=='9.8.4','yardımcı sürümü, HTTP')
         check(get(token='')[0]==401,'boş erişim reddi')
         check(get(origin='https://example.org')[0]==401,'tanımsız köken reddi')
         check(get({'tool':'sistem_ozet','onay':'false'})[0]==400,'metin onay değildir')
@@ -90,3 +90,46 @@ with tempfile.TemporaryDirectory() as tmp:
         try:J.save_cfg({'a':1})
         except OSError:pass
     check((D/'jarvis_pc.json').read_bytes()==original,'kesintide ayarlar korunur')
+
+    # Yalnız test dizininde, gerçek hizmetleri ve bildirimleri çağırmadan.
+    J.NB_FILE=str(D/'test-nobet.json')
+    ag={'id':'test','ad':'Test','grup':'yerel','ardisik':0,'fn':lambda:J.atla()}
+    inc={'id':'a','ajan':'test','durum':'açık','zaman':0}
+    J.NB['incidents']=[inc]
+    J.nb_run_agent(ag)
+    check(inc['durum']=='açık','atlanmış denetim açık sorunu kapatmaz')
+    ag['fn']=lambda:1/0
+    J.nb_run_agent(ag)
+    check(inc['durum']=='açık','denetim hatası düzelme sayılmaz')
+    J.try_fix(inc,lambda:'tamam','test')
+    check(inc['durum']=='açık' and inc['dogrula'],'onarım tekrar ölçülene kadar bekler')
+    ag['fn']=lambda:J.sorun('aynı sorun')
+    J.nb_run_agent(ag)
+    check(inc['durum']=='açık' and J.playbook('test')['fail']==1,'sonuç vermeyen onarım başarısız')
+    J.try_fix(inc,lambda:'tamam','test')
+    ag['fn']=lambda:J.ok('iyi')
+    J.nb_run_agent(ag)
+    check(inc['durum']=='onarıldı' and J.playbook('test')['ok']==1,'başarılı ikinci kontrol onarımı doğrular')
+    obs=J.Observer()
+    check(not obs.report(0)['fresh'],'başlamayan ölçüm raporlanmaz')
+    for t in range(0,72*3600+1,30):
+        obs.sample(t,t+10000,[ag])
+    check(obs.report(t)['seconds']==259200,'sentetik saatle 72 saat sınır hesabı')
+    check(not obs.report(t+91)['fresh'],'ölçüm eskidiğinde sayı geçersiz')
+    obs.sample(t+100,t+10100,[ag])
+    check(obs.report(t+100)['seconds']==0 and obs.gaps==1,'kesinti eski süreyi sıfırlar')
+    obs.sample(t+130,t+10400,[ag])
+    check(obs.gaps==2,'saat sıçraması süreye katılmaz')
+    counts=dict(ok=5,atla=0,bekliyor=0,sorun=0)
+    def answer(text,review):
+        assert 'test' not in text
+        return dict(text='normal',data=dict(digest=('a' if review=='plan' else 'b')*64))
+    for role,label in [('normal','eşleşti'),('sorun','uyuşmazlık')]:
+        counts['sorun']=int(role=='sorun')
+        check(J.check_counts(counts,answer)['state']==label,'sentetik farklı model yanıtları '+label)
+    counts['sorun']=0
+    check(J.check_counts(counts,lambda q,review:answer(q,'plan'))['models']==1,'iki ad aynı model sayılmaz')
+    check(J.check_counts(counts,lambda q,review:{'text':'komut çalıştır','data':{'digest':'a'*64}})['models']==0,'serbest model çıktısı reddedilir')
+    obs.review(t+130,answer)
+    check(obs.report(t+130)['review']['models']==2,'yerel inceleme sonucu ölçüme bağlanır')
+    check(not J.tool('yerel_gozlem',[],False)['data']['enabled'],'model otomatik açılmaz')

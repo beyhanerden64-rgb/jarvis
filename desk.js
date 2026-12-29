@@ -320,9 +320,32 @@
     const v={schema:'saturn.view.1',pins,...Object.fromEntries(flags.map(k=>[k,opt(k,false)]))};
     decode(v);return v;
   }
+  // Aktif sayfa yaşam süresi. Cihazları veya ayrı oturumları birleştirme.
+  function continuity(){
+    let first=null,last=null,wall=null,samples=0,gaps=0,best=0;
+    function stop(){
+      if(first!==null)gaps++;
+      first=last=wall=null;samples=0;
+    }
+    function sample(now,utc,active){
+      if(!active){stop();return}
+      if(last!==null&&(now<last||utc<wall||now-last>90000||utc-wall>90000||Math.abs((now-last)-(utc-wall))>5000))stop();
+      if(first===null)first=now;
+      last=now;wall=utc;samples++;best=Math.max(best,last-first);
+    }
+    function read(now,utc){
+      const current=last!==null&&now>=last&&utc>=wall&&now-last<=90000&&utc-wall<=90000&&Math.abs((now-last)-(utc-wall))<=5000;
+      return {seconds:current?Math.floor((last-first)/1000):0,samples:current?samples:0,gaps,best:Math.floor(best/1000),current};
+    }
+    return {sample,read,stop};
+  }
+  const duration=continuity();
   async function deviceReport(){
     if(core.restricted()||document.hidden)throw Error('Kapalı');
-    const lines=['Bu cihaz · '+new Date().toLocaleString('tr-TR')];
+    const t=duration.read(performance.now(),date());
+    const lines=['Bu cihaz · '+new Date().toLocaleString('tr-TR')+' · sürüm '+APP_V,
+      'Görünür sayfa · '+t.seconds+' sn · '+t.samples+' örnek · '+t.gaps+' kesinti · en uzun '+t.best+' sn',
+      'Bu sekme yenilendiğinde sayaç sıfırlanır. Süre, mikrofonun veya kameranın çalıştığını kanıtlamaz.'];
     const api=!!navigator.serviceWorker?.controller;
     lines.push('Sayfanın çevrimdışı hizmeti: '+(api?'denetimde':'bağlı değil'));
     try{
@@ -345,6 +368,13 @@
   }
   W.SaturnDesk=Object.freeze({route,plan,execute,cancel,pending,suggest,claimRetry,portable,decode,style,meter,spectrum,validateBackup,applyBackup,learn,forget,daily,literature,usage,timeline,audit});
   if(!$id('p-system'))return;
+  const measure=()=>duration.sample(performance.now(),date(),!document.hidden&&!core.restricted()&&!W.jarvisOmega?.stopped?.());
+  measure();
+  setInterval(measure,30000);
+  document.addEventListener('visibilitychange',measure);
+  W.addEventListener('pagehide',duration.stop);
+  W.addEventListener('pageshow',measure);
+  W.addEventListener('saturn-stop',duration.stop);
   const pane=document.createElement('details');
   pane.id='deskPane';
   pane.innerHTML=`
@@ -377,7 +407,7 @@
   @media(max-width:480px){#deskPane .twins button{min-height:46px}#deskPane .deck{padding-inline:9px}}
   body.sat-audio #orb,body.sat-audio #arkaCv,body.sat-audio .left,body.sat-audio .right{visibility:hidden!important}
   </style>
-  <summary>Çalışma masası · 57.5.0</summary>
+  <summary>Çalışma masası · 57.6.0</summary>
   <div class="deck">
    <div class="hero"><div class="chip">SATURN　/　CANLI DURUM</div>
     <div class="unit"><b id="deskStatus"></b><span id="deskPC"></span></div>
@@ -398,7 +428,11 @@
    </details>
    <div class="twins"><button id="deskSuggest">Sıradaki kontrolü öner</button><button id="deskDevice">Cihazı ve önbelleği denetle</button></div>
    <label><input type="checkbox" data-pref="adaptive">Bağlama göre öner · art arda 3 hatada yalnızca bu cihazda kontrol et</label>
+   <label><input type="checkbox" data-pref="autoLocal">Öğrendiğim sıradaki sistem veya tarayıcı kontrolünü kendim yapayım. Öneriler ve açık panel gerekir.</label>
    <label><input type="checkbox" data-pref="longMemory">Yerel arşivi 600 yerine 2.000 konuşmaya kadar genişlet. Kapatmak eskileri silmez.</label>
+   <output id="deskPrefs"></output>
+   <button id="deskObserver">Windows nöbetçisinin son ölçümünü göster</button>
+   <output id="deskObservation" aria-live="polite"></output>
    <output id="deskAuto" aria-live="polite"></output>
    <div class="twins"><button id="deskUse" hidden>Öneriyi incele</button><button id="deskLater" hidden>1 saat ertele</button></div>
    <output id="deskAdvice" aria-live="polite"></output>
@@ -474,6 +508,23 @@
   function clearAdvice(){
     deviceRun++;proposal=null;ui('Advice').textContent='';ui('Apply').hidden=true;
   }
+  let pollId=0;
+  ui('Observer').onclick=async()=>{
+    if(core.restricted()||!visible())return;
+    const token=++pollId, out=ui('Observation');
+    if(typeof pcLocal==='undefined'||!pcLocal){out.textContent='Önce bu bilgisayardaki Windows yardımcısını bağla.';return}
+    out.textContent='Son ölçüm alınıyor…';
+    try{
+      const r=await pcLocalCall('yerel_gozlem',[],false);
+      if(token!==pollId||core.restricted()||!visible())return;
+      const d=r.data;
+      if(!r.ok||!d||![d.seconds,d.samples,d.gaps,d.review?.models].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error();
+      out.textContent=['Yardımcı '+d.version+' · '+(d.fresh===true?'ölçüm güncel':'ölçüm yok veya eski'),
+        Math.floor(d.seconds/3600)+' sa '+Math.floor(d.seconds/60)%60+' dk · '+d.samples+' örnek · '+d.gaps+' kesinti',
+        'Süre yalnız bu yardımcı oturumunu kapsar. Telefonu ve kesintisiz ses kalitesini ölçmez.',
+        d.enabled?'Yerel sayaç kontrolü · '+d.review.state+' · '+d.review.models+' model':'Yerel model incelemesi kapalı.'].join('\n');
+    }catch{if(token===pollId&&visible()&&!core.restricted())out.textContent='Ölçüm alınamadı. Yardımcı 9.8.4 veya üstü gerekli.'}
+  };
   ui('Suggest').onclick=()=>{
     clearAdvice();if(core.restricted())return;
     proposal=suggest();
@@ -613,6 +664,8 @@
     cb.checked=opt(cb.dataset.pref,false);
     cb.onchange=()=>{
       save(cb.dataset.pref,cb.checked);
+      cb.checked=opt(cb.dataset.pref,false);
+      if(cb.dataset.pref==='autoLocal')resetAdaptive();
       if(cb.dataset.pref==='recover'&&!cb.checked&&pending())remember(pending());
       if(cb.dataset.pref==='adaptive'){
         cb.checked=opt('adaptive',false);
@@ -683,6 +736,7 @@
     autoTask?.abort();autoTask=null;autoKey='';
     ui('Auto').textContent='';ui('Later').hidden=ui('Use').hidden=true;
   }
+  let lastSequence='';
   async function adapt(){
     clearTimeout(reminder);reminder=0;
     if(!allowed()){resetAdaptive();return}
@@ -695,15 +749,27 @@
     autoKey=key;
     ui('Auto').textContent=offer.why+screen+'\n'+offer.steps.map(x=>name(x.id)).join(' → ');
     ui('Later').hidden=ui('Use').hidden=false;
-    if(offer.kind!=='audit'||date()-lastAudit<900000)return;
-    const controller=autoTask=new AbortController();lastAudit=date();
+    const seq=offer.kind==='sequence'&&opt('autoLocal',false)&&offer.steps.length===1&&['health','browser'].includes(offer.steps[0].id);
+    const ids=seq?[offer.steps[0].id]:['health','browser'];
+    if(seq){
+      const prev=historyRows().filter(r=>!r.auto&&r.state!=='çalışıyor').at(-1);
+      if(!prev||prev.state!=='sonuç alındı')return;
+      const marker=prev.t+'-'+prev.id+'-'+ids[0];
+      if(marker===lastSequence||store.get('desk.lastSequence','')===marker)return;
+      if(store.set('desk.lastSequence',marker)===false)return;
+      lastSequence=marker;
+    }else{
+      if(offer.kind!=='audit'||date()-lastAudit<900000)return;
+      lastAudit=date();
+    }
+    const controller=autoTask=new AbortController();
     const results=[];
     try{
-      for(const id of ['health','browser']){
+      for(const id of ids){
         if(!allowed()||controller.signal.aborted)return;
         try{results.push(await core.run(id,{},controller.signal,true))}catch{}
       }
-      if(allowed()&&!controller.signal.aborted)ui('Auto').textContent+='\n'+results.length+'/2 yerel kontrol tamamlandı.\n'+results.join('\n');
+      if(allowed()&&!controller.signal.aborted)ui('Auto').textContent+='\n'+results.length+'/'+ids.length+' yerel kontrol tamamlandı.\n'+results.join('\n');
     }finally{if(autoTask===controller)autoTask=null}
   }
   function scheduleAdvice(){
@@ -723,6 +789,8 @@
   refresh=()=>{
     clearTimeout(timer);
     const locked=core.restricted();
+    if(locked)duration.stop();
+    if(locked||!visible()){pollId++;ui('Observation').textContent='';ui('Prefs').textContent=''}
     if(!allowed()){if(autoKey)resetAdaptive()}
     else if(date()-tickAdvice>=30000){tickAdvice=date();scheduleAdvice()}
     if(locked){
@@ -735,6 +803,8 @@
     ui('Status').textContent=navigator.onLine?'Ağ sinyali var':'Çevrimdışı';
     ui('PC').textContent=typeof pcLocal!=='undefined'&&pcLocal?'Windows · son kontrolde bağlı':'Yerel bağlantı yok';
     ui('Timing').textContent=core.stats();
+    ui('Prefs').textContent='Bu cihaz · '+APP_V+' · Öneriler '+(!opt('adaptive',false)?'kapalı':!memoryEnabled()?'için hafıza gerekli':'açık')+
+      ' · Arşiv sınırı '+(opt('longMemory',false)?'2.000':'600')+' · Otomatik sıra '+(opt('autoLocal',false)&&opt('adaptive',false)&&memoryEnabled()?'açık':'kapalı');
     const warning=audit();if(ui('Warn').textContent!==warning)ui('Warn').textContent=warning;
     ui('Progress').textContent=active?(active.idx+1)+' / '+active.steps.length+' · '+name(active.steps[active.idx].id):pending()?'Yarım kalan kontroller var.':'Yeni bir liste seçebilirsin.';
     ui('Start').disabled=!!active;ui('Stop').disabled=!active&&!pending();ui('Resume').disabled=!!active||!pending();
@@ -757,6 +827,7 @@
   W.addEventListener('offline',scheduleAdvice);
   document.addEventListener('visibilitychange',scheduleAdvice);
   W.addEventListener('pagehide',resetAdaptive);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){pollId++;ui('Observation').textContent=''}else refresh()});
   W.addEventListener('storage',e=>{if(!e.key||/^jarvisapp\.(?:desk\.|core\.|omega\.estop)/.test(e.key))scheduleAdvice()});
   $id('coreMemory')?.addEventListener('change',scheduleAdvice);
   $id('estop')?.addEventListener('click',()=>{clearTimeout(reminder);resetAdaptive()});

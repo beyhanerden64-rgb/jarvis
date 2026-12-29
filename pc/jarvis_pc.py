@@ -12,7 +12,7 @@ if __import__("os").name == "nt":
 import base64, ctypes, datetime, hashlib, hmac, json, os, platform, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = '9.8.3'
+VERSION = '9.8.4'
 PORT = 8765
 ORIGINS = {'https://beyhanerden64-rgb.github.io', 'http://localhost:8080', 'http://127.0.0.1:8080'}
 HOME = os.path.expanduser('~')
@@ -879,6 +879,8 @@ def local_model(question, call=None, review=''):
         preferred = [m for m in preferred if m['name'].lower() not in weaker]
     options = sorted(preferred or fits, key=lambda m: (m['size'],m['name']))
     if review:
+        # Tekil rol seçiminde tercih korunur. İncelemede diğer uygun yerel modelleri de kullan.
+        options += sorted([m for m in fits if m not in options], key=lambda m:(m['size'],m['name']))
         order = {'plan':0,'check':1,'risk':2}
         if review not in order:
             raise ValueError('Geçersiz değerlendirme rolü')
@@ -890,9 +892,101 @@ def local_model(question, call=None, review=''):
         model = options[-1 if len(question)>170 else 0]['name']
     data = call('/api/generate', {'model':model,'prompt':question,'stream':False,'options':{'num_predict':192,'temperature':0,'num_ctx':2048},'keep_alive':'1m'})
     answer = str(data.get('response') or '').strip()
-    if data.get('done') is not True or not answer:
+    if data.get('model',model)!=model or data.get('done') is not True or not answer:
         raise ValueError('Yerel model yanıtı eksik')
-    return {'text': answer[:3000], 'data': {'model': model}}
+    digest=next((m.get('digest','') for m in options if m['name']==model),'')
+    return {'text': answer[:3000], 'data': {'model': model, 'digest':digest}}
+
+
+# 57.6.0. Bir tarayıcıya veya bulut hesabına bağlı olmayan yerel kontrol.
+# Sadece sayılar modele girer. Çıktının araçlara, komutlara veya bildirimlere yolu yoktur.
+def check_counts(counts, ask=None):
+    ask = ask or local_model
+    expected = 'sorun' if counts['sorun'] else ('eksik' if counts['atla'] or counts['bekliyor'] or not counts['ok'] else 'normal')
+    question = ('Sadece bir kelime yaz. Sorun sayısı sıfırdan büyükse sorun yaz. '
+                'Yoksa atlanan veya bekleyen varsa ya da başarılı sayısı sıfır ise eksik yaz. '
+                'Diğer durumda normal yaz. Başarılı {ok}, sorun {sorun}, atlanan {atla}, bekleyen {bekliyor}.').format(**counts)
+    outputs = {}
+    for role in ('plan','check','risk'):
+        try:
+            result = ask(question,review=role)
+            digest = str(result['data'].get('digest','')).lower().removeprefix('sha256:')
+            if not re.fullmatch('[a-f0-9]{64}',digest):
+                continue
+            answer = result['text'].casefold().strip().rstrip('.')
+            if answer in ('normal','eksik','sorun'):
+                if digest in outputs and outputs[digest]!=answer:
+                    return {'state':'uyuşmazlık','models':len(outputs)}
+                outputs[digest]=answer
+        except (OSError,ValueError,KeyError,TypeError,AttributeError):
+            continue
+    state = ('uyuşmazlık' if any(value!=expected for value in outputs.values()) else
+             'eşleşti' if len(outputs)>=2 else 'ikinci model gerekli' if outputs else 'model doğrulanamadı')
+    return {'state':state, 'models':len(outputs)}
+
+
+class Observer:
+    """Bir süreç içindeki başarılı nöbetçi tur örnekleri. Başka sürümlerden süre devralınmaz."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.first = self.last = self.wall = None
+        self.samples = self.gaps = self.sequence = 0
+        self.check = {'state':'bekliyor','models':0}
+        self.due = 0
+        self.counts = {}
+
+    def sample(self, now, wall, agents):
+        counts = dict(ok=0,sorun=0,atla=0,bekliyor=0)
+        for a in agents:
+            state = a.get('durum')
+            counts[state if state in counts else 'bekliyor'] += 1
+        with self.lock:
+            if self.last is not None and not (0 < now-self.last <= 90 and 0 < wall-self.wall <= 90 and abs((wall-self.wall)-(now-self.last))<5):
+                self.gaps += 1
+                self.samples = 0
+                self.first = None
+                self.check = {'state':'kesinti','models':0}
+            if self.first is None:
+                self.first=now
+            self.last,self.wall=now,wall
+            self.samples+=1
+            if counts!=self.counts:
+                self.sequence+=1
+                self.check={'state':'yeni ölçüm bekleniyor','models':0}
+            self.counts=counts
+
+    def review(self, now, ask=None):
+        with self.lock:
+            if not self.counts or self.last is None or now-self.last>90 or now<self.due:
+                return
+            self.due=now+1800
+            counts,seq,gaps=self.counts.copy(),self.sequence,self.gaps
+        result=check_counts(counts,ask)
+        with self.lock:
+            if (seq,gaps)==(self.sequence,self.gaps):
+                self.check=result
+
+    def report(self, now):
+        with self.lock:
+            fresh=self.last is not None and 0<=now-self.last<=90
+            elapsed=int(self.last-self.first) if fresh else 0
+            return dict(version=VERSION,seconds=elapsed,samples=self.samples,gaps=self.gaps,
+                        fresh=fresh,counts=self.counts.copy(),review=self.check.copy() if fresh else {'state':'ölçüm eski','models':0})
+
+
+OBSERVER=Observer()
+
+
+def review_loop():
+    while True:
+        try:
+            if cfg.get('yerel_gozlem') is True:
+                OBSERVER.review(time.monotonic())
+        except Exception:
+            # Ağ, model ve donanım hataları nöbetçi denetimlerini durdurmaz.
+            with OBSERVER.lock:
+                OBSERVER.check={'state':'inceleme hatası','models':0}
+        time.sleep(30)
 
 
 def tool(name, args, onay):
@@ -901,6 +995,10 @@ def tool(name, args, onay):
     a0 = a[0] if a else ''
     if name in RISKY and not onay and not (name == 'guc' and fold(a0) == 'iptal'):
         raise PermissionError('Bu işlem için uygulamada onay gerekiyor.')
+    if name == 'yerel_gozlem':
+        data=OBSERVER.report(time.monotonic())
+        data['enabled']=cfg.get('yerel_gozlem') is True
+        return {'text':'Yerel nöbetçi ölçümü', 'data':data}
     if name == 'yerel_model':
         return local_model(a0,review=a[1] if len(a)>1 else '')
     if name == 'mcp_liste':
@@ -1725,8 +1823,9 @@ def playbook(aid, okd=None):
 def try_fix(inc, fn, aid):
     inc['deneme'] = inc.get('deneme', 0) + 1; inc['son_deneme'] = time.time()
     try:
-        out = fn(); playbook(aid, True)
-        inc.update(durum='onarıldı', sonuc=str(out or 'tamam')[:300], bitis=time.time()); return True
+        out = fn()
+        inc.update(durum='açık', dogrula=True, sonuc='Yeniden denetim bekleniyor. '+str(out or '')[:240])
+        return True
     except Exception as e:
         playbook(aid, False)
         inc.update(durum='açık', sonuc=f'otomatik onarım denemesi {inc["deneme"]} başarısız: ' + str(e)[:200]); return False
@@ -1734,7 +1833,9 @@ def try_fix(inc, fn, aid):
 
 def nb_run_agent(a):
     try:
-        r = a['fn']() or ok()
+        r = a['fn']()
+        if not isinstance(r,dict) or r.get('durum') not in ('sorun','ok','atla'):
+            r = atla('Denetim sonucu yok')
     except Exception as e:
         r = {'durum': 'atla', 'mesaj': 'denetim yapılamadı: ' + str(e)[:120]}
     net = NB['agents'].get('internet')
@@ -1743,13 +1844,34 @@ def nb_run_agent(a):
     a['son'] = time.time(); a['durum'] = r['durum']; a['mesaj'] = r.get('mesaj', '')
     NB['runs'] += 1
     inc = incident_for(a['id'])
-    if r['durum'] != 'sorun':
+    if r['durum'] == 'atla':
+        a['ardisik'] = 0
+        return
+    if r['durum'] == 'ok':
         a['ardisik'] = 0
         if inc:
-            inc.update(durum='kendiliğinden düzeldi', bitis=time.time()); nb_save()
+            NB_FIXES.pop(inc['id'],None)
+            if inc.pop('dogrula',False):
+                playbook(a['id'],True)
+                inc.update(durum='onarıldı',sonuc='Sonraki denetimde doğrulandı.',bitis=time.time())
+            else:
+                inc.update(durum='kendiliğinden düzeldi', bitis=time.time())
+            nb_save()
         return
     a['ardisik'] += 1
     fix = r.get('onarim')
+    if inc and inc.get('durum')=='onay bekliyor':
+        if fix: NB_FIXES[inc['id']]=fix[1]
+        else: NB_FIXES.pop(inc['id'],None)
+        return
+    if inc and inc.pop('dogrula',False):
+        playbook(a['id'],False)
+        inc['sonuc']='Yeniden denetimde sorun devam ediyor.'
+        if inc.get('deneme',0)>=3 and fix:
+            inc['durum']='onay bekliyor'
+            NB_FIXES[inc['id']]=fix[1]
+        nb_save()
+        return
     # açık olayda güvenli onarımı artan aralıklarla yeniden dene (10, 20, 40 dk); 3 denemeden sonra Beyhan'a bırak
     if inc and inc['durum'] == 'açık' and fix and fix[2] and inc.get('deneme', 0) < 3 and time.time() - inc.get('son_deneme', 0) > 600 * 2 ** (inc.get('deneme', 1) - 1):
         if not try_fix(inc, fix[1], a['id']) and inc['deneme'] >= 3:
@@ -1796,10 +1918,12 @@ def nb_approve(iid, yes):
     if not inc or inc['durum'] != 'onay bekliyor':
         raise ValueError('Onay bekleyen böyle bir olay yok')
     fn = NB_FIXES.pop(iid, None)
-    if not yes or not fn:
+    if yes and not fn:
+        raise ValueError('Güncel onarım adımı yok. Yeniden denetim gerekli.')
+    if not yes:
         inc.update(durum='reddedildi' if not yes else 'onarım yok', bitis=time.time()); nb_save(); return inc
     try:
-        inc.update(durum='onarıldı', sonuc=str(fn() or 'tamam')[:300], bitis=time.time())
+        inc.update(durum='açık', dogrula=True, sonuc='Doğrulama bekleniyor. '+str(fn() or '')[:240])
     except Exception as e:
         inc.update(durum='açık', sonuc='onarım başarısız: ' + str(e)[:200])
     nb_save(); return inc
@@ -2143,7 +2267,7 @@ def nb_register():
             latest = urllib.request.urlopen('https://beyhanerden64-rgb.github.io/jarvis/pc/version.txt', timeout=10).read().decode().strip()
         except Exception:
             return atla('kontrol edilemedi')
-        if latest and latest != VERSION:
+        if re.fullmatch(r'[0-9]+(?:[.][0-9]+){2}',latest) and tuple(map(int,latest.split('.'))) > tuple(map(int,VERSION.split('.'))):
             def update():
                 return tool('kendini_guncelle', [], True)['text']
             return sorun(f'Yeni yardımcı sürümü var: {latest} (şu an {VERSION})', 'bilgi', ('güncelle', update, True))
@@ -2163,6 +2287,7 @@ def nobet_loop():
         for a in due[:40]:  # tur başına sınır: bilgisayarı yormaz
             nb_run_agent(a)
             time.sleep(0.2)
+        OBSERVER.sample(time.monotonic(), time.time(), list(NB['agents'].values()))
         if time.time() - NB.get('saved_at', 0) > 600:
             NB['saved_at'] = time.time(); nb_save()
         time.sleep(15)
@@ -2500,7 +2625,7 @@ def acilis_loop():
 
 
 def start_thread(name):
-    t = threading.Thread(target={'relay': relay_loop, 'watch': watch_loop, 'nobet': nobet_loop, 'telegram': telegram_loop, 'uyandirma': wake_loop, 'tepsi': tray_loop, 'kanal': kanal_loop, 'acilis': acilis_loop}[name], daemon=True, name=name)
+    t = threading.Thread(target={'inceleme':review_loop,'relay': relay_loop, 'watch': watch_loop, 'nobet': nobet_loop, 'telegram': telegram_loop, 'uyandirma': wake_loop, 'tepsi': tray_loop, 'kanal': kanal_loop, 'acilis': acilis_loop}[name], daemon=True, name=name)
     t.start(); THREADS[name] = t
 
 
@@ -2530,6 +2655,8 @@ def main():
     # yalnız portu alan tek kopya arka plan işlerini başlatır (bekçi görevi her 10 dk yeni kopya denese de çoğalmaz)
     for n in ('relay', 'watch', 'nobet', 'telegram', 'uyandirma', 'tepsi', 'kanal', 'acilis'):
         start_thread(n)
+    if cfg.get('yerel_gozlem') is True:
+        start_thread('inceleme')
     push('JARVIS', f'Bilgisayar yardımcısı başladı ({platform.node()}, {VERSION})')
     try:
         srv.serve_forever()
@@ -2538,7 +2665,13 @@ def main():
 
 
 if __name__ == '__main__':
-    if '--kodu-yenile' in sys.argv:
+    if '--yerel-inceleme' in sys.argv:
+        if len(sys.argv)!=3 or sys.argv[2] not in ('ac','kapat'):
+            raise SystemExit('--yerel-inceleme ac veya --yerel-inceleme kapat')
+        cfg['yerel_gozlem']=sys.argv[2]=='ac'
+        save_cfg(cfg)
+        print('Yerel inceleme tercihi kaydedildi. Yardımcı yeniden başlayınca uygulanır.')
+    elif '--kodu-yenile' in sys.argv:
         cfg['kod'] = '-'.join(secrets.token_hex(3).upper() for _ in range(2))
         save_cfg(cfg)
         print('Yeni kod kaydedildi. Yardımcıyı yeniden başlat ve Bağlantı ekranından eşleştir.')

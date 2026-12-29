@@ -67,7 +67,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     try { window.jarvisSesAgi?.sesCal?.('CANLI model sesi', n / rate); } catch {}
     const src = ctx.createBufferSource(); src.buffer = buf; src.connect(window.jarvisSesFx?.input(ctx) || ctx.destination); /* 52.8: isteğe bağlı ULTRON ses efekti */
     const at = Math.max(ctx.currentTime + 0.03, S.playAt); src.start(at); S.playAt = at + buf.duration; src.__at = at; S.turnTamam = false; /* 52.55: duraklat/devam için başlangıç zamanı */
-    S.sources.add(src); src.onended = () => { S?.sources.delete(src); if (S && !S.sources.size) { if (S.ready) setPhase('listening', 'Canlı · dinliyorum'); window.jarvisAvatarLevel?.(0); } };
+    const owner=S; S.sources.add(src); src.onended = () => { if(S!==owner || !owner.sources.delete(src))return; if (!S.sources.size) { if (S.ready) setPhase('listening', 'Canlı · dinliyorum'); window.jarvisAvatarLevel?.(0); } };
     window.jarvisAvatarLevel?.(Math.min(1, peak * 1.6));
     if (phase !== 'speaking') setPhase('speaking', 'Canlı · konuşuyor');
   }
@@ -125,6 +125,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     const stream = await AudioHub.mic();
     if (S !== session) return;
     try { window.jarvisDenoise?.streamReset?.(); window.jarvisVAD?.reset?.(); } catch {}
+    session.micStream = stream;
     S.cap = AudioHub.capture(stream, (f0, rate) => {
       if (S !== session || !S?.ready || S.muted) return;
       S.lastFrame = Date.now();
@@ -207,7 +208,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     const ws = S?.ws;
     let m; try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : await ev.data.text()); } catch { return; }
     if (!S || S.ws !== ws) return;
-    if (m.setupComplete) { clearTimeout(S.dog); const wasUp = !!S.everReady; /* 55.1: atamadan ÖNCE okunmalı (ilk bağlantıda “geri geldi” diyordu) */ S.ready = S.everReady = true; S.readyAt = Date.now(); S.okModel = S.model; store.set('liveModel', S.model); S.everReady = true; S.outageT = 0; S.backoff = 0;
+    if (m.setupComplete) { if (S.ready) return; clearTimeout(S.dog); const wasUp = !!S.everReady; /* 55.1: atamadan ÖNCE okunmalı (ilk bağlantıda “geri geldi” diyordu) */ S.ready = S.everReady = true; S.readyAt = Date.now(); S.okModel = S.model; store.set('liveModel', S.model); S.everReady = true; S.outageT = 0; S.backoff = 0;
       if (wasUp) { setPhase('listening', 'Canlı · bağlantı geri geldi — dinliyorum'); if (!S.sentHandle || Date.now() - (S.goAwayAt || 0) > 60000) note(S.sentHandle ? '🔌 Canlı bağlantı geri geldi; kaldığımız yerden devam.' : '🔌 Canlı bağlantı geri geldi (yeni oturum — az önceki konuşmanın ayrıntısını hatırlamayabilirim).'); return; } /* 55.2: süre yenilemesinde sessiz geçiş, gerçek kopmada doğru bilgi */
       setPhase('listening', 'Canlı · dinliyorum — konuşabilirsin'); note('Canlı mod açık (' + S.model.replace(/^gemini-/, '') + ' · ' + (opt('liveVoice') || 'Puck') + '). Doğal konuş; istediğinde sözümü kesebilirsin. Kapatmak için CANLI düğmesi ya da “canlı modu kapat”.'); return; }
     const sc = m.serverContent;
@@ -227,6 +228,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       if (S.userText) flushUser(); /* araç çağrısı konuşmadan önce gelirse film/aç-kapat koruması devreye girsin */
       const responses = [];
       for (const fc of m.toolCall.functionCalls) {
+        if (!S || S.ws !== ws || !S.ready) return;
         let result = '';
         const kc = String(fc.args?.komut || ''), kt = kc.replace(/^komut\s*\|\s*/i, '');
         if (S.yerel && Date.now() - S.yerel.t < 20000) { responses.push({ id: fc.id, name: fc.name, response: { result: 'Bu istek SATÜRN tarafından zaten yapıldı; tekrar çalıştırma ve şimdi cevap verme, sonucu birazdan ileteceğim.' } }); continue; } /* aynı iş iki kez yapılmaz */
@@ -239,7 +241,8 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
         responses.push({ id: fc.id, name: fc.name, response: { result: short(result, 4000) } });
         logOp('canlı araç', [fc.args?.komut || ''], /BAŞARISIZ|HATA/.test(result) ? 'başarısız' : 'başarılı', short(result, 200));
       }
-      try { S.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } })); } catch {}
+      if (!S || S.ws !== ws || !S.ready) return;
+      try { ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } })); } catch {}
     }
     if (m.sessionResumptionUpdate) { const u = m.sessionResumptionUpdate; if (u.resumable && u.newHandle) { S.resumeHandle = u.newHandle; S.resumeAt = Date.now(); } } /* 55.2: tutamaçsız güncelleme eskisini silmez */
     if (m.goAway) { if (!S.resumeHandle) note('Canlı oturum süresi doluyor; birazdan yeniden bağlanacağım.'); S.goAwayAt = Date.now(); }
@@ -250,14 +253,28 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
    * artan aralıklarla (0 · 1 · 2 · 4 · 8 sn) ve internet yoksa geri gelmesini bekleyerek 2 dakikaya kadar dener; durum çubuğu açıkça söyler. */
   function recover(mi, shape) {
     if (!S || S.stopping) return;
-    S.ready = false; S.ws = null; clearTimeout(S.retryT);
+    S.ready = false; S.ws = null; S.cancelRetry?.();
     S.outageT ||= Date.now();
     if (Date.now() - S.outageT > 120000) return stop('Canlı bağlantı 2 dakikadır kurulamadı (' + (S.lastClose || 'ağ yok') + '). İnternet gelince CANLI düğmesiyle yeniden aç.', 'ariza');
     const n = (S.backoff = (S.backoff || 0) + 1), d = n === 1 ? 0 : Math.min(8000, 500 * 2 ** (n - 1));
     setPhase('thinking', `Canlı · bağlantı koptu, yeniden bağlanıyorum (${n}. deneme)…`);
-    const go = () => { if (S && !S.stopping && !S.ready) connect(mi, shape); };
-    if (!navigator.onLine) { const on = () => { removeEventListener('online', on); clearTimeout(S?.retryT); go(); }; addEventListener('online', on); S.retryT = setTimeout(() => { removeEventListener('online', on); go(); }, Math.max(d, 4000)); }
-    else S.retryT = setTimeout(go, d);
+    const owner = S;
+    const cancel = () => {
+      if(owner.cancelRetry !== cancel)return;
+      removeEventListener('online', go);
+      clearTimeout(owner.retryT);
+      owner.cancelRetry = null;
+    };
+    function go() {
+      if(owner.cancelRetry !== cancel)return;
+      cancel();
+      if(S !== owner || owner.stopping || owner.ready || owner.ws)return;
+      if(!navigator.onLine)return recover(mi,shape);
+      connect(mi,shape);
+    }
+    owner.cancelRetry = cancel;
+    if(!navigator.onLine)addEventListener('online', go);
+    owner.retryT = setTimeout(go, navigator.onLine ? d : Math.max(d,4000));
   }
 
   function connect(mi = 0, shape = (Date.now() - (store.get('live.noShape0', 0) || 0) < 7 * 864e5 ? 1 : 0)) {
@@ -280,7 +297,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
       if (/model bu anahtarda yok|bağlantı kurulamadı/.test(why)) return connect(mi + 1, 0); // bu model yok → sonraki model
       return connect(mi, shape + 1); };
     S.dog = setTimeout(() => next({ code: 'timeout', reason: 'setupComplete gelmedi' }), 9000);
-    ws.onopen = () => { if (!S || S.ws !== ws) return; try { const sm = setupMsg(S.model, shape); S.sentHandle = sm.setup?.sessionResumption?.handle || ''; ws.send(JSON.stringify(sm)); } catch {} };
+    ws.onopen = () => { if (!S || S.ws !== ws) return; try { const sm = setupMsg(S.model, shape); S.sentHandle = sm.setup?.sessionResumption?.handle || ''; ws.send(JSON.stringify(sm)); } catch { next({code:'setup',reason:'Kurulum paketi gönderilemedi'}); } };
     ws.onmessage = ev => { if (S && S.ws === ws) onMessage(ev); };
     ws.onclose = e => {
       if (!S || S.ws !== ws) return;
@@ -355,7 +372,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   }
   function stop(msg, neden) {
     if (!S) return; const ariza = neden === 'kota' || neden === 'ariza';
-    const s = S; s.stopping = true; S = null; clearTimeout(s.retryT); clearTimeout(s.dog);
+    const s = S; s.stopping = true; S = null; s.cancelRetry?.(); clearTimeout(s.retryT); clearTimeout(s.dog);
     try { s.ws?.close(); } catch {}
     for (const x of s.sources) { try { x.stop(); } catch {} }
     try { s.cap?.stop(); } catch {}
@@ -365,7 +382,8 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     AudioHub.toSpeaker?.(); // canlı bitince ses yolu hoparlöre dönsün (iPhone ahizede bırakıyordu)
     document.body.classList.remove('live-on'); $('liveBtn')?.setAttribute('aria-pressed', 'false');
     window.jarvisAvatarLevel?.(0);
-    if (s.userText || s.aiText) { S = s; flushUser(); flushAi(); S = null; }
+    // İptal sırasında yarım bir sözden komut üretme.
+    if (s.aiText?.trim()) bubble('ai',s.aiText.trim());
     setPhase('idle', 'Hazır.');
     if (msg) note(msg);
     /* 52.51 KESİNTİSİZ SOHBET: CANLI arıza/kota ile durursa konuşma kesilmesin → voice2 klasik dinlemeye (Groq/OpenRouter/Gemini) geçirir */
@@ -373,7 +391,12 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   }
 
   /* ---------- arayüz ---------- */
-  const btn = el('button', { type: 'button', class: 'livebtn', id: 'liveBtn', 'aria-pressed': 'false', title: 'Canlı sohbet (Gemini Live): akıcı, doğal ses; sözünü kesebilirsin', onclick: () => { window.jarvisUnlock?.(); AudioHub.prime(); if (S && !S.ready) return stop('Canlı mod iptal edildi.'); if (S && S.ready && !S.lastFrame && !S.woke) { S.woke = 1; AudioHub.ctx?.resume?.().catch(() => {}); note('Mikrofon sesi uyandırıldı — konuşabilirsin. Kapatmak için bir kez daha dokun.'); return; } S ? stop('Canlı mod kapandı.') : start(); } }, el('span', { class: 'dot' }), 'CANLI');
+  const btn = el('button', { type: 'button', class: 'livebtn', id: 'liveBtn', 'aria-pressed': 'false', title: 'Canlı sohbet (Gemini Live): akıcı, doğal ses; sözünü kesebilirsin', onclick: () => { window.jarvisUnlock?.(); AudioHub.prime(); if (S && !S.ready) return stop('Canlı mod iptal edildi.'); if (S && S.ready && !S.lastFrame && !S.woke) {
+      const owner=S; owner.woke = 1;
+      AudioHub.ctx?.resume?.().catch(() => {});
+      setTimeout(()=>{if(S===owner && owner.ready)note(owner.lastFrame?'Mikrofondan ses verisi geliyor.':'Ses verisi gelmedi. CANLI modunu kapatıp yeniden aç.');},1200);
+      return;
+    } S ? stop('Canlı mod kapandı.') : start(); } }, el('span', { class: 'dot' }), 'CANLI');
   $('mic')?.after(btn);
   /* ---------- CANLI KAMERA (Gemini Live görüntü girişi): saniyede 1 kare, 640 px JPEG ---------- */
   let cam = null, camTicket = 0;
@@ -436,9 +459,37 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
   };
   addEventListener('pagehide', () => stop());
   /* 52.52 KOTA: CANLI boşta kalınca ya da uygulama arka plandayken kendiliğinden kapanır (eskiden saatlerce açık kalıp kota harcıyordu) */
-  let hidAt = 0; document.addEventListener('visibilitychange', () => { hidAt = document.hidden ? Date.now() : 0; }); /* süreler: live.bosKapanma (120 sn), live.gizliKapanma (45 sn) */
+  let hidAt = 0;
+  function verifyInput(session) {
+    if (!session || S!==session || document.hidden || !session.micStream)return;
+    const tracks=session.micStream.getAudioTracks?.();
+    if (tracks && !tracks.some(t=>t.readyState==='live')) {
+      stop('Mikrofon bağlantısı kesildi. Yeniden başlatmak için CANLI düğmesine dokun.');
+      return;
+    }
+    const ctx=AudioHub.ctx;
+    if (!ctx || !['interrupted','suspended'].includes(ctx.state))return;
+    const warn=()=>{
+      if(S===session && !document.hidden && ctx===AudioHub.ctx && ctx.state!=='running') {
+        setPhase('idle','Ses durakladı · CANLI düğmesine dokun');
+        session.lastFrame=0;session.woke=0;
+      }
+    };
+    try {Promise.resolve(ctx.resume()).then(warn,warn)} catch {warn()}
+  }
+  document.addEventListener('visibilitychange', () => {
+    if(document.hidden){hidAt=Date.now();return}
+    const elapsed=hidAt?Date.now()-hidAt:0;hidAt=0;
+    if (S && elapsed>(store.get('live.gizliKapanma',45000)||45000))
+      return stop('Arka planda canlı oturum süresi doldu. Yeniden konuşmak için CANLI düğmesine dokun.');
+    verifyInput(S);
+  });
+  addEventListener('pageshow',()=>verifyInput(S));
   setInterval(() => {
     if (!S?.ready) return; const now = Date.now();
+    if (!document.hidden && S.micStream && S.micStream.getAudioTracks?.().every(t=>t.readyState==='ended')) {
+      verifyInput(S);return;
+    }
     if (S.sources.size) S.lastAct = now;
     const son = Math.max(S.lastHeard || 0, S.lastAct || 0, S.readyAt || 0);
     if (hidAt && now - hidAt > (store.get('live.gizliKapanma', 45000) || 45000)) return stop('Uygulama arka plana geçti; CANLI kota harcamasın diye kapandı. Dönünce mikrofona dokun ya da “Satürn” de.');
@@ -512,7 +563,7 @@ SUS KURALI: Beyhan “sus / dur / yeter” derse hiçbir şey söyleme.\nSES TON
     const ctx = S.out; let at = Math.max(ctx.currentTime + 0.05, S.playAt || 0);
     // Konumu ses saatinden al. Yeniden başlamadan bir kez daha durdurulursa kayıtlı konum korunur.
     const session=S;
-    for (const p of k.parts) { const src = ctx.createBufferSource(); src.buffer = p.buf; src.connect(window.jarvisSesFx?.input(ctx) || ctx.destination); src.start(at, p.off); src.__at = at - p.off; src.__resumeOffset = p.off; at += p.buf.duration - p.off; S.sources.add(src); src.onended = () => { S?.sources.delete(src); if (S && !S.sources.size) { if (S.ready) setPhase('listening', 'Canlı · dinliyorum'); window.jarvisAvatarLevel?.(0); } }; }
+    for (const p of k.parts) { const src = ctx.createBufferSource(); src.buffer = p.buf; src.connect(window.jarvisSesFx?.input(ctx) || ctx.destination); src.start(at, p.off); src.__at = at - p.off; src.__resumeOffset = p.off; at += p.buf.duration - p.off; const owner=S; S.sources.add(src); src.onended = () => { if(S!==owner || !owner.sources.delete(src))return; if (!S.sources.size) { if (S.ready) setPhase('listening', 'Canlı · dinliyorum'); window.jarvisAvatarLevel?.(0); } }; }
     S.playAt = at; if (k.parts.length) setPhase('speaking', 'Canlı · konuşuyor');
     if (!k.tam && k.metin) { const bekle = Math.max(0, (at - ctx.currentTime) * 1000); setTimeout(() => { if (S!==session || S.duraklat) return; S.filmGuard = 0; context(`Sözün yarıda kesilmişti. En son şunu söylemiştin: «${k.metin.slice(-300)}». BAŞTAN BAŞLAMA, tekrar etme; tam bu noktadan cümleni tamamlayıp kalanını söyle.`, true); }, bekle + 150); }
     return { saniye: k.parts.reduce((a, p) => a + p.buf.duration - p.off, 0), tam: k.tam };

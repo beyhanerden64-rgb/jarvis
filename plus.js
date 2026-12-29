@@ -637,12 +637,13 @@ window.jarvisSync = {
     store.set('syncKnown', sn.known); /* yalnız büyür: silinen kaydın kimliği de “görüldü” kalır ki silme karşıya yayılsın */
     sn.archiveFloor=sn.archive.length===400?sn.archive[0].t:0;
     sn.known={...sn.known,archive:sn.known.archive.filter(id=>Number(String(id).split('|')[0])>=sn.archiveFloor).slice(-400)};
-    await sync.writeFile('jarvis.enc', await sync.encrypt(sn)); try { store.set('syncBase', crdtBase({ ...sn, archive, oplog: opLog })); } catch {} }, /* 48.3: gönderilen = karşı tarafla ortak taban */
+    await sync.writeFile('jarvis.enc', await sync.encrypt(sn)); try { store.set('syncBase', cur); } catch {} }, /* 48.3: gönderilen = karşı tarafla ortak taban */
   push() { return this._lock(async () => {
     const stamp=store.get('sync.pending',0);
     const r = await this._pull();
     if (r !== 'merged' && r !== 'pushed') await this._raw();
     if(stamp && stamp===store.get('sync.pending',0)) store.set('sync.pending',0);
+    return !store.get('sync.pending',0);
   }); },
   pull() { return this._lock(() => this._pull()); },
   async _pull() {
@@ -964,11 +965,20 @@ window.jarvisSync.retryLater=()=>{
 async function recoverSync(){
   if(retryingSync||window.jarvisOmega?.stopped?.()||!sync.ready()||document.hidden||!navigator.onLine||window.jarvisUltra?.guest?.()||!$('lock')?.hidden||!store.get('sync.pending',0))return;
   retryingSync=true;
-  try{await window.jarvisSync.push();syncRetries=0;clearTimeout(syncRetryTimer);syncRetryTimer=null;chip('cMem','Hafıza: eşitlendi',true)}
+  try{
+    const done=await window.jarvisSync.push();
+    syncRetries=0;clearTimeout(syncRetryTimer);syncRetryTimer=null;
+    if(!done)window.jarvisSync.retryLater();
+    chip('cMem',done?'Hafıza: eşitlendi':'Hafıza: yeni kayıt bekliyor',done)
+  }
   catch{window.jarvisSync.retryLater();chip('cMem','Hafıza: yeniden deneme bekliyor',false)}
   finally{retryingSync=false}
 }
 window.addEventListener('online',recoverSync);
+window.addEventListener('pageshow',e=>{if(e.persisted)recoverSync()});
+if($('lock') && typeof MutationObserver!=='undefined'){
+  new MutationObserver(()=>{if($('lock').hidden)recoverSync()}).observe($('lock'),{attributes:true,attributeFilter:['hidden']});
+}
 document.addEventListener('visibilitychange',recoverSync);
 if (sync.ready()) setTimeout(() => store.get('sync.pending',0)?recoverSync():pullSync(), 1500);
 setTimeout(() => pcPing(), 1200);

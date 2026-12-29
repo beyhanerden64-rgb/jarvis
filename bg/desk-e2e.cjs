@@ -42,6 +42,15 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
      display:document.getElementById('deskAuto').textContent.slice(0,180)
    })));throw e;
   }
+  await p.evaluate(()=>{
+    const row=(id,t)=>({id,t,ms:10,state:'sonuç alındı'}),now=Date.now();
+    const pair=n=>[row('health',now-n*86400000-10000),row('browser',now-n*86400000)];
+    store.set('core.log',[...pair(2),...pair(1),row('health',now)]);
+    document.querySelector('[data-pref="autoLocal"]').click();
+  });
+  await p.waitForFunction(()=>document.getElementById('deskAuto').textContent.includes('1/1 yerel kontrol tamamlandı'),null,{timeout:10000});
+  a.equal(await p.evaluate(()=>SaturnCore.historyRows().filter(r=>r.auto&&r.id==='browser'&&r.state==='sonuç alındı').length),1);
+  console.log('PASS öğrenilmiş yerel sıra yalnız bir kez çalıştı');
   await p.evaluate(()=>document.getElementById('deskLater').click());
   a.equal(await p.locator('#deskAuto').textContent(),'');
   await p.setViewportSize({width:390,height:844});
