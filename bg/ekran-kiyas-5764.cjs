@@ -10,6 +10,7 @@ const make=()=>open({extra:{'set.autoListen':'0','set.speakOn':'0','teklif.kapal
 function check(name,ok){console.log(ok?'PASS':'FAIL',name);if(!ok)process.exitCode=1}
 (async()=>{
  const a=await make(),b=await make();
+ const mode=process.env.UPDATE_CASE||'normal';
  try{
  for(const {p} of [a,b])await p.evaluate(()=>{
    window.testRemote={updated:0};window.testWrites=0;
@@ -70,9 +71,41 @@ function check(name,ok){console.log(ok?'PASS':'FAIL',name);if(!ok)process.exitCo
  });
  const both='uzak-görev,yerel-görev';
  check('kesintide görevler ve yeniden deneme kaybolmadı',partial.failed&&partial.queue&&partial.list===both&&partial.base.length===0);
+ // Gerçek checkUpdate ile yanıt, açıkken ağ kesintisi veya yenileme anında bekleyen istek.
+ if(mode!=='normal'){
+   const regex=/\/sw\.js\?u=/;
+   const p=b.p;
+   const errors=b.errs.length;
+   if(mode==='denied'){
+     let dropped=0;
+     await p.route(regex,route=>{dropped++;return route.abort('failed')});
+     const ok=await p.evaluate(async()=>await checkUpdate(false));
+     await p.waitForTimeout(220);
+     check('istek reddedildiğinde yenileme başlatılmadı',ok===false && dropped>=1 && b.errs.length===errors);
+     await p.unroute(regex);
+   }else if(mode==='accepted'){
+     const [resp,ok]=await Promise.all([p.waitForResponse(r=>regex.test(r.url()),{timeout:10000}),p.evaluate(()=>checkUpdate(false))]);
+     check('yerel sürüm denetimi tamamlandı',resp.ok()&&ok===true);
+   }else if(mode==='pending'){
+     let signal;
+     const started=new Promise(resolve=>signal=resolve);
+     await p.route(regex,async route=>{
+       signal();
+       await new Promise(done=>setTimeout(done,600));
+       await route.abort('failed').catch(()=>{});
+     });
+     await p.evaluate(()=>{window.__pendingUpdate=checkUpdate(false)});
+     await started;
+   }else throw Error('case');
+   console.log('NAVIGATION',mode,b.errs.length);
+ }
  // Yalnız geçici test profili yeniden açılır. Sahte uzak kayıt değişmez.
  await b.p.reload({waitUntil:'domcontentloaded'});
  await b.p.waitForFunction(()=>!!window.jarvisSync);
+ if(mode==='pending'){
+   await b.p.waitForTimeout(850);
+   await b.p.unroute(/\/sw\.js\?u=/);
+ }
  const replay=await b.p.evaluate(async remote=>{
    clearTimeout(syncTimer);
    sync.ready=()=>true;sync.readFile=async()=>1;

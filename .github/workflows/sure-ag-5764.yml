@@ -1,0 +1,42 @@
+name: Satürn • Güncelleme kontrolü ve sekme yenileme
+on:
+  push:
+    branches: ['denetim/57.6.4-sure-ag']
+permissions:
+  contents: read
+jobs:
+  indirme:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        br: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Geçici profilde süre kaydı
+        env:
+          BR: ${{ matrix.br }}
+        run: |
+          set -euo pipefail
+          python3 -I -B bg/paket-kimlik-5764.py
+          cd bg
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund --ignore-scripts playwright@1.56.0
+          npx playwright install --with-deps "$BR"
+          cd ..
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/yerel.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER"' EXIT
+          curl -fsS --retry 8 --retry-all-errors http://127.0.0.1:8000/ >/dev/null
+          node bg/test-cevrimdisi-5764.cjs
+          node bg/sure-disa-5764.cjs
+          result=0
+          for trial in denied accepted pending normal normal normal; do
+            echo "CASE $trial"
+            UPDATE_CASE=$trial timeout 95s node bg/ekran-kiyas-5764.cjs || result=1
+          done
+          exit "$result"
