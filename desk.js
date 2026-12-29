@@ -357,7 +357,7 @@
         const [m,w]=rows[i],prev=rows[i-1];
         if(m<=prev[0]||w<=prev[1]||m-prev[0]>90000||w-prev[1]>90000||Math.abs((w-prev[1])-(m-prev[0]))>5000||Math.abs((w-a[1])-(m-a[0]))>5000)valid=false;
       }
-      return {release:'ef4e657b6c551f55afee8f7d129f57a18ef879c782d12199da14a6ad7a2a39d3',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
+      return {release:'b67e82aa85faa61352493662722764b0e7896d937a7e754fdb8b31d9f2b1eaf0',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
         current:status.current,gapsBeforeSegment:gaps,seconds:span,consistent:valid,
         reached72h:valid&&span>=259200&&rows.length>=4321,
         columns:['monotonicMs','epochMs'],rows};

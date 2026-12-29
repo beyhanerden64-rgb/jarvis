@@ -1006,7 +1006,7 @@ const recorder = {
     watch(stream);
     const floor = { min: Infinity, blocks: [], noise: 0.004, ticks: 0 };
     let heard = false, voiced = 0, last = Date.now(), lastFrameAt = Date.now();
-    const begun = Date.now(); this.heardAt = 0; window.jarvisVAD?.reset?.();
+    const begun = Date.now(); this.heardAt = 0; this.turnQ = null; window.jarvisVAD?.reset?.();
     const al = (f, rate) => {
       if (!this.active || request !== this.request) return;
       this.rate = rate; lastFrameAt = Date.now();
@@ -1018,7 +1018,8 @@ const recorder = {
       if (++floor.ticks >= 3) { floor.blocks.push(floor.min); if (floor.blocks.length > 6) floor.blocks.shift(); if (floor.blocks.length >= 3) floor.noise = Math.min(0.03, Math.min(...floor.blocks) * 1.1); floor.min = Infinity; floor.ticks = 0; }
       const ms = f.length / rate * 1000;
       const VD = window.jarvisVAD; VD?.push?.(f, rate);
-      if (VD?.ready && VD.state.frames > 4) { /* 52.41 Silero sinirsel algılayıcı: yalnız insan konuşması sayılır, söz bitince ≈0,6 sn'de gönderilir */
+      // Geç başlayan VAD henüz bu sözü duymadıysa sıfır zamanını uzun bir sessizlik sanma.
+      if (VD?.ready && VD.state.frames > 4 && (!voiced || VD.state.lastSpeechAt >= last)) { /* 52.41 Silero sinirsel algılayıcı: yalnız insan konuşması sayılır, söz bitince ≈0,6 sn'de gönderilir */
         if (VD.state.speechMs >= 160) heard = true;
         const sus = Date.now() - VD.state.lastSpeechAt;
         if (heard && VD.turnReady) { /* 52.45 akıllı söz sonu: 250 ms sessizlikte Smart Turn'e sor — cümle bittiyse hemen gönder, yarımsa 1,8 sn'ye kadar bekle */

@@ -6,9 +6,9 @@ def sha(b):return hashlib.sha256(b).hexdigest()
 def checked(b,h):
     if sha(b)!=h:raise ValueError('Paketin sürüm bilgisi uyuşmuyor')
     return b
-web_hash='9119f3615b8bdab9c7be94a7f2c19044c50c0f92b644b7ffc6fd8af6af47b5a6'
-win_hash='b375328a31172bf273efaadc0ae45d2f1d697021423fe782bf1ed27e7ceb126f'
-readme="""SATÜRN 57.6.4   •   Paket ef4e657b6c55   •   Yardımcı 332f794b
+web_hash='a1361af6ddb2c720604add5f8806b9ad5eff60857132252d632e1f6488db843b'
+win_hash='d4d7b4c4c20cc8f4b5773124a668bb89f9143d53bf90bdc8f83f773496c221e9'
+readme="""SATÜRN 57.6.4   •   Paket b67e82aa85fa   •   Yardımcı 332f794b
 Bu kopya GitHub Pages üzerinde çalışan sürümden ayrıdır. Python 3.10 veya
 üzeri önceden kurulu olmalıdır. Bu paket program kurmaz.
 
@@ -27,6 +27,13 @@ denetimini bağlamanız gerekmez. Yerel önizleme sayfası dış veri ve servis
 isteklerini kısıtlar. Canlı hava durumu, bulut sohbeti, gerçek uzak eşitleme,
 uzak ekran veya harici siteleri bu denemeyle doğrulayamazsınız.
 
+Ses hazırlığı
+Ses yakalama başlarken konuşma algılayıcısı ve gürültü filtresi
+arka planda yüklenir. İlk yükleme sırasında temel ses düzeyi yöntemi
+kullanılır. Bu değişiklik mikrofon izni vermez ve mikrofonu kendi
+başına açmaz. Önceden açmak için “konuşma algılayıcı aç” ve
+“gürültü temizleyici aç” komutları kullanılabilir.
+
 Tarayıcısız kullanım
 Yardimci klasöründeki KONTROL.cmd sohbet denetimini çalıştırır.
 SOHBET.cmd yazılı soru alır. Örneğin “Ayla 18 yaşında ve Bora ondan dört
@@ -39,8 +46,8 @@ BASLAT.cmd yalnız ayrıca başlatılan 72 saatlik yerel ölçümdür. Web sayfa
 onu otomatik başlatmaz. Ölçümün sınırları OKU-72.txt içinde anlatılır.
 Bu pakette gerçek bir 72 saat sonucu veya bağımsız denetim raporu yoktur.
 
-Web ve yardımcı https://github.com/beyhanerden64-rgb/jarvis/tree/denetim/57.6.4-sure-son
-Paket kimliği ef4e657b6c551f55afee8f7d129f57a18ef879c782d12199da14a6ad7a2a39d3
+Web ve yardımcı https://github.com/beyhanerden64-rgb/jarvis/tree/denetim/57.6.4-ses-baslangic
+Paket kimliği b67e82aa85faa61352493662722764b0e7896d937a7e754fdb8b31d9f2b1eaf0
 Web dosya listesi SHA-256 """+web_hash+"""
 Windows yardımcı ZIP SHA-256 """+win_hash+'\n'
 launcher=r'''"""Yalnız yerel deneme. Dosyalar başlamadan önce doğrulanır."""
