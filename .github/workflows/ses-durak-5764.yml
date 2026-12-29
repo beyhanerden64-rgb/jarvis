@@ -1,0 +1,135 @@
+name: Satürn • Duraklama ayarı ve mikrofon tanısı
+on:
+  push:
+    branches: ['denetim/57.6.4-ses-durak']
+permissions:
+  contents: read
+jobs:
+  cekirdek:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          python3 -I -B bg/alan-5764.py aday.zip
+          echo "21977e734cbbe51c6912adae9694176195938e1ad07015b51305010027163fc4  aday.zip" | sha256sum -c
+          echo "701439fb60272c3c195319b445bf399aa6ccaedda9d3e737d3ff28634f396078  paket.json" | sha256sum -c
+          node bg/canli-devam-yaris-test.cjs
+          node bg/dayaniklilik-kanit-test.cjs
+          python3 -I -B bg/paket-kimlik-5764.py
+          node bg/sekme-sure-5764.cjs
+          node bg/gec-ses-5764.cjs
+          node bg/ses-yasam-5764.cjs
+          node bg/model-5721.cjs
+          node bg/regression-5721.cjs
+          python3 -I -B bg/ortak-sure-5764.py
+          node --test bg/esitle-5764.cjs bg/kanit-5763.cjs bg/birlik-5763.cjs bg/kamera-akis-5763.cjs
+          for file in connection-test core-test denge-575 guncelleme-5722 tur-koruma istek-test desk-test sayim-test; do node "bg/$file.cjs"; done
+          python3 -I -B pc/sohbet576/durum_test.py
+          python3 -I -B pc/sohbet576/eslesme_test.py
+          python3 -I -B bg/sayi-kontrol.py
+          python3 -I -B bg/eslesme-5764.py --offline
+          python3 -I -B bg/kesinti-5764.py --offline
+          python3 -I -B pc/sohbet576/iliski_test.py
+          python3 -I -B pc/sohbet576/gecis_test.py
+          python3 -I -B pc/sohbet576/olc.py
+          python3 -I -B bg/pc-test.py
+          python3 -I -B pc/sohbet576/sure_test.py
+          python3 -I -B pc/sohbet576/ileti_test.py
+          python3 -I -B pc/sohbet576/mantik_test.py
+          python3 -I -B pc/sohbet576/konum_test.py
+          sha256sum paket.json pc/jarvis_pc.py
+          python3 -B - <<'PYTHON'
+          from pathlib import Path
+          import json,hashlib
+          manifest=json.loads(Path('paket.json').read_text())
+          assert len(manifest)==235
+          for path,sha in manifest.items():assert hashlib.sha256(Path(path).read_bytes()).hexdigest()==sha,path
+          print('PASS 235 dosya')
+          PYTHON
+
+  deneme:
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: '1'
+      BR: chromium
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+        with:
+          path: kaynak
+          persist-credentials: false
+      - name: Sabit sürüm, aynı arşiv
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd kaynak
+          git rev-parse HEAD
+          python -I -B -X utf8 bg/derle-572.py
+          python -I -B -X utf8 bg/paket-kimlik-5764.py
+          python -I -B -X utf8 bg/ortak-sure-5764.py
+          python -I -B -X utf8 bg/alan-5764.py Yardimci.zip
+          python -I -B -X utf8 bg/deneme-paketi-5764.py Deneme.zip Yardimci.zip
+          python -I -B -X utf8 bg/istek-kesinti-5764.py Deneme.zip
+          echo "644d4e25f82ddc678a8876949472758c92216baad3cf0b4915513637ac7b52ba  Deneme.zip" | sha256sum -c
+      - name: Yerel sunucu ve iki geçici tarayıcı profili
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd kaynak/bg
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund --ignore-scripts playwright@1.56.0
+          npx playwright install chromium
+          cd ..
+          python -I -B -X utf8 bg/deneme-sina-5764.py Deneme.zip --tarayici
+      - name: Windows doğrulama başlatıcısı
+        shell: cmd
+        run: |
+          cd kaynak\demo
+          echo. | call DOGRULA.cmd
+          if errorlevel 1 exit /b 1
+
+  indirme:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        br: [webkit, chromium]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Geçici profilde süre kaydı
+        env:
+          BR: ${{ matrix.br }}
+        run: |
+          set -euo pipefail
+          python3 -I -B bg/paket-kimlik-5764.py
+          cd bg
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund --ignore-scripts playwright@1.56.0
+          npx playwright install --with-deps "$BR"
+          cd ..
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/yerel.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER"' EXIT
+          curl -fsS --retry 8 --retry-all-errors http://127.0.0.1:8000/ >/dev/null
+          result=0
+          LOCK_MIC=1 timeout 100s node bg/ses-tarayici-5764.cjs || result=1
+          LOCK_MIC=0 timeout 100s node bg/ses-tarayici-5764.cjs || result=1
+          timeout 100s node bg/desk-e2e.cjs || result=1
+          export AFTER_BOOT=1
+          timeout 100s node bg/sure-disa-5764.cjs || result=1
+          for trial in denied accepted pending normal normal normal; do
+            echo "CASE $trial"
+            UPDATE_CASE=$trial timeout 95s node bg/ekran-kiyas-5764.cjs || result=1
+          done
+          exit "$result"

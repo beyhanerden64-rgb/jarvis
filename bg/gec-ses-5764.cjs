@@ -5,10 +5,10 @@ const app=fs.readFileSync(path.join(process.argv[2]||path.join(__dirname,'..'),'
 const a=app.indexOf('const recorder = {'),b=app.indexOf('  finish() {',a);
 assert(a>0&&b>a);
 const program=new vm.Script(app.slice(a,b)+'finish(){if(!this.active)return;this.active=false;ended(Date.now())}}; recorder');
-async function run(cold,onset,delay,smart,track){
+async function run(cold,onset,delay,smart,track,pause=1000,prob=null){
  let t=100000,frame,done,firstEnd;
- const vad={ready:false,push(){},reset(){},state:{frames:0,lastSpeechAt:0,speechMs:0},turnReady:smart,turn:async()=>null};
- const ctx={window:{jarvisVAD:vad},AudioHub:{prime(){},mic:async()=>({getAudioTracks:()=>[]}),capture:(s,f)=>{frame=f;return{}}},wake:{stop(){}},server:{stt:true},micOn:false,setPhase(){},setInterval(){},clearInterval(){},continuous:false,setting:()=>1000,JarvisLiveDictation:{endPause:n=>n},Date:{now:()=>t},ended:now=>{done=now-100000}};
+ const vad={ready:false,push(){},reset(){},state:{frames:0,lastSpeechAt:0,speechMs:0},turnReady:smart,turn:async()=>prob};
+ const ctx={window:{jarvisVAD:vad},AudioHub:{prime(){},mic:async()=>({getAudioTracks:()=>[]}),capture:(s,f)=>{frame=f;return{}}},wake:{stop(){}},server:{stt:true},micOn:false,setPhase(){},setInterval(){},clearInterval(){},continuous:false,setting:()=>pause,JarvisLiveDictation:{endPause:n=>n},Date:{now:()=>t},ended:now=>{done=now-100000}};
  const recorder=program.runInNewContext(ctx);await recorder.start();assert(frame);
  const speech=new Float32Array(1600).fill(.12),silence=new Float32Array(1600);
  for(let i=0;i<55;i++){
@@ -36,4 +36,11 @@ async function run(cold,onset,delay,smart,track){
   const fallback=await run(99,onset,0,smart,false);assert.equal(fallback.done,fallback.firstEnd+1100);
  }
  console.log('PASS 12 hazır veya yüklenemeyen algılayıcı');
+ let n=0;
+ for(const pause of [1400,2100])for(const score of [null,0.1,0.4,0.95])for(const when of [0,6,99])for(const smart of [true,false]){
+   const r=await run(when,0,0,smart,true,pause,score);
+   assert.equal(r.done,r.firstEnd+pause+100);
+   n++;
+ }
+ console.log('PASS bekleme seçimi',n);
 })().catch(e=>{console.error(e);process.exitCode=1});

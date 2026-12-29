@@ -12,11 +12,12 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
      if(u.pathname.startsWith('/vad/')||u.pathname.startsWith('/zerre/ort/'))calls.push(u.pathname);
      return route.fallback();
    });
-   await p.addInitScript(()=>{
+   p.on('pageerror',e=>console.error('PAGE ERROR',e.stack));
+   await p.addInitScript(locked=>{
      if(window!==top)return;
      window.micCalls=0;
-     if(navigator.mediaDevices)Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:()=>{window.micCalls++;return Promise.reject(new Error('Sınama profili'))}});
-   });
+     if(navigator.mediaDevices)Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:!locked,writable:!locked,value:()=>{window.micCalls++;return Promise.reject(new Error('Sınama profili'))}});
+   },process.env.LOCK_MIC==='1');
  }});
  try{
    const p=h.p;
@@ -53,6 +54,10 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
    a.equal(r.mic,0);a.equal(r.count,1);a.equal(r.filter,true);
    a.ok(r.vad!==null&&r.rn!==null&&r.silence>=0&&r.silence<0.5);
    a.equal(calls.filter(x=>x.endsWith('rnnoise.wasm')).length,1);
+   const diag=await p.evaluate(()=>({api:!!navigator.mediaDevices,observer:window.jarvisSesAgi?.T?.micObserver||'',ok:!!window.jarvisSesAgi?.diagnose}));
+   console.log('DIAG',BR,process.env.LOCK_MIC,JSON.stringify(diag));
+   a.ok(diag.ok&&diag.api);
+   a.equal(diag.observer,process.env.LOCK_MIC==='1'?'readonly':'');
    a.deepEqual(h.errs,[]);
  }finally{await h.b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -35,8 +35,25 @@
       SRc.prototype.start = function (...a) { if (!this.__saL && typeof this.addEventListener === 'function') { this.__saL = true; this.addEventListener('start', () => ev('mik', { d: 'dinliyor' })); this.addEventListener('error', e => ev('mik', { d: 'hata: ' + e.error }));
         this.addEventListener('result', e => { const r = e.results?.[e.results.length - 1]; if (r?.isFinal) ev('tanıma', { x: MASK(r[0]?.transcript) }); }); }
         try { return os.apply(this, a); } catch (x) { ev('mik', { d: 'başlatılamadı: ' + x.message }); throw x; } }; } }
-  if (navigator.mediaDevices?.getUserMedia && !navigator.mediaDevices.getUserMedia.__sa) { const g0 = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-    navigator.mediaDevices.getUserMedia = async c => { try { const s = await g0(c); if (c?.audio) ev('mik', { d: 'mikrofon açıldı' }); return s; } catch (e) { if (c?.audio) ev('mik', { d: 'mikrofon AÇILAMADI: ' + e.name }); throw e; } }; navigator.mediaDevices.getUserMedia.__sa = true; }
+  // Mikrofon işlevi salt okunursa yalnız bu tanı adımını atla.
+  try {
+    const media = navigator.mediaDevices;
+    if (media?.getUserMedia && !media.getUserMedia.__sa) {
+      const g0 = media.getUserMedia.bind(media);
+      const observe = async c => {
+        try {
+          const s = await g0(c);
+          if (c?.audio) ev('mik', { d: 'mikrofon açıldı' });
+          return s;
+        } catch (e) {
+          if (c?.audio) ev('mik', { d: 'mikrofon AÇILAMADI: ' + e.name });
+          throw e;
+        }
+      };
+      observe.__sa = true;
+      if (!Reflect.set(media, 'getUserMedia', observe)) T.micObserver = 'readonly';
+    }
+  } catch { T.micObserver = 'unavailable'; }
   let odakSon = 0; setInterval(() => { try { const s = window.jarvisOdak?.stat; if (s && s.son && s.son !== odakSon) { odakSon = s.son; ev('odak', { d: 'yok sayıldı: ' + s.sebep }); } const L = window.jarvisLive?.state?.()?.drops; if (L?.length) { const d = L[L.length - 1]; if (d.t !== T.ld) { T.ld = d.t; ev('odak', { d: 'CANLI yok saydı: ' + d.why }); } } } catch {} }, 1500);
 
   /* ---- tanı ---- */

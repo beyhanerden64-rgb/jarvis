@@ -6,9 +6,9 @@ def sha(b):return hashlib.sha256(b).hexdigest()
 def checked(b,h):
     if sha(b)!=h:raise ValueError('Paketin sürüm bilgisi uyuşmuyor')
     return b
-web_hash='a1361af6ddb2c720604add5f8806b9ad5eff60857132252d632e1f6488db843b'
-win_hash='d4d7b4c4c20cc8f4b5773124a668bb89f9143d53bf90bdc8f83f773496c221e9'
-readme="""SATÜRN 57.6.4   •   Paket b67e82aa85fa   •   Yardımcı 332f794b
+web_hash='701439fb60272c3c195319b445bf399aa6ccaedda9d3e737d3ff28634f396078'
+win_hash='21977e734cbbe51c6912adae9694176195938e1ad07015b51305010027163fc4'
+readme="""SATÜRN 57.6.4   •   Paket 0e8f869827d8   •   Yardımcı 332f794b
 Bu kopya GitHub Pages üzerinde çalışan sürümden ayrıdır. Python 3.10 veya
 üzeri önceden kurulu olmalıdır. Bu paket program kurmaz.
 
@@ -28,6 +28,8 @@ isteklerini kısıtlar. Canlı hava durumu, bulut sohbeti, gerçek uzak eşitlem
 uzak ekran veya harici siteleri bu denemeyle doğrulayamazsınız.
 
 Ses hazırlığı
+Kayıt yolunda Dengeli ve Rahat seçenekleri söz sonu tahmininden önce
+gelir. Kısa ve Hızlı seçeneklerinde hızlı bitiş kararı sürebilir.
 Ses yakalama başlarken konuşma algılayıcısı ve gürültü filtresi
 arka planda yüklenir. İlk yükleme sırasında temel ses düzeyi yöntemi
 kullanılır. Bu değişiklik mikrofon izni vermez ve mikrofonu kendi
@@ -46,8 +48,8 @@ BASLAT.cmd yalnız ayrıca başlatılan 72 saatlik yerel ölçümdür. Web sayfa
 onu otomatik başlatmaz. Ölçümün sınırları OKU-72.txt içinde anlatılır.
 Bu pakette gerçek bir 72 saat sonucu veya bağımsız denetim raporu yoktur.
 
-Web ve yardımcı https://github.com/beyhanerden64-rgb/jarvis/tree/denetim/57.6.4-ses-baslangic
-Paket kimliği b67e82aa85faa61352493662722764b0e7896d937a7e754fdb8b31d9f2b1eaf0
+Web ve yardımcı https://github.com/beyhanerden64-rgb/jarvis/tree/denetim/57.6.4-ses-durak
+Paket kimliği 0e8f869827d84e7ad342e7112dc4f5a5479f9ac41238d8b90f81c0d15080bb7b
 Web dosya listesi SHA-256 """+web_hash+"""
 Windows yardımcı ZIP SHA-256 """+win_hash+'\n'
 launcher=r'''"""Yalnız yerel deneme. Dosyalar başlamadan önce doğrulanır."""

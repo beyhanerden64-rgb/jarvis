@@ -1022,7 +1022,12 @@ const recorder = {
       if (VD?.ready && VD.state.frames > 4 && (!voiced || VD.state.lastSpeechAt >= last)) { /* 52.41 Silero sinirsel algılayıcı: yalnız insan konuşması sayılır, söz bitince ≈0,6 sn'de gönderilir */
         if (VD.state.speechMs >= 160) heard = true;
         const sus = Date.now() - VD.state.lastSpeechAt;
-        if (heard && VD.turnReady) { /* 52.45 akıllı söz sonu: 250 ms sessizlikte Smart Turn'e sor — cümle bittiyse hemen gönder, yarımsa 1,8 sn'ye kadar bekle */
+        // Dengeli ve Rahat seçimleri, erken bitiş tahmininden önceliklidir.
+        const pause = Number(setting('pause'));
+        const longPause = pause === 1400 || pause === 2100;
+        if (heard && longPause) {
+          if (sus > pause) this.finish();
+        } else if (heard && VD.turnReady) { /* 52.45 akıllı söz sonu: 250 ms sessizlikte Smart Turn'e sor — cümle bittiyse hemen gönder, yarımsa 1,8 sn'ye kadar bekle */
           const T = this.turnQ || (this.turnQ = { at: 0, p: null, busy: false });
           if (sus > 250 && !T.busy && T.at !== VD.state.lastSpeechAt) { T.busy = true; T.at = VD.state.lastSpeechAt; T.p = null;
             const all = this.chunks.slice(-Math.ceil(8 * rate / f.length)), n = all.reduce((a, c) => a + c.length, 0), m = new Float32Array(n); let o = 0; for (const c of all) { m.set(c, o); o += c.length; }
