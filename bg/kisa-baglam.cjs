@@ -34,6 +34,19 @@ let fails=0;const check=(name,v)=>{if(!v)fails++;console.log(v?'PASS':'FAIL',nam
   check('Kasa, görev ve örnek kişi kayıtları korundu',out.every(r=>r[3]));
   check('Yakalanmayan sayfa hatası yok',!h.errs.length);
   check('Her kısa ifade için yerel çıktı var',out.every(r=>r[1]));
+  check('Bağlamsız ilk üç komutta açıklama istenir',out.slice(0,9).every(r=>r[4].includes('?')));
+  const context=await p.evaluate(()=>{
+   const saved=localCommand;
+   const calls=[];
+   try{
+    localCommand=q=>{calls.push(q);return 'Örnek bağlam yanıtı'};
+    return ['topla','zoom','çek'].map(q=>jarvisYerelCoz(q).local);
+   }finally{localCommand=saved}
+  });
+  check('Mevcut bağlam cevabı korunuyor',context.every(t=>t==='Örnek bağlam yanıtı'));
+  const full=await p.evaluate(()=>['2 ile 3 topla','7 ile 5 topla','12 ile 9 topla'].map(q=>String(jarvisYerelCoz(q).local)));
+  console.log('SUM',JSON.stringify(full));
+  check('Açık sayı isteği korunuyor',full.every((t,i)=>t.includes(String([5,12,21][i]))&&!t.includes('Neyi toplayayım')));
   assert.equal(fails,0);
  }finally{await h.b.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

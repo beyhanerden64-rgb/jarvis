@@ -798,6 +798,13 @@ function yerelCoz0(t) {
   if (text && (!local || /^🤔/.test(String(local)))) { const e = esle(text); if (e && typeof e === 'object') return { text, local: e.soz }; if (e) { const l2 = localCommand(e); if (l2 && !/^🤔/.test(String(l2))) { local = l2; text = e; } } }
   if (text && (!local || /^🤔/.test(String(local)))) { const d = String(text).replace(/\p{L}+/gu, w => (katSoz && katSoz.has(katFold(w))) ? w : w.replace(/(\p{L})\1+/gu, '$1')); /* 54.5: bilinen kelimeye dokunma (“hakkında” → “hakında” olunca bilgi isteği site aramasına düşüyordu) */ if (d !== text) { try { const l2 = localCommand(d); if (l2 && !/^🤔/.test(String(l2))) { local = l2; text = d; } } catch {} } } /* yedek: hiç eşleşme yoksa tüm çift harfleri teke indirip bir kez dene */
   if (text && (!local || /^🤔/.test(String(local)))) { const d = harfDuzelt(text); if (d !== text) { try { const l2 = localCommand(d); if (l2 && !/^🤔/.test(String(l2))) { local = l2; text = d; } } catch {} } }
+  // Açık anatomiyi veya kamerayı yöneten komutlar önce kendi bağlamında çalışır.
+  // Bağlam yoksa tek sözcükle bir işlem başlatma ve modeli çağırma.
+  if (!local && !window.jarvisUltra?.guest?.()) {
+    if (z === 'topla') local = 'Neyi toplayayım? Sayıları yazabilir veya açık anatomi modelinin parçalarını birleştirebilirsin.';
+    if (z === 'zoom') local = 'Neyi yakınlaştırayım? Anatomi modelini mi, kamerayı mı, Zoom uygulamasını mı kastediyorsun?';
+    if (z === 'cek') local = 'Ne çekeyim? Fotoğraf için önce kamerayı açıp “çek” diyebilirsin.';
+  }
   return { text, local };
 }
 window.jarvisYerelCoz = yerelCoz; window.jarvisHarfDuzelt = harfDuzelt; window.jarvisOnIsle = onIsle; window.jarvisCiftHarf = ciftHarf;
