@@ -7,7 +7,7 @@ def sha(b):return hashlib.sha256(b).hexdigest()
 def compute(root,release):
     # Kendi kimliğimizi hesaplamaya katmamak için üç etiket yerini sabitle.
     manifest=json.loads((root/'paket.json').read_bytes())
-    assert len(manifest)==235 and 'desk.js' in manifest
+    assert len(manifest)==236 and 'desk.js' in manifest and 'merkez58.js' in manifest
     files={}
     for name in SOURCES:
         b=(root/name).read_text('utf8').encode('utf8')

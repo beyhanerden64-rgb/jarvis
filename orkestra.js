@@ -60,17 +60,40 @@
   async function transfer(target, task) {
     if (!task) throw Error('Hangi iş? “bilgisayarda devam et: …”');
     const L = S.get('aktarim', []);
-    if (/bilgisayar|pc/.test(fold(target)) && opt('pcToken') && TOOLS.pc_ajan) { L.push({ t: Date.now(), task: short(task, 80), hedef: 'bilgisayar' }); S.set('aktarim', L.slice(-30)); const r = await window.jarvisRunTools([`pc_ajan|${task}`], {}); return `🖥 Bilgisayara aktarıldı: “${short(task, 60)}” — yardımcı ekranı görerek sürdürüyor (kritik adımda onay ister).\n${short(r?.text || '', 500)}`; }
+    if (/bilgisayar|pc/.test(fold(target)) && opt('pcToken') && TOOLS.pc_ajan) {
+      const r = await window.jarvisRunTools([`pc_ajan|${task}`], {});
+      const text=String(r?.text||'').trim();
+      L.push({t:Date.now(),task:short(task,80),hedef:'bilgisayar'}); S.set('aktarim',L.slice(-30));
+      return (text?'Bilgisayar yardımcısının yanıtı — sonucu kontrol et.\n'+short(text,500):'Bilgisayarda işlem doğrulanamadı.');
+    }
     const id = saveItem({ kind: 'task', text: `[AKTARIM:${DEV}] ${short(task, 300)}` });
     if (!id) return 'Görev kaydedilemedi. Diğer cihaza aktarım başlatılmadı.';
     L.push({ t: Date.now(), task: short(task, 80), hedef: 'diğer cihaz', id }); S.set('aktarim', L.slice(-30));
     let sync = 'kapalı'; try { if (window.jarvisSync?.enabled?.()) { sync = await window.jarvisSync.push() ? 'gönderildi' : 'yeni kayıt bekliyor'; } } catch (e) { sync = 'hata: ' + short(e.message, 40); }
     if (sync !== 'gönderildi')
       return 'BEKLEMEDE — Görev yerel listeye eklendi. Diğer cihaza aktarım doğrulanamadı. Eşitleme: ' + sync + (sync === 'kapalı' ? ' (Ayarlar → Eşitleme)' : '');
-    return `📲 Aktarım hazır: “${short(task, 60)}”\n• Şifreli eşitleme: ${sync}\n• Diğer cihazda Satürn açılınca “burada sürdür?” kartı çıkar ve iş kaldığı yerden devam eder.${/bilgisayar|pc/.test(fold(target)) && !opt('pcToken') ? '\n(Bilgisayar yardımcısı kurulu olsaydı doğrudan bilgisayarda ekranı görerek sürerdi.)' : ''}\nDürüst not: bulutta yapay zekâ ile kendi başına çalışan bir sunucumuz yok; aktarım cihazlar arası.`;
+    return `📲 Aktarım hazır: “${short(task, 60)}”\n• Şifreli eşitleme: ${sync}\n• Diğer cihazda Satürn açılınca görevi Yönetim merkezinde inceleyip taslağa alabilirsin.${/bilgisayar|pc/.test(fold(target)) && !opt('pcToken') ? '\n(Bilgisayar yardımcısı kurulu olsaydı doğrudan bilgisayarda ekranı görerek sürerdi.)' : ''}\nDürüst not: bulutta yapay zekâ ile kendi başına çalışan bir sunucumuz yok; aktarım cihazlar arası.`;
   }
-  function incoming() { return (typeof items !== 'undefined' ? items : []).filter(i => i.kind === 'task' && !i.done && /^\[AKTARIM:([^\]]+)\]/.test(i.text || '') && RegExp.$1 !== DEV && !(S.get('alindi', []).includes(i.id))); }
-  function offerIncoming() { const I = incoming(); if (!I.length) return 0; const A = S.get('alindi', []); for (const i of I.slice(0, 2)) { A.push(i.id); const task = i.text.replace(/^\[AKTARIM:[^\]]+\]\s*/, ''); try { const b = bubble('ai', `📲 Diğer cihazda başlattığın iş: “${short(task, 80)}” — burada sürdüreyim mi?`); b.el.append(el('div', { class: 'tool' }, el('button', { type: 'button', class: 'btn', onclick: e => { e.target.parentElement.remove(); try { const it = items.find(x => x.id === i.id); if (it) { it.done = true; persist(); } } catch {} typedTurn(task, false); } }, '▶ Burada sürdür'), el('button', { type: 'button', class: 'btn ghost', onclick: e => e.target.parentElement.remove() }, 'Sonra'))); } catch {} } S.set('alindi', A.slice(-100)); return I.length; }
+  function incoming() {
+    if(guest()||window.SaturnCore?.restricted?.()||window.SaturnCore?.privateOff?.())return [];
+    return (typeof items==='undefined'?[]:items).filter(i=>{
+      const match=/^\[AKTARIM:([^\]]+)\]\s*(.+)$/s.exec(i.text||'');
+      return i.kind==='task'&&!i.done&&!i.private&&!i.archived&&!i.arsiv&&!i.hidden&&!i.incognito&&!i.deleted&&!i.silindi&&match&&match[1]!==DEV;
+    });
+  }
+  // Yalnız bildirimi ertele. Görev, kullanıcı sonucu doğrulayana kadar listede kalır.
+  function offerIncoming() {
+    const I=incoming(), A=S.get('alindi',[]);
+    if(!I.length||!window.SaturnHub||!Array.isArray(A))return 0;
+    const next=I.filter(i=>!A.includes(i.id));
+    if(!next.length)return 0;
+    const b=bubble('ai','Diğer cihazdan bekleyen görev var. Önce içeriğini incele.');
+    b.el.append(el('div',{class:'tool'},
+      el('button',{type:'button',class:'btn',onclick:()=>window.SaturnHub.open()},'Görevleri incele'),
+      el('button',{type:'button',class:'btn ghost',onclick:e=>e.target.parentElement.remove()},'Sonra')));
+    S.set('alindi',A.concat(next.map(i=>i.id)).slice(-100));
+    return next.length;
+  }
   setTimeout(() => { try { if (!guest()) offerIncoming(); } catch {} }, 6000); setInterval(() => { try { if (!guest() && !document.hidden) offerIncoming(); } catch {} }, 5 * 60000);
 
   /* ================= 3: NEDENSEL ZEKÂ ================= */

@@ -296,5 +296,6 @@ Not: 42 bin satırlık birinci taraf kod SATIR SATIR elle okunmadı; elle incele
 
 - pusula.js — 57.1.0 · Yerel işler, yetenek durumları, zaman aşımı ve Türkçe yönlendirme.
 - kesif573.js — 57.3 · Zaman dilimi, uyarlamalı kalite ve iki kaynaklı yayın radarı. Test: bg/matrix-573.cjs ve bg/kesif-573-e2e.cjs.
+- merkez58.js — 58.0.0 · Yönetim merkezi, görevler, ses, görsel, yayın karşılaştırması ve cihaz durumu. Test bg/merkez58-e2e.cjs
 - desk.js — 57.2.0 · Kontrol listeleri, görsel tercihler, sonuçlar ve yerel yedek denetimi.
 - Test dalında yerel sunucudan önce `python bg/derle-572.py` çalıştırın. Kaynak şablon ve derleme çıktısı SHA-256 ile doğrulanır. Üretim paketi hazırlanmamıştır.

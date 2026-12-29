@@ -223,6 +223,9 @@
   function route(t){
     if(core.restricted()||typeof t!=='string'||t.length>220)return null;
     const f=normalize(t);
+    if(/^(?:yonetim merkezini ac|yonetim merkezi|aktarimlari goster|yarim kalan islerimi goster)$/.test(f)||/^saturn 58$/.test(fold(t).trim())){
+      return W.SaturnHub?.open()?'Yönetim merkezi açıldı.':'Yönetim merkezi açılamadı.';
+    }
     if(/^(?:calisma masasini ac|denetim panelini ac|canli denetimi ac)$/.test(f)){
       const section=$id(f.startsWith('calisma')?'deskPane':'corePanel');
       if(!section||typeof openDrawer!=='function')return 'Panel henüz yüklenmedi.';
@@ -384,7 +387,7 @@
         const [m,w]=rows[i],prev=rows[i-1];
         if(m<=prev[0]||w<=prev[1]||m-prev[0]>90000||w-prev[1]>90000||Math.abs((w-prev[1])-(m-prev[0]))>5000||Math.abs((w-a[1])-(m-a[0]))>5000)valid=false;
       }
-      return {release:'7b0de90bebc6f1534014bf631788409aa0131aca24857823b6619ce3fcf856c2',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
+      return {release:'f02eefbf3db044c559f8531382db963ef1e8e21d5ba950d95d726a63ae1066d1',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
         current:status.current,gapsBeforeSegment:gaps,seconds:span,consistent:valid,
         reached24h:valid&&span>=86400&&rows.length>=1441,
         reached72h:valid&&span>=259200&&rows.length>=4321,
@@ -471,7 +474,7 @@
   @media(max-width:480px){#deskPane .twins button{min-height:46px}#deskPane .deck{padding-inline:9px}}
   body.sat-audio #orb,body.sat-audio #arkaCv,body.sat-audio .left,body.sat-audio .right{visibility:hidden!important}
   </style>
-  <summary>Çalışma masası · 57.6.5</summary>
+  <summary>Çalışma masası · 58.0.0</summary>
   <div class="deck">
    <button id="deskDuration" aria-describedby="deskDurationNote" type="button">Görünür süre kaydını indir</button>
    <p class="chip" id="deskDurationNote">Yalnız açık sekmedeki son kesintisiz dönem ve zaman damgaları. Cihaz kilitlenir, sekme gizlenir veya yenilenirse süre baştan başlar. Ses, mesaj veya konum eklenmez.</p>
