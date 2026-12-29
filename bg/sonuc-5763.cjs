@@ -69,5 +69,24 @@ const {open,BR}=require('./ortak.cjs');
    a.equal(n,i<4?0:1);a(reply);if(n)a(Math.abs(sec-90)<2);
  }
  console.log('PASS '+BR+' sesli komut metni, 4 olumsuz komut ve 2 kesirli süre');
+ const rescue=await p.evaluate(async()=>{
+   const old=window.fetch;let calls=0,models=0,aborts=0;
+   window.fetch=(u,opt={})=>{
+     if(String(u).includes('generativelanguage'))models++;
+     calls++;
+     return new Promise((resolve,reject)=>{opt.signal?.addEventListener('abort',()=>{aborts++;reject(new DOMException('İptal','AbortError'))},{once:true})});
+   };
+   try{
+     const t=performance.now(),r=await jarvisNet.cevapla('Deniz neden mavidir?','',{ms:220,signal:new AbortController().signal});
+     const elapsed=performance.now()-t;
+     const c=new AbortController(),s=performance.now();
+     const task=jarvisNet.cevapla('Kutup neden soğuktur?','',{ms:3500,signal:c.signal});
+     setTimeout(()=>c.abort(),60);
+     const r2=await task;
+     return {elapsed,second:performance.now()-s,none:r===null&&r2===null,calls,models,aborts};
+   }finally{window.fetch=old}
+ });
+ a(rescue.none && rescue.calls>=2 && rescue.aborts>=2 && !rescue.models && rescue.elapsed<1700 && rescue.second<1500,JSON.stringify(rescue));
+ console.log('PASS '+BR+' yedek kaynaklar yanıt vermezse süre sınırı ve iptal',JSON.stringify(rescue));
  console.log('PASS hesap sonucu, olumsuz emir, ondalık süre, yeniden açılış');await h.b.close();process.exit(0);
 })().catch(e=>{console.error(e.message.slice(0,300));process.exit(1)});

@@ -14,8 +14,10 @@ const verOf = k => k.replace('jarvis-app-', '');
 const vnum = v => verOf(v).split('.').map(Number).reduce((a, x, i) => a + (x || 0) / 1000 ** i, 0);
 let PIN; // undefined: henüz okunmadı
 const pinNow = async () => { if (PIN === undefined) { const p = await metaGet('pin'); PIN = p && Date.now() - p.t < 3 * 864e5 && await caches.has(p.cache) ? p.cache : null; } return PIN; };
+// Chromium denetleyiciyi etkinleştirme bitmeden bağlayabilir.
+let transition = Promise.resolve();
 self.addEventListener('activate', e => {
-  e.waitUntil((async () => {
+  e.waitUntil(transition = (async () => {
     const keys = await caches.keys(), cur = await metaGet('cur');
     let prev = cur && cur !== CACHE ? cur : await metaGet('prev');
     if (!prev || prev === CACHE || !keys.includes(prev)) prev = keys.filter(k => k.startsWith('jarvis-app-') && k !== CACHE).sort((a, b) => vnum(b) - vnum(a))[0] || null;
@@ -26,15 +28,15 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('message', e => {
   const d = e.data || {}, port = e.ports && e.ports[0], reply = x => { try { port && port.postMessage(x); } catch {} };
-  if (d.type === 'surum') e.waitUntil((async () => { const prev = await metaGet('prev'); reply({ cur: verOf(CACHE), prev: prev && await caches.has(prev) ? verOf(prev) : null, pin: (await pinNow()) ? verOf(PIN) : null }); })());
-  if (d.type === 'sabitle') e.waitUntil((async () => {
+  if (d.type === 'surum') e.waitUntil((async () => { await transition; const prev = await metaGet('prev'); reply({ cur: verOf(CACHE), prev: prev && await caches.has(prev) ? verOf(prev) : null, pin: (await pinNow()) ? verOf(PIN) : null }); })());
+  if (d.type === 'sabitle') e.waitUntil((async () => { await transition;
     const prev = await metaGet('prev');
     if (!prev || !(await caches.has(prev))) return reply({ ok: false, why: 'önceki sürüm bu cihazda saklı değil' });
     const r = await (await caches.open(prev)).match('./');
     if (!r || !(await r.text()).includes('.js?v=' + verOf(prev) + '"')) return reply({ ok: false, why: 'önceki sürümün sayfası eksik' });
     await metaSet('pin', { cache: prev, t: Date.now(), why: String(d.why || '').slice(0, 200) }); PIN = prev; reply({ ok: true, to: verOf(prev) });
   })());
-  if (d.type === 'coz') e.waitUntil((async () => { await metaSet('pin', null); PIN = null; reply({ ok: true, cur: verOf(CACHE) }); })());
+  if (d.type === 'coz') e.waitUntil((async () => { await transition; await metaSet('pin', null); PIN = null; reply({ ok: true, cur: verOf(CACHE) }); })());
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
