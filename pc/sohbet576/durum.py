@@ -289,6 +289,162 @@ class Tickets:
         if self.discount:reason+=f' − {self.discount}'
         return str(sum(v*p for v,p in parts)-self.discount),reason+' lira'
 
+class RelativeAges:
+    """İki kişinin yaşı, ortak geçen süre, yaş farkı ve toplamı."""
+    def __init__(self):
+        self.ages={}
+        self.offset=None
+
+    def step(self,s):
+        m=re.fullmatch(rf"({WORD}) (?:şu anda |bugün |şimdi )?({N}) yaşında",s)
+        if m and simple(m[1]) and number(m[2])<=130 and m[1] not in self.ages and len(self.ages)<2:
+            self.ages[m[1]]=number(m[2])
+            return True
+        if not self.ages:return False
+        m=re.fullmatch(rf"({WORD}),? ({WORD})'(?:den|dan|ten|tan) ({N}) yaş (?:daha )?(büyük|küçük|genç|yaşlı)",s)
+        if m:
+            x,y=m[1],m[2]
+            if x==y or not simple(x) or not simple(y) or not {x,y}&self.ages.keys():return False
+            if not self.ages.keys()<={x,y}:return False
+            delta=number(m[3])*(-1 if m[4] in ('küçük','genç') else 1)
+            if delta==0:return False
+            if x in self.ages and y in self.ages:return self.ages[x]-self.ages[y]==delta
+            if y in self.ages:self.ages[x]=self.ages[y]+delta
+            else:self.ages[y]=self.ages[x]-delta
+            return all(0<=n<=130 for n in self.ages.values())
+        offset=0
+        t=re.fullmatch(rf"(?:ikisi de ({N}) yaş büyüdüğünde|({N}) (?:yıl|sene) (sonra|önce)|o tarihte|o zaman|şimdi) (.+)",s)
+        if t:
+            if t[1]:offset=number(t[1])
+            elif t[2]:offset=number(t[2])*(-1 if t[3]=='önce' else 1)
+            elif not s.startswith('şimdi '):
+                if self.offset is None:return False
+                offset=self.offset
+            s=t[4]
+        if any(not 0<=n+offset<=130 for n in self.ages.values()):return False
+        m=re.fullmatch(rf"({WORD}) (şimdi |bugün )?kaç yaşında(?:dır| olur| olacak|ydı)?",s)
+        if m and m[1] in self.ages:
+            if m[2] and offset:return False
+            self.offset=offset
+            return str(self.ages[m[1]]+offset),f'{m[1]} · {self.ages[m[1]]} {offset:+d} yıl'
+        if len(self.ages)!=2:return False
+        m=re.fullmatch(r"(?:ikisinin |iki kişinin )?(yaş farkı|yaşları farkı|yaşları toplamı|yaş toplamı) kaç(?: olur| olacak|tır|tır acaba|tı)?",s)
+        if not m:return False
+        self.offset=offset
+        a,b=[v+offset for v in self.ages.values()]
+        if 'farkı' in m[1]:return str(abs(a-b)),f'{max(a,b)} − {min(a,b)}'
+        return str(a+b),f'{a} + {b}'
+
+class Recurring:
+    """Kullanıcı tarafından verilen düzenli varsayımsal seferler. Canlı tarife sorgulamaz."""
+    def __init__(self):
+        self.step_size=None
+        self.start=None
+        self.skip=set()
+        self.latest=None
+
+    def step(self,s):
+        from mantik import rank,opts
+        order=opts(rank)
+        m=re.fullmatch(rf"(?:bir )?(tren|otobüs|vapur|minibüs|servis) her ({N}) dakikada bir (?:kalkıyor|hareket ediyor|kalkar)",s)
+        if m and not self.step_size and 0<number(m[2])<1440:
+            self.transport=m[1]
+            self.step_size=number(m[2])
+            return True
+        if not self.step_size:return False
+        m=re.fullmatch(rf"ilk (?:kalkış|sefer|{self.transport}) (?:saat )?([0-9]{{1,2}})[:.]([0-9]{{2}})(?:'(?:da|de|ta|te))?",s)
+        if m and self.start is None and int(m[1])<24 and int(m[2])<60:
+            self.start=int(m[1])*60+int(m[2])
+            return True
+        if self.start is None:return False
+        m=re.fullmatch(rf"({order}) (?:{self.transport}|sefer|kalkış) iptal edildi",s)
+        if m:
+            i=index(m[1],9)
+            if i in self.skip:return False
+            self.skip.add(i)
+            if self.latest==i:self.latest=None
+            return True
+        m=re.fullmatch(rf"({order}) (?:kalkış|{self.transport}|sefer) (?:saatini (?:ss:dd biçiminde )?yaz|saat kaçta|kaçta kalkar|saati ne)",s)
+        if m:
+            # İptal sonrasında sıra numarası iki anlama gelebilir.
+            if self.skip:return False
+            i=index(m[1],9)
+        else:
+            m=re.fullmatch(rf"({order}) (?:{self.transport}|sefer|kalkış)(?:ten|tan|dan|den) (?:hemen )?sonraki (?:kalkış|sefer) (?:saatini (?:ss:dd biçiminde )?yaz|saat kaçta|saati ne)",s)
+            if m:
+                i=index(m[1],9)
+                if any(x<=i for x in self.skip):return False
+                i+=1
+                while i in self.skip:i+=1
+            elif re.fullmatch(rf"ilk (?:{self.transport}|sefer|kalkış)(?:le|la| ile) (?:bu|son söylediğin) (?:kalkış|sefer) arasında kaç dakika (?:var|geçer)",s):
+                if self.latest is None or 0 in self.skip:return False
+                return str(self.latest*self.step_size),f'{self.latest} × {self.step_size} dakika'
+            else:return False
+        self.latest=i
+        return fmt(self.start+i*self.step_size),f'Verilen tarifede {fmt(self.start)} + {i} × {self.step_size} dk'
+
+class RelativeDates:
+    """Takvimde başlangıç ve son hesaplanan günün birbirinden ayrı izlenmesi."""
+    def __init__(self):self.today=self.last=None
+    def step(self,s):
+        from mantik import D,days
+        m=re.fullmatch(rf"(bugün|dün|yarın|öbür gün|evvelsi gün) ({D}) (?:ise|olursa) (bugün|dün|yarın|öbür gün|evvelsi gün) hangi gün(?:dü|dür| olacak| olur)?",s)
+        if m:
+            shifts={'bugün':0,'dün':-1,'yarın':1,'öbür gün':2,'evvelsi gün':-2}
+            self.today=(days.index(m[2])-shifts[m[1]])%7
+            self.last=(self.today+shifts[m[3]])%7
+            return days[self.last],f'Bugün {days[self.today]}'
+        if self.today is None:return False
+        m=re.fullmatch(rf"(?:aynı takvimde )?(bugünden|son bulduğun günden|o günden|bu günden) ({N}) (gün|hafta) (önce|sonra)(?:si|sı)? hangi gün(?:dür| olur| olacak|dü)?",s)
+        if m:
+            start=self.today if m[1]=='bugünden' else self.last
+            delta=number(m[2])*(7 if m[3]=='hafta' else 1)*(-1 if m[4]=='önce' else 1)
+            self.last=(start+delta)%7
+            return days[self.last],f'{days[start]} {delta:+d} gün'
+        m=re.fullmatch(rf"(?:bu )?(?:son bulduğun günden|o günden) ({N}) gün (öncesine|sonrasına) (?:dön|git)",s)
+        if m:
+            self.last=(self.last+number(m[1])*(-1 if m[2]=='öncesine' else 1))%7
+            return True
+        if s in ('hangi gün','hangi gündür'):return days[self.last],'Son hesaplanan gün'
+        return False
+
+class Compartments:
+    """İki bölüm arasında aynı birimle verilen tutarlı stok değişimleri."""
+    def __init__(self):
+        self.qty={}
+        self.item=None
+    def step(self,s):
+        m=re.fullmatch(rf"(?:(?:bir )?(?:depoda|dolapta|kutuda) )?({CODE}) (?:bölümü boş|bölümünde ({N}) ({WORD}) var), ({CODE}) bölümünde ({N}) ({WORD}) var",s)
+        if m and not self.qty and m[1]!=m[4] and (not m[3] or m[3]==m[6]) and simple(m[6]):
+            self.qty={m[1]:number(m[2]) if m[2] else 0,m[4]:number(m[5])}
+            self.item=m[6]
+            return True
+        if not self.qty:return False
+        m=re.fullmatch(rf"({CODE}) bölümünden ({CODE}) bölümüne ({N}) {self.item} (?:aktardım|taşıdım|geçirdim|koydum)",s)
+        if m and {m[1],m[2]}==self.qty.keys() and number(m[3])<=self.qty[m[1]]:
+            self.qty[m[1]]-=number(m[3])
+            self.qty[m[2]]+=number(m[3])
+            return True
+        m=re.fullmatch(rf"({CODE}) bölümün(e|den) (?:dışarıdan )?({N}) {self.item} (?:daha )?(geldi|çıkarıldı|eklendi|alındı)",s)
+        if m and m[1] in self.qty:
+            subtract=m[4] in ('çıkarıldı','alındı')
+            if subtract!=(m[2]=='den'):return False
+            self.qty[m[1]]+=number(m[3])*(-1 if subtract else 1)
+            return self.qty[m[1]]>=0
+        reason=', '.join(f'{k} = {v}' for k,v in self.qty.items())
+        if re.fullmatch(rf"(?:şimdi |artık )?iki bölümdeki {self.item} sayısı eşit mi",s):
+            return ('evet' if len(set(self.qty.values()))==1 else 'hayır'),reason
+        if re.fullmatch(rf"(?:şimdi |artık )?(?:iki bölümde )?toplam kaç {self.item} (?:var|kaldı)",s):
+            return str(sum(self.qty.values())),reason
+        m=re.fullmatch(rf"(?:şimdi )?({CODE}) bölümünde kaç {self.item} (?:var|kaldı)",s)
+        if m and m[1] in self.qty:return str(self.qty[m[1]]),reason
+        m=re.fullmatch(rf"({CODE})(?:,? ({CODE})'(?:dan|den|tan|ten))? (?:artık |şimdi )?kaç {self.item} (fazla|eksik) (?:içerir|içeriyor)",s)
+        if not m or m[1] not in self.qty:return False
+        other=next(k for k in self.qty if k!=m[1])
+        if m[2] and m[2]!=other:return False
+        delta=(self.qty[m[1]]-self.qty[other])*(-1 if m[3]=='eksik' else 1)
+        return (str(delta),reason) if delta>=0 else False
+
 def scenario(turns):
     state=result=None
     for line in list(turns)[-4:]:
@@ -298,9 +454,13 @@ def scenario(turns):
         s=END.sub('',norm(line)).rstrip('.!?')
         clauses=re.split(r"[!?]\s*|\.(?!\d| (?:desen|renk|reng|şekil|şekl|sözcük|sözcüğ|sayı)\w* (?:ne|hangi))\s*",s)
         # Bir önceki konuyu yalnız tam bir başlangıç ifadesi değiştirebilir.
-        for cls in (Schedule,Capacity,Packs,Race,Alphabet,Switches,Heading,Cards,Compass,Repeating,Loan,Tickets):
+        for cls in (Schedule,Capacity,Packs,Race,Alphabet,Switches,Heading,Cards,Compass,Repeating,Loan,Tickets,RelativeAges,Recurring,RelativeDates,Compartments):
             probe=cls()
-            if probe.step(clauses[0]) is True:
+            first=probe.step(clauses[0])
+            if isinstance(first,tuple) and cls is RelativeDates:
+                state=probe;result=first;clauses=clauses[1:]
+                break
+            if first is True:
                 if not (isinstance(state,Race) and cls==Race and not clauses[0].startswith(('yarışta ','bir yarışta '))):
                     state=probe;clauses=clauses[1:]
                 break

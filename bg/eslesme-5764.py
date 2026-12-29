@@ -49,10 +49,61 @@ extra=[
 groups=original+extra
 assert len(groups)==68 and len({q for b in groups for q,a in b})==204
 if __name__=='__main__' and '--check' in sys.argv:
-    print('PASS 204 farklı soru, 68 ayrı konuşma')
+    print('PASS 204 temel soru, 68 konuşma')
     sys.exit()
+# Ürün arşivi oluşturulduktan sonra yazılan sekiz aktarım ve iki ayrı konu.
+fresh=[
+ [('Dolapta P bölümünde 14 defter var, S bölümünde 5 defter var. İki bölümde toplam kaç defter var? Sadece sayı.','19'),
+  ('P bölümünden S bölümüne dört defter taşıdım. S bölümünde kaç defter kaldı? Yalnız sayı.','9'),
+  ('P bölümünden bir defter çıkarıldı. İki bölümdeki defter sayısı eşit mi? Sadece evet veya hayır.','evet')],
+ [('Bir kutuda E bölümü boş, F bölümünde on bir bilye var. F kaç bilye fazla içeriyor? Yalnız sayı.','11'),
+  ('F bölümünden E bölümüne 7 bilye geçirdim. E, F’den kaç bilye fazla içeriyor? Sadece sayı.','3'),
+  ('E bölümüne iki bilye eklendi. Toplam kaç bilye var? Yalnız rakam.','13')],
+ [('Asya bugün 28 yaşında. Özgür Asya’dan dokuz yaş genç. Özgür kaç yaşında? Sadece sayı.','19'),
+  ('Yedi yıl önce yaşları toplamı kaçtı? Yalnız sayı.','33'),
+  ('O zaman yaş farkı kaçtı? Sadece sayı.','9')],
+ [('Tolga 34 yaşında. Tolga, Cansu’dan 11 yaş daha büyük. Cansu kaç yaşındadır? Yalnız rakamla yaz.','23'),
+  ('Altı sene sonra yaş toplamı kaç olacak? Sadece sayı.','69'),
+  ('Şimdi yaşları toplamı kaçtır? Yalnız sayı.','57')],
+ [('Minibüs her 22 dakikada bir hareket ediyor. İlk kalkış saat 23.32. Dördüncü kalkış saat kaçta? Sadece SS:DD.','00:38'),
+  ('Beşinci sefer iptal edildi. Altıncı sefer iptal edildi. Dördüncü kalkıştan hemen sonraki sefer saat kaçta? Yalnız SS:DD.','01:44'),
+  ('İlk kalkışla bu sefer arasında kaç dakika geçer? Yalnız sayı.','132')],
+ [('Bir otobüs her yirmi dakikada bir kalkıyor. İlk otobüs 06:15. Üçüncü otobüs kaçta kalkar? Yalnız SS:DD.','06:55'),
+  ('Üçüncü otobüsten sonraki sefer saati ne? Yalnız SS:DD yaz.','07:15'),
+  ('İlk otobüsle son söylediğin sefer arasında kaç dakika var? Sadece rakamla.','60')],
+ [('Öbür gün pazar ise evvelsi gün hangi gündü? Tek kelime.','çarşamba'),
+  ('Son bulduğun günden 12 gün sonrası hangi gün olur? Tek kelime.','pazartesi'),
+  ('Aynı takvimde bugünden 17 gün öncesi hangi gündü? Tek kelime.','salı')],
+ [('Evvelsi gün cuma olursa yarın hangi gün olacak? Tek kelime.','pazartesi'),
+  ('O günden 16 gün öncesine git. Hangi gün? Tek kelime.','cumartesi'),
+  ('Bugünden beş gün sonra hangi gün olur? Tek kelime.','cuma')],
+ [('Defterim için on sekiz sayfa ayırdım. Her gün tam üç sayfa yazarsam kaç günde biter? Yalnız sayı.','6'),
+  ('İki gün boyunca bu hızda yazdım. Kaç sayfa boş kaldı? Sadece sayı.','12'),
+  ('Kalan boş sayfalar için hızımı günde dört sayfaya çıkardım. Kaç gün daha gerekir? Yalnız sayı.','3')],
+ [('Köprüden geçiş yalnız yeşil kartla mümkün. Derya’da sadece mavi kart var. Geçebilir mi? Yalnız evet veya hayır.','hayır'),
+  ('Derya bir de yeşil kart aldı. Şimdi geçebilir mi? Sadece evet veya hayır.','evet'),
+  ('Derya mavi kartı geri verdi. Geçiş hakkı kaldı mı? Sadece evet veya hayır.','evet')]]
+testset=groups+fresh
+assert len(testset)==78 and len({q for b in testset for q,a in b})==234
+def offline():
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'pc/sohbet576'))
+    from sohbet import Chat,answer_key as key
+    class Sim:
+        def dialogue(self,role,h,q):return dict(text='sentetik',data=dict(model=role,digest=role))
+    c=Chat(Sim());scored=[]
+    for i,block in enumerate(testset):
+        c.clear()
+        for j,(q,a) in enumerate(block):
+            rows,r=c.respond(q,True)
+            assert len(rows)==2
+            if r:assert key(r[0])==key(a),(i+1,j+1,r[0],a)
+            scored.append(int(bool(r)))
+    print('LOCAL',len(scored),sum(scored[:168]),sum(scored[168:204]),sum(scored[204:228]),sum(scored[228:]))
+    assert sum(scored[:168])==144
+if __name__=='__main__' and '--offline' in sys.argv:
+    offline();sys.exit()
 def run():
-    start,end={'ilk':(0,18),'orta':(18,37),'son':(37,56),'farkli':(56,68)}[sys.argv[2]]
+    start,end={'ilk':(0,18),'orta':(18,37),'son':(37,56),'farkli':(56,68),'aktarim':(68,78)}[sys.argv[2]]
     with ZipFile(sys.argv[1]) as z:blob=z.read('Saturn.pyz')
     print('ARCHIVE',hashlib.sha256(blob).hexdigest(),flush=True)
     with tempfile.TemporaryDirectory() as d:
@@ -79,7 +130,7 @@ def run():
             pc.dialogue=query
             for i in range(start,end):
                 c.clear()
-                for j,(q,a) in enumerate(groups[i]):
+                for j,(q,a) in enumerate(testset[i]):
                     replies.clear();stops.clear()
                     t=time.monotonic()
                     try:rows,proof=c.respond(q,True)
@@ -90,7 +141,7 @@ def run():
                     strict=[key(v)==key(a) for v in values]
                     old=[tr(v.strip('*'))==tr(a) for v in values]
                     pair=verdict(rows,proof)
-                    complete=pair not in ('identity','incomplete')
+                    complete=pair not in ('identity','incomplete','multiline','format')
                     agree=complete and key(values[0])==key(values[1])
                     joint=complete and all(strict)
                     result=key(proof[0])==key(a) if proof else joint

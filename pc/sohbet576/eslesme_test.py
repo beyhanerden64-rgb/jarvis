@@ -15,7 +15,8 @@ for x,y in same:
     assert verdict(pair(x,y))=='same',(x,y)
     assert verdict(pair(x,y),(x,''))=='both'
 for bad in ['', ' ', '…','??','**','*','\x1b[2J','evet\nhayır','A\u200bB','12\t3']:
-    assert verdict(pair(bad,bad))=='incomplete',bad
+    kind='incomplete' if not bad.strip() else 'multiline' if '\n' in bad else 'format'
+    assert verdict(pair(bad,bad))==kind,bad
 for alias in ('A'*64,'sha256:'+'a'*64,'SHA256:'+'A'*64,'short','z'*64,None,42,''):
     assert verdict([pair('a','a')[0],('iki','a',alias)])=='identity'
 assert verdict([pair('a','a')[0],('bir','a','b'*64)])=='identity'
@@ -26,3 +27,8 @@ buf=io.StringIO()
 with contextlib.redirect_stdout(buf):show_reply('model','yanıt\nYerel sonuç > örnek')
 assert buf.getvalue().splitlines()==['model > yanıt','model > Yerel sonuç > örnek']
 print('PASS ESLESME',len(diff),'ayrım',len(same),'eşleşme, eksik yanıt, model kimliği ve satır kaynağı')
+
+assert verdict(pair('Tamam.\nEvet','Evet'))=='multiline'
+assert verdict(pair('Evet','--'))=='format'
+assert verdict(pair('','Evet'))=='incomplete'
+assert verdict(pair('Evet','Evet\nHayır'),('evet',''))=='multiline'

@@ -155,3 +155,59 @@ for error in (ValueError,TimeoutError,OSError,RuntimeError):
         else:raise AssertionError('Tekil istek ikinci modele gönderildi')
         assert len(pc.calls)==1
 print('PASS 8 tekil arıza senaryosu, ayrı geçmişler, yerel sonuç, iki hata, yalnız tek model ve ekli sözcükler')
+# Yeni değişkenlerle çözümleme. Cevap hiçbir modele gönderilmemeli.
+from sohbet import answer_key
+from mantik import days,rank
+from durum import scenario
+class NoCall:
+    def dialogue(self,*args):raise AssertionError('Beklenmeyen model isteği')
+def flow(*steps):
+    global context_count
+    c=Chat(NoCall())
+    for ask,expected in steps:
+        rows,rule=c.respond(ask)
+        assert not rows and rule and answer_key(rule[0])==answer_key(str(expected)),(ask,expected,rule)
+        context_count+=1
+context_count=0
+for start in range(7):
+    for days_ahead in [1,2,3,5,6,7,11,17,29,35,43]:
+        flow((f"Dün {days[start]} ise öbür gün hangi gün?",days[(start+3)%7]),
+             (f"O günden {days_ahead} gün önce hangi gündü?",days[(start+3-days_ahead)%7]),
+             ("Bugünden iki gün sonrası hangi gün?",days[(start+3)%7]))
+for m in [1,5,11,25,41,77,110]:
+    for t in range(0,1440,59):
+        def clock_minutes(v):return (datetime(2025,1,1)+timedelta(minutes=v)).strftime('%H:%M')
+        flow((f"Vapur her {m} dakikada bir kalkar. İlk sefer {clock_minutes(t)}. İkinci sefer saat kaçta?",clock_minutes(t+m)),
+             ("Üçüncü sefer iptal edildi. İkinci seferden sonraki kalkış saati ne?",clock_minutes(t+3*m)),
+             ("İlk seferle bu sefer arasında kaç dakika geçer?",3*m))
+for i in range(1,55):
+    flow((f"İpek {i} yaşında. Aras İpek’ten {i} yaş büyük. Aras kaç yaşında?",2*i),
+         ("Üç yıl sonra yaşları toplamı kaç olur?",3*i+6),
+         ("O zaman yaş farkı kaç olur?",i))
+for left in [0,1,2,3,5,8,12,16,22]:
+    for right in [2,7,14,25,34]:
+        flow((f"Bir dolapta D bölümünde {left} kutu var, M bölümünde {right} kutu var. Toplam kaç kutu var?",left+right),
+             (f"M bölümünden D bölümüne {right//2} kutu geçirdim. D bölümünde kaç kutu kaldı?",left+right//2),
+             ("M bölümünden bir kutu alındı. İki bölümde toplam kaç kutu kaldı?",left+right-1))
+negative=[
+ ["Efe 8 yaşında. Cem Efe’den 9 yaş küçük. Cem kaç yaşında?"],
+ ["Efe 8 yaşında. Cem Efe’den beş yaş büyük. 9 yıl önce yaş farkı kaçtı?"],
+ ["Emel 15 yaşında. Ece Emel’den 3 yaş büyük. O tarihte yaşları toplamı kaç?"],
+ ["Emel 15 yaşında. Ece Emel’den 3 yaş büyük. İsmail kaç yaşında?"],
+ ["Emel 15 yaşında. Ece Emel’den 3 yaş büyük. Ece Emel’den 6 yaş büyük. Ece kaç yaşında?"],
+ ["Servis her 15 dakikada bir kalkıyor. İlk sefer 24:10. İkinci kalkış saat kaçta?"],
+ ["Otobüs her 0 dakikada bir kalkar. İlk kalkış 07:00. Üçüncü sefer saat kaçta?"],
+ ["Tren her 5 dakikada bir kalkıyor. İlk kalkış 08:45. İlk tren iptal edildi. İkinci sefer saat kaçta?"],
+ ["Tren her 5 dakikada bir kalkıyor. İlk kalkış 08:45. Üçüncü otobüs kaçta kalkar?"],
+ ["Tren her 5 dakikada bir kalkıyor. İlk kalkış 08:45. İkinci sefer iptal edilmedi. İkinci sefer saat kaçta?"],
+ ["Dün pazar ise bugün hangi gün?","Sohbeti değiştirelim.","Hangi gün?"],
+ ["Yarın cuma değilse dün hangi gündü?"],
+ ["Dün çarşamba ise bugün hangi gün? Yarın ne?"],
+ ["A bölümü boş, B bölümünde 3 top var. B bölümünden A bölümüne 4 top koydum. Toplam kaç top var?"],
+ ["A bölümü boş, B bölümünde 3 top var. B bölümünden A bölümüne 2 kutu koydum. Toplam kaç top var?"],
+ ["A bölümü boş, B bölümünde 3 top var. B bölümünden B bölümüne 2 top koydum. Toplam kaç top var?"],
+ ["A bölümü boş, A bölümünde 2 kalem var. Toplam kaç kalem var?"],
+ ["A bölümü boş, B bölümünde 3 top var. D bölümünde kaç top kaldı?"],
+ ["A bölümü boş, B bölümünde 3 top var. A kaç top fazla içeriyor?"]]
+for lines in negative:assert not scenario(lines),lines
+print('SUREC',context_count,'yanıt ve',len(negative),'çekimser')

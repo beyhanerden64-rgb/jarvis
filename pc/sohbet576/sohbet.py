@@ -37,8 +37,10 @@ def verdict(rows,proof=None):
         if not isinstance(name,str) or not name.strip():return 'identity'
         ids.append((name.strip().lower(),key))
     if ids[0][0]==ids[1][0] or ids[0][1]==ids[1][1]:return 'identity'
+    if any(not isinstance(r[1],str) or not r[1].strip() for r in rows):return 'incomplete'
+    if any(len(r[1].strip().splitlines())>1 for r in rows):return 'multiline'
     replies=[answer_key(r[1]) for r in rows]
-    if not all(replies):return 'incomplete'
+    if not all(replies):return 'format'
     if proof:
         key=answer_key(proof[0])
         if not key:return 'incomplete'
@@ -46,6 +48,8 @@ def verdict(rows,proof=None):
     return 'same' if replies[0]==replies[1] else 'different'
 
 LABEL={
+    'multiline':'İki model yanıt verdi. En az bir yanıt çok satırlı olduğu için kısa yanıtlar karşılaştırılamadı.',
+    'format':'İki model yanıt verdi. Yazım biçimi nedeniyle eşleşme belirlenemedi.',
     'incomplete':'İki eksiksiz model yanıtı alınamadı. Karşılaştırma tamamlanmadı.',
     'identity':'İki farklı model kimliği doğrulanamadı. Karşılaştırma geçersiz.',
     'same':'İki yanıt yazım bakımından eşleşiyor. Doğruluğu ayrıca kontrol edilmeli.',
