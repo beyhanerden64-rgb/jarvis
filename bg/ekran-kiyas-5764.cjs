@@ -1,7 +1,9 @@
 'use strict';
 // Gerçek uygulama, örnek sohbet, iki ayrı tarayıcı profili. Uzak dosya test belleğinde.
 const {open}=require('./ortak.cjs'),assert=require('node:assert/strict');
-const make=()=>open({extra:{'set.autoListen':'0','set.speakOn':'0','teklif.kapali':true},ctxOpts:{serviceWorkers:'block'},setup:async ctx=>{
+const make=()=>open({extra:{'set.autoListen':'0','set.speakOn':'0','teklif.kapali':true},ctxOpts:{serviceWorkers:'allow'},setup:async (ctx,p)=>{
+ await require('./test-cevrimdisi-5764.cjs').blockRegistration(ctx);
+ p.on('pageerror',e=>console.log('PAGE ERROR',String(e.stack||e.message).slice(0,450)));
  await ctx.routeWebSocket(/.*/,()=>{});
  await ctx.route('**/*',route=>new URL(route.request().url()).origin===new URL(process.env.SATURN_URL||'http://localhost:8000/').origin?route.fallback():route.abort());
 }});

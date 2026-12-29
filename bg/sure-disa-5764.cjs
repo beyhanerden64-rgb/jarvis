@@ -2,7 +2,9 @@
 // İzole profilde gerçek dışa aktarma düğmesi. Kişisel cihaz veya kalıcı veri kullanılmaz.
 const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict'),fs=require('node:fs');
 (async()=>{
- const h=await open({extra:{'set.autoListen':'0','set.speakOn':'0','teklif.kapali':true},ctxOpts:{serviceWorkers:'block'},setup:async ctx=>{
+ const h=await open({extra:{'set.autoListen':'0','set.speakOn':'0','teklif.kapali':true},ctxOpts:{serviceWorkers:'allow'},setup:async (ctx,p)=>{
+ await require('./test-cevrimdisi-5764.cjs').blockRegistration(ctx);
+ p.on('pageerror',e=>console.log('PAGE ERROR',String(e.stack||e.message).slice(0,450)));
    await ctx.routeWebSocket(/.*/,()=>{});
    await ctx.route('**/*',r=>new URL(r.request().url()).origin==='http://localhost:8000'?r.fallback():r.abort());
  }});
@@ -20,6 +22,7 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict'),fs=requir
    a.equal(data.release,id);
    const result=require('node:child_process').spawnSync(process.platform==='win32'?'python':'python3',['-I','-B','-X','utf8',__dirname+'/../pc/alan5764/sure_kontrol.py',await download.path()],{encoding:'utf8'});
    a.equal(result.status,1);a.match(result.stderr,/Süre veya örnek yetersiz/);
+   a.deepEqual(h.errs,[]);
    console.log('EXPORT',BR,'kısa kayıt indirildi, aynı kimlik, 72 saat sayılmadı',data.rows.length);
  }finally{await h.b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
