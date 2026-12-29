@@ -9,7 +9,9 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   const L = { socks: [], setups: [], redHandle: '', sessiz: 0 };
   const H = await open({
     args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'], perms: ['microphone'],
+    ctxOpts:{serviceWorkers:'block'},extra:{'set.autoListen':'0','teklif.kapali':true},
     setup: async ctx => {
+      await require('./canli-ses-576.cjs')(ctx);
       await ctx.routeWebSocket(/BidiGenerateContent/, ws => {
         L.socks.push(ws);
         ws.onMessage(raw => {
@@ -27,6 +29,16 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   const p = H.p, son = () => L.socks.at(-1);
   const hazir = async () => p.waitForFunction(() => window.jarvisLive?.state?.()?.ready, null, { timeout: 15000 }).then(() => true).catch(() => false);
   await p.evaluate(() => window.jarvisLive.start());
+  const connected = async (from,minimum,stage) => {
+    const end=Date.now()+20000;
+    while(Date.now()<end && L.setups.length<from+minimum)await new Promise(done=>setTimeout(done,50));
+    const ready=L.setups.length>=from+minimum && await hazir();
+    if(!ready) {
+      const diag=await p.evaluate(()=>({active:jarvisLive.active(),ready:jarvisLive.state()?.ready,online:navigator.onLine,
+        attempts:jarvisLive.state()?.attempts?.map(a=>a.code),track:AudioHub.stream?.getAudioTracks()[0]?.readyState}));
+      throw Error(stage+' '+JSON.stringify({...diag,connections:L.setups.length-from,expected:minimum}));
+    }
+  };
   const r1 = await hazir();
   const s1 = L.setups.at(-1) || {};
   ok('CANLI açıldı (sahte sunucu)', r1, JSON.stringify(await p.evaluate(() => window.jarvisLive.state?.())));
@@ -39,8 +51,7 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   son().send(JSON.stringify({ goAway: { timeLeft: '5s' } }));
   await p.waitForTimeout(200);
   const n1 = L.setups.length; await son().close({ code: 1000, reason: 'session reset' }).catch(() => {});
-  await p.waitForFunction(n => window.jarvisLive?.state?.()?.ready && true, n1, { timeout: 15000 }).catch(() => {});
-  await p.waitForTimeout(800);
+  await connected(n1,1,'Yenileme');
   const s2 = L.setups[n1] || {};
   ok('yeniden bağlanırken aynı tutamaç gönderilir (konuşma bağlamı korunur)', s2.sessionResumption?.handle === 'TUTAMAC-1', JSON.stringify(s2.sessionResumption) + ' · kurulum sayısı ' + L.setups.length);
   ok('yeniden bağlandı', await hazir(), JSON.stringify(await p.evaluate(() => window.jarvisLive.state?.())));
@@ -48,7 +59,7 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   son().send(JSON.stringify({ sessionResumptionUpdate: { newHandle: 'TUTAMAC-AG', resumable: true } }));
   await p.waitForTimeout(200);
   L.sessiz = 1; const na = L.setups.length; await son().close({ code: 1001, reason: 'going away' }).catch(() => {});
-  await p.waitForTimeout(14000); await hazir();
+  await connected(na,2,'Kesinti sonrası');
   const ag = L.setups.slice(na).map(s => s.sessionResumption?.handle || null);
   ok('ağ kopmasında zaman aşımı tutamacı silmez (bağlanınca kaldığı yerden sürer)', ag.length >= 2 && ag.at(-1) === 'TUTAMAC-AG', JSON.stringify(ag));
   // tutamaç süresi dolmuş: sunucu reddeder → tutamaçsız yeni oturum, aynı biçimle
@@ -56,9 +67,9 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   son().send(JSON.stringify({ sessionResumptionUpdate: { newHandle: 'TUTAMAC-2', resumable: true } }));
   await p.waitForTimeout(200);
   const n2 = L.setups.length; await son().close({ code: 1001, reason: 'going away' }).catch(() => {});
-  await p.waitForTimeout(4000);
+  await connected(n2,2,'Eski oturumun reddi');
   const sonra = L.setups.slice(n2);
-  ok('eski tutamaç reddedilince tutamaçsız yeni oturum açılır, takılmaz', await hazir() && sonra.some(s => s.sessionResumption && !s.sessionResumption.handle && s.contextWindowCompression), JSON.stringify(sonra.map(s => s.sessionResumption || null)));
+  ok('eski tutamaç reddedilince tutamaçsız yeni oturum açılır, takılmaz', await hazir() && sonra[0]?.sessionResumption?.handle==='TUTAMAC-2' && sonra.some(s => s.sessionResumption && !s.sessionResumption.handle && s.contextWindowCompression), JSON.stringify(sonra.map(s => s.sessionResumption || null)));
   ok('sayfa hatası yok', !H.errs.filter(e => !/serviceWorker|Service worker/.test(e)).length, H.errs.join(' ; '));
   await p.evaluate(() => window.jarvisLive.stop?.()).catch(() => {});
   await H.b.close();

@@ -29,6 +29,16 @@ function harness(){
   assert.equal(sockets.length,n+1);sockets.at(-1).ready();assert.ok(live.state().ready);live.stop();
  }
  console.log('PASS 100 bağlantı kaybı ve geri dönüş · her turda tek soket');
+ const u=harness();await u.live.start();u.sockets[0].ready();
+ const pushHandle=()=>u.sockets[0].onmessage({data:JSON.stringify({sessionResumptionUpdate:{newHandle:'test-id',resumable:true}})});
+ pushHandle();u.sockets[0].onclose({code:1001});[...u.timers.values()].find(t=>t.ms===0).fn();
+ const setup=[];
+ function open(s){s.send=msg=>setup.push(JSON.parse(msg).setup.sessionResumption.handle);s.onopen()}
+ open(u.sockets[1]);assert.equal(setup[0],'test-id');
+ u.sockets[1].onclose({code:1008,reason:'Invalid session resumption handle'});
+ open(u.sockets[2]);assert.equal(setup[1],undefined);u.sockets[2].onmessage({data:'{"setupComplete":{}}'});
+ assert.ok(u.live.state().ready);u.live.stop();
+ console.log('PASS reddedilen oturum kimliği yeni bağlantıda kullanılmıyor');
  const t=harness();await t.live.start();t.sockets[0].ready();t.track.readyState='ended';t.doc.dispatchEvent(new Event('visibilitychange'));
  assert.equal(t.live.active(),false);assert.match(t.notes.at(-1),/Mikrofon/);
  console.log('PASS biten mikrofon dönüşte açık görünmüyor');

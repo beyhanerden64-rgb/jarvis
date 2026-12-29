@@ -113,7 +113,7 @@
   async function bargeBasla() {
     if (BI.acik || recorder.active) return; BI.acik = true; BI.bas = NOW(); BI.ses = 0; BI.floor = 0.004;
     let stream; try { stream = await AudioHub.mic(); } catch { BI.acik = false; return; }
-    if (!BI.acik) return;
+    if (!BI.acik || window.jarvisLive?.active?.()) { BI.acik=false; return; }
     const VD = window.jarvisVAD; try { VD?.reset?.(); } catch {}
     BI.cap = AudioHub.capture(stream, (f, rate) => {
       if (!BI.acik) return; let e = 0; for (let i = 0; i < f.length; i += 2) e += f[i] * f[i]; const rms = Math.sqrt(e / Math.ceil(f.length / 2)); const ms = f.length / rate * 1000;
@@ -130,7 +130,7 @@
       S.set('sozKesme.say', (S.get('sozKesme.say', 0) || 0) + 1);
       try { controller?.abort(); } catch {} try { player.cancel?.(); } catch {} try { window.speechSynthesis?.cancel(); } catch {}
       try { if (voiceSession.active) voiceSession.interrupt?.(); else recorder.start(); } catch {}
-    } else if (!recorder.active) { try { AudioHub.releaseMic?.(); } catch {} }
+    } else if (!recorder.active && !window.jarvisLive?.active?.()) { try { AudioHub.releaseMic?.(); } catch {} }
   }
   setInterval(() => { const k = konusuyor(); if (k && !BI.acik && sozKesmeAcik() && (izin.mikrofon === 'granted')) bargeBasla(); else if (!k && BI.acik) bargeBitir(false); }, 250);
 

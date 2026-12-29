@@ -3,16 +3,7 @@ const { open } = require('./ortak.cjs'); let F = 0; const ok = (n, c, x = '') =>
 (async () => {
   const L = { ws: null, gelen: [] };
   const H = await open({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'], perms: ['microphone'], extra: { 'set.autoListen': '0', 'teklif.kapali': true }, ctxOpts: {serviceWorkers:'block'}, setup: async c => {
-    // Ses donanımı kurulumu ayrı test edilir. Bu test sesli komutun metin sonrası yolunu sınar.
-    await c.addInitScript(()=>{
-      const md=navigator.mediaDevices;
-      if(md)Object.defineProperty(md,'getUserMedia',{configurable:true,value:async c=>{
-        if(!c.audio||c.video)throw new Error('Yalnız test sesi');
-        const ac=new AudioContext();const out=ac.createMediaStreamDestination();
-        out.stream.getAudioTracks()[0].addEventListener('ended',()=>ac.close(),{once:true});
-        return out.stream;
-      }});
-    });
+    await require('./canli-ses-576.cjs')(c);
     await c.routeWebSocket(/BidiGenerateContent/, ws => { L.ws = ws; ws.onMessage(raw => { let m = {}; try { m = JSON.parse(raw); } catch { return; } if (m.setup) return ws.send(JSON.stringify({ setupComplete: {} })); if (!m.realtimeInput) L.gelen.push(m); }); }); } });
   const p = H.p, yolla = o => L.ws.send(JSON.stringify(o)), ses = { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: Buffer.alloc(4800).toString('base64') } }] } };
   await p.evaluate(() => jarvisLive.start());
@@ -24,6 +15,8 @@ const { open } = require('./ortak.cjs'); let F = 0; const ok = (n, c, x = '') =>
     throw Error('CANLI kurulamadı '+JSON.stringify({...state,socket:!!L.ws,errors:H.errs.length}));
   }
   const tur = async (soz, { arac = '', cevap = 'Tamam, yaptım.', bekle = 1400 } = {}) => {
+    const status=await p.evaluate(()=>({active:jarvisLive.active(),ready:jarvisLive.state()?.ready,track:AudioHub.stream?.getAudioTracks()[0]?.readyState}));
+    if(!status.ready||status.track!=='live')throw Error('Komuttan önce ses hattı kapalı '+JSON.stringify(status));
     const g0 = L.gelen.length, n0 = await p.evaluate(() => document.getElementById('feed').children.length); yolla({ serverContent: { inputTranscription: { text: soz } } }); await p.waitForTimeout(120);
     if (arac) { yolla({ toolCall: { functionCalls: [{ id: 'f1', name: 'jarvis_arac', args: { komut: arac } }] } }); await p.waitForTimeout(150); }
     yolla({ serverContent: { ...ses, outputTranscription: { text: cevap } } }); await p.waitForTimeout(80); yolla({ serverContent: { turnComplete: true } }); await p.waitForTimeout(bekle);

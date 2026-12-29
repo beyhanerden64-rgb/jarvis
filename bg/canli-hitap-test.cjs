@@ -22,7 +22,7 @@ const source=[
  'globalThis.eventIn=onMessage;'
 ].join('\n');
 async function run(q, answer='işleme alındı', extra={}){
- const calls=[],log=[],bubbles=[],tools=[],noop=()=>{}, state={turnUser:'',aiText:'',userText:'',ws:{send:noop}};
+ const calls=[],log=[],bubbles=[],tools=[],noop=()=>{}, state={ready:extra.ready!==false,turnUser:'',aiText:'',userText:'',ws:{send:noop}};
  const c={S:state, window:{jarvisRunTools:async(items)=>{tools.push(...items);return {text:answer}}}, phase:'listening',cam:null,
    P:()=>({mobile:true}),calan:()=>false,addEventListener:noop,store:{get:(_,d)=>d,set:noop},
    stopPlayback:noop,setPhase:noop,archiveTurn:noop,note:noop,short:s=>s,
@@ -43,6 +43,7 @@ async function run(q, answer='işleme alındı', extra={}){
 (async()=>{
  let pass=0,fail=0;
  function check(name,ok,r){ok?pass++:fail++;console.log((ok?'PASS ':'FAIL ')+name+(ok?'':' '+JSON.stringify(r)))}
+ const offline=await run("kontrol","cevap",{tool:true,ready:false});check("Bağlantı hazır olmadan araç çalışmaz",offline.tools.length===0,offline);
  for(const prefix of ['','Satürn, ','Jarvis, ','Ayşe, ']){
    const r=await run(prefix+'sus');check(prefix+'sus',r.hush,r);
    for(const cmd of ['YouTube aç','dur']){
