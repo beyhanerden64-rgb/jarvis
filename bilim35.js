@@ -555,7 +555,10 @@
   /* ======================= ARAÇLAR (yapay zekâ da kullanır) ======================= */
   const wrapT = fn => (...a) => { try { return fn(...a); } catch (e) { return '⚠ ' + e.message; } };
   Object.assign(TOOLS, {
-    hesapla: { d: 'hesapla|ifade — KESİN hesap makinesi (sin, ln, sqrt, ^, !, π, e, derece için 30°) · “F=m*a; m=70; a=9.81” gibi denklemde bilinmeyeni çözer. Sayısal hiçbir sonucu kafadan verme, bunu kullan', run: wrapT(([e]) => B.hesapla(e)) },
+    hesapla: { d: 'hesapla|ifade — KESİN hesap makinesi (sin, ln, sqrt, ^, !, π, e, derece için 30°) · “F=m*a; m=70; a=9.81” gibi denklemde bilinmeyeni çözer. Sayısal hiçbir sonucu kafadan verme, bunu kullan', run: wrapT(([e]) => {
+      const pct=String(e).match(/^\s*([+-]?\d+(?:[.,]\d+)?)\s*%\s*[*×]\s*([+-]?\d+(?:[.,]\d+)?)\s*$/u);
+      return B.hesapla(pct ? '('+pct[1]+'/100)*('+pct[2]+')' : e);
+    }) },
     turev: { d: 'turev|ifade|değişken (boş: x)|kaçıncı türev (boş: 1) — sembolik türev', run: wrapT(([e, v, k]) => B.turev(e, v, +k || 1)) },
     integral: { d: 'integral|ifade|alt sınır|üst sınır (sınırsız: belirsiz integral; sonsuz için inf) — sembolik/sayısal integral', run: wrapT(([e, a, b]) => B.integral(e, a === undefined || a === '' ? null : /inf/.test(a) ? (a.startsWith('-') ? -Infinity : Infinity) : ev(parse(a)), b === undefined || b === '' ? null : /inf/.test(b) ? (b.startsWith('-') ? -Infinity : Infinity) : ev(parse(b)))) },
     limit: { d: 'limit|ifade|nokta (inf olabilir) — limit (sağ/sol kontrolüyle)', run: wrapT(([e, a]) => B.limit(e, a)) },

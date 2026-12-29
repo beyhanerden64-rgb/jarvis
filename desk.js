@@ -368,7 +368,8 @@
     const lines=['Bu cihaz · '+new Date().toLocaleString('tr-TR')+' · sürüm '+APP_V,
       'Görünür sayfa · '+t.seconds+' sn · '+t.samples+' örnek · '+t.gaps+' kesinti · en uzun '+t.best+' sn',
       'Bu sekme yenilendiğinde sayaç sıfırlanır. Süre, mikrofonun veya kameranın çalıştığını kanıtlamaz.'];
-    const api=!!navigator.serviceWorker?.controller;
+    let api=false;
+    try { api=!!navigator.serviceWorker?.controller; } catch { lines.push('Tarayıcı çevrimdışı hizmete erişimi kısıtladı.'); }
     lines.push('Sayfanın çevrimdışı hizmeti: '+(api?'denetimde':'bağlı değil'));
     try{
       const cacheName='jarvis-app-'+APP_V;
@@ -429,7 +430,7 @@
   @media(max-width:480px){#deskPane .twins button{min-height:46px}#deskPane .deck{padding-inline:9px}}
   body.sat-audio #orb,body.sat-audio #arkaCv,body.sat-audio .left,body.sat-audio .right{visibility:hidden!important}
   </style>
-  <summary>Çalışma masası · 57.6.2</summary>
+  <summary>Çalışma masası · 57.6.3</summary>
   <div class="deck">
    <div class="hero"><div class="chip">SATURN　/　CANLI DURUM</div>
     <div class="unit"><b id="deskStatus"></b><span id="deskPC"></span></div>

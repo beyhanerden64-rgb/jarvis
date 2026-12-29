@@ -604,6 +604,11 @@ window.jarvisRunTools = async (calls, ctx) => {
       if(ctx?.signal?.aborted)throw new DOMException('İptal','AbortError');
       const yanit = String(text ?? '').trim();
       if(name==='pc' && pcLocal && /^(posta_oku|posta|eposta|gelen_kutusu)$/.test(sub) && /^(GELEN KUTUSU|OUTLOOK)/i.test(yanit) && !/hesap yok|okunamadı|boş ya da/i.test(yanit))lastInbox=Date.now();
+      if (name === 'hesapla' && (/^⚠/u.test(yanit) || /=\s*(?:[-+]?∞|tanımsız)(?:\s|$)/iu.test(yanit))) {
+        const reason='Sonlu bir sayısal sonuç alınamadı. ' + yanit.slice(0,160);
+        updateOp(op,'başarısız',reason);
+        return {text:name0+': GEÇERSİZ GİRDİ — '+reason+' İfadeyi düzeltmeden tekrar deneme.'};
+      }
       if (!yanit && !tool.pending) throw Error('Araç boş yanıt verdi, sonuç doğrulanamadı.');
       if (/^(?:❌|BAŞARISIZ|HATA\b|komut bulunamadı|böyle bir komut yok|işlem başarısız|yanıt alınamadı)/i.test(yanit)) throw Error(yanit.slice(0,300));
       const bekliyor = tool.pending || /(?:…|\.\.\.)$|doğrula(?:na)?madı|dokunman gerekiyor|onay gerekiyor/i.test(yanit);

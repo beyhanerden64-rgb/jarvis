@@ -154,7 +154,18 @@ $('install').onclick = async () => {
 $('iosClose').onclick = () => { $('iosSheet').hidden = true; };
 // Güncelleme bekçisi: telefon eski sürümde takılı kalmasın (iPhone ana ekran uygulamaları önbelleği uzun tutar).
 const APP_V = (document.querySelector('script[src*="app.js?v="]')?.getAttribute('src').match(/v=([\d.]+)/) || [])[1] || ''; // sayfanın yüklediği sürüm
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); }); }).catch(() => {});
+// Özel gezinmede ve kısıtlı çerçevelerde API erişimi eşzamanlı hata verebilir.
+async function registerOfflineShell() {
+  try {
+    const api=navigator.serviceWorker;
+    if (!api) return;
+    const reg=await api.register('sw.js',{updateViaCache:'none'});
+    document.addEventListener('visibilitychange', async () => {
+      if(!document.hidden) try { await reg.update(); } catch { console.warn('Çevrimdışı güncelleme alınamadı.'); }
+    });
+  } catch { console.warn('Çevrimdışı hizmet bu ortamda kullanılamıyor.'); }
+}
+registerOfflineShell();
 async function checkUpdate(manual = false) {
   try {
     const r = await fetch('sw.js?u=' + Date.now(), { cache: 'no-store' });
@@ -330,17 +341,29 @@ function startTimer(ms, label, kayit) {
   timers.push(tm); if (!kayit) sayacYaz(); renderTimers(); return tm;
 }
 function sayacCal(tm) {
-  cancelTimer(tm.id, true); const gec = Date.now() - tm.end, ek = gec > 90000 ? ` doldu (uygulama kapalıyken, ${gec < 36e5 ? Math.round(gec / 6e4) + ' dk' : Math.round(gec / 36e5) + ' saat'} önce).` : ' doldu.';
-  bubble('alarm', '⏰ ' + tm.label + ek); beep(); setTimeout(beep, 700); setTimeout(beep, 1400);
+  const gec = Date.now() - tm.end, ek = gec > 90000 ? ` doldu (uygulama kapalıyken, ${gec < 36e5 ? Math.round(gec / 6e4) + ' dk' : Math.round(gec / 36e5) + ' saat'} önce).` : ' doldu.';
+  bubble('alarm', '⏰ ' + tm.label + ek);
+  // Yenilemede tek seferlik görsel tekrar. Etiketi veya komut metnini saklama.
+  try { sessionStorage.setItem('saturn.timer.recent',JSON.stringify({t:Date.now(),id:tm.id,end:tm.end})); } catch {}
+  cancelTimer(tm.id, true); beep(); setTimeout(beep, 700); setTimeout(beep, 1400);
   try { if (window.Notification?.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification('SATÜRN', { body: tm.label + ek, icon: 'icon-192.png' })); } catch {}
   if (setting('speakOn') === '1') window.jarvisDuyur('Beyhan, ' + tm.label + ' doldu.');
 }
 function cancelTimer(id, done) { const i = timers.findIndex(t => t.id === id); if (i >= 0) { timers.splice(i, 1); sayacYaz(); } renderTimers(); }
 setInterval(() => { const s = Date.now(); for (const t of timers.filter(t => t.end <= s)) try { sayacCal(t); } catch (e) { console.warn('sayaç', e); } }, 500);
+setTimeout(() => {
+  try {
+    const key='saturn.timer.recent', m=JSON.parse(sessionStorage.getItem(key)||'null');
+    sessionStorage.removeItem(key);
+    if(m && Date.now()>=m.t && Date.now()-m.t<15000 && m.end<=m.t && !store.get('sayaclar',[]).some(k=>k.id===m.id))
+      bubble('alarm','⏰ Yeniden açılıştan hemen önce bir sayaç doldu.');
+  } catch {}
+},1450);
 setTimeout(() => { for (const k of store.get('sayaclar', [])) if (k?.end > 0 && k.label && !timers.some(t => t.id === k.id) && Date.now() - k.end < 864e5) startTimer(0, k.label, k); }, 1500);
 setInterval(() => { if (timers.length && !document.hidden) renderTimers(); }, 1000);
 const NUM = { bir: 1, iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10, onbeş: 15, yirmi: 20, otuz: 30, kırk: 40, kırkbeş: 45, elli: 50, altmış: 60, yarım: 0.5 };
 function parseTimer(t) {
+  if (sayacRet(katFold(t))) return null;
   const m = t.match(/(\d+(?:[.,]\d+)?|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on beş|on|yirmi|otuz|kırk beş|kırk|elli|altmış|yarım)\s*(saniye|sn|dakika|dk|saat)(?:lık|lik)?\s*(?:sonra\s+)?(?:bir\s+)?(sayaç|zamanlayıcı|alarm|geri sayım|hatırlat|haber ver|uyar|söyle)/i);
   if (!m) return null;
   const n = Number(String(m[1]).replace(',', '.')) || NUM[m[1].replace(/\s+/g, '').toLocaleLowerCase('tr-TR')];
@@ -597,7 +620,8 @@ function pickTier(text, voiceTurn, hasImage) {
 }
 function localCommand(text) {
   const t = text.toLocaleLowerCase('tr-TR').replace(/[.!?,]/g, '').trim();
-  const tm = parseTimer(t);
+  if (sayacRet(katFold(t))) return 'Tamam, sayaç başlatmıyorum.';
+  const tm = parseTimer(String(text).toLocaleLowerCase('tr-TR').trim());
   if (tm) { startTimer(tm.ms, tm.label); return `Tamam, ${tm.label.replace(/ sayacı$/, '')} için sayaç kurdum.`; }
   if (/(?:sayac[ıi]|sayaçları|zamanlayıcıyı|alarmı)\s+(?:iptal et|kapat|durdur|sil)/.test(t)) { const n = timers.length; timers.slice().forEach(x => cancelTimer(x.id)); return n ? 'Sayaçları iptal ettim.' : 'Kurulu sayaç yok.'; }
   let m;
@@ -711,7 +735,23 @@ function yerelCoz(t) { /* 55.9.1: söylenen sayı (“beş yüz lira”, “saat
   const r = yerelCoz0(t); if (!t || (r.local && !/^🤔/.test(String(r.local)))) return r; const d = window.jarvisRakam?.(t); if (!d || d === t) return r;
   const r2 = yerelCoz0(d); return r2.local && !/^🤔/.test(String(r2.local)) ? r2 : r;
 }
+function sayacRet(z) {
+  return /(?:^|\s)(?:sayac|sayaci|alarm|alarmi|zamanlayici|zamanlayiciyi)\b/.test(z)
+    && /(?:^|\s)(?:kurma|baslatma|ayarlama|olusturma|acma)(?:yin|yiniz|ni istemiyorum|nizi istemiyorum)?(?:[!?,.:;]|\s|$)/.test(z);
+}
 function yerelCoz0(t) {
+  const z = katFold(t).replace(/\s+/g,' ').trim().replace(/[!?.,]+$/g, '').trim()
+    .replace(/^(?:(?:hey )?(?:saturn|jarvis|ayse)[,:]? )?/,'').replace(/^lutfen /,'').replace(/ lutfen$/,'');
+  if (sayacRet(z))
+    return {text:t,local:'Tamam, sayaç başlatmıyorum.'};
+  const frac = z.match(/^(\d{1,4}[.,]\d{1,3})\s+(saniye|dakika|saat)\s+(sayac|alarm|zamanlayici)\s+(kur|baslat|ayarla)$/);
+  if (frac) {
+    const ms=Math.round(Number(frac[1].replace(',','.'))*{saniye:1000,dakika:60000,saat:3600000}[frac[2]]);
+    if(ms<1000||ms>86400000||ms%1000) return {text:t,local:'Süreyi 1 ile 86400 arasında tam saniye olarak belirt.'};
+    t=(ms%3600000===0 ? ms/3600000+' saat' : ms%60000===0 ? ms/60000+' dakika' : ms/1000+' saniye')+' sayaç kur';
+  }
+  if (!frac && /\d[.,]\d+\s+(saniye|dakika|saat)\b.*\b(sayac|alarm|zamanlayici)\b/.test(z))
+    return {text:t,local:'Kesirli süreyi netleştirir misin? Örneğin “1,5 dakika sayaç kur”.'};
   const fast = window.SaturnCore?.route?.(t);
   if (fast) return { text:t, local:fast };
   if (window.jarvisAd) t = window.jarvisAd(t);
