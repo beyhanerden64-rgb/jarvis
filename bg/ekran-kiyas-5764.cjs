@@ -1,15 +1,22 @@
 'use strict';
 // Gerçek uygulama, örnek sohbet, iki ayrı tarayıcı profili. Uzak dosya test belleğinde.
 const {open}=require('./ortak.cjs'),assert=require('node:assert/strict');
-const make=()=>open({extra:{'set.autoListen':'0','set.speakOn':'0','teklif.kapali':true},ctxOpts:{serviceWorkers:'allow'},setup:async (ctx,p)=>{
+let closing=false;
+const make=(browser,tag)=>open({browser,extra:{'set.autoListen':'0','set.speakOn':'0','teklif.kapali':true},ctxOpts:{serviceWorkers:'allow'},setup:async (ctx,p)=>{
  await require('./test-cevrimdisi-5764.cjs').blockRegistration(ctx);
+ p.on('close',()=>{if(!closing){console.log('ERKEN KAPANDI',tag);process.exitCode=1}});
+ p.on('crash',()=>{console.log('SAYFA COKTU',tag);process.exitCode=1});
  p.on('pageerror',e=>console.log('PAGE ERROR',String(e.stack||e.message).slice(0,450)));
  await ctx.routeWebSocket(/.*/,()=>{});
  await ctx.route('**/*',route=>new URL(route.request().url()).origin===new URL(process.env.SATURN_URL||'http://localhost:8000/').origin?route.fallback():route.abort());
 }});
 function check(name,ok){console.log(ok?'PASS':'FAIL',name);if(!ok)process.exitCode=1}
 (async()=>{
- const a=await make(),b=await make();
+ const a=await make(undefined,'A');
+ a.b.on('disconnected',()=>{if(!closing){console.log('TARAYICI KOPTU');process.exitCode=1}});
+ const b=await make(a.b,'B').catch(async err=>{closing=true;await a.b.close();throw err});
+ assert(a.b===b.b && a.p.context()!==b.p.context());
+ console.log('İki farklı profil, tek tarayıcı');
  const mode=process.env.UPDATE_CASE||'normal';
  try{
  for(const {p} of [a,b])await p.evaluate(()=>{
@@ -126,5 +133,5 @@ function check(name,ok){console.log(ok?'PASS':'FAIL',name);if(!ok)process.exitCo
  check('onaydan sonra ortak taban yenilendi ve kuyruk kapandı',!replay.queue&&replay.count===2);
  if (a.errs.length+b.errs.length) console.log('ERROR',a.errs.concat(b.errs).map(x=>x.slice(0,90)));
  check('uygulamada yakalanmamış hata yok',a.errs.length+b.errs.length===0);
- }finally{await Promise.all([a.b.close(),b.b.close()])}
+ }finally{closing=true;await a.b.close()}
 })().catch(e=>{console.error(e);process.exit(1)});
