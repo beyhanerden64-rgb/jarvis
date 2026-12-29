@@ -1,0 +1,32 @@
+name: Satürn 57.6.3 öz test ve gerçek işlem ayrımı
+on:
+  push:
+    branches: ['denetim/57.6.3-ses-kayit']
+permissions:
+  contents: read
+jobs:
+  ses-kayit:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      BR: ${{ matrix.engine }}
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 19
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: npm install --ignore-scripts --no-audit --no-save playwright@1.56.0 && npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Yerel ve yalıtılmış sohbet
+        run: |
+          set -euo pipefail
+          python3 -B bg/yerel-5763.py >/tmp/http.log 2>&1 &
+          sleep 1
+          python3 -B bg/derle-572.py
+          node bg/islem-5762.cjs
+          node bg/uzun-ses-5763.cjs
+          node bg/probe-5763.cjs
+          node bg/sonuc-5763.cjs
