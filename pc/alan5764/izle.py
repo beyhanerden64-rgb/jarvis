@@ -72,8 +72,29 @@ def metrics(h):
     states=[dict(durum='sorun' if x>=y else 'ok') for x,y in zip(values,(92,95,95))]
     return states
 
+def unambiguous(items):
+    data={}
+    for k,v in items:
+        require(k not in data,'Yinelenen kayıt alanı')
+        data[k]=v
+    return data
+
+def event_clock(r,previous):
+    # Örneğin ISO zamanı ve Unix saati aynı yazıma aittir. Süre hesabını değiştirmez.
+    stamp=r.get('utc')
+    require(type(stamp) is str and stamp.endswith('+00:00'),'UTC saati eksik')
+    now=datetime.fromisoformat(stamp).timestamp()
+    require(previous is None or now>=previous,'UTC sırası')
+    if r.get('event') in ('BEGIN','SAMPLE'):
+        c=r.get('clocks')
+        require(type(c) is list and len(c)==3 and all(type(x) in (int,float) and 0<=x<10**12 for x in c),'Saat biçimi')
+        require(-0.05<=now-c[1]<2,'Örnek ve kayıt saati tutarsız')
+    else:
+        require(previous is not None and now-previous<90,'Geç kapanış')
+    return now
+
 def check(path,trial=False,partial=False):
-    start=prev=None
+    start=prev=stamp=None
     count=0
     done=False
     reviews=0
@@ -82,7 +103,10 @@ def check(path,trial=False,partial=False):
     last_review=None
     with path.open(encoding='utf8') as f:
         for line in f:
-            r=json.loads(line)
+            require(len(line)<8192,'Uzun kayıt satırı')
+            r=json.loads(line,object_pairs_hook=unambiguous)
+            require(type(r) is dict,'Kayıt nesnesi gerekli')
+            stamp=event_clock(r,stamp)
             require(not done and r['sha']==SHA and r['digest']==DIGEST and r['chat_digest']==CHAT,'farklı sürüm veya fazla kayıt')
             if start is None:
                 require(r['event']=='BEGIN' and r['models'] is False and r['trial'] is trial,'başlık')
@@ -92,6 +116,7 @@ def check(path,trial=False,partial=False):
                 start=prev=r['clocks']
                 continue
             require(r['session']==sid,'oturum değişti')
+            require(type(r.get('n')) is int,'Örnek numarası tam sayı olmalı')
             if r['event']=='SAMPLE':
                 require(type(r['chat_turns']) is int and r['chat_turns']==3,'Sohbet turu yok')
                 require(type(r['seconds']) in (float,int),'Süre biçimi')
@@ -100,11 +125,14 @@ def check(path,trial=False,partial=False):
                 maxgap=max(maxgap,max(x-y for x,y in zip(r['clocks'],prev)))
                 if count:require(min(x-y for x,y in zip(r['clocks'],prev))>=(0.1 if trial else 30),'tekrarlanan veya sıkışık ölçüm')
                 require(abs(sec-r['seconds'])<0.01 and (count or sec<10),'süre')
+                require(type(r['samples']) is int and type(r['gaps']) is int,'Nöbetçi sayacı biçimi')
                 require(r['samples']==count+1 and r['gaps']==0,'nöbetçi kesintisi')
                 require(set(r['counts'])=={'ok','sorun','atla','bekliyor'},'sayaç grupları')
                 require(sum(r['counts'].values())==3 and all(type(n) is int and n>=0 for n in r['counts'].values()),'kontrol sayısı')
+                require(r['counts']['atla']==r['counts']['bekliyor']==0,'Üç kaynak kontrolü tamamlanmadı')
                 if r['counts']['sorun']:problems+=1
-                require(r['review']['models']==0,'Çevrimdışı denetimde model beklenmez')
+                require(type(r.get('review')) is dict and r['review'].get('state')=='yeni ölçüm bekleniyor','Çevrimdışı durum tutarsız')
+                require(type(r['review']['models']) is int and r['review']['models']==0,'Çevrimdışı denetimde model beklenmez')
                 last_review=r['review']['state']
                 count+=1
                 prev=r['clocks']
@@ -216,10 +244,11 @@ if __name__=='__main__':
             path=max(files,key=lambda f:f.stat().st_mtime_ns)
             x=check(path,partial=True)
             print(path.name,'·',round(x['seconds']/3600,3),'saat ·',x['samples'],'örnek')
+            print('Kaynak uyarısı bulunan örnek',x['samples_with_resource_alert'])
             print('En uzun aralık',x['max_gap_seconds'],'sn · kaynak uyarılı örnek',x['samples_with_resource_alert'])
             print('Yerel sohbet turu',x['chat_turns'])
             if x['complete']:print('72 SAATLİK SÜRE TAMAMLANDI')
         elif args.denetle:print(check(args.denetle))
         else:run(args.prova)
     except KeyboardInterrupt:sys.exit('Ölçüm durdu. Bu oturum tamamlanmış sayılmayacak.')
-    except (ValueError,KeyError,OSError,TypeError) as e:sys.exit('Ölçüm geçersiz veya kesildi. '+str(e))
+    except (ValueError,KeyError,OSError,TypeError,IndexError,OverflowError,RecursionError) as e:sys.exit('Ölçüm geçersiz veya kesildi. '+str(e))

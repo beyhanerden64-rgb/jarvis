@@ -40,3 +40,9 @@ Tarayıcı ve SOHBET.cmd kapatılabilir. Nöbetin kendi penceresi ve
 Ollama açık kalmalıdır. Bilgisayar komutu, sesli sohbet, açılış hizmeti
 veya arka planda gizli kurulum yoktur. Nöbet, 72 saatlik ölçümden
 ayrıdır. BASLAT.cmd model gerektirmez. Çalışan ölçümü kapatmayın.
+
+Kayıt denetimi eksik, bekleyen veya atlanan kaynak kontrollerini,
+tekrarlanmış alanları, farklı oturumları ve örnek zamanıyla uyuşmayan
+UTC kayıtlarını reddeder. Denetlenen bir kaynağın eşik üstü olması
+kaynak uyarısı olarak raporlanır. Geçen süre, bilgisayarın sorunsuz
+çalıştığını veya kaydın fiziksel cihazdan geldiğini garanti etmez.

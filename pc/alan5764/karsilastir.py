@@ -20,7 +20,7 @@ def check(files):
             if not p.is_file() or p.stat().st_size>5000000:raise ValueError('Kayıt biçimi veya boyutu uygun değil.')
             if ext=='.jsonl':
                 result=izle.check(p,partial=True)
-                yield label,result['complete'],f"{result['seconds']} sn · {result['samples']} örnek · yerel sohbet turu {result['chat_turns']}"
+                yield label,result['complete'],f"{result['seconds']} sn · {result['samples']} örnek · yerel sohbet turu {result['chat_turns']} · kaynak uyarılı örnek {result['samples_with_resource_alert']}"
             else:
                 result=sure_kontrol.validate(json.loads(p.read_text('utf-8-sig')))
                 yield label,result['accepted'],f"{result['seconds']} sn · {result['samples']} örnek"

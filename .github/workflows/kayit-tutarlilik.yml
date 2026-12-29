@@ -1,0 +1,33 @@
+name: Satürn 57.6.4 • Yerel ölçüm ve kayıt tutarlılığı
+on:
+  push:
+    branches: ['denetim/57.6.4-kayit-tutarlilik']
+permissions:
+  contents: read
+jobs:
+  kayit:
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 6
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python -I -B -X utf8 bg/alan-5764.py Alan.zip
+      - run: python -I -B -X utf8 bg/kayit-tutarlilik.py Alan.zip
+      - shell: python
+        run: |
+          import hashlib,zipfile
+          from pathlib import Path
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          assert sha(Path('Alan.zip').read_bytes())=='204b0cfa995596e091ccc95f4590749690f4102eef05ea757c2a81ded53e5a71'
+          with zipfile.ZipFile('Alan.zip') as z:
+            assert z.testzip() is None and len(z.namelist())==15
+            assert sha(z.read('Saturn.pyz'))=='be6b2ff97ccd21e3f9507302e49c0e1bb401486a8ec499d2495a718057961f94'
+          print('PASS Windows paketi ve sohbet arşivi aynı')
