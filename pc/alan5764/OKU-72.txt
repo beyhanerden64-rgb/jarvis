@@ -1,0 +1,28 @@
+SATÜRN 57.6.4 · Windows ölçümü ve terminal sohbeti
+Ölçülen sohbet kodu 3adca9e1, Windows yardımcısı 9.8.5
+
+Windows 10/11, Python 3.10 veya üzeri. Tüm ZIP’i yeni bir klasöre çıkarın.
+Başka bir ölçüm açıksa onu kapatmayın. Bu paket kurulum yapmaz.
+KONTROL.cmd yalnızca sohbetin kısa kontrolünü yapar.
+SOHBET.cmd ile konuşabilirsiniz. Ayrıntı için OKU.txt dosyasına bakın.
+
+BASLAT.cmd önce kısa bir prova yapar, ardından yeni bir 72 saatlik ölçüm açar.
+Ölçüm açıkken pencereyi kapatmayın. Ekran kapanabilir, bilgisayar uykuya
+geçerse ölçüm kesilebilir. Ctrl+C işlemi durdurur. Ayrı süreler eklenmez.
+DURUM.cmd son ölçümün süresini okur. Sonuçlar sonuclar klasöründedir.
+DENETLE.cmd üzerine olcum- ile başlayan JSONL dosyasını sürükleyebilirsiniz.
+
+Ölçüm her dakika CPU, disk ve bellek durumuna bakar. Terminalde aynı sohbet
+motoruyla üç yerel soru çözer ve hafızayı temizler. Sorular örnektir.
+Gerçek sohbet kaydedilmez. İnternet ve Ollama gerekmez. Uygulamayı ve
+mikrofonu kullanmaz. Donanım uyarıları süre sonucundan ayrı sayılır.
+Ölçüm için sohbet penceresinin açık kalması gerekmez. BASLAT.cmd kapanınca
+denetim durur. Başlangıç hizmeti kurulmaz.
+
+Telefonda mevcut Satürn 57.6.4 içinden Sistem → Çalışma masası →
+Görünür süre kaydını indir ile alınan JSON dosyasını SEKME.cmd üzerine
+sürükleyebilirsiniz. Devam eden ölçümü yenilemeyin. KARSILASTIR.cmd
+üzerine hem JSON hem JSONL sürüklendiğinde iki sonuç ayrı gösterilir.
+Sekmenin görünmez olması süreyi kesebilir. Sekme kaydı tek başına iPhone,
+donanım, sesli komut, kod kimliği veya arka planda çalışma kanıtı sağlamaz.
+Sanal makine ile fiziksel cihaz bu günlüklerden ayırt edilemez.
