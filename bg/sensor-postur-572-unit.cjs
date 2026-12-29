@@ -26,6 +26,11 @@ const cmd=async q=>{sandbox.localCommand(q);await tick();return notes.at(-1).t};
 const event=(k,e)=>{for(const f of listeners.get(k)||[])f(e)};
 const A=sandbox.jarvisAlgi,B=sandbox.jarvisBeden2;
 (async()=>{
+ await test('nesne: kapanıştan sonra kamera açılmaz',async()=>{
+  let done,count=0;sandbox.navigator.mediaDevices.getUserMedia=()=>new Promise(r=>{done=r});
+  const p=A.view('nesne');A.closeView();done({getTracks:()=>[{stop:()=>count++}]});
+  await p;assert.equal(count,1);delete sandbox.navigator.mediaDevices.getUserMedia;
+ });
  assert.equal(typeof B._examClose,'function','Panel açılmadan da kapatma işlemi tanımlı olmalı');
  B._examClose();
  await test('reddedilen hareket izni ayrı',async()=>{calls.length=0;permission('granted','denied');assert.match(await cmd('hareket izni'),/Hareket: izin reddedildi/);assert.deepEqual(calls,['DeviceMotionEvent'])});
@@ -44,5 +49,5 @@ const A=sandbox.jarvisAlgi,B=sandbox.jarvisBeden2;
  await test('postür: dışarıdan panel kaldırılınca aktif kamera temizlenir',async()=>{permission('granted','granted');let modelResolve;sandbox.jarvisBeden.engine=()=>new Promise(r=>{modelResolve=r});const box=B.examPanel(),pending=start(box);await tick();reqs[4]();await tick();assert.equal(B._exam.stream!==null,true);box.remove();await tick();assert.deepEqual(stopped,[0,1,2,3,4]);assert.equal(B.lvl.on,false);assert.equal(B._exam.closed,true);modelResolve(null);await pending});
  await test('postür: sayfa kapanışı geç kamera isteğini temizler',async()=>{const box=B.examPanel(),pending=start(box);await tick();event('pagehide',{});reqs[5]();await pending;assert.equal(box.isConnected,false);assert.equal(B.lvl.on,false);assert.deepEqual(stopped,[0,1,2,3,4,5])});
  await test('mevcut geometri ve yürüyüş öz-sınaması',async()=>{const r=await B.selfTest();assert.equal(r.ok,r.n,JSON.stringify(r.R.filter(x=>!x.ok)));console.log('  '+r.ok+'/'+r.n+' alt senaryo')});
- console.log('SONUÇ: '+ok+'/14; Node VM, denetimli taklitler; fiziksel veya tarayıcı E2E kanıtı değil.');
+ console.log('SONUÇ: '+ok+'/15; Node VM, denetimli taklitler; fiziksel veya tarayıcı E2E kanıtı değil.');
 })().catch(e=>{console.error('FAIL',e.stack);process.exitCode=1});

@@ -376,6 +376,7 @@ for(var i=0;i<T.length;i++){var s=performance.now(),o,ok=true;try{for(var k=0;k<
     if (stopped()) return '🛑 Acil durdurma zaten açık. Geri almak için “acil durdurmayı kaldır”.';
     const prev = {}; for (const [k, v] of Object.entries(ESTOP)) { prev[k] = store.get('set.' + k, null); store.set('set.' + k, v); const d = $id(k); if (d) d.value = v; }
     S.set('estop', { t: Date.now(), prev }); try { window.jarvisUltron?.stop?.(); } catch {} try { window.jarvisZihin?.setAuto?.(false); } catch {} try { speechSynthesis.cancel(); } catch {}
+    window.dispatchEvent?.(new Event('saturn-stop'));
     logOp('acil_durdur', [], 'başarılı', 'tüm otonom döngüler durduruldu');
     return '🛑 ACİL DURDURMA: tüm otonom döngüler durdu (ULTRON görevi, irade/zihin, otonom bakım, merak, proaktif öneriler, rüya motoru, otomatik taramalar). Yalnız senin komutlarınla çalışırım. Geri almak için “acil durdurmayı kaldır”.';
   }

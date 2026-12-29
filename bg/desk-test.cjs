@@ -26,6 +26,14 @@ const d=window.SaturnDesk;
  a.throws(()=>d.literature({...doc,rows:[...doc.rows,...doc.rows]}));
  a.throws(()=>d.literature({...doc,rows:[{...doc.rows[0],doi:'10.1234/path/..'}]}));
  a.equal(d.suggest().kind,'audit');
+ window.SaturnCore.roles.push({id:'browser',label:'Tarayıcı'});
+ const pair=day=>[{...s0,t:now-day*86400000-10000},{...s0,id:'browser',t:now-day*86400000}];
+ data.set('core.log',[...pair(1),...pair(1),s0]);a.notEqual(d.suggest()?.kind,'sequence');
+ data.set('core.log',[...pair(1),...pair(2),s0]);a.equal(d.suggest().kind,'sequence');a.equal(d.suggest().steps[0].id,'browser');
+ data.set('core.memory',false);a.equal(d.suggest(),null);data.set('core.memory',true);
+ locked=true;a.equal(d.suggest(),null);locked=false;
+ data.set('core.log',[...pair(1),...pair(2),{...s0,state:'iptal'}]);a.notEqual(d.suggest()?.kind,'sequence');
+
  data.set('desk.prefs',{recover:true});
  const reboot=()=>{const w={SaturnCore:window.SaturnCore};vm.runInNewContext(fs.readFileSync('desk.js','utf8'),{...env,window:w});return w.SaturnDesk};
  env.navigator.onLine=false;

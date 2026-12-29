@@ -26,6 +26,24 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
   a.ok((await p.locator('#deskAdvice').textContent()).length>0);
   await p.evaluate(()=>document.getElementById('deskReady').click());
   await p.waitForFunction(()=>document.getElementById('deskOutput').textContent.includes('/15 ön koşul'));
+  await p.evaluate(()=>{
+   store.set('core.memory',true);
+   store.set('core.log',Array.from({length:3},(_,i)=>({id:'voice',state:'eksik',t:Date.now()-500+i,ms:50})));
+   document.querySelector('[data-pref="adaptive"]').click();
+  });
+  try{
+   await p.waitForFunction(()=>document.getElementById('deskAuto').textContent.includes('2/2 yerel kontrol tamamlandı'),null,{timeout:10000});
+   console.log('PASS bağlamsal yerel denetim 2/2');
+  }catch(e){
+   console.log('Otomatik denetim',h.errs.slice(-3),await p.evaluate(()=>({
+     phase,answering,hidden:document.hidden,active:store.get('desk.prefs',{}).adaptive,
+     panel:document.getElementById('deskPane').open,system:!document.getElementById('p-system').hidden,drawer:document.getElementById('drawer').classList.contains('open'),
+     stopped:jarvisOmega.stopped(),offer:SaturnDesk.suggest()?.kind,rows:SaturnCore.historyRows().length,
+     display:document.getElementById('deskAuto').textContent.slice(0,180)
+   })));throw e;
+  }
+  await p.evaluate(()=>document.getElementById('deskLater').click());
+  a.equal(await p.locator('#deskAuto').textContent(),'');
   await p.setViewportSize({width:390,height:844});
   const size=await p.evaluate(()=>{const e=document.getElementById('deskPane');return [e.clientWidth,e.scrollWidth]});
   a.ok(size[0]>120&&size[1]-size[0]<2,JSON.stringify(size));
