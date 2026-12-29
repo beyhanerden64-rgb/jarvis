@@ -1,0 +1,47 @@
+name: Satürn • Mobil görünümde komut ve eşitleme
+on:
+  push:
+    branches: ['denetim/57.6.4-telefon-komut']
+permissions:
+  contents: read
+jobs:
+  indirme:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        phone: ["iPhone 13", "iPhone 15"]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Geçici profilde süre kaydı
+        env:
+          BR: webkit
+          DEV: ${{ matrix.phone }}
+        run: |
+          set -euo pipefail
+          python3 -I -B bg/paket-kimlik-5764.py
+          echo "7a347c0e6a5e6c367ea6706da95505aae968a568d267c99725c9388f34382252  paket.json" | sha256sum -c
+          cd bg
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund --ignore-scripts playwright@1.56.0
+          timeout 240s npx playwright install --with-deps "$BR"
+          cd ..
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/yerel.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER"' EXIT
+          curl -fsS --retry 8 --retry-all-errors http://127.0.0.1:8000/ >/dev/null
+          result=0
+          timeout 90s node bg/tek-ekran-5764.cjs || result=1
+          timeout 90s node bg/komut-iz-5764.cjs || result=1
+          echo "WEBKIT PROFILE $DEV"
+          export AFTER_BOOT=1
+          timeout 100s node bg/sure-disa-5764.cjs || result=1
+          for trial in denied accepted pending normal normal normal; do
+            echo "CASE $trial"
+            UPDATE_CASE=$trial timeout 95s node bg/ekran-kiyas-5764.cjs || result=1
+          done
+          exit "$result"
