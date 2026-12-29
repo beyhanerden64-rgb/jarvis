@@ -20,9 +20,9 @@ const { open } = require('./ortak.cjs'); let F = 0; const ok = (n, c, x = '') =>
     await require('./canli-ses-576.cjs')({addInitScript:fixture});
     await c.routeWebSocket(/BidiGenerateContent/, ws => { L.ws = ws; ws.onMessage(raw => { let m = {}; try { m = JSON.parse(raw); } catch { return; } if (m.setup) return ws.send(JSON.stringify({ setupComplete: {} })); if (!m.realtimeInput) L.gelen.push(m); }); }); } });
   const p = H.p, yolla = o => L.ws.send(JSON.stringify(o)), ses = { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: Buffer.alloc(4800).toString('base64') } }] } };
-  const fixture=await p.evaluate(()=>[window.__fakeStart,navigator.mediaDevices?.getUserMedia?.name]);
+  const fixture=await p.evaluate(()=>[window.__fakeStart,navigator.mediaDevices?.getUserMedia?.name,navigator.mediaDevices===window.__saturnTestDevices]);
   console.log('FIXTURE',JSON.stringify(fixture));
-  if(fixture[0]!==true)throw Error('Yapay ses kurulmadı');
+  if(fixture[0]!==true||!fixture[2])throw Error('Yapay ses kurulmadı');
   await p.evaluate(()=>{
     window.audioTest={injected:window.__fakeStart,device:!!navigator.mediaDevices,input:!!navigator.mediaDevices?.getUserMedia,source:!!window.AudioContext?.prototype?.createMediaStreamDestination};
     const old=AudioHub.mic,cap=AudioHub.capture;
@@ -43,7 +43,7 @@ const { open } = require('./ortak.cjs'); let F = 0; const ok = (n, c, x = '') =>
   await p.keyboard.press('F8');
   await p.waitForFunction(()=>Boolean(window.startPending),null,{timeout:12000,polling:100});
   await p.evaluate(()=>window.startPending);
-  console.log('START',await p.evaluate(()=>JSON.stringify(audioTest)));
+  console.log('START',await p.evaluate(()=>JSON.stringify({...audioTest,inputs:window.__saturnInputCalls})));
   const tracks=await p.evaluate(()=>window.__saturnTestAudio?.map(s=>[s.ac.state,s.out.stream.getAudioTracks()[0]?.readyState])||[]);
   ok('Yapay mikrofon kaynağı gerçekten kullanıldı',tracks.some(([ctx,track])=>ctx==='running'&&track==='live'),tracks);
   try {
