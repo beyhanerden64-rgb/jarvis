@@ -699,11 +699,14 @@ window.jarvisSync = {
     /* “known”: bu cihazın GÖRDÜĞÜ kimlikler. Karşı taraf bir kaydı “silinmiş” sayabilmek için bu cihazın onu görmüş olmasını şart koşar —
        eşzamanlı yazışta (iki cihaz aynı anda) öbürünün yeni kaydı kaybolmaz. */
     const kn = store.get('syncKnown', null) || {}; sn.known = {}; for (const k of Object.keys(cur)) sn.known[k] = [...new Set([...(kn[k] || []), ...(prev[k] || []), ...cur[k]])].slice(-3000);
-    store.set('syncKnown', sn.known); /* yalnız büyür: silinen kaydın kimliği de “görüldü” kalır ki silme karşıya yayılsın */
+    if (store.set('syncKnown', sn.known) === false) throw Error('Görülen kayıtlar saklanamadı.'); /* yalnız büyür: silinen kaydın kimliği de “görüldü” kalır ki silme karşıya yayılsın */
     sn.oplogFloor=sn.oplog.length===100?sn.oplog[0].t:0;
     sn.archiveFloor=sn.archive.length===400?sn.archive[0].t:0;
     sn.known={...sn.known,archive:sn.known.archive.filter(id=>Number(String(id).split('|')[0])>=sn.archiveFloor).slice(-400)};
-    await sync.writeFile('jarvis.enc', await sync.encrypt(sn)); try { store.set('syncBase', cur); } catch {} }, /* 48.3: gönderilen = karşı tarafla ortak taban */
+    await sync.writeFile('jarvis.enc', await sync.encrypt(sn));
+    // Gönderim sırasında yeni kayıt gelebilir. Yalnız gönderilen kopyayı ortak taban yap.
+    if (store.set('syncBase', cur) === false) throw Error('Eşitleme tabanı kaydedilemedi.');
+  },
   push() { return this._lock(async () => {
     const stamp=store.get('sync.pending',0);
     const r = await this._pull();
@@ -768,9 +771,21 @@ window.jarvisSync = {
       try { window.jarvisKasaReload?.(); } catch {}
       renderItems(); renderChat(); renderProjects(); renderPatients(); renderOps(); $('summary').textContent = chat.summary || 'Sohbetler uzadıkça eski kısımları buraya özetlerim.';
     }
-    { const kn = store.get('syncKnown', null) || {}, ob = store.get('syncBase', null) || {}, nb = crdtBase(M); for (const k of Object.keys(nb)) kn[k] = [...new Set([...(kn[k] || []), ...(ob[k] || []), ...nb[k]])].slice(-3000); store.set('syncKnown', kn); }
-    store.set('syncBase', crdtBase(M));
-    if (remoteBehind) { updated = Date.now(); store.set('updated', updated); await this._raw(); return changedLocal ? 'merged' : 'pushed'; }
+    // Ortak taban, iki cihazın da aldığı doğrulanan kayıtlardır. Eski uzak
+    // biçimlerde erken güncellemek, yeniden denemede yerel eklemeyi siler.
+    if (remoteBehind) {
+      const stamp = Math.max(updated, Date.now());
+      if (store.set('updated', stamp) === false) throw Error('Eşitleme zamanı kaydedilemedi.');
+      updated = stamp;
+      await this._raw();
+      return changedLocal ? 'merged' : 'pushed';
+    }
+    const base = crdtBase(M), prior = store.get('syncBase',null) || {};
+    const seen = { ...(store.get('syncKnown',null) || {}) };
+    for (const key of Object.keys(base))
+      seen[key] = [...new Set([...(seen[key] || []), ...(prior[key] || []), ...base[key]])].slice(-3000);
+    if (store.set('syncKnown', seen) === false || store.set('syncBase', base) === false)
+      throw Error('Eşitleme bilgileri kaydedilemedi.');
     return changedLocal ? 'pulled' : undefined;
   },
   merge: (...a) => crdtMerge(...a), base: m => crdtBase(m)

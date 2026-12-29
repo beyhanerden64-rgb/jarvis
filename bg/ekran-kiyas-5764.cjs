@@ -53,6 +53,37 @@ function check(name,ok){console.log(ok?'PASS':'FAIL',name);if(!ok)process.exitCo
  });
  console.log('late',JSON.stringify(late).slice(0,250));
  check('geciken okumada yeni sohbet ve gönderim kuyruğu korundu',JSON.stringify(late)===JSON.stringify(['son yerel','son yerel','off',true]));
+ const partial = await b.p.evaluate(async()=>{
+   clearTimeout(syncTimer);
+   items=[];chat.summary='';chat.messages=[];opLog=[];archive=[];patients=[];
+   store.set('syncKnown',{});store.set('syncBase',{items:[]});store.set('sync.pending',0);
+   saveItem({kind:'task',text:'yerel-görev'});clearTimeout(syncTimer);
+   const remote={updated:updated+1,items:[{id:'diger',kind:'task',text:'uzak-görev',t:updated,mt:updated}]};
+   sync.decrypt=async()=>structuredClone(remote);
+   sync.writeFile=async()=>{throw Error('yapay yazma kesintisi')};
+   let failed=false;
+   try{await jarvisSync.push()}catch{failed=true}
+   return {remote,failed,base:store.get('syncBase',{}).items||[],queue:!!store.get('sync.pending',0),
+     list:store.get('items',[]).map(x=>x.text).sort().join(',')};
+ });
+ const both='uzak-görev,yerel-görev';
+ check('kesintide görevler ve yeniden deneme kaybolmadı',partial.failed&&partial.queue&&partial.list===both&&partial.base.length===0);
+ // Yalnız geçici test profili yeniden açılır. Sahte uzak kayıt değişmez.
+ await b.p.reload({waitUntil:'domcontentloaded'});
+ await b.p.waitForFunction(()=>!!window.jarvisSync);
+ const replay=await b.p.evaluate(async remote=>{
+   clearTimeout(syncTimer);
+   sync.ready=()=>true;sync.readFile=async()=>1;
+   sync.decrypt=async()=>structuredClone(remote);sync.encrypt=async x=>x;
+   let writes=0;
+   sync.writeFile=async(k,x)=>{remote=structuredClone(x);writes++};
+   const ok=await jarvisSync.push();
+   const names=rows=>rows.map(x=>x.text).sort().join(',');
+   return {ok,writes,local:names(items),sent:names(remote.items),saved:names(store.get('items',[])),
+     queue:!!store.get('sync.pending',0),count:store.get('syncBase',{}).items?.length};
+ },partial.remote);
+ check('yeniden açılan profilde iki görev de tek yazımla eşitlendi',replay.ok&&replay.writes===1&&replay.local===both&&replay.sent===both&&replay.saved===both);
+ check('onaydan sonra ortak taban yenilendi ve kuyruk kapandı',!replay.queue&&replay.count===2);
  if (a.errs.length+b.errs.length) console.log('ERROR',a.errs.concat(b.errs).map(x=>x.slice(0,90)));
  check('uygulamada yakalanmamış hata yok',a.errs.length+b.errs.length===0);
  }finally{await Promise.all([a.b.close(),b.b.close()])}

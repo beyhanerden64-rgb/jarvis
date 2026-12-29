@@ -85,3 +85,59 @@ for(const key of ['summary','updated','items','ledger']){
  c.store.set=write;await c.pullSync();assert.equal(c.chat.summary,'ikinci');assert.equal(c.chips.at(-1),true);
  });
 }
+for (const hasKnown of [false,true]) {
+  for (const transport of ['push','pull']) {
+    test('yanıt gelmeden başarısız olan yazımı yeniden dene • '+transport+' known='+hasKnown,async()=>{
+      const remote={updated:2,items:[{id:'uzak'}]};
+      if (hasKnown)remote.known={items:['uzak']};
+      const c=rig(remote);c.items=[{id:'yerel'}];c.data.set('sync.pending',10);
+      const save=c.sync.writeFile;
+      c.sync.writeFile=async()=>{throw Error('Yapay kesinti')};
+      await assert.rejects(c.s[transport]());
+      assert.equal(c.writes.length,0);
+      assert.deepEqual(c.items.map(it=>it.id).sort().join(','),'uzak,yerel');
+      c.sync.writeFile=save;
+      await c.s[transport]();
+      assert.equal(c.items.map(it=>it.id).sort().join(','),'uzak,yerel');
+      assert.equal(c.writes.at(-1)?.items.map(it=>it.id).sort().join(','),'uzak,yerel');
+    });
+  }
+}
+for (const key of ['syncKnown','syncBase','updated']) {
+  test('eşitleme bilgisi yazılamazsa başarı gösterilmez • '+key,async()=>{
+    const c=rig({updated:0,items:[]});
+    c.items=[{id:'yerel'}];c.data.set('sync.pending',11);
+    const set=c.store.set;c.store.set=(k,v)=>k===key?false:set(k,v);
+    await assert.rejects(c.s.push());assert.equal(c.data.get('sync.pending'),11);
+    assert.equal(c.writes.length,key==='syncBase'?1:0);
+    assert(!c.data.get('syncBase'));
+    c.store.set=set;assert.equal(await c.s.push(),true);
+    assert.equal(c.writes.at(-1).items[0].id,'yerel');
+  });
+}
+for (const key of ['syncKnown','syncBase']){
+  test('salt okumada kalıcılık hatası gizlenmez • '+key,async()=>{
+    const c=rig({updated:1,items:[],chat:{summary:'ilk',messages:[]}});
+    const save=c.store.set;c.store.set=(k,v)=>k===key?false:save(k,v);
+    await assert.rejects(c.s.pull());assert.equal(c.writes.length,0);
+  });
+}
+for(const phase of ['encrypt','writeFile']){
+  test('kesintide eski ortak tabanı koru ve yalnız başarılı aktarımdan sonra yenile • '+phase,async()=>{
+    const remote={updated:2,items:[{id:'B'}]};
+    const c=rig(remote);c.items=[{id:'A'},{id:'L'}];c.data.set('syncBase',{items:['A']});
+    c.data.set('sync.pending',8);
+    const prev=c.sync[phase];c.sync[phase]=async()=>{throw Error('Yapay kesinti')};
+    await assert.rejects(c.s.push());
+    assert.equal(c.data.get('syncBase').items.join(','),'A');
+    assert.equal(c.items.map(t=>t.id).sort().join(','),'B,L');
+    c.sync[phase]=prev;assert(await c.s.push());
+    assert.equal(c.data.get('syncBase').items.slice().sort().join(','),'B,L');
+    assert.equal(c.writes.length,1);
+  });
+}
+test('uzak saat ilerideyse birleşim zamanı geri gitmez',async()=>{
+  const stamp=Date.now()+86400000;
+  const c=rig({updated:stamp,items:[{id:'uzak'}]});c.items=[{id:'yerel'}];
+  await c.s.push();assert(c.writes[0].updated>=stamp);
+});
