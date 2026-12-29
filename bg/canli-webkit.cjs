@@ -6,17 +6,23 @@ const { open } = require('./ortak.cjs'); let F = 0; const ok = (n, c, x = '') =>
     // WebKit'te bağlam açıldıktan sonra eklenen betik ilk sekmede atlanabilir.
     // Ses kaynağını test sayfasındaki uygulama betiklerinden önce kur ve işaretle.
     const fixture=async script=>{
+      // Test sunucusuna ait ayrı bir JavaScript dosyası. Belge politikası aynen kalır.
+      const source='window.__fakeStart=!!navigator.mediaDevices;('+script.toString()+')();';
+      await c.route(process.env.SATURN_URL+'test-input.js',r=>r.fulfill({contentType:'application/javascript',body:source}));
       await c.route(process.env.SATURN_URL,async route=>{
         const upstream=await route.fetch();
         const html=await upstream.text();
         if(!/<script/i.test(html))throw Error('Başlangıç sayfası eksik');
-        const injected='<script>window.__fakeStart=!!navigator.mediaDevices;('+script.toString()+')();<\/script>';
-        await route.fulfill({response:upstream,body:html.replace(/<script/i,()=>injected+'<script')});
+        const tag='<script src="./test-input.js"></script>';
+        await route.fulfill({response:upstream,body:html.replace(/<script/i,()=>tag+'<script')});
       });
     };
     await require('./canli-ses-576.cjs')({addInitScript:fixture});
     await c.routeWebSocket(/BidiGenerateContent/, ws => { L.ws = ws; ws.onMessage(raw => { let m = {}; try { m = JSON.parse(raw); } catch { return; } if (m.setup) return ws.send(JSON.stringify({ setupComplete: {} })); if (!m.realtimeInput) L.gelen.push(m); }); }); } });
   const p = H.p, yolla = o => L.ws.send(JSON.stringify(o)), ses = { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: Buffer.alloc(4800).toString('base64') } }] } };
+  const fixture=await p.evaluate(()=>[window.__fakeStart,navigator.mediaDevices?.getUserMedia?.name]);
+  console.log('FIXTURE',JSON.stringify(fixture));
+  if(fixture[0]!==true)throw Error('Yapay ses kurulmadı');
   await p.evaluate(()=>{
     window.audioTest={injected:window.__fakeStart,device:!!navigator.mediaDevices,input:!!navigator.mediaDevices?.getUserMedia,source:!!window.AudioContext?.prototype?.createMediaStreamDestination};
     const old=AudioHub.mic,cap=AudioHub.capture;
