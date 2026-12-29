@@ -727,13 +727,43 @@ window.jarvisSync = {
        Taban = son başarılı eşitlemede bilinen kimlikler → tabanda olup bir tarafta olmayan = o tarafta SİLİNMİŞ; tabanda olmayan = YENİ. Çakışmada görevlerde son değişiklik (mt) kazanır. */
     const L = { ...snapshot(), archive, oplog: opLog }, M = crdtMerge(store.get('syncBase', null), L, d, d.updated > updated, store.get('syncKnown', null));
     const changedLocal = JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive, M.oplog]) !== JSON.stringify([L.items, L.patients, L.ledger, L.stock, L.archive, L.oplog]);
-    const remoteBehind = JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive.slice(-400), M.oplog.slice(-100)]) !== JSON.stringify([d.items || [], d.patients || [], d.ledger || [], d.stock || [], (d.archive || []).slice(-400), (d.oplog || []).slice(-100)]);
+    // Görev listeleri değişmeden de özet, konuşma veya etkin proje değişebilir.
+    const localChatNewer = updated > d.updated && (
+      L.chat.summary !== (d.chat?.summary ?? '') ||
+      JSON.stringify(L.chat.messages) !== JSON.stringify(d.chat?.messages ?? []) ||
+      L.activeProject !== (d.activeProject ?? ''));
+    const remoteBehind = localChatNewer || JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive.slice(-400), M.oplog.slice(-100)]) !== JSON.stringify([d.items || [], d.patients || [], d.ledger || [], d.stock || [], (d.archive || []).slice(-400), (d.oplog || []).slice(-100)]);
     if (changedLocal || d.updated > updated) {
-      items = M.items; patients = M.patients; archive = M.archive; opLog = validLog(M.oplog);
-      if (d.updated > updated) { if (Array.isArray(d.chat?.messages)) chat.messages = d.chat.messages; if (typeof d.chat?.summary === 'string') chat.summary = d.chat.summary; if (typeof d.activeProject === 'string') store.set('activeProject', d.activeProject); }
-      store.set('items', items); store.set('history', chat.messages); store.set('summary', chat.summary); store.set('archive', archive); store.set('patients', patients); store.set('oplog', opLog);
-      store.set('ledger', M.ledger); store.set('stock', M.stock); try { window.jarvisKasaReload?.(); } catch {}
-      updated = Math.max(updated, d.updated || 0); store.set('updated', updated);
+      const newer = d.updated > updated;
+      const next = {
+        items: M.items, history: newer && Array.isArray(d.chat?.messages) ? d.chat.messages : chat.messages,
+        summary: newer && typeof d.chat?.summary === 'string' ? d.chat.summary : chat.summary,
+        archive: M.archive, patients: M.patients, oplog: validLog(M.oplog),
+        ledger: M.ledger, stock: M.stock,
+        ...(newer && typeof d.activeProject === 'string' ? {activeProject:d.activeProject} : {}),
+        updated: Math.max(updated, d.updated)
+      };
+      // Saat en son yazılır. Başarısızlıkta eski değerleri geri yüklemeyi dene.
+      const saved = [];
+      try {
+        for (const [key, value] of Object.entries(next)) {
+          const old = store.get(key, null);
+          if (store.set(key, value) === false) throw Error('Yerel kayıt tamamlanamadı.');
+          saved.push([key, old]);
+        }
+      } catch (err) {
+        for (const [key, old] of saved.reverse()) {
+          try {
+            if (old === null && typeof localStorage !== 'undefined') localStorage.removeItem('jarvisapp.' + key);
+            else store.set(key, old);
+          } catch {}
+        }
+        try { window.jarvisKasaReload?.(); } catch {}
+        throw err;
+      }
+      items = next.items; patients = next.patients; archive = next.archive; opLog = next.oplog;
+      chat.messages = next.history; chat.summary = next.summary; updated = next.updated;
+      try { window.jarvisKasaReload?.(); } catch {}
       renderItems(); renderChat(); renderProjects(); renderPatients(); renderOps(); $('summary').textContent = chat.summary || 'Sohbetler uzadıkça eski kısımları buraya özetlerim.';
     }
     { const kn = store.get('syncKnown', null) || {}, ob = store.get('syncBase', null) || {}, nb = crdtBase(M); for (const k of Object.keys(nb)) kn[k] = [...new Set([...(kn[k] || []), ...(ob[k] || []), ...nb[k]])].slice(-3000); store.set('syncKnown', kn); }

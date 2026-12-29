@@ -3,7 +3,7 @@
 const {open}=require('./ortak.cjs'),assert=require('node:assert/strict');
 const make=()=>open({extra:{'set.autoListen':'0','set.speakOn':'0','teklif.kapali':true},ctxOpts:{serviceWorkers:'block'},setup:async ctx=>{
  await ctx.routeWebSocket(/.*/,()=>{});
- await ctx.route('**/*',route=>new URL(route.request().url()).origin==='http://localhost:8000'?route.fallback():route.abort());
+ await ctx.route('**/*',route=>new URL(route.request().url()).origin===new URL(process.env.SATURN_URL||'http://localhost:8000/').origin?route.fallback():route.abort());
 }});
 function check(name,ok){assert(ok,name);console.log('PASS',name)}
 (async()=>{
@@ -47,6 +47,7 @@ function check(name,ok){assert(ok,name);console.log('PASS',name)}
    await pullSync();return [chat.summary,store.get('summary',''),$('cMem').dataset.s,!!store.get('sync.pending',0)];
  });
  check('geciken okumada yeni sohbet ve gönderim kuyruğu korundu',JSON.stringify(late)===JSON.stringify(['son yerel','son yerel','off',true]));
+ if (a.errs.length+b.errs.length) console.log('ERROR',a.errs.concat(b.errs).map(x=>x.slice(0,90)));
  check('uygulamada yakalanmamış hata yok',a.errs.length+b.errs.length===0);
  }finally{await Promise.all([a.b.close(),b.b.close()])}
 })().catch(e=>{console.error(e);process.exit(1)});

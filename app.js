@@ -1343,7 +1343,7 @@ function boot(info) {
   chip('cBrain', server.provider === 'gemini' ? 'Beyin: Gemini (ücretsiz)' : 'Beyin: Claude', true);
   chip('cMic', Recognition ? 'Mikrofon: hazır' : server.stt ? 'Mikrofon: kayıt' : 'Mikrofon: yok', !!Recognition || server.stt);
   chip('cVoice', server.speech && setting('voice') === 'natural' ? 'Ses: doğal' : 'Ses: cihaz', true);
-  chip('cMem', server.sync || window.jarvisSync?.enabled() ? 'Hafıza: eşitleniyor' : 'Hafıza: bu cihaz', server.sync || !!window.jarvisSync?.enabled());
+  chip('cMem', server.sync || window.jarvisSync?.enabled() ? 'Hafıza: eşitleniyor' : 'Hafıza: bu cihaz', false);
   if (!Recognition && !server.stt) $('mLive').disabled = true;
   $('micMode').querySelector('[value="record"]').disabled = !server.stt;
   if (!server.stt && setting('micMode') === 'record') $('micMode').value = 'auto';

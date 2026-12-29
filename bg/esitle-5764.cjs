@@ -67,3 +67,21 @@ test('geciken okuma sırasında yeni gönderim silinmez',async()=>{
 test('reddedilen aktarım geçmişi başarıya dönüştürmez',async()=>{
  const c=rig();c.s.push=async()=>{throw Error('ağ')};const msg=await c.transfer('telefon','test');assert.doesNotMatch(msg,/gönderildi|kartı çıkar/);
 });
+test('yalnız sohbet değişmişse ilk eşitlemede uzak kopya oluşur',async()=>{
+ const c=rig({updated:0});await c.nodes.syncSetup.onclick();assert.equal(c.writes.length,1);assert.equal(c.writes[0].chat.summary,'ilk');
+});
+test('yalnız etkin proje değişmişse karşıya gider',async()=>{
+ const c=rig({updated:0,chat:{summary:'ilk',messages:[]}});c.data.set('activeProject','test');await c.s.pull();assert.equal(c.writes[0]?.activeProject,'test');
+});
+test('aynı içerik her okumada tekrar yazılmaz',async()=>{
+ const c=rig({updated:0,chat:{summary:'ilk',messages:[]}});await c.s.pull();assert.equal(c.writes.length,0);
+});
+for(const key of ['summary','updated','items','ledger']){
+ test('yerel yazım reddi eski sohbeti ve tekrar denemeyi korur • '+key,async()=>{
+ const c=rig({updated:3,chat:{summary:'ikinci',messages:[]},items:[{id:'B'}]});
+ c.data.set('summary','ilk');c.data.set('items',[]);c.data.set('updated',1);
+ const write=c.store.set;c.store.set=(k,v)=>k===key?false:write(k,v);
+ await c.pullSync();assert.equal(c.chips.at(-1),false);assert.equal(c.updated,1);assert.equal(c.chat.summary,'ilk');assert.equal(c.data.get('summary'),'ilk');assert.equal(c.data.get('items').length,0);assert.equal(c.data.get('updated'),1);assert.equal(c.writes.length,0);
+ c.store.set=write;await c.pullSync();assert.equal(c.chat.summary,'ikinci');assert.equal(c.chips.at(-1),true);
+ });
+}
