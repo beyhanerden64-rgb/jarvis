@@ -1,0 +1,18 @@
+'use strict';
+const a=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+process.chdir(require('node:path').join(__dirname,'..'));
+const w={};vm.runInNewContext(fs.readFileSync('sahneler.js','utf8'),{window:w});
+const L=w.jarvisSahneler.liste.filter(s=>s.matrix);
+a.equal(L.length,6);a.equal(new Set(L.map(s=>s.kod)).size,6);
+const {slot,parse,merge,quality}=require('../kesif573.js');
+a.equal(slot(0,599999),0);a.equal(slot(0,600000),1);a.equal(slot(123,3600123),6);a.equal(slot(100,0),0);
+a.equal(quality(1,9),.75);a.equal(quality(.5,10),.5);a.equal(quality(.75,30),1);
+const now=Date.UTC(2026,11,22),day='2026-12-16',doi='10.1200/AB.C';
+const e={doi,firstPublicationDate:day,title:'Speech recognition in a noisy room'};
+const b={DOI:doi.toLowerCase(),title:[e.title],published:{'date-parts':[[2026,12,16]]}};
+const x=parse(0,{resultList:{result:[e,{...e,doi:'javascript:bad'}, {...e,firstPublicationDate:'2026-12-32'}, {...e,title:'Retraction: '+e.title}]}},now);
+const y=parse(1,{message:{items:[b,{...b,published:{'date-parts':[[2027,1,1]]}}]}},now);
+a.equal(x.length,1);a.equal(y.length,1);
+a.equal(merge([x,y]).length,1);a.equal(merge([x,y])[0].sources.length,2);
+a.throws(()=>parse(1,{error:'bad'},now));
+console.log('PASS Matrix · 6 sahne, 10 dk sınırı, saat geri alma, performans, yayın tarihi ve DOI birleştirme');

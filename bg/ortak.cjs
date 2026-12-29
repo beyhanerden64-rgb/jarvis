@@ -30,6 +30,7 @@ async function open({ reply, kod, viewport = { width: 1440, height: 900 }, extra
     localStorage.setItem('jarvisapp.sade.on', 'false'); // eski testler tam arayüzü sınar (sade görünüm: sade.cjs)
     localStorage.setItem('jarvisapp.set.proLevel', JSON.stringify('kapali')); /* saate bağlı proaktif kartlar (17-21 yarın randevuları vb.) testlerin son balonunu bozmasın; isteyen test açar */ /* otomatik tam aktivasyon testlerin ayarlarını değiştirmesin */ /* salı/perşembe 11–16 içerik kartı testlerin son balonunu bozmasın */
     if (k) localStorage.setItem('jarvisapp.set.pcToken', JSON.stringify(k));
+    if(!ex?.__matrix && localStorage.getItem('jarvisapp.set.bgOto')===null)localStorage.setItem('jarvisapp.set.bgOto','0'); // Sabit test zemini. İlk yükleme ayrı Matrix sınamasında.
     for (const [a, v] of Object.entries(ex || {})) localStorage.setItem('jarvisapp.' + a, JSON.stringify(v));
     sessionStorage.setItem('jarvis.booted', '1');
     if (!(ex && ex.__noMark)) setInterval(() => { try { window.jarvisButce?.mark?.(); } catch {} }, 1000); // sınamalar think() ile “Beyhan konuşuyor” taklidi yapar → kota bütçesi bunu kullanıcı isteği saysın (bütçe kendi testinde: butce.cjs)

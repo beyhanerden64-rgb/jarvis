@@ -72,7 +72,7 @@ float ne=0.;for(int i=0;i<5;i++){float k=float(i);float an=a*1.+k*TAU/5.+T*.3;fl
 vec3 sahne(vec2 p){p+=.16*vec2(sin(T*.31),cos(T*.23))-M*.1;float r=pow(pow(abs(p.x),5.)+pow(abs(p.y),5.),.2)+1e-3;r=mix(r,length(p)+1e-3,.72);float a=atan(p.y,p.x)/TAU;float z=.42/r;float v=T*(.55+.8*S);vec2 u=vec2((a+z*.055+T*.012)*18.,z*3.1+v*1.6);vec2 id=vec2(mod(floor(u.x),18.),floor(u.y)),f=fract(u);float h=h2(id+.5);float kn=max(smoothstep(.42,.5,abs(f.x-.5)),smoothstep(.42,.5,abs(f.y-.5)));vec3 kc=pal(id.y*.035+.55,vec3(.0,.18,.38),vec3(0.));kc=mix(kc,vec3(.15,.75,1.),.45);float fg=exp(-z*.24);vec3 c=vec3(.008,.01,.03);c+=kc*kn*.5*fg;c+=kc*step(.78,h)*(1.-kn)*(.35+.4*sin(T*2.4+h*50.))*fg;float dv=step(.5,h)*step(h,.62)*step(.3,f.y)*step(f.y,.36);c+=vec3(1.,.8,.5)*dv*fg;float hk=pow(max(1.-abs(fract(z*.62+v*.32)-.5)*2.,0.),26.);c+=mix(vec3(1.,.35,.75),kc,.4)*hk*1.35*fg;c+=vec3(.6,.82,1.)*.016/(r*r+.008);c*=smoothstep(0.,.12,r)+.9;return c;}` },
     { id: 'dijitalyagmur', ad: 'Dijital Yağmur', soz: 'dijital yagmur|kod yagmuru|matris|matrix', kod: `
 float gly(vec2 f,float s){vec2 g=floor(f*vec2(4.,5.));if(f.x<0.||f.y<0.||f.x>1.||f.y>1.)return 0.;float o=step(.44,h2(vec2(g.x>1.5?3.-g.x:g.x,g.y)+s*7.7));vec2 k=abs(fract(f*vec2(4.,5.))-.5);return o*smoothstep(.5,.36,max(k.x,k.y));}
-vec3 sahne(vec2 p){vec3 c=vec3(.0,.012,.012)+vec3(0.,.03,.03)*fbm(p*2.+T*.05);for(int l=0;l<3;l++){float k=float(l);float s=11.+k*7.;vec2 q=(p+M*.05/(k+1.))*s;q.y*=.78;float col=floor(q.x);float h=h1(col*1.7+k*31.);float sp=(2.2+5.*h)*(1.-.18*k)*(1.+.6*S);float len=9.+16.*h1(col*3.1+k);float y=q.y+T*sp+h*90.;float bas=mod(y,len+7.);vec2 cl=vec2(col,floor(q.y));float hy=mod(cl.y+floor(T*sp+h*90.),len+7.);float ku=fract(T*sp+h*90.);float t=1.-hy/len;t=max(t,0.);float iz=step(hy,len)*pow(1.-hy/len,1.5);vec2 f=vec2((fract(q.x)-.12)/.76,(fract(q.y)-.08)/.84);float g=gly(f,floor(h2(cl)*90.+floor(T*(1.+5.*h2(cl+3.)))));float bs=step(hy,.99);vec3 kc=mix(vec3(.05,.95,.62),vec3(.1,.7,1.),step(.7,h1(col*5.3+k)));float pr=1./(1.+k*.75);c+=g*(kc*iz+vec3(.8,1.,.95)*bs)*pr*1.15;c+=kc*iz*.035*pr;}return c;}` },
+vec3 sahne(vec2 p){vec3 c=vec3(.0,.012,.012)+vec3(0.,.03,.03)*fbm(p*2.+T*.05);for(int l=0;l<3;l++){float k=float(l);float s=11.+k*7.;vec2 q=(p+M*.05/(k+1.))*s;q.y*=.78;float col=floor(q.x);float h=h1(col*1.7+k*31.);float sp=(2.2+5.*h)*(1.-.18*k)*(1.+.6*S);float len=9.+16.*h1(col*3.1+k);float y=q.y+T*sp+h*90.;float bas=mod(y,len+7.);vec2 cl=vec2(col,floor(q.y));float hy=mod(cl.y+floor(T*sp+h*90.),len+7.);float ku=fract(T*sp+h*90.);float t=1.-hy/len;t=max(t,0.);float iz=step(hy,len)*pow(max(0.,1.-hy/len),1.5);vec2 f=vec2((fract(q.x)-.12)/.76,(fract(q.y)-.08)/.84);float g=gly(f,floor(h2(cl)*90.+floor(T*(1.+5.*h2(cl+3.)))));float bs=step(hy,.99);vec3 kc=mix(vec3(.05,.95,.62),vec3(.1,.7,1.),step(.7,h1(col*5.3+k)));float pr=1./(1.+k*.75);c+=g*(kc*iz+vec3(.8,1.,.95)*bs)*pr*1.15;c+=kc*iz*.035*pr;}return c;}` },
     { id: 'derinokyanus', ad: 'Derin Okyanus', soz: 'derin okyanus|okyanus|deniz alti|biyoluminesans', kod: `
 vec3 sahne(vec2 p){vec3 c=mix(vec3(.0,.008,.03),vec3(.01,.2,.3),smoothstep(-1.1,1.3,p.y));float is=0.;for(int i=0;i<4;i++){float k=float(i);float a=(p.x-.25+.1*k)/(2.1-p.y);is+=pow(ns(vec2(a*(9.+k*5.)+T*.07*(k-1.5),T*.12+k*5.)),3.);}c+=vec3(.12,.6,.7)*is*.42*smoothstep(-.7,1.2,p.y);
 for(int i=0;i<6;i++){float k=float(i);float h=h1(k*7.3+2.);vec2 q=p-vec2(1.35*sin(T*.035*(1.+h)+k*2.1),mod(T*.035*(.6+h)+h*2.6+k*.41,2.8)-1.4);float sc=.11+.12*h;q/=sc;q*=rot(.25*sin(T*.3+k));float pu=1.+.13*sin(T*1.7+k*2.);float r=length(q*vec2(1./pu,1.25*pu));vec3 kc=mix(vec3(.2,.85,1.),vec3(1.,.35,.85),step(.5,h1(k*3.9)));kc=mix(kc,vec3(.5,.45,1.),step(.75,h1(k*8.3)));float up=smoothstep(-.12,.04,q.y);float kb=smoothstep(1.,.9,r)*up;c+=kc*kb*(.1+.75*pow(min(r,1.),4.))*.85;c+=kc*kb*exp(-dot(q-vec2(0.,.25),q-vec2(0.,.25))*7.)*.8;c+=kc*.03/(r*r+.25);for(int j=0;j<5;j++){float m=float(j)-2.;float xx=m*.3*pu+.16*sin(q.y*2.6+T*1.5+m*1.3+k)*(-q.y);float al=step(q.y,.02)*smoothstep(-3.1,-.1,q.y);c+=kc*al*.0045/(pow(q.x-xx,2.)+.0042)*.3;}}
@@ -286,5 +286,63 @@ vec3 sahne(vec2 p){
  return vec3(.012,.01,.031)+.21*yildiz(p,1.2)+ink*(.012/(.009+line)+step(bar,.23)*step(line,.055+.12*b)*(.27+b));
 }`}
   ];
+  // 57.3 · Birbirinden farklı altı uzay dönüşümü; aynı karakter ızgarası.
+  const kodKatmani=`
+float rakam(vec2 uv,float seed){
+ vec2 a=uv*vec2(5.,7.);vec2 h=floor(a),v=abs(fract(a)-.5);
+ float ink=step(.54,h2(h+seed));
+ return ink*step(h.x,3.)*step(h.y,5.)*(1.-smoothstep(.32,.5,max(v.x,v.y)));
+}
+vec3 akis(vec2 q,float k,vec3 tinta){
+ float col=floor(q.x),n=h1(8.33*col+13.7*k);
+ float d=T*(2.8+4.6*n)+45.*h1(15.*col+k);
+ vec2 id=floor(q);float a=mod(id.y+d,23.);
+ float t=exp(-.20*a)*(1.-smoothstep(14.,22.,a));
+ float r=rakam(fract(q),floor(113.*h2(id+k)+T*(.28+n)));
+ float head=exp(-a*a*.57);
+ return (tinta*(.085+r*1.84)+head*r*vec3(1.8,2.,1.9))*t*(.45+.9*n);
+}
+vec3 sahne(vec2 p){
+ vec2 u=p+.045*M;
+ float r=max(.015,length(u)),a=atan(u.y,u.x+.00001);
+ vec3 c=vec3(.003,.011,.022);
+`;
+  const set=[
+   ['matrisyesil','Zümrüt Şifre','zumrut sifre|yesil matris',`
+    c+=vec3(.004,.045,.022)*exp(-r*r);
+    c+=akis(u*vec2(33.,22.)+vec2(.25*sin(T*.2),0.),2.,vec3(.0,.36,.28));
+    c+=akis((p+M*.018)*vec2(16.,11.),4.,vec3(.06,1.,.44));
+    c+=vec3(.02,.14,.08)*exp(-45.*abs(u.y-.82*sin(T*.23))); `],
+   ['matrismavi','Sıfır Geçidi','sifir gecidi|mavi matris',`
+    float z=1.1/(r+.04)+T*.27;
+    vec2 q=vec2(a*9.55+2.*sin(.15*T),-z*4.);
+    c+=akis(q,6.,vec3(.05,.76,1.))*smoothstep(.08,.36,r);
+    c+=vec3(.02,.42,.88)*(.02/(.028+abs(fract(z)-.5))+.044/r);
+    c+=vec3(.06,.34,.5)*pow(abs(cos(a*15.)),44.)*.42;`],
+   ['matrisviole','İyon Ufku','iyon ufku|mor matris',`
+    float z=1./(.06+abs(u.y+.1));vec2 q=vec2(u.x*z*6.,-z*3.);
+    c+=akis(q,3.,mix(vec3(.95,.14,.63),vec3(.33,.34,1.),step(0.,u.y+.1)))*(1.-smoothstep(5.,13.,z));
+    c+=vec3(.21,.035,.51)*z*.22;
+    c+=vec3(.88,.41,1.)*.003/(.008+abs(u.y+.1));`],
+   ['matrisaltin','Kehribar Yörünge','kehribar yorunge|altin matris',`
+    float d=r+.035*cos(a*4.+T*.4);
+    vec2 q=vec2(d*20.,a*9.55+T*.32);
+    c+=akis(q,5.,vec3(1.,.53,.09))*smoothstep(.18,.49,r);
+    c+=vec3(1.,.49,.08)*(.011/(.015+abs(d-.52-.02*S))+.008/(.012+abs(d-.71)));
+    c+=yildiz(p,.8)*.34;`],
+   ['matrisbuz','Buz Kristali','buz kristali|buz matrisi',`
+    float b=abs(mod(a+T*.04,TAU/6.)-TAU/12.);
+    vec2 q=r*vec2(cos(b),sin(b));
+    c+=akis(q*vec2(20.,16.),7.,vec3(.31,.95,.94));
+    c+=vec3(.14,.45,.76)*.015/(.04+abs(q.y-.22*sin(4.*q.x+T*.33)));
+    c+=vec3(.06,.11,.26)*exp(-r*r);`],
+   ['matriskizil','Kızıl Ağ','kizil ag|kizil matris',`
+    vec2 q=rot(.63)*u;q.y+=.12*sin(q.x*3.+T*.4);
+    c+=akis(q*vec2(20.,14.),3.,vec3(.94,.09,.2));
+    c+=akis(vec2(-q.y,q.x)*vec2(15.,11.),7.,vec3(.18,.24,.69));
+    c+=vec3(.48,.035,.09)*.014/(.04+abs(q.y-.22*cos(T*.4)));`]
+  ];
+  for(const [id,ad,soz,body] of set)L.push({id,ad,soz,matrix:true,kod:kodKatmani+body+
+   'return c*(.82+.22*S+.14*BANDS.y)*(.55+.45*smoothstep(.12,.96,r));}'});
   return { liste: L, kaynak: s => ORTAK + s.kod + SON };
 })();

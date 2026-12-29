@@ -4,7 +4,7 @@ root=Path(__file__).resolve().parent.parent
 out=Path(sys.argv[1]).resolve()
 out.mkdir(exist_ok=False,parents=True)
 files=json.loads((root/'paket.json').read_text('utf-8'))
-if len(files)!=234: raise ValueError('Eksik dağıtım')
+if len(files)!=235: raise ValueError('Eksik dağıtım')
 for f,expected in files.items():
     src=(root/f).resolve()
     if root not in src.parents or hashlib.sha256(src.read_bytes()).hexdigest()!=expected:raise ValueError(f)
@@ -12,7 +12,7 @@ for f,expected in files.items():
     shutil.copy(src,out/f)
 for f in ['paket.json','baslat.py','bg/deneme572.py','deney/takip.py']:
     shutil.copy(root/f,out/Path(f).name)
-(out/'BASLA.txt').write_text("""SATURN 57.2.2 · Yerel deneme
+(out/'BASLA.txt').write_text("""SATURN 57.3.0 · Yerel deneme
 
 Bu paket test içindir. Mevcut kurulumun üzerine kopyalamayın.
 Arşivi ayrı bir klasöre çıkarın. Python 3.10 veya üstü ile bu klasörde

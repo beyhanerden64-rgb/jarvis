@@ -6,7 +6,7 @@
 
 **Ortam: TAKLİT** (CI Chromium, sahte yapay zekâ sağlayıcısı, dış ağ kapalı, onaylar reddedildi). Hiçbir komut gerçek iPhone/Windows, gerçek mikrofon ya da gerçek sağlayıcıyla doğrulanmadı → her satırda “gerçek cihaz: doğrulanmadı”.
 
-Toplam 2697 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **2308** · yalnız “yükleniyor” onayı görüldü (gerçek sonuç ölçülmedi): **75** · engelli (izin/anahtar/ağ/cihaz): **218** · ilgili ekran açık olmalı: **73** · tek kısa kelime (bilerek sohbete bırakıldı): **5** · sayfayı yeniledi: **2** · çalıştırıcısı yok (yapay zekâya düştü): **0** · sonuç görünmedi: **0** · hata: **0**
+Toplam 2700 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **2308** · yalnız “yükleniyor” onayı görüldü (gerçek sonuç ölçülmedi): **75** · engelli (izin/anahtar/ağ/cihaz): **218** · ilgili ekran açık olmalı: **73** · tek kısa kelime (bilerek sohbete bırakıldı): **5** · sayfayı yeniledi: **2** · çalıştırıcısı yok (yapay zekâya düştü): **0** · sonuç görünmedi: **0** · hata: **0**
 
 | Modül | Söyleyiş | Taklitte geçti | Yalnız yükleniyor | Engelli | Ekran açık olmalı | Kısa kelime | Sayfa yenilendi | Çalıştırıcı yok | Sonuç görünmedi | Hata | Denetim bekliyor |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -16,6 +16,7 @@ Toplam 2697 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **23
 | anatomi3d | 56 | 31 | 0 | 3 | 20 | 2 | 0 | 0 | 0 | 0 | 0 |
 | anlam | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | app | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| arkaplan | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
 | bagisiklik | 29 | 23 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | bakim | 31 | 31 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | beden | 19 | 19 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -69,6 +70,7 @@ Toplam 2697 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **23
 | izle | 19 | 16 | 1 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | kahin | 9 | 6 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | kesif | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| kesif573 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
 | kesin | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | klinik | 10 | 9 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | klinik2 | 22 | 22 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -521,6 +523,9 @@ Toplam 2697 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **23
 - `sistem hatalarini ara` (desk) — **denetim_bekliyor** — (boş)
 - `son islemi iptal et` (pusula) — **denetim_bekliyor** — (boş)
 - `mikrofon ve izinleri kontrol et` (desk) — **denetim_bekliyor** — (boş)
+- `matrix modunu aç` (arkaplan) — **denetim_bekliyor** — (boş)
+- `matrix modunu kapat` (arkaplan) — **denetim_bekliyor** — (boş)
+- `yayın radarını aç` (kesif573) — **denetim_bekliyor** — (boş)
 
 ## Bütün söyleyişler (modüle göre) — gerçek cihaz: hepsi doğrulanmadı
 
@@ -741,6 +746,11 @@ Toplam 2697 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **23
 - ✓ taklitte geçti — `sesli yanıtı kapat`
 - ✓ taklitte geçti — `jarvis sesli yanıtı aç`
 - ✓ taklitte geçti — `sesli yanıtı aç`
+
+### arkaplan (2)
+
+- denetim_bekliyor — `matrix modunu aç`
+- denetim_bekliyor — `matrix modunu kapat`
 
 ### bagisiklik (29)
 
@@ -2080,6 +2090,10 @@ Toplam 2697 kayıtlı söyleyiş · taklitte sonuç ana ekranda göründü: **23
 - ✓ taklitte geçti — `sanal deney`
 - ✓ taklitte geçti — `deney tasarla`
 - ✓ taklitte geçti — `guc analizi`
+
+### kesif573 (1)
+
+- denetim_bekliyor — `yayın radarını aç`
 
 ### kesin (4)
 

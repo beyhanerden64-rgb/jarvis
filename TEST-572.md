@@ -1,11 +1,19 @@
-# Saturn 57.2.2 · Birleşik sürüm adayı
+# Saturn 57.3.0 · Matrix ve yayın radarı
 
 Bu dalda otomatik üretim dağıtımı yok. Geliştirme sunucusunu doğrudan kaynak şablonuyla başlatmayın.
 
 1. Temiz bir test kopyasında Python 3 ile `python bg/derle-572.py` çalıştırın. Kaynak HTML sürümünü ve paket bütünlüğünü doğrular. Bilinmeyen şablonun üzerine yazmaz.
-2. `python baslat.py --kontrol` ile 234 dosyanın özetini sınayın. `node bg/desk-test.cjs`, `node bg/sayim-test.cjs` ve `python deney/test_takip.py` dış hesap kullanmaz.
+2. `python baslat.py --kontrol` ile 235 dosyanın özetini sınayın. `node bg/desk-test.cjs`, `node bg/sayim-test.cjs` ve `python deney/test_takip.py` dış hesap kullanmaz.
 3. Ayrı bir tarayıcı profiliyle yerel önizlemeyi açın. Sistem panelinden Çalışma masası bölümüne gidin. “Sistem sağlığı ve hata analizi” komutunu söyleyin veya yazın. İptal ve sürdürme işlemlerini sınayın. “Kontrolüm pusula” gibi adlar yalnız seçili dört listeye atanabilir.
 4. Görünüm seçenekleri isteğe bağlıdır. Hareket azaltma, düşük güç ve ses odağını tek tek sınayın. Ses göstergesi açık olan girişe bağlıdır. Kendi başına dinlemeyi başlatmaz.
+
+## Matrix ve yayın radarı
+
+![Altı Matrix sahnesinin örnek kareleri](bg/matrix-573-preview.webp)
+
+- İlk kurulumda 10 dakikalık döngü; eski tercihler korunur. “Matrix modunu aç”, “Matrix modunu kapat”. Hareket azaltma ve güç tasarrufu geçişleri bekletir. Sekme yeniden görünür olduğunda geçen zaman hesaba katılır.
+- “Yayın radarını aç” → konu seç → Şimdi tara veya Saatlik otomatik tarama. Dış bağlantı isteğe bağlıdır. Açık ve görünür kullanıcı oturumunda, beş sabit konudan biriyle arar. Tarama çalışması erişim izinlerine ve sağlayıcıya bağlıdır. Kaynaklar hata verirse bağımsız 5/15/30/60 dakika aralıklarıyla yeniden dener. Sonuçlar sayfa belleğindedir. İnternetten kod çalıştırmaz ve kendi sürümünü yayımlamaz.
+- 'node bg/matrix-573.cjs' ile zaman ve ayrıştırma; 'node bg/kesif-573-e2e.cjs' ile yerel test sunucusunda tarayıcı benzetimi. Gerçek ağ, telefon, mikrofon doğrulaması değildir.
 
 ## Bağımsız bileşenler
 

@@ -41,6 +41,6 @@ const d=window.SaturnDesk;
  a.ok(d.spectrum()[1]>.48&&d.spectrum()[1]>d.spectrum()[3]*2);
  vm.runInNewContext(fs.readFileSync('sahneler.js','utf8'),env);
  const ids=window.jarvisSahneler.liste.map(s=>s.id);
- a.equal(new Set(ids).size,31);a.equal(ids.length,31);
+ a.equal(new Set(ids).size,37);a.equal(ids.length,37);
  console.log('PASS sınır, çift işlem, kısmi sonuç, devam, iptal, kilit, kota, geri yükleme, frekans ve sahneler');
 })().catch(e=>{console.error(e);process.exitCode=1});

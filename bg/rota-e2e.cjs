@@ -2,7 +2,7 @@
 const { open } = require('./ortak.cjs');
 (async () => {
   let bad = 0, n = 0; const ok = (ad, c, x = '') => { n++; if (!c) bad++; console.log(`${c ? 'PASS' : 'FAIL'} ${ad}${c ? '' : ' → ' + String(x).slice(0, 300)}`); };
-  const H = await open({ reply: () => 'MODELE_GITTI', setup: c => c.addInitScript(() => { window.__opens = []; window.open = u => { window.__opens.push(String(u)); return {}; }; }) }), p = H.p; await p.waitForTimeout(5000);
+  const H = await open({ extra:{'set.bgOto':0},reply: () => 'MODELE_GITTI', setup: c => c.addInitScript(() => { window.__opens = []; window.open = u => { window.__opens.push(String(u)); return {}; }; }) }), p = H.p; await p.waitForTimeout(5000);
   const kos = async (t, w = 500) => { await p.evaluate(() => { window.__opens.length = 0; window.__a = document.querySelectorAll('#feed .msg.ai').length; }); await p.evaluate(t => { typedTurn(t, false); }, t); await p.waitForTimeout(w); return p.evaluate(() => ({ t: [...document.querySelectorAll('#feed .msg.ai')].slice(window.__a).map(x => x.innerText).join(' || '), op: window.__opens.join(' ') })); };
   let r = await p.evaluate(() => jarvisRota.denetle()); ok(`rota çakışması yok (${r.rota} rota, ${r.ornek} örnek)`, !r.hata.length && r.rota >= 40, r.hata.join(' ; '));
   /* rotalar başka modüllerin sözlerini çalmamalı */
@@ -22,7 +22,7 @@ const { open } = require('./ortak.cjs');
 
   /* arka planlar */
   const wgl = await p.evaluate(() => !!document.createElement('canvas').getContext('webgl')); const durum = () => p.evaluate(() => jarvisArka.durum()), mod = () => p.evaluate(() => JSON.parse(localStorage.getItem('jarvisapp.set.bgMode') || '"ikili"'));
-  ok('sahne dosyası açılışta yüklenmez', await p.evaluate(() => !window.jarvisSahneler));
+  ok('geçiş kapalıysa sahne dosyası açılışta yüklenmez', await p.evaluate(() => !window.jarvisSahneler));
   const sz = await p.evaluate(async () => { const S = await jarvisArka.yukle(); return { n: S.liste.length, tek: new Set(S.liste.map(x => x.id)).size, eksik: S.liste.flatMap(x => x.soz.split('|')).filter(w => !jarvisArka.SOZ.includes(w)) }; }); ok(`en az 10 yeni arka plan (${sz.n})`, sz.n >= 10 && sz.tek === sz.n && !sz.eksik.length, JSON.stringify(sz));
   if (!wgl) console.log('ATLANDI (bu test tarayıcısında WebGL yok): çizim kontrolleri');
   else {
@@ -51,7 +51,7 @@ const { open } = require('./ortak.cjs');
     await p.evaluate(()=>{document.getElementById('sahneAc').click();});
     await p.waitForSelector('#arkaGal .ak');
     const mobil=await p.evaluate(()=>{const g=document.getElementById('arkaGal');return {palet:g.querySelectorAll('.tints button').length,sahne:g.querySelectorAll('.ak').length,tasma:g.scrollWidth-g.clientWidth};});
-    ok('390 piksel genişlikte 33 kart ve 11 renk taşmıyor',mobil.palet===11&&mobil.sahne===33&&mobil.tasma<2,JSON.stringify(mobil));
+    ok('390 piksel genişlikte 39 kart ve 11 renk taşmıyor',mobil.palet===11&&mobil.sahne===39&&mobil.tasma<2,JSON.stringify(mobil));
     await p.keyboard.press('Escape');await p.evaluate(()=>jarvisArka.sec('ikili'));
     await p.setViewportSize({width:1440,height:900});
   }
