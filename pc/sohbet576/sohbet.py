@@ -25,24 +25,42 @@ def sure(s):
     nums='sifir bir iki uc dort bes alti yedi sekiz dokuz on'.split()
     vals={n:Fraction(i) for i,n in enumerate(nums)}
     vals.update(yirmi=20,otuz=30,kirk=40,elli=50,altmis=60,yarim=Fraction(1,2),ceyrek=Fraction(1,4))
-    x=m[1]
-    part=re.fullmatch(r'(?:bir )?(saatin|gunun|dakikanin|saniyenin) (yarisi|ceyregi|(?:ucte|dortte|beste|altida|onda) (?:biri|ikisi|ucu|dordu|besi))',x)
-    if part:
-        src={'saatin':'saat','gunun':'gun','dakikanin':'dakika','saniyenin':'saniye'}[part[1]]
-        if part[2] in ('yarisi','ceyregi'):
-            fraction=Fraction(1,2 if part[2]=='yarisi' else 4)
+    vals.update(yetmis=70,seksen=80,doksan=90)
+    # Önce Türkçe onlar ve birler, sonra isteğe bağlı yarım birim.
+    amount=r'(?:\d{1,6}(?:[.,]\d{1,4})?|(?:on|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan) (?:bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz)|[a-z]+)(?: bucuk)?'
+    def quantity(s):
+        if not s:return Fraction(1)
+        half=s.endswith(' bucuk')
+        word=s[:-6] if half else s
+        if word[0].isdigit():
+            if half and ('.' in word or ',' in word):return None
+            n=Fraction(word.replace(',','.'))
         else:
-            denom,numer=part[2].split()
+            if half and word in ('yarim','ceyrek'):return None
+            parts=word.split()
+            if not all(w in vals for w in parts):return None
+            n=sum((vals[w] for w in parts),Fraction(0))
+        return n+(Fraction(1,2) if half else 0)
+    x=m[1]
+    part=re.fullmatch(rf'(?:(?P<amount>{amount}) )?(saatin|gunun|dakikanin|saniyenin) (yarisi|ceyregi|(?:ucte|dortte|beste|altida|onda) (?:biri|ikisi|ucu|dordu|besi))',x)
+    if part:
+        size=quantity(part['amount'])
+        if size is None:return
+        src={'saatin':'saat','gunun':'gun','dakikanin':'dakika','saniyenin':'saniye'}[part[2]]
+        if part[3] in ('yarisi','ceyregi'):
+            fraction=Fraction(1,2 if part[3]=='yarisi' else 4)
+        else:
+            denom,numer=part[3].split()
             fraction=Fraction(['','biri','ikisi','ucu','dordu','besi'].index(numer),{'ucte':3,'dortte':4,'beste':5,'altida':6,'onda':10}[denom])
-        return str(fraction*unit[src]/unit[m[2]])+' '+{'gun':'gün'}.get(m[2],m[2])
+        return str(size*fraction*unit[src]/unit[m[2]])+' '+{'gun':'gün'}.get(m[2],m[2])
     total=Fraction(0); last=10**7
     while x:
-        w=re.match(r'^(\d{1,6}(?:[.,]\d{1,4})?|[a-z]+)( bucuk)? (saniye|dakika|saat|gun)(?: |$)',x)
-        if not w or unit[w[3]]>=last:return
-        last=unit[w[3]]
-        q=Fraction(w[1].replace(',','.')) if w[1][0].isdigit() else vals.get(w[1])
+        w=re.match(rf'^({amount}) (saniye|dakika|saat|gun)(?: |$)',x)
+        if not w or unit[w[2]]>=last:return
+        last=unit[w[2]]
+        q=quantity(w[1])
         if q is None:return
-        total+=(q+(Fraction(1,2) if w[2] else 0))*last
+        total+=q*last
         x=x[w.end():]
     result=total/unit[m[2]]
     return str(result)+' '+{'gun':'gün'}.get(m[2],m[2])
