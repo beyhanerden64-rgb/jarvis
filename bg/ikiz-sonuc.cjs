@@ -52,7 +52,7 @@ let fails=0;const check=(name,v)=>{if(!v)fails++;console.log(v?'PASS':'FAIL',nam
       if(child){frameSeen=true;if(child.__IKIZ&&child.jarvisTarama) ready??=elapsed;}
       if(/açılıyor|deneniyor|Çalışıyor/.test(text))progress??=elapsed;
       if(/DİJİTAL İKİZDE DENENDİ/.test(text)&&text.includes('SONUÇ')&&text.includes('DEĞİŞECEK VERİLER')){
-         if(!report)console.log('DIAG result',text.split('SONUÇ:').at(-1).slice(0,235));
+         if(!report)console.log('DIAG result',text.slice(0,365));
          report=true;error=/HATA:|İkizde hata|SONUÇ:\s*(?:DEĞİŞECEK|\(yapay zekâya gitti\))/.test(text);
          const rect=v.getBoundingClientRect();
          for(let y=Math.max(5,rect.top+6);y<Math.min(innerHeight-5,rect.bottom);y+=10){
@@ -66,7 +66,7 @@ let fails=0;const check=(name,v)=>{if(!v)fails++;console.log(v?'PASS':'FAIL',nam
     await pause(450);
     Element.prototype.remove=remove;
     const txt=w.body.querySelector('.ksSonuc')?.textContent||'';
-    return {observation,marked:txt.includes('Kopyada kayıt değişti.')&&txt.includes('Karşılaştırılan ana kayıtlar aynı.'),name,progress,ready,changed,final,report,seen,error,unmodified:initial===selected(),cleaned:!frame()};
+    return {observation,marked:txt.includes('Kopyada kayıt değişti.')&&txt.includes('Ana görev ve kasa kayıtları aynı.'),name,progress,ready,changed,final,report,seen,error,unmodified:initial===selected(),cleaned:!frame()};
   },[index,kind]);
   console.log('TWIN',JSON.stringify(r));
   check('Ana görev ve kasa kayıtları aynı '+kind,r.unmodified);

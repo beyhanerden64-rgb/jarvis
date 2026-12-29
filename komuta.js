@@ -205,16 +205,32 @@
       const before = W2.jarvisTarama.safeScan();
       const key = k => 'jarvisapp.' + k, read = k => W2.localStorage.getItem(key(k));
       const old = { items: read('items'), ledger: read('ledger') };
+      const feed = () => [...W2.document.querySelectorAll('#feed .msg.ai')];
+      const prior = new Set(feed());
       let out;
       try { out = W2.localCommand(cmd); } catch (e) { errs.push(e.message); }
-      const result = (typeof out === 'string' ? out : out?.text || '').trim();
+      let result = String(typeof out === 'string' ? out : out?.text || '').trim();
+      if (/…$|\.\.\.$|^⏳/.test(result)) {
+        const until = performance.now() + 7000;
+        while (performance.now() < until) {
+          await new Promise(r => setTimeout(r, 100));
+          const message = feed().find(x => !prior.has(x));
+          const text = (message?.querySelector('span:not(.who)') || message)?.textContent?.trim();
+          if (text && !/…$|^⏳/.test(text) && Object.keys(old).some(k => old[k] !== read(k))) {
+            result = text;
+            break;
+          }
+        }
+      }
       // Bir kopuk veya tanınmayan isteği ikinci kez çalıştırma. Gerçek uygulamada da aynı kayıt yolu kullanılmalı.
       const written = Object.keys(old).filter(k => old[k] !== read(k));
-      const after = W2.jarvisTarama.safeScan(), ch = W2.__IKIZ.changed().map(k => k.replace(/^jarvisapp\./, '')).filter(k => !/(log|Log|\.t|At|kmt|oplog|archive|tarama\.|egemen\.onbellek|history|voice|cortex\.)/.test(k));
-      const checked = new Set(['items', 'ledger', ...ch]);
+      const after = W2.jarvisTarama.safeScan();
+      // Yükleme sırasında oluşan geçici kayıtlar komutun sonucu değildir.
+      const checked = Object.keys(old);
+      const ch = written.filter(k => old[k] !== read(k));
       const same = () => [...checked].every(k => { try { return (gercek0[key(k)] ?? null) === localStorage.getItem(key(k)); } catch { return false; } });
-      const realSame = same();
-      const verified = written.length > 0 && written.every(k => ch.includes(k)) && !!result && !/^(?:⚠|⏳|🤔|❌|HATA|Yanıt alınamadı)/i.test(result) && !errs.length && !after.errs.length && after.route.length <= before.route.length;
+      const realSame = same() && checked.every(k => old[k] === (gercek0[key(k)] ?? null));
+      const verified = written.length > 0 && written.every(k => ch.includes(k)) && !!result && !/…$|\.\.\.$/.test(result) && !/^(?:⚠|⏳|🤔|❌|HATA|Yanıt alınamadı)/i.test(result) && !errs.length && !after.errs.length && after.route.length <= before.route.length;
       let applied = false;
       const apply = () => {
         if (applied || !same()) return note('Kayıtları yeniden kontrol etmek için provayı tekrarla.');
@@ -222,7 +238,7 @@
         typedTurn(cmd, false);
       };
       const L = S.get('ikiz', []); L.push({ t: NOW(), cmd: short(cmd, 80), deg: ch.length, hata: errs.length + after.errs.length, kayit: verified, ayni: realSame }); S.set('ikiz', L.slice(-30));
-      return { text: `🧪 DİJİTAL İKİZDE DENENDİ — “${short(cmd, 80)}” (${((performance.now() - t0) / 1000).toFixed(1)} sn)\n${realSame ? 'Karşılaştırılan ana kayıtlar aynı.' : '⚠ Ana kayıtlar değişti veya karşılaştırılamadı.'}\n${verified ? 'Kopyada kayıt değişti.' : 'Kayıt işlemi doğrulanamadı.'}\nSONUÇ: ${short(result || 'Yerel prova sonuç vermedi.', 700)}\nDEĞİŞECEK VERİLER (${ch.length}): ${ch.slice(0, 12).join(', ') || 'yok'}\nSağlık: önce ${before.ok ? '✓' : '⚠'} → sonra ${after.ok ? '✓' : '⚠'}${errs.length ? `\n⚠ İkizde hata: ${errs.slice(0, 2).join(' | ')}` : ''}${after.route.length > before.route.length ? '\n⚠ Bu değişiklik bazı komutların yönlendirmesini bozuyor.' : ''}`, buttons: realSame && verified ? [['✓ Gerçekte uygula', apply]] : [] };
+      return { text: `🧪 DİJİTAL İKİZDE DENENDİ — “${short(cmd, 80)}” (${((performance.now() - t0) / 1000).toFixed(1)} sn)\n${realSame ? 'Ana görev ve kasa kayıtları aynı.' : '⚠ Ana kayıtlar değişti veya karşılaştırılamadı.'}\n${verified ? 'Kopyada kayıt değişti.' : 'Kayıt işlemi doğrulanamadı.'}\nSONUÇ: ${short(result || 'Yerel prova sonuç vermedi.', 700)}\nDEĞİŞECEK VERİLER · görev ve kasa (${ch.length}): ${ch.slice(0, 12).join(', ') || 'yok'}\nSağlık: önce ${before.ok ? '✓' : '⚠'} → sonra ${after.ok ? '✓' : '⚠'}${errs.length ? `\n⚠ İkizde hata: ${errs.slice(0, 2).join(' | ')}` : ''}${after.route.length > before.route.length ? '\n⚠ Bu değişiklik bazı komutların yönlendirmesini bozuyor.' : ''}`, buttons: realSame && verified ? [['✓ Gerçekte uygula', apply]] : [] };
     } finally { ifr.remove(); }
   }
 
