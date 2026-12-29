@@ -1,0 +1,47 @@
+name: Satürn 57.6.0 doğrulama
+on:
+  push:
+    branches: ['denetim/57.6.0-9f0efe1']
+permissions:
+  contents: read
+jobs:
+  local-models:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 -B pc/denetim576/monitor.py --verify
+      - name: İki gerçek yerel model ve tarayıcısız yardımcı
+        run: |
+          set -euo pipefail
+          docker run --detach --name saturn-ollama --rm --memory=11g --cpus=4 --cap-drop ALL --security-opt=no-new-privileges -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 -e OLLAMA_MAX_LOADED_MODELS=2 ollama/ollama:0.40.26
+          trap 'docker stop saturn-ollama >/dev/null || true' EXIT
+          curl -fsS --retry 15 --retry-all-errors --max-time 5 --retry-delay 2 http://127.0.0.1:11434/api/version
+          for tag in gemma3:4b qwen3:4b-instruct-2507-q4_K_M; do
+            docker exec saturn-ollama ollama pull "$tag" >/tmp/pull.log 2>&1 || { tail -c 320 /tmp/pull.log; exit 1; }
+          done
+          docker exec saturn-ollama ollama list
+          python3 -B pc/denetim576/models.py
+  desktop:
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python -I -B pc/denetim576/monitor.py --verify
+      - run: python -m pip install --only-binary=":all:" playwright==1.56.0
+      - run: python -m playwright install ${{ matrix.engine }}
+      - run: python -I -B pc/denetim576/monitor.py --trial ${{ matrix.engine }}
