@@ -59,7 +59,11 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
   a.ok(evidence.rows.every(x=>x.length===2&&x.every(Number.isFinite)));
   a.deepEqual(Object.keys(evidence).sort(),['columns','consistent','current','gapsBeforeSegment','reached24h','reached72h','release','rows','scope','seconds','version']);
   a.match(evidence.release,/^[a-f0-9]{64}$/);
-  a.equal(evidence.release,'bf6741086ff1d578b79db694b4b3fb3843155dd66485aa164adafaf8d34be4c0');
+  // Her değişiklikte eski kimliği sabit tutmak yerine paketin tüm dosyalarını doğrula.
+  const proof=require('node:child_process').execFileSync('python3',
+    ['-B','-I',require('node:path').join(__dirname,'paket-kimlik-5764.py')],{encoding:'utf8',timeout:30000}).trim();
+  a.match(proof,/^ORTAK [0-9a-f]{64}$/);
+  a.equal(evidence.release,proof.slice(6));
   console.log('PASS '+BR+' · süre kaydının kapsamı ve paket kimliği doğrulandı');
   await p.evaluate(()=>document.getElementById('deskDevice').click());
   await p.waitForFunction(()=>document.getElementById('deskAdvice').textContent.includes('Mikrofon izni'));
