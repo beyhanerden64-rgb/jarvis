@@ -183,7 +183,7 @@
  role('hava','Hava tahmini','ağ',(a,signal)=>W.jarvisForecast.weather(a.city,a.day,1,signal),v=>nonempty(v)&&v.includes('°C')&&!/NaN|undefined/.test(v),32000);
  // Karar ve sayısal kanıt isteyen ifadeleri serbest üretimden ayır.
  const negativeVerb=/\b(?:acma|kapatma|baslatma|calistirma|gonderme|oynatma|yakma|silme|paylasma|kaydetme|yayinlama|yukleme|indirme|arama|devam etme|yapma|sesli (?:yanit|cevap) verme|sesli okuma|konusma)$/;
- const silentOnly=t=>/^(?:(?:hey )?(?:saturn|ayse|jarvis) )?(?:(?:bana|lutfen|simdi|bu kez|bu sefer) )*(?:sesli (?:yanit|cevap) verme|sesli okuma|seslendirme|sadece yaz|yalnizca yaz)(?: lutfen)?$/.test(normalize(t));
+ const silentOnly=t=>/^(?:(?:hey )?(?:saturn|ayse|jarvis) )?(?:(?:bana|lutfen|simdi|bu kez|bu sefer) )*(?:sesli (?:yanit|cevap) verme|sesli okuma|seslendirme|(?:sadece|yalnizca|yalniz) yaz|(?:(?:sadece|yalnizca|yalniz) )?(?:yazili(?: olarak)?|yazi ile|yaziyla|metin olarak) (?:cevapla|yanitla|(?:cevap|yanit) ver))(?: lutfen)?$/.test(normalize(t));
  const denied=t=>{
   if(typeof t!=='string'||t.length>220||/\?\s*\S/.test(t))return false;
   const f=normalize(t).replace(/^(?:hey )?(?:saturn|ayse|jarvis) /,'').replace(/^(?:lutfen|sakin|simdi) /,'').replace(/ lutfen$/,'');
