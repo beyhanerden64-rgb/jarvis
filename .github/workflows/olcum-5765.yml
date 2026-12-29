@@ -1,0 +1,50 @@
+name: Satürn 57.6.5 Windows ve Edge süre paketi
+on:
+  push:
+    branches: ['denetim/57.6.5-beef6e4-windows']
+permissions:
+  contents: read
+jobs:
+  edge:
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Verify app and build
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B bg/derle-572.py
+          mkdir kit
+          python -B - <<'PY'
+          import json,shutil
+          from pathlib import Path
+          root=Path('kit')
+          for f in ['paket.json',*json.loads(Path('paket.json').read_text('utf8'))]:
+              p=root/f
+              p.parent.mkdir(exist_ok=True,parents=True)
+              shutil.copyfile(f,p)
+          PY
+          cp bg/dayaniklilik-kanit.cjs bg/olcum-5765.cjs bg/BASLAT-5765.cmd bg/OKU-5765.txt kit/
+          cp "$(which node)" kit/node.exe
+          tag=$(node -p 'process.version')
+          curl --retry 3 -fsSL "https://raw.githubusercontent.com/nodejs/node/$tag/LICENSE" -o kit/NODE-LICENSE.txt
+          cd kit
+          npm install --ignore-scripts --no-audit --no-fund --save-exact playwright-core@1
+          ./node.exe olcum-5765.cjs --probe
+          mkdir ../short-probe
+          mv KISA-* ../short-probe/
+          sha256sum node.exe olcum-5765.cjs paket.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Saturn-57.6.5-Windows-24-72
+          path: kit/
+          retention-days: 7
+          compression-level: 6
+          if-no-files-found: error
