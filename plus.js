@@ -136,7 +136,12 @@ function stats(list) {
 
 /* ================= kalıcı konuşma arşivi ================= */
 let archive = store.get('archive', []);
-function archiveTurn(q, a) { if (window.jarvisHassas?.(a)) a = '🩻 [radyoloji okuması — sağlık verisi olduğu için arşive yazılmadı]'; /* bakım 2026-12-20 */ archive.push({ t: Date.now(), q: short(q, 2000), a: short(a, 4000) }); archive = archive.slice(-600); store.set('archive', archive); }
+function archiveTurn(q, a) {
+  if(window.jarvisUltra?.guest?.()||![true,1,'1','true'].includes(store.get('core.memory',true))||window.jarvisHassas?.(q)||window.jarvisNet?.hastaVar?.(q)||/(?:şifre|parola|api[ _-]?key|token)\s*[:=]|\b\d{11,16}\b/i.test(q+' '+a))return;
+  if (window.jarvisHassas?.(a)) a = '🩻 [radyoloji okuması — sağlık verisi olduğu için arşive yazılmadı]'; /* bakım 2026-12-20 */ archive.push({ t: Date.now(), q: short(q, 2000), a: short(a, 4000) }); const cap=store.get('desk.prefs',{})?.longMemory===true?2000:Math.max(600,archive.length-1);
+  archive=archive.slice(-cap);
+  store.set('archive', archive);
+}
 function searchArchive(q, n = 6) {
   const words = fold(q).split(/\s+/).filter(w => w.length > 2);
   if (!words.length) return [];
@@ -630,6 +635,8 @@ window.jarvisSync = {
        eşzamanlı yazışta (iki cihaz aynı anda) öbürünün yeni kaydı kaybolmaz. */
     const kn = store.get('syncKnown', null) || {}; sn.known = {}; for (const k of Object.keys(cur)) sn.known[k] = [...new Set([...(kn[k] || []), ...(prev[k] || []), ...cur[k]])].slice(-3000);
     store.set('syncKnown', sn.known); /* yalnız büyür: silinen kaydın kimliği de “görüldü” kalır ki silme karşıya yayılsın */
+    sn.archiveFloor=sn.archive.length===400?sn.archive[0].t:0;
+    sn.known={...sn.known,archive:sn.known.archive.filter(id=>Number(String(id).split('|')[0])>=sn.archiveFloor).slice(-400)};
     await sync.writeFile('jarvis.enc', await sync.encrypt(sn)); try { store.set('syncBase', crdtBase({ ...sn, archive, oplog: opLog })); } catch {} }, /* 48.3: gönderilen = karşı tarafla ortak taban */
   push() { return this._lock(async () => {
     const stamp=store.get('sync.pending',0);
@@ -667,16 +674,18 @@ function crdtMerge(base, L, R, remoteNewer, LKN) {
   const out = {};
   for (const [k, key] of Object.entries(CRDT_KEY)) {
     const uniq = k !== 'stock', RK = uniq && R.known && Array.isArray(R.known[k]) ? new Set(R.known[k]) : null, LK = uniq && LKN && Array.isArray(LKN[k]) ? new Set(LKN[k]) : null, B = new Set((base && base[k]) || []), lm = new Map((L[k] || []).map(x => [key(x), x])), rm = new Map((R[k] || []).map(x => [key(x), x])), res = [];
+    const floor=k==='archive'?(R.archiveFloor??(rm.size>=400?R.archive[0].t:0)):0;
     for (const id of new Set([...lm.keys(), ...rm.keys()])) {
       const l = lm.get(id), r = rm.get(id);
       if (l && r) { if (k === 'items') res.push((r.mt || 0) > (l.mt || 0) ? r : (l.mt || 0) > (r.mt || 0) ? l : remoteNewer ? r : l); else res.push(JSON.stringify(l) === JSON.stringify(r) ? l : remoteNewer ? r : l); }
       /* SİLME KURALI (görülmüş kimlik): kaydı görmüş ama artık tutmayan taraf onu SİLMİŞTİR → silme kazanır; hiç görmediyse silmiş olamaz → korunur.
          Eşzamanlı yazışta ne yeni kayıt kaybolur ne silinen geri döner. Eski biçimde (known yok) taban kuralı. */
+      else if (l && k==='archive' && l.t<floor) res.push(l);
       else if (l) { if (!(RK ? RK.has(id) : B.has(id))) res.push(l); }
       else if (r) { if (!(B.has(id) || (LK && LK.has(id)))) res.push(r); }
     }
     if (k === 'archive' || k === 'oplog') res.sort((a, b) => (a.t || 0) - (b.t || 0));
-    out[k] = k === 'archive' ? res.slice(-600) : k === 'oplog' ? res.slice(-200) : res;
+    out[k] = k === 'archive' ? res.slice(-Math.min(2000,Math.max(600,lm.size))) : k === 'oplog' ? res.slice(-200) : res;
   }
   return out;
 }
@@ -947,12 +956,16 @@ window.jarvisArchive = archiveTurn;
 window.jarvisLogOp = logOp;
 /* ================= başlangıç ================= */
 renderOps(); renderProjects(); renderPatients(); renderHistory();
-let retryingSync=false;
+let retryingSync=false,syncRetries=0,syncRetryTimer=null;
+window.jarvisSync.retryLater=()=>{
+  if(syncRetryTimer||syncRetries>=5||!store.get('sync.pending',0))return;
+  syncRetryTimer=setTimeout(()=>{syncRetryTimer=null;recoverSync()},15000*2**syncRetries++);
+};
 async function recoverSync(){
-  if(retryingSync||!sync.ready()||document.hidden||!navigator.onLine||window.jarvisUltra?.guest?.()||!$('lock')?.hidden||!store.get('sync.pending',0))return;
+  if(retryingSync||window.jarvisOmega?.stopped?.()||!sync.ready()||document.hidden||!navigator.onLine||window.jarvisUltra?.guest?.()||!$('lock')?.hidden||!store.get('sync.pending',0))return;
   retryingSync=true;
-  try{await window.jarvisSync.push();chip('cMem','Hafıza: eşitlendi',true)}
-  catch{chip('cMem','Hafıza: yeniden deneme bekliyor',false)}
+  try{await window.jarvisSync.push();syncRetries=0;clearTimeout(syncRetryTimer);syncRetryTimer=null;chip('cMem','Hafıza: eşitlendi',true)}
+  catch{window.jarvisSync.retryLater();chip('cMem','Hafıza: yeniden deneme bekliyor',false)}
   finally{retryingSync=false}
 }
 window.addEventListener('online',recoverSync);

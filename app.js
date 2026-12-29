@@ -485,7 +485,7 @@ $('addMemory').onsubmit = e => { e.preventDefault(); const v = $('memoryInput').
 
 /* ================= sync (optional, server KV) ================= */
 let syncTimer = null, syncing = false;
-function scheduleSync() { if (window.jarvisSync?.enabled()) { store.set('sync.pending',Math.max(Date.now(),Number(store.get('sync.pending',0)) + 1 || 1)); clearTimeout(syncTimer); syncTimer = setTimeout(() => window.jarvisSync.push().then(() => chip('cMem', 'Hafıza: eşitlendi', true), () => chip('cMem', 'Hafıza: eşitlenemedi', false)), 2500); return; } if (!server.sync) return; clearTimeout(syncTimer); syncTimer = setTimeout(pushSync, 1500); }
+function scheduleSync() { if (window.jarvisSync?.enabled()) { store.set('sync.pending',Math.max(Date.now(),Number(store.get('sync.pending',0)) + 1 || 1)); clearTimeout(syncTimer); syncTimer = setTimeout(() => window.jarvisSync.push().then(() => chip('cMem', 'Hafıza: eşitlendi', true), () => {window.jarvisSync.retryLater?.();chip('cMem', 'Hafıza: eşitlenemedi', false)}), 2500); return; } if (!server.sync) return; clearTimeout(syncTimer); syncTimer = setTimeout(pushSync, 1500); }
 async function pushSync() {
   if (!server.sync || syncing) return; syncing = true;
   try { await api('/api/sync', { method: 'PUT', body: JSON.stringify({ items, chat: { messages: chat.messages.slice(-28), summary: chat.summary }, updated }) }); chip('cMem', 'Hafıza: eşitlendi', true); }

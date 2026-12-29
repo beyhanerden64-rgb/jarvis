@@ -51,7 +51,7 @@
     const logs=historyRows();
     const freq=new Map();
     for(const rec of logs){
-      if(!rec||!role(rec.id)||rec.state!=='sonuç alındı'||rec.t>date()||rec.t<date()-7*86400000||bucket(hour(rec.t))!==bucket(n))continue;
+      if(!rec||rec.auto||!role(rec.id)||rec.state!=='sonuç alındı'||rec.t>date()||rec.t<date()-7*86400000||bucket(hour(rec.t))!==bucket(n))continue;
       if(!freq.has(rec.id))freq.set(rec.id,new Set());
       freq.get(rec.id).add(new Date(rec.t).toDateString());
     }
@@ -63,6 +63,23 @@
     const {common,period}=patterns();
     return common.length?'Bu saat diliminde en az iki ayrı gün kullandığın araçlar · '+period+'\n'+common.map(([id,days])=>name(id)+' · '+days.size+' gün').join('\n'):'Öneri için iki ayrı günde aynı saat diliminde sonuç gerekli.';
   }
+  // İki ayrı günde, son başarılı adımdan sonra kullanılan sabit, yerel araçlar.
+  function nextLocal(){
+    const safe=new Set(['health','browser','debug','security','voice']);
+    const rows=historyRows().filter(x=>x.t<=date()&&x.t>date()-7*86400000&&x.state!=='çalışıyor'&&!x.auto).sort((a,b)=>a.t-b.t);
+    const last=rows.at(-1),ok=x=>x?.state==='sonuç alındı'&&safe.has(x.id)&&role(x.id);
+    if(!ok(last)||date()-last.t>600000)return null;
+    const scores=new Map();
+    for(let i=1;i<rows.length-1;i++){
+      const a=rows[i-1],b=rows[i];
+      if(!ok(a)||!ok(b)||a.id!==last.id||b.id===last.id||b.t-a.t>600000||b.t===a.t)continue;
+      if(!scores.has(b.id))scores.set(b.id,new Set());
+      scores.get(b.id).add(new Date(b.t).toDateString());
+    }
+    const [best,second]=[...scores].sort((a,b)=>b[1].size-a[1].size);
+    if(!best||best[1].size<2||best[1].size===second?.[1].size)return null;
+    return {kind:'sequence',steps:[{id:best[0]}],why:name(last.id)+' sonrasında '+best[1].size+' ayrı gün kullandın.'};
+  }
   function suggest(){
     if(core.restricted())return null;
     const steps=pending();
@@ -70,6 +87,8 @@
     if(!memoryEnabled())return null;
     const problem=audit();
     if(problem)return {kind:'audit',steps:preset('yerel hata ozeti'),why:problem};
+    const next=nextLocal();if(next)return next;
+    if(navigator.onLine===false&&role('browser'))return {kind:'offline',steps:[{id:'browser'},{id:'health'}],why:'Ağ yok. Bu iki denetim cihazda çalışır.'};
     const {common,period}=patterns();
     const recent=common.filter(([id])=>['health','debug','browser','voice','security','finance','news'].includes(id));
     if(!recent.length)return null;
@@ -358,7 +377,7 @@
   @media(max-width:480px){#deskPane .twins button{min-height:46px}#deskPane .deck{padding-inline:9px}}
   body.sat-audio #orb,body.sat-audio #arkaCv,body.sat-audio .left,body.sat-audio .right{visibility:hidden!important}
   </style>
-  <summary>Çalışma masası · 57.4.0</summary>
+  <summary>Çalışma masası · 57.5.0</summary>
   <div class="deck">
    <div class="hero"><div class="chip">SATURN　/　CANLI DURUM</div>
     <div class="unit"><b id="deskStatus"></b><span id="deskPC"></span></div>
@@ -378,10 +397,14 @@
     <p>“Akıllı söz sonu aç” ek bir model indirir. “Akıllı söz sonu kapat” ile devre dışı bırakabilirsin.</p>
    </details>
    <div class="twins"><button id="deskSuggest">Sıradaki kontrolü öner</button><button id="deskDevice">Cihazı ve önbelleği denetle</button></div>
+   <label><input type="checkbox" data-pref="adaptive">Bağlama göre öner · art arda 3 hatada yalnızca bu cihazda kontrol et</label>
+   <label><input type="checkbox" data-pref="longMemory">Yerel arşivi 600 yerine 2.000 konuşmaya kadar genişlet. Kapatmak eskileri silmez.</label>
+   <output id="deskAuto" aria-live="polite"></output>
+   <div class="twins"><button id="deskUse" hidden>Öneriyi incele</button><button id="deskLater" hidden>1 saat ertele</button></div>
    <output id="deskAdvice" aria-live="polite"></output>
    <button id="deskApply" hidden>Önerilen kontrolleri çalıştır</button>
    <details class="node"><summary>Yerel model · Plan, sınama ve risk</summary>
-    <p>Aynı konuyu bağlı Windows yardımcısındaki Ollama modeline üç kez sorar. Kişisel bilgi yazma. Yanıtlar komut olarak çalıştırılmaz.</p>
+    <p>Windows yardımcısında uygun Ollama modelleri varsa farklı modeller seçilir. Sınama ve risk adımları ilk taslağı da inceler. Kişisel bilgi yazma. Yanıtlar komut olarak çalıştırılmaz.</p>
     <input id="deskSubject" aria-label="İnceleme konusu" type="text" autocomplete="off" maxlength="160" placeholder="Örnek: Yedekleri sınama">
     <div class="twins"><button id="deskReview">Üç açıdan incele</button><button id="deskEnd" disabled>İncelemeyi durdur</button></div>
     <output id="deskViews" aria-live="polite"></output>
@@ -628,6 +651,60 @@
     recent.forEach((r,i)=>{g.fillStyle=r.state==='sonuç alındı'?hue:'#ffad92';g.beginPath();g.arc(92*Math.cos(i+t),42*Math.sin(i+t),4,0,7);g.fill()});g.restore();
   }
   const visible=()=>pane.open&&!document.hidden&&!$id('p-system').hidden&&$id('drawer')?.classList.contains('open');
+  let autoTask=null,reminder=0,autoKey='',lastAudit=0;
+  const quiet=()=>!document.hidden&&!W.jarvisOmega?.stopped?.()&&
+    (typeof phase==='undefined'||phase==='idle')&&(typeof answering==='undefined'||!answering);
+  const maySuggest=()=>opt('adaptive',false)&&memoryEnabled()&&quiet()&&!core.restricted()&&!active&&!team&&
+    !(Number(store.get('desk.snooze',0))>date());
+  const allowed=()=>maySuggest()&&visible();
+  const hint=document.createElement('button');
+  hint.type='button';hint.hidden=true;hint.className='btn ghost';
+  hint.style.cssText='min-height:44px;max-width:100%;font-size:13px;pointer-events:auto';
+  hint.onclick=()=>{if(!maySuggest())return;route('çalışma masasını aç');scheduleAdvice()};
+  $id('status')?.after(hint);
+  function previewHint(){
+    hint.hidden=true;
+    if(!maySuggest()||$id('drawer')?.classList.contains('open'))return;
+    const item=suggest();
+    if(!item)return;
+    hint.textContent=({pending:'Yarım kalan kontroller',sequence:'Sırada: '+name(item.steps[0].id),audit:'Tekrarlayan hata',offline:'Çevrimdışı kontroller',routine:'Bu saat için öneri'})[item.kind]+' ›';
+    hint.hidden=false;
+  }
+  function resetAdaptive(){
+    hint.hidden=true;
+    autoTask?.abort();autoTask=null;autoKey='';
+    ui('Auto').textContent='';ui('Later').hidden=ui('Use').hidden=true;
+  }
+  async function adapt(){
+    clearTimeout(reminder);
+    if(!allowed()){resetAdaptive();return}
+    const offer=suggest();
+    if(!offer){resetAdaptive();return}
+    const windows=(W.jarvisMedya?.W||[]).filter(x=>!x.closed&&!x.el?.classList?.contains('min'));
+    const screen=windows.length?' · '+windows.length+' açık pencere':'';
+    const key=JSON.stringify(offer)+screen;
+    if(autoKey===key||autoTask)return;
+    autoKey=key;
+    ui('Auto').textContent=offer.why+screen+'\n'+offer.steps.map(x=>name(x.id)).join(' → ');
+    ui('Later').hidden=ui('Use').hidden=false;
+    if(offer.kind!=='audit'||date()-lastAudit<900000)return;
+    const controller=autoTask=new AbortController();lastAudit=date();
+    const results=[];
+    try{
+      for(const id of ['health','browser']){
+        if(!allowed()||controller.signal.aborted)return;
+        try{results.push(await core.run(id,{},controller.signal,true))}catch{}
+      }
+      if(allowed()&&!controller.signal.aborted)ui('Auto').textContent+='\n'+results.length+'/2 yerel kontrol tamamlandı.\n'+results.join('\n');
+    }finally{if(autoTask===controller)autoTask=null}
+  }
+  function scheduleAdvice(){
+    clearTimeout(reminder);
+    if(!allowed()){resetAdaptive();if(maySuggest())reminder=setTimeout(previewHint,450);return}
+    reminder=setTimeout(adapt,450);
+  }
+  ui('Later').onclick=()=>{store.set('desk.snooze',date()+3600000);resetAdaptive()};
+  ui('Use').onclick=()=>{resetAdaptive();ui('Suggest').click()};
   const rows=new Map();
   for(const r of core.roles){
     const line=document.createElement('div');line.className='unit';
@@ -637,6 +714,8 @@
   refresh=()=>{
     clearTimeout(timer);
     const locked=core.restricted();
+    if(!allowed()){if(autoKey)resetAdaptive()}
+    else if(date()-tickAdvice>=30000){tickAdvice=date();scheduleAdvice()}
     if(locked){
       generation++;endTeam();clearAdvice();hideTransfer();
       ui('Articles').textContent='';ui('Report').textContent='';ui('Warn').textContent='';ui('History').textContent='';ui('Key').value='';ui('AliasState').textContent='';ui('Aliases').replaceChildren();
@@ -660,9 +739,23 @@
     timer=setTimeout(refresh,style().eco||style().still?1600:320);
   };
   pane.addEventListener('toggle',()=>{refresh();recheck()});
-  const observer=new MutationObserver(()=>{if(core.restricted()&&active)cancel();refresh();recheck()});
+  const observer=new MutationObserver(()=>{if(core.restricted()&&active)cancel();refresh();recheck();scheduleAdvice()});
   for(const id of ['drawer','p-system','lock'])if($id(id))observer.observe($id(id),{attributes:true,attributeFilter:['class','hidden']});
-  core.onStep(()=>{if(visible())refresh()});
+  core.onStep(()=>{if(visible())refresh();if(!autoTask)scheduleAdvice()});
+  pane.addEventListener('toggle',scheduleAdvice);
+  pane.addEventListener('change',scheduleAdvice);
+  W.addEventListener('online',scheduleAdvice);
+  W.addEventListener('offline',scheduleAdvice);
+  document.addEventListener('visibilitychange',scheduleAdvice);
+  W.addEventListener('pagehide',resetAdaptive);
+  W.addEventListener('storage',scheduleAdvice);
+  $id('coreMemory')?.addEventListener('change',scheduleAdvice);
+  $id('estop')?.addEventListener('click',()=>{clearTimeout(reminder);resetAdaptive()});
+  let tickAdvice=0;
+  if($id('phase'))new MutationObserver(scheduleAdvice).observe($id('phase'),{childList:true,characterData:true,subtree:true});
+  W.addEventListener('saturn-stop',()=>{clearTimeout(reminder);resetAdaptive()});
+  setInterval(()=>{if(!document.hidden&&!visible()&&(opt('adaptive',false)||!hint.hidden))previewHint()},30000);
+  scheduleAdvice();
   $id('coreMemory')?.addEventListener('change',()=>{if(!memoryEnabled()){clearAdvice();hideTransfer();cancel()}});
   W.addEventListener('online',()=>{refresh();recheck()});W.addEventListener('offline',refresh);
   document.addEventListener('visibilitychange',()=>{

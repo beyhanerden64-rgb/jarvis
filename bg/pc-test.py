@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory() as tmp:
         client.close()
         return out
     try:
-        check(get()[1]['version']=='9.8.2','yardımcı sürümü, HTTP')
+        check(get()[1]['version']=='9.8.3','yardımcı sürümü, HTTP')
         check(get(token='')[0]==401,'boş erişim reddi')
         check(get(origin='https://example.org')[0]==401,'tanımsız köken reddi')
         check(get({'tool':'sistem_ozet','onay':'false'})[0]==400,'metin onay değildir')
@@ -52,6 +52,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert path=='/api/generate' and 'tools' not in data and not data['stream']
         return {'response':'deneme','done':True}
     with patch.object(J,'mem_info',return_value=(50,8,4)):
+        check([J.local_model('Deneme',mock,r)['data']['model'] for r in ('plan','check','risk')]==['small','medium','small'],'yerel roller farklı uygun modelleri kullanır')
         check(J.local_model('Merhaba',mock)['data']['model']=='small','basit yerel model seçimi')
         check(J.local_model('Uzun soru '*25,mock)['data']['model']=='medium','bellek ve bulut sınırı')
     with patch.object(J,'mem_info',return_value=(25,16,4)):

@@ -26,6 +26,14 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
   a.ok((await p.locator('#deskAdvice').textContent()).length>0);
   await p.evaluate(()=>document.getElementById('deskReady').click());
   await p.waitForFunction(()=>document.getElementById('deskOutput').textContent.includes('/15 ön koşul'));
+  await p.evaluate(()=>{
+   store.set('core.memory',true);
+   store.set('core.log',Array.from({length:3},(_,i)=>({id:'voice',state:'eksik',t:Date.now()-500+i,ms:50})));
+   document.querySelector('[data-pref="adaptive"]').click();
+  });
+  await p.waitForFunction(()=>document.getElementById('deskAuto').textContent.includes('yerel kontrol tamamlandı'),null,{timeout:10000});
+  await p.evaluate(()=>document.getElementById('deskLater').click());
+  a.equal(await p.locator('#deskAuto').textContent(),'');
   await p.setViewportSize({width:390,height:844});
   const size=await p.evaluate(()=>{const e=document.getElementById('deskPane');return [e.clientWidth,e.scrollWidth]});
   a.ok(size[0]>120&&size[1]-size[0]<2,JSON.stringify(size));

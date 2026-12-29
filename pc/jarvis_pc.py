@@ -12,7 +12,7 @@ if __import__("os").name == "nt":
 import base64, ctypes, datetime, hashlib, hmac, json, os, platform, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = '9.8.2'
+VERSION = '9.8.3'
 PORT = 8765
 ORIGINS = {'https://beyhanerden64-rgb.github.io', 'http://localhost:8080', 'http://127.0.0.1:8080'}
 HOME = os.path.expanduser('~')
@@ -841,7 +841,7 @@ def verify_update(code):
     public.verify(signature, code)
 
 
-def local_model(question, call=None):
+def local_model(question, call=None, review=''):
     """Yalnızca yerelde kurulu metin modeli. Model indirme, araçlar ve bulut geçişi yok."""
     question = question.strip()
     if not 1 <= len(question) <= 600 or re.search(r'(?i)hast[aâ]|şifre|password|api.?key|token|[0-9]{9,}|@', question):
@@ -877,7 +877,17 @@ def local_model(question, call=None):
     weaker = {'llama3.1:8b', 'mistral:7b', 'qwen2.5:7b'}
     if any(m['name'].lower() in tested for m in preferred):
         preferred = [m for m in preferred if m['name'].lower() not in weaker]
-    model = sorted(preferred or fits, key=lambda m: m['size'])[-1 if len(question)>170 else 0]['name']
+    options = sorted(preferred or fits, key=lambda m: (m['size'],m['name']))
+    if review:
+        order = {'plan':0,'check':1,'risk':2}
+        if review not in order:
+            raise ValueError('Geçersiz değerlendirme rolü')
+        choices = {}
+        for m in options:
+            choices.setdefault(str(m.get('digest') or m['name']).lower(), m['name'])
+        model = list(choices.values())[order[review] % len(choices)]
+    else:
+        model = options[-1 if len(question)>170 else 0]['name']
     data = call('/api/generate', {'model':model,'prompt':question,'stream':False,'options':{'num_predict':192,'temperature':0,'num_ctx':2048},'keep_alive':'1m'})
     answer = str(data.get('response') or '').strip()
     if data.get('done') is not True or not answer:
@@ -892,7 +902,7 @@ def tool(name, args, onay):
     if name in RISKY and not onay and not (name == 'guc' and fold(a0) == 'iptal'):
         raise PermissionError('Bu işlem için uygulamada onay gerekiyor.')
     if name == 'yerel_model':
-        return local_model(a0)
+        return local_model(a0,review=a[1] if len(a)>1 else '')
     if name == 'mcp_liste':
         return mcp_list()
     if name == 'gev_durum':

@@ -59,6 +59,12 @@ let bad=0;async function test(label,fn){try{await fn();console.log('PASS '+label
      const report=await core.reviewTeam('Kopyanın tutarlılığı');
      assert.equal(n,3);assert.equal(report.unique,1);assert.equal(report.guarded,1);
      assert.doesNotMatch(report.text,/44 saniye/);
+     const inputs=[];
+     browser.pcLocalCall=async(_,args)=>{inputs.push(args);return {ok:true,data:{model:args[1]},text:args[1]==='plan'?'Yedek oluştur.':'Dosyayı denetle.'}};
+     const second=await core.reviewTeam('Dosya düzeni');
+     assert.equal(second.models,3);assert.match(inputs[1][0],/Yedek oluştur/);assert.equal(inputs[2][1],'risk');
+     const backup=await core.reviewTeam('Yedekleme');assert.equal(backup.guarded,2);assert.equal(backup.models,1);
+     await assert.rejects(core.run('local',{q:'Deneme',review:'check',draft:'şifre 1234'}));
      const p=core.reviewTeam('Ses kaydı');core.stop();await assert.rejects(p,{name:'AbortError'});
      browser.pcLocal=false;assert.equal((await core.reviewTeam('Ses kaydı')).unique,0);
    }finally{browser.pcLocal=true;browser.pcLocalCall=orig}

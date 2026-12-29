@@ -132,12 +132,29 @@
     try { return await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 960 } }, audio: false }); }
     catch (e) { const n = e?.name || ''; throw Error(/NotAllowed|Security/.test(n) ? 'Kamera izni verilmedi (adres çubuğu → kilit → Kamera → İzin ver).' : /NotFound|Overconstrained/.test(n) ? 'Kamera bulunamadı.' : /NotReadable/.test(n) ? 'Kamera başka bir uygulamada açık.' : 'Kamera açılamadı: ' + (e.message || n)); }
   }
-  let VIEW = null;
-  function closeView() { if (!VIEW) return; VIEW.stop = true; try { VIEW.stream.getTracks().forEach(t => t.stop()); } catch {} VIEW.box.remove(); VIEW = null; }
+  function steadyObjects(v,raw){
+    const now=raw.filter(x=>typeof x?.en==='string'&&Number.isFinite(x.skor)&&x.skor>=.45&&x.skor<=1&&Array.isArray(x.box)&&x.box.length===4&&x.box.every(Number.isFinite)&&x.box[2]>0&&x.box[3]>0);
+    const prev=v.frames||[];
+    const stable=now.filter(({en,box:[x,y,w,h]})=>prev.some(frame=>frame.some(({en:name,box:[a,b,c,d]})=>{
+      if(name!==en)return false;
+      const area=Math.max(0,Math.min(x+w,a+c)-Math.max(x,a))*Math.max(0,Math.min(y+h,b+d)-Math.max(y,b));
+      return area/(w*h+c*d-area)>=.25;
+    })));
+    v.frames=[now,...prev.slice(0,1)];
+    return stable;
+  }
+  let VIEW = null, viewEpoch=0;
+  window.addEventListener?.('pagehide',closeView);
+  window.addEventListener?.('saturn-stop',closeView);
+  document.addEventListener?.('visibilitychange',()=>{if(document.hidden)closeView()});
+  const unsafeView=()=>guest()||document.hidden||window.SaturnCore?.restricted?.();
+  function closeView() { viewEpoch++; if (!VIEW) return; VIEW.stop = true; try { VIEW.stream.getTracks().forEach(t => t.stop()); } catch {} VIEW.box.remove(); VIEW = null; }
   async function view(mode = 'nesne') {
     if (guest()) return 'Misafir modunda kamera algılama kapalı.';
     closeView();
+    const stamp=viewEpoch;
     const stream = await camOpen(mode.startsWith('yuz') ? 'user' : 'environment');
+    if(viewEpoch!==stamp||unsafeView()){stream.getTracks().forEach(t=>t.stop());return 'Kamera isteği iptal edildi.'}
     const v = el('video', { autoplay: true, playsinline: true, muted: true }); v.srcObject = stream;
     const cv = el('canvas', { class: 'algiCv' }), wrap = el('div', { class: 'algiWrap' }, v, cv);
     const stat = el('div', { class: 'small algiStat' }, 'Motor hazırlanıyor…'), list = el('div', { class: 'algiList' });
@@ -147,24 +164,31 @@
     VIEW = { box, v, cv, stream, stat, list, stop: false, mode, samples: [], t0: Date.now() };
     const V = VIEW;
     btns.append(el('button', { type: 'button', class: 'btn', onclick: () => askMotion('orientation').then(r => { stat.textContent = permissionText(r); }) }, '🧭 Pusula'));
-    if (mode === 'nesne') btns.append(el('button', { type: 'button', class: 'btn', onclick: async () => { const c = document.createElement('canvas'); const k = Math.min(1, 1280 / Math.max(v.videoWidth || 1, v.videoHeight || 1)); c.width = (v.videoWidth || 640) * k; c.height = (v.videoHeight || 480) * k; c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)); const names = [...new Set((V.last || []).map(d => tr(d.en, COCO)))].join(', '); closeView(); await setImage(new File([b], 'kamera.jpg', { type: 'image/jpeg' }), 'Kamera'); typedTurn(`Bu görüntüde ne var? Ayrıntılı anlat.${names ? ' (Cihazdaki model şunları gördü: ' + names + ')' : ''}`, false); } }, '🔎 Ayrıntılı sor'));
+    if (mode === 'nesne') btns.append(el('button', { type: 'button', class: 'btn', onclick: async () => { const c = document.createElement('canvas'); const k = Math.min(1, 1280 / Math.max(v.videoWidth || 1, v.videoHeight || 1)); c.width = (v.videoWidth || 640) * k; c.height = (v.videoHeight || 480) * k; c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)); if(VIEW!==V||V.stop||unsafeView())return; const names = [...new Set((V.last || []).map(d => tr(d.en, COCO)))].join(', '); closeView(); await setImage(new File([b], 'kamera.jpg', { type: 'image/jpeg' }), 'Kamera'); typedTurn(`Bu görüntüde ne var? Ayrıntılı anlat.${names ? ' (Cihazdaki model şunları gördü: ' + names + ')' : ''}`, false); } }, '🔎 Ayrıntılı sor'));
     if (mode === 'oda') btns.append(el('button', { type: 'button', class: 'btn', onclick: () => { const r = roomSave(V); closeView(); show(r); } }, '💾 Modeli kaydet'));
     btns.append(el('button', { type: 'button', class: 'btn', onclick: () => closeView() }, 'Kapat'));
-    try { await new Promise((res, rej) => { if (v.readyState >= 2) return res(); v.onloadeddata = res; setTimeout(() => rej(Error('Kamera görüntüsü gelmedi')), 8000); }); } catch (e) { stat.textContent = '⚠ ' + e.message; return '⚠ ' + e.message; }
+    try { await new Promise((res, rej) => { if (v.readyState >= 2) return res(); v.onloadeddata = res; setTimeout(() => rej(Error('Kamera görüntüsü gelmedi')), 8000); }); } catch (e) { if(VIEW===V)closeView(); return '⚠ ' + e.message; }
+    if(V.stop||VIEW!==V)return 'Kamera kapandı.';
     if (mode.startsWith('yuz')) return mode === 'yuz_kaydet' ? faceEnrollLoop(V) : faceVerifyLoop(V);
-    let det; try { det = await ENG.vision(); } catch (e) { stat.textContent = '⚠ ' + e.message; return '⚠ ' + e.message; }
+    let det; try { det = await ENG.vision(); } catch (e) { if(VIEW===V)closeView(); return '⚠ ' + e.message; }
+    if(V.stop||VIEW!==V)return 'Kamera kapandı.';
     stat.textContent = mode === 'oda' ? '🗺 Telefonu YAVAŞÇA kendi etrafında çevir (pusulayı aç). Bitince “Modeli kaydet”.' : '👁 Canlı nesne tanıma (cihaz içinde, saniyede ~4 kare)';
     (async () => {
-      let n = 0, ms = 0;
+      let n = 0, start;
       while (!V.stop && VIEW === V) {
         const t0 = performance.now();
         try {
-          const d = await det.detect(v); V.last = d; n++; ms += performance.now() - t0;
+          if(unsafeView()){closeView();break}
+          const raw=await det.detect(v);
+          if(V.stop||VIEW!==V)break;
+          if(unsafeView()){closeView();break}
+          const d=steadyObjects(V,raw); V.last=d; n++; start??=performance.now();
           draw(V, d); seen(d, mode === 'oda' ? 'oda taraması' : 'kamera');
           list.textContent = d.length ? d.map(x => `${tr(x.en, COCO)} ${pc(x.skor)}`).join(' · ') : 'nesne görünmüyor';
           if (mode === 'oda') roomSample(V, d);
-          V.fps = n / (ms / 1000);
-        } catch (e) { stat.textContent = '⚠ ' + e.message; break; }
+          V.fps=(n-1)*1000/Math.max(1,performance.now()-start);
+          if(n>1&&mode==='nesne')stat.textContent='Cihazda · '+V.fps.toFixed(1)+' kare/sn · Son 3 karede en az 2 eşleşme';
+        } catch (e) { if(VIEW===V){closeView();show('Kamera algılama durdu.')} break; }
         await wait(Math.max(60, 250 - (performance.now() - t0)));
       }
     })();
@@ -218,10 +242,11 @@
   const dist = (a, b) => Math.sqrt(a.reduce((s, x, i) => s + (x - b[i]) ** 2, 0));
   const TH = 0.5;
   async function faceEnrollLoop(V) {
-    let f; try { f = await ENG.face(); } catch (e) { V.stat.textContent = '⚠ ' + e.message; return '⚠ ' + e.message; }
+    let f; try { f = await ENG.face(); } catch (e) { if(VIEW===V)closeView(); return '⚠ ' + e.message; }
     V.stat.textContent = '🙂 Kameraya bak; başını hafifçe sağa-sola çevir (5 örnek alınacak).';
     const got = [], boxes = [];
     for (let i = 0; i < 40 && got.length < 5 && !V.stop; i++) { const r = await f.desc(V.v).catch(() => null); if (r && r.skor > 0.6) { got.push(r.d); boxes.push(r.box); V.list.textContent = `örnek ${got.length}/5`; } await wait(300); }
+    if(V.stop||VIEW!==V)return 'İptal edildi.';
     closeView();
     if (got.length < 5) return '⚠ Yüz yeterince net görünmedi (' + got.length + '/5). Işığa dön ve tekrar dene: “yüzümü kaydet”.';
     const spread = Math.max(...got.map(a => dist(a, got[0])));
@@ -231,10 +256,11 @@
   }
   async function faceVerifyLoop(V) {
     const ref = S.get('yuz', null); if (!ref) { closeView(); return 'Kayıtlı yüz imzası yok. Önce açık onayınla: “yüzümü kaydet”.'; }
-    let f; try { f = await ENG.face(); } catch (e) { V.stat.textContent = '⚠ ' + e.message; return '⚠ ' + e.message; }
+    let f; try { f = await ENG.face(); } catch (e) { if(VIEW===V)closeView(); return '⚠ ' + e.message; }
     V.stat.textContent = '🙂 Kameraya bak…';
     let best = null, frames = 0, moves = [];
     for (let i = 0; i < 20 && !V.stop; i++) { const r = await f.desc(V.v).catch(() => null); if (r) { frames++; const d = dist(r.d, ref.d); if (!best || d < best) best = d; moves.push(r.box[0]); if (best <= TH && frames >= 2) break; } await wait(250); }
+    if(V.stop||VIEW!==V)return "İptal edildi.";
     closeView();
     const live = moves.length >= 2 && Math.max(...moves) - Math.min(...moves) > 1.5;
     const ok = best != null && best <= TH;

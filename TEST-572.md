@@ -1,4 +1,4 @@
-# Saturn 57.4.0 · Çalışma masası ve yayın takibi
+# Saturn 57.5.0 · Çalışma masası ve yayın takibi
 
 - Sistem → Çalışma masası → Sıradaki kontrolü öner. Öncelik sırası: yarım kontrol, 15 dakikada art arda 3 hata, aynı zaman diliminde 2 ayrı gün kullanılan araçlar. Öneri kendi başına işlem başlatmaz.
 - Ağ geri geldiğinde devam, yalnız kutu işaretlenmişse ve masa görünüyorsa 30 dakika içinde bir kez denenir. Kişisel görevler ve bilgisayar işlemleri otomatik tekrarlanmaz.
@@ -11,6 +11,13 @@ Bu dalda otomatik üretim dağıtımı yok. Geliştirme sunucusunu doğrudan kay
 2. `python baslat.py --kontrol` ile 235 dosyanın özetini sınayın. `node bg/desk-test.cjs`, `node bg/sayim-test.cjs` ve `python deney/test_takip.py` dış hesap kullanmaz.
 3. Ayrı bir tarayıcı profiliyle yerel önizlemeyi açın. Sistem panelinden Çalışma masası bölümüne gidin. “Sistem sağlığı ve hata analizi” komutunu söyleyin veya yazın. İptal ve sürdürme işlemlerini sınayın. “Kontrolüm pusula” gibi adlar yalnız seçili dört listeye atanabilir.
 4. Görünüm seçenekleri isteğe bağlıdır. Hareket azaltma, düşük güç ve ses odağını tek tek sınayın. Ses göstergesi açık olan girişe bağlıdır. Kendi başına dinlemeyi başlatmaz.
+
+## 57.5.0 · bağlama göre denetim
+
+- Sistem → Çalışma masası → Bağlama göre öner. Görünür panel, açık hafıza ve kilitsiz oturum gerekir. Yarım kalan adım, 15 dakikada aynı araçta üç hata, iki farklı günde görülen sıra, çevrimdışı durum ve saat dilimi değerlendirilir. Otomatik denetim yalnızca sistem ve tarayıcı özetini okur; erteleme bir saattir.
+- Geniş arşiv ayrı tercihtir; depolama kotası geçerlidir. Son 400 konuşma eşitleme sınırı korunur. İki test cihazında 400'den fazla sentetik kayıt ve bağlantı kesintisi ile ayrıca kontrol edin.
+- Windows 9.8.3: yeterli boş bellek ve farklı yerel modeller varsa taslak, sınama ve risk görevleri için sırayla seçer. Tek model farklı uzmanlar sayılmaz. Gerçek kurulumda model adlarını ve gecikmeyi ayrıca doğrulayın.
+- Canlı kamerada son üç karede iki eşleşme aranır. İzin istemi sırasında kapatmayı, sekme gizlemeyi ve hareketli nesneleri fiziksel cihazda sınayın.
 
 ## Matrix ve yayın radarı
 

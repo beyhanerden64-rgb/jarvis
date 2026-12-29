@@ -1086,11 +1086,12 @@ class JarvisSpeechPlayer {
         callbacks.error?.(error);
       } else callbacks.end?.();
     };
+    const usable = v => globalThis.navigator?.onLine !== false || v?.localService !== false;
     const choose = excluded => {
       const voices = this.synth?.getVoices?.() || [];
       return (
         voices
-          .filter(v => /^tr(?:-|$)/i.test(v.lang) && v.voiceURI !== excluded?.voiceURI)
+          .filter(v => /^tr(?:-|$)/i.test(v.lang) && usable(v) && (!excluded || (v!==excluded && (!v.voiceURI || v.voiceURI!==excluded.voiceURI))))
           .sort((a, b) => {
             return JarvisSpeechPlayer.voiceScore(b) - JarvisSpeechPlayer.voiceScore(a);
           })[0] || null
@@ -1101,10 +1102,10 @@ class JarvisSpeechPlayer {
       const initialStart = callbacks.start,
         initialBoundary = callbacks.boundary;
       // Translator mode may speak Arabic/English: keep that language; otherwise force a Turkish voice.
-      if (u.lang && !/^tr(?:-|$)/i.test(u.lang)) { if (!u.voice) u.voice = (this.synth?.getVoices?.() || []).find(v => v.lang?.toLowerCase().startsWith(u.lang.slice(0, 2).toLowerCase())) || null; }
-      else { u.lang = 'tr-TR'; if (!u.voice || !/^tr(?:-|$)/i.test(u.voice.lang)) u.voice = choose(null); }
+      if (u.lang && !/^tr(?:-|$)/i.test(u.lang)) { if (!u.voice || !usable(u.voice)) u.voice = (this.synth?.getVoices?.() || []).find(v => usable(v) && v.lang?.toLowerCase().startsWith(u.lang.slice(0, 2).toLowerCase())) || null; }
+      else { u.lang = 'tr-TR'; if (!u.voice || !usable(u.voice) || !/^tr(?:-|$)/i.test(u.voice.lang)) u.voice = choose(null); }
       u.onstart = (...args) => {
-        if (!live() || finished || started) return;
+        if (u!==current || !live() || finished || started) return;
         started = true;
         this.clearWatch();
         this.recovery?.event('device_playing');
@@ -1123,15 +1124,17 @@ class JarvisSpeechPlayer {
         initialStart?.(...args);
       };
       u.onboundary = (...args) => {
-        if (live() && !finished) initialBoundary?.(...args);
+        if (u===current && live() && !finished) initialBoundary?.(...args);
       };
       u.onend = () => {
+        if (u!==current || !live() || finished) return;
         this.stopKeepAlive();
         done();
       };
       u.onerror = e => {
         if (!live() || finished) return;
-        const alternate = choose(u.voice);
+        if (u!==current) return;
+        const alternate = /^tr(?:-|$)/i.test(u.lang) ? choose(u.voice) : null;
         if (
           !started &&
           !retried &&
@@ -1143,6 +1146,7 @@ class JarvisSpeechPlayer {
           this.clearWatch();
           const next = new this.UtteranceClass(original.text);
           next.rate = original.rate;
+          next.lang = u.lang;
           next.voice = alternate;
           current = next;
           this.recovery?.event('voice_reselected');
@@ -1151,6 +1155,7 @@ class JarvisSpeechPlayer {
       };
       const yerelBekle = globalThis.jarvisYerelSes?.mode?.() === 'yerel' && !globalThis.jarvisYerelSes.ready; /* 55.1: kota yedeğinde yerel ses modeli soğukken ilk cevap düşüyordu */
       this.watch = this.timers.setTimeout(() => {
+        if (u!==current || !live() || finished || started) return;
         if (retried || yerelBekle || !this.UtteranceClass) return done(Error('Cihaz sesi başlamadı.'));
         /* 55.4: iPhone'un ses kuyruğu takılabiliyor (hata da vermez) → kuyruğu boşalt, aynı cümleyi bir kez daha oku */
         retried = true; u.onstart = u.onend = u.onerror = u.onboundary = null; this.stopKeepAlive(); try { this.synth.cancel(); } catch {}

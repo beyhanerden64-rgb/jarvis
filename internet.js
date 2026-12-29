@@ -67,6 +67,27 @@
   const sadeMi = t => { const f = fold(t); return f.length > 0 && f.length <= 320 && !EYLEM.test(f); };
   function sadelestir(sys, t) { sys = String(sys || ''); if (!sadeMi(t) || store.get('set.uzunTalimat', '0') === '1') return sys; const a = sys.indexOf('\nARAÇLAR (gerçek'), b = sys.indexOf('\nUZMAN DERİNLİK KURALLARI'); if (a < 0 || b <= a) return sys; const ara0 = sys.slice(a, b), sohbet = (ara0.match(/^SOHBET:.*$/m) || [''])[0]; return sys.slice(0, a) + '\n' + sohbet + '\nBu mesajda araç gerekmiyor: araç/komut işareti yazma, doğrudan ve somut cevap ver. Bilmiyorsan bilmediğini söyle.' + sys.slice(b); }
   // Kaynaklar yalnız veri olarak görüntülenir. Model, araç yorumlayıcısı ve komut kuyruğuna girmez.
+  function evidence(rows){
+    const sources=[],warnings=[];
+    for(const x of rows){
+      if(!x.read||!x.s)continue;
+      let host;
+      try{const u=new URL(x.u);if(!/^https?:$/.test(u.protocol))continue;host=u.hostname.toLowerCase().replace(/^www\./,'').replace(/\.$/,'')}catch{continue}
+      const txt=fold(x.s).replace(/[^\p{L}\p{N}]/gu,'').slice(0,150);
+      if(!txt||sources.some(y=>y.host===host||y.txt===txt))continue;
+      const nums=new Map();
+      for(const [,n,unit] of fold(x.s).matchAll(/\b(\d+(?:[.,]\d+)?)\s*(saat|dakika|saniye|km|kg|metre|tl|usd)\b/g)){
+        if(!nums.has(unit))nums.set(unit,new Set());
+        nums.get(unit).add(n.replace(',','.'));
+      }
+      for(const y of sources)for(const [unit,vals] of nums){
+        const prev=y.nums.get(unit);
+        if(prev?.size===1&&vals.size===1&&!prev.has([...vals][0]))warnings.push(y.host+' ve '+host+': farklı değerler ('+[...prev][0]+' / '+[...vals][0]+' '+unit+'). Tarih ve bağlamı karşılaştır.');
+      }
+      sources.push({host,txt,nums});
+    }
+    return {ok:sources.length>=2,warnings:warnings.slice(0,3),count:sources.length};
+  }
   async function karsilastir(q, signal, seen=[]) {
     const y=window.jarvisYurut, enc=encodeURIComponent(q), k=koken(q);
     if(!y||hastaVar(q)||!k.length)return {ok:false,rows:[],links:[]};
@@ -113,12 +134,12 @@
       x.s=x.s.slice(0,300);
     }));iptal();
     const okunan=rows.filter(x=>x.read),say=new Map();
-    const distinct=new Set(okunan.map(x=>fold(x.s).replace(/[^a-z0-9]/g,'').slice(0,150)));
+    const proof=evidence(okunan);
     for(const x of okunan)for(const w of new Set(fold(x.s).match(/[a-z]{5,}/g)||[]))if(!DOLGU.test(w)&&!k.some(a=>w.startsWith(a)))say.set(w,(say.get(w)||0)+1);
     const ortak=[...say].filter(([w,n])=>n>1).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([w])=>okunan.flatMap(r=>r.s.split(/[^\p{L}]+/u)).find(a=>fold(a)===w)).filter(Boolean);
-    const ozet=(okunan.length?okunan.length+' farklı alan adından özet veya metin parçası okudum. '+okunan[0].h+' kaynağına göre '+okunan[0].s.slice(0,170):'Yalnız arama sonuçlarına ulaşabildim. İçeriklerini doğrulayamadım.');
-    const text=[new Date().toLocaleString('tr-TR')+' · '+okunan.length+' metin, '+(rows.length-okunan.length)+' arama sonucu',ortak.length?'Ortak ifadeler · '+ortak.join(', '):'',...rows.map(x=>x.h+' · '+x.t+(x.read?' ('+(x.kind||'alıntı')+')':' (arama özeti)')+'\n'+x.s),'Farklı siteler aynı haberi aktarabilir. Ortak ifadeler tek başına doğrulama sağlamaz.'].filter(Boolean).join('\n\n');
-    return {rows,text,ozet,ok:okunan.length>=2&&distinct.size>=2,links:[...rows.map(r=>({url:r.u,title:r.h})),...motor.slice(0,2).map(([title,url])=>({title:title+' araması',url}))]};
+    const ozet=(okunan.length?okunan.length+' metin parçası okudum. '+okunan[0].h+' kaynağına göre '+okunan[0].s.slice(0,170):'Yalnız arama sonuçlarına ulaşabildim. İçeriklerini doğrulayamadım.');
+    const text=[...proof.warnings,new Date().toLocaleString('tr-TR')+' · '+okunan.length+' metin, '+(rows.length-okunan.length)+' arama sonucu',ortak.length?'Ortak ifadeler · '+ortak.join(', '):'',...rows.map(x=>x.h+' · '+x.t+(x.read?' ('+(x.kind||'alıntı')+')':' (arama özeti)')+'\n'+x.s),'Farklı siteler aynı haberi aktarabilir. Ortak ifadeler tek başına doğrulama sağlamaz.'].filter(Boolean).join('\n\n');
+    return {rows,text,ozet:[...proof.warnings,ozet].join(" "),...proof,links:[...rows.map(r=>({url:r.u,title:r.h})),...motor.slice(0,2).map(([title,url])=>({title:title+' araması',url}))]};
   }
   window.jarvisNet = { karsilastir, hastaVar, ara, cevapla, baglam, soruMu, ayikla, gecit, viki, saglik, kotaMetin, kotaSaati, sadeMi, sadelestir, temizSoru };
 })();

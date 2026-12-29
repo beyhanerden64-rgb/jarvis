@@ -20,18 +20,21 @@
   /* ================= BAĞLAM: “bu / şu” ================= */
   function lastAi(minLen = 80) { const B = [...document.querySelectorAll('#feed .msg.ai')].map(b => (b.querySelector('span:not(.who)') || b).textContent.trim()).filter(t => t.length >= minLen && !/…$/.test(t) && !/^[⚠🎛]/u.test(t)); return B.at(-1) || ''; }
   function lastUser(skip = 1) { const B = [...document.querySelectorAll('#feed .msg.me')].map(b => (b.querySelector('span:not(.who)') || b).textContent.trim()); const L = B.slice(0, B.length - skip).filter(t => !META.test(fold(t).replace(/^(jarvis|saturn|ayse)[, ]+/, '')) && !CMDS.some(([, c]) => fold(t).startsWith(fold(c)))); return L.at(-1) || ''; } /* panel düğmeleri konu sayılmaz */
-  const KENDI = /^(komuta|pano)$/;
+  const KENDI = /^(komuta|pano|merkez)$/;
   function ctx() { const w = (M()?.W || []).filter(x => !x.closed && !KENDI.test(x.mode || '') && !x.el.classList.contains('min')).sort((a, b) => (b.z || 0) - (a.z || 0))[0] || null; return { w, sayfa: w && w.type === 'web' && w.url ? { url: w.url, ad: w.title, text: w.text || '' } : null, video: w && w.type === 'yt' ? { id: w.vid, ad: w.title } : null, cevap: lastAi(), soru: lastUser() }; }
   function target(arg) { if (arg && arg.trim().length > 2) return arg.trim(); const c = ctx(); if (c.sayfa) return `${c.sayfa.ad} (${c.sayfa.url})`; if (c.video) return `YouTube videosu: ${c.video.ad}`; if (c.soru && !/^jarvis/i.test(c.soru)) return c.soru; return ''; }
   const need = (t, what) => { if (!t) throw Error(`Neyi? “${what}: …” diye söyle ya da önce ilgili sayfayı/konuyu aç.`); return t; };
   const run = cmd => { const r = localCommand(cmd); return typeof r === 'string' ? r : r == null ? (setTimeout(() => typedTurn(cmd, false), 30), '…') : String(r); };
 
   /* ================= 5: SİTE → İŞLEM MERKEZİ ================= */
+  let hubSeq=0;
   async function siteHub(urlArg) {
+    const ticket=++hubSeq;
     const c = ctx(); let url = (urlArg && (/^https?:/.test(urlArg) ? urlArg : window.jarvisPlatform?.siteOf?.(urlArg))) || c.sayfa?.url;
     if (!url && urlArg) url = (await M().resolve(urlArg)).url; if (!url) throw Error('Hangi site? Önce siteyi aç (“sahibinden.com aç”) ya da “işlem merkezi: site adı” de.');
     const host = new URL(url).hostname.replace(/^www\./, '');
     let html = ''; try { const r = await withTimeout(fetch('https://r.jina.ai/' + url, { headers: { 'X-Return-Format': 'html' } }), 15000); html = r.ok ? await r.text() : ''; } catch {}
+    if(ticket!==hubSeq || guest() || window.SaturnCore?.restricted?.()) return 'Önceki pencere isteği iptal edildi.';
     const doc = new DOMParser().parseFromString(html || '<html></html>', 'text/html');
     const forms = [...doc.querySelectorAll('form')].filter(f => !/post/i.test(f.getAttribute('method') || 'get')).map(f => { const inp = [...f.querySelectorAll('input[name]')].filter(i => !/hidden|submit|checkbox|radio|password/.test(i.type)); let act; try { act = new URL(f.getAttribute('action') || url, url).href; } catch { act = url; } return inp.length ? { act, ad: inp[0].getAttribute('placeholder') || inp[0].name, name: inp[0].name, hidden: [...f.querySelectorAll('input[type=hidden][name]')].map(h => [h.name, h.value]) } : null; }).filter(Boolean).slice(0, 3);
     const seen = new Set(), nav = [...doc.querySelectorAll('nav a[href], header a[href], a[href]')].map(a => { let u; try { u = new URL(a.getAttribute('href'), url); } catch { return null; } const t = a.textContent.replace(/\s+/g, ' ').trim(); return u.hostname.replace(/^www\./, '') === host && t.length >= 2 && t.length <= 28 && !seen.has(t) && seen.add(t) ? { t, u: u.href } : null; }).filter(Boolean).slice(0, 14);
@@ -280,13 +283,14 @@
     w.izle = new MutationObserver(ciz); w.izle.observe(f, { childList: true, subtree: true, characterData: true }); typedTurn(cmd, false);
   }
   function panel() {
+    hubSeq++;
     const ex = M().W.find(w => !w.closed && w.mode === 'komuta'); if (ex) { M().minimize(ex, false); M().focus(ex); return '🎛 Komuta merkezi açık.'; }
     const w = M().openWin({ type: 'web', title: '🎛 Komuta merkezi' }); w.mode = 'komuta'; w.url = '';
     const inp = el('input', { type: 'text', 'aria-label': 'Konu', placeholder: 'Konu yaz, sonra düğmeye bas', style: 'width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0e1a26;color:inherit;font-size:16px' }), sor = el('div', { class: 'ksSor', 'aria-live': 'polite' });
     const calistir = (c, v) => { inp.value = ''; inp.blur(); burada(w, sor, v ? `${(CMDS.find(x => x[1] === c) || [c])[0]}: ${short(v, 80)}` : (CMDS.find(x => x[1] === c) || [c])[0], v ? `${c}: ${v}` : c); };
     const go = (l, c) => {
       const v = inp.value.trim(), K = KONU[l]; if (v || !K) return calistir(c, v);
-      const x = ctx(), bag = K.kural ? '' : x.sayfa ? x.sayfa.ad : x.video ? x.video.ad : x.soru, A = [...(bag ? [bag] : []), ...K.o];
+      const A = K.o;
       sor.replaceChildren(el('div', { style: 'margin:10px 0;padding:12px;border-radius:12px;border:1px solid var(--line)' }, el('b', {}, `${l}: ${K.s}`), el('p', { class: 'muted', style: 'margin:6px 0' }, 'Yukarıya yazıp Başlat’a bas ya da hazır birine dokun:'), ...A.map(o => el('button', { type: 'button', class: 'btn ghost', style: 'display:block;width:100%;text-align:left;margin:6px 0;min-height:44px', onclick: () => calistir(c, o) }, short(o, 90))), el('button', { type: 'button', class: 'btn', style: 'min-height:44px', onclick: () => { const y = inp.value.trim(); if (y) calistir(c, y); else inp.focus(); } }, 'Başlat')));
       w.body.scrollTop = 0; inp.focus({ preventScroll: true });
     };
