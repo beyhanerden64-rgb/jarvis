@@ -46,6 +46,7 @@ function check(name,ok){console.log(ok?'PASS':'FAIL',name);if(!ok)process.exitCo
  check('boş depoda kurulum doğrulanmadı',bad.setup[0]==='doğrulanamadı'&&bad.setup[1]==='off');
  check('elle eşitlemede yanıltıcı başarı yok',bad.unchanged&&bad.text.startsWith('BAŞARISIZ')&&!bad.text.includes('Şimdi eşitlendi'));
  check('komutun işlem kaydında hata göründü',bad.status==='başarısız'&&bad.run.includes('BAŞARISIZ'));
+ check('komut çıktısı tek durum etiketiyle açıklamayı korudu', (bad.run.match(/BAŞARISIZ/g)||[]).length===1 && bad.run.includes('Eşitleme tamamlanamadı.'));
  const late=await b.p.evaluate(async()=>{
    sync.decrypt=async()=>{const old=updated;chat.summary='son yerel';persist();clearTimeout(syncTimer);return {updated:old+1000,chat:{summary:'eski uzak'}}};
    await pullSync();return [chat.summary,store.get('summary',''),$('cMem').dataset.s,!!store.get('sync.pending',0)];

@@ -642,7 +642,9 @@ window.jarvisRunTools = async (calls, ctx) => {
       if(ctx?.signal?.aborted||e.name==='AbortError'){updateOp(op,'iptal','Bekleme iptal edildi.');return {text:name0+': İPTAL — bitmiş işlemler geri alınmaz.'}}
       updateOp(op, 'başarısız', e.message);
       let fz = ''; try { if (name !== 'pc') fz = window.jarvisBreaker?.fail(name, e, tool) || ''; } catch {}
-      return { text: `${name0}: BAŞARISIZ — ${e.message} (doğru kullanım: ${tool.d})${fz ? ' · ' + fz : ''}` };
+      // Günlükte özgün hatayı koru. Durum başlığı sonuç satırında tek kez yer alsın.
+      const detail = String(e.message || '').replace(/^(?:BAŞARISIZ\s*—\s*)+/u, '') || 'İşlem tamamlanamadı.';
+      return { text: `${name0}: BAŞARISIZ — ${detail} (doğru kullanım: ${tool.d})${fz ? ' · ' + fz : ''}` };
     }
   }));
   return { text: results.map(r => r.text).join('\n'), image: results.find(r => r.image)?.image || null };
