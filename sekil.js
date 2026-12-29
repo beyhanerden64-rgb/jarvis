@@ -226,6 +226,21 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
 
   /* ---------- görev halkası: sesli komutun araçları; durum işlem kaydından (logOp/updateOp) gelir, tahmin yok ---------- */
   const adi = x => String(x || '').replace(/^pc · /, 'bilgisayar ').replace(/_/g, ' ');
+  // Düşük kare hızında sonucun ekranda kalma süresini bir sonraki kareden başlatma.
+  function gorevSonu(G) {
+    if(gorev!==G || !G.goster)return;
+    const until=performance.now()+900,scene=hedef;
+    sabit=until;
+    if(scene?.ad!=='gorev')return;
+    const closeIfIdle=()=>{
+      if(gorev!==G || G.acik || hedef!==scene || onay || sabit!==until || document.querySelector('.confirmbar'))return;
+      if(typeof phase==='string' && phase==='speaking')return;
+      const wait=until+1300-performance.now();
+      if(wait>0){setTimeout(closeIfIdle,Math.ceil(wait));return}
+      kapat();
+    };
+    setTimeout(closeIfIdle,2200);
+  }
   function gorevCiz() {
     const G = gorev; if (!G?.goster || onay) return; if (hedef?.ad !== 'gorev' || G.cizilen !== G.n) { G.cizilen = G.n; sekilGoster({ ad: 'gorev', n: G.n, z: G.z }); }
     if (hedef?.ad !== 'gorev') return; const D = Array.from({ length: G.n }, (_, i) => G.L[i]?.d || 'run'), A = hedef.A, B = A.length / 5;
@@ -240,7 +255,7 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
   if (_rt) window.jarvisRunTools = async (calls, ctx) => {
     if (!(ctx?.voiceTurn || ctx?.canli) || !S.get('on', true) || gorev?.acik) return _rt(calls, ctx); const G = gorev = { n: calls.length, L: [], acik: true, z: Date.now(), goster: false, canli: !!ctx.canli };
     const zm = setTimeout(() => { if (gorev === G && G.acik) { G.goster = true; gorevCiz(); basla(); } }, 380); /* çabuk biten araç ekranı yakıp söndürmesin */
-    let c; try { c = await _rt(calls, ctx); return c; } finally { clearTimeout(zm); if (gorev === G) { /* kayda hiç girmeyen araç (yok/engelli): sonucu cevaptan okunur, halka yarım kalmaz */ for (const x of calls) { const ad = String(x).split('|')[0].trim(); if (G.L.length < G.n && !G.L.some(o => duz(o.ad) === duz(ad) || duz(o.ad).startsWith(duz(ad) + ' '))) G.L.push({ ad, d: new RegExp('^' + ad.replace(/[^\\p{L}\\d_ ]/gu, '.') + ': (BAŞARISIZ|ENGELLENDİ|İPTAL)', 'm').test(c?.text || '') || !c ? 'bad' : 'ok' }); } try { gorevCiz(); } catch {} } G.acik = false; if (G.goster) sabit = performance.now() + 900; }
+    let c; try { c = await _rt(calls, ctx); return c; } finally { clearTimeout(zm); if (gorev === G) { /* kayda hiç girmeyen araç (yok/engelli): sonucu cevaptan okunur, halka yarım kalmaz */ for (const x of calls) { const ad = String(x).split('|')[0].trim(); if (G.L.length < G.n && !G.L.some(o => duz(o.ad) === duz(ad) || duz(o.ad).startsWith(duz(ad) + ' '))) G.L.push({ ad, d: new RegExp('^' + ad.replace(/[^\\p{L}\\d_ ]/gu, '.') + ': (BAŞARISIZ|ENGELLENDİ|İPTAL)', 'm').test(c?.text || '') || !c ? 'bad' : 'ok' }); } try { gorevCiz(); } catch {} } G.acik = false; gorevSonu(G); }
   };
 
   /* ---------- onay: “?” şekli, “ayrıntı”, sonuçta ✓ / ✕ ---------- */

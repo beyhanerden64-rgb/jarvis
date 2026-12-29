@@ -1,5 +1,5 @@
 // 57.6.5 denetimini mevcut tarayıcı kapısına ekle. Ana testler korunur.
-const extraChecks=['onarim-5765.cjs','canli-devam-yaris-test.cjs','dayaniklilik-kanit-test.cjs','sonuc-5763.cjs','islem-5762.cjs','rapor-5761.cjs','oturum-576.cjs','denge-575.cjs','matrix-573.cjs','kesif-573-e2e.cjs','pusula-e2e.cjs','desk-e2e.cjs','sensor-572-e2e.cjs','postur-572-e2e.cjs'];
+const extraChecks=['halka-5765.cjs','onarim-5765.cjs','canli-devam-yaris-test.cjs','dayaniklilik-kanit-test.cjs','sonuc-5763.cjs','islem-5762.cjs','rapor-5761.cjs','oturum-576.cjs','denge-575.cjs','matrix-573.cjs','kesif-573-e2e.cjs','pusula-e2e.cjs','desk-e2e.cjs','sensor-572-e2e.cjs','postur-572-e2e.cjs'];
 if(process.env.BR!=='webkit') extraChecks.push('guncelleme-5722.cjs','sensor-postur-572-unit.cjs','regression-5721.cjs','model-5721.cjs','dosya-rota.cjs','desk-test.cjs','sayim-test.cjs','core-test.cjs','connection-test.cjs','dil-lab.cjs','http-lab.cjs');
 if(process.env.BR!=='webkit')require('node:child_process').execFileSync('python3',['-B',require('node:path').join(__dirname,'../deney/test_takip.py')],{stdio:'inherit'});
 for(const file of extraChecks){
