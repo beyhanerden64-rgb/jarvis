@@ -20,7 +20,18 @@
   const stat = { tur: 0, yerelHata: 0, dusunmeKurtarma: 0, komutKurtarma: 0, takilma: 0, uzunYanit: 0 };
 
   /* ---------- hata kaydı (yeniden açılışta da okunur) ---------- */
-  const errs = (S.get('hatalar', []) || []).slice(-15);
+  // Eski veya yarım kalmış bir günlük, kurtarma katmanının yüklenmesini engellememeli.
+  const errs = [];
+  try {
+    const saved = S.get('hatalar', []);
+    if (Array.isArray(saved)) {
+      for (let i = saved.length - 1; i >= 0 && errs.length < 15; i--) {
+        const row = saved[i];
+        if (!Number.isFinite(row?.t) || Math.abs(row.t) > 8640000000000000 || typeof row.m !== 'string') continue;
+        errs.unshift({ t: row.t, m: short(row.m, 180), src: typeof row.src === 'string' ? row.src.slice(0, 60) : '' });
+      }
+    }
+  } catch { /* Depo okunamasa da yeni olayları bellekte tut. */ }
   const srcOf = e => { const m = String(e?.stack || '').match(/\/([\w\-]+\.js)(?:\?[^:\s)]*)?:(\d+)/); return m ? m[1] + ':' + m[2] : ''; };
   function rec(m, src) { errs.push({ t: NOW(), m: short(m || '?', 180), src: String(src || '').slice(0, 60) }); while (errs.length > 25) errs.shift(); try { S.set('hatalar', errs.slice(-15)); } catch {} }
   addEventListener('error', e => { if (!e.message || /^__tatbikat/.test(e.message)) return; rec(e.message, (String(e.filename || '').split('/').pop().split('?')[0]) + (e.lineno ? ':' + e.lineno : '')); });
@@ -33,6 +44,7 @@
   localCommand = text => {
     try { return inner.lc(text); }
     catch (e) {
+      if (e?.name === 'AbortError') return 'İptal edildi.';
       stat.yerelHata++; rec('yerel komut zinciri: ' + e.message, srcOf(e));
       if (B.localCommand && B.localCommand !== inner.lc) { try { return B.localCommand(text); } catch (e2) { rec('temel yerel komut: ' + e2.message, srcOf(e2)); } }
       return null; /* null → yapay zekâ yanıtlar */
@@ -68,6 +80,7 @@
     }, 9000);
     try { return await inner.tt(text, voiceTurn); }
     catch (e) {
+      if (e?.name === 'AbortError') return;
       rec('komut: ' + e.message, srcOf(e));
       if (!rescued && !e?.status && feedN() === n0 && B.typedTurn && q.trim()) { stat.komutKurtarma++; rescued = true; return B.typedTurn(q, voiceTurn); }
       try { bubble('ai', '⚠ Komut çalışırken hata: ' + short(e.message, 160) + ' — “neden cevap vermiyorsun” ile ayrıntı.'); } catch {}

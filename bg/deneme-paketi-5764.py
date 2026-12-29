@@ -6,9 +6,9 @@ def sha(b):return hashlib.sha256(b).hexdigest()
 def checked(b,h):
     if sha(b)!=h:raise ValueError('Paketin sürüm bilgisi uyuşmuyor')
     return b
-web_hash='701439fb60272c3c195319b445bf399aa6ccaedda9d3e737d3ff28634f396078'
-win_hash='21977e734cbbe51c6912adae9694176195938e1ad07015b51305010027163fc4'
-readme="""SATÜRN 57.6.4   •   Paket 0e8f869827d8   •   Yardımcı 332f794b
+web_hash='1e866638d35a0a6b6a5b51f6f494d8f2351235fd9e07582093f39c5e78d4e7e1'
+win_hash='1444f0a89df9c52646e04207606a63b37f2965f96f01e451235271921f6dc2f8'
+readme="""SATÜRN 57.6.4   •   Paket e71ba3c47d84   •   Yardımcı 332f794b
 Bu kopya GitHub Pages üzerinde çalışan sürümden ayrıdır. Python 3.10 veya
 üzeri önceden kurulu olmalıdır. Bu paket program kurmaz.
 
@@ -26,6 +26,10 @@ hesap anahtarı girmeyin. Gerçek hesabınızı, kamerayı ya da bilgisayar
 denetimini bağlamanız gerekmez. Yerel önizleme sayfası dış veri ve servis
 isteklerini kısıtlar. Canlı hava durumu, bulut sohbeti, gerçek uzak eşitleme,
 uzak ekran veya harici siteleri bu denemeyle doğrulayamazsınız.
+
+Kurtarma
+İptal hatası dönen yerel veya yazılı komut temel yoldan tekrarlanmaz.
+Bozuk tanı kayıtları, sağlam satırların okunmasını önlemez.
 
 Ses hazırlığı
 Kayıt yolunda Dengeli ve Rahat seçenekleri söz sonu tahmininden önce
@@ -48,8 +52,8 @@ BASLAT.cmd yalnız ayrıca başlatılan 72 saatlik yerel ölçümdür. Web sayfa
 onu otomatik başlatmaz. Ölçümün sınırları OKU-72.txt içinde anlatılır.
 Bu pakette gerçek bir 72 saat sonucu veya bağımsız denetim raporu yoktur.
 
-Web ve yardımcı https://github.com/beyhanerden64-rgb/jarvis/tree/denetim/57.6.4-ses-durak
-Paket kimliği 0e8f869827d84e7ad342e7112dc4f5a5479f9ac41238d8b90f81c0d15080bb7b
+Web ve yardımcı https://github.com/beyhanerden64-rgb/jarvis/tree/denetim/57.6.4-ses-kurtarma
+Paket kimliği e71ba3c47d8476e38ed9b7263036641de16b3f3383480820c2f43d965dd08734
 Web dosya listesi SHA-256 """+web_hash+"""
 Windows yardımcı ZIP SHA-256 """+win_hash+'\n'
 launcher=r'''"""Yalnız yerel deneme. Dosyalar başlamadan önce doğrulanır."""
