@@ -897,14 +897,14 @@ def local_model(question, call=None, review=''):
         model = options[-1 if len(question)>170 else 0]['name']
     payload = {'model':model,'prompt':question,'stream':False,'options':{'num_predict':192,'temperature':0,'num_ctx':2048},'keep_alive':'1m'}
     if classifier:
-        payload['format']={'type':'string','enum':['ERROR','INCOMPLETE','HEALTHY']}
+        payload['format']={'type':'string','enum':['FAILED','SKIPPED','PENDING','EMPTY','PASSED']}
         payload['options']['num_predict']=16
     data = call('/api/generate',payload)
     answer = str(data.get('response') or '').strip()
     if data.get('model',model)!=model or data.get('done') is not True or not answer:
         raise ValueError('Yerel model yanıtı eksik')
     if classifier:
-        answer={'ERROR':'sorun','INCOMPLETE':'eksik','HEALTHY':'normal'}.get(json.loads(answer))
+        answer={'FAILED':'sorun','SKIPPED':'eksik','PENDING':'eksik','EMPTY':'eksik','PASSED':'normal'}.get(json.loads(answer))
         if not answer:
             raise ValueError('Geçersiz sınıflandırma')
     digest=next((m.get('digest','') for m in options if m['name']==model),'')
@@ -922,11 +922,14 @@ def check_counts(counts, ask=None):
     # Send only actual categories, in fixed order. Never include the expected label.
     events=', '.join(f'{label} x {counts[key]}' for key,label in fields if counts[key]) or 'EMPTY'
     question=CounterPrompt(
-        'Classify a batch of system checks. Reply with one JSON string. '
-        'Use the FIRST matching rule. 1. Any FAILED means "ERROR", even with other events. '
-        '2. SKIPPED, PENDING or EMPTY means "INCOMPLETE". '
-        '3. Only PASSED means "HEALTHY". '
-        'Events: '+events+'. JSON result:')
+        'Select the most severe observed status. Copy one word from the input as a JSON string. '
+        'Do not invent statuses. Priority: FAILED > SKIPPED > PENDING > EMPTY > PASSED.\n'
+        'Input: PENDING x 4, PASSED x 3\nOutput: "PENDING"\n'
+        'Input: FAILED x 2, PENDING x 6\nOutput: "FAILED"\n'
+        'Input: PASSED x 8\nOutput: "PASSED"\n'
+        'Input: SKIPPED x 3, PASSED x 6\nOutput: "SKIPPED"\n'
+        'Input: EMPTY\nOutput: "EMPTY"\n'
+        'Input: '+events+'\nOutput:')
     outputs = {}
     incomplete=False
     for role in ('plan','check','risk'):
