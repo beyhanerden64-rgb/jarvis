@@ -1,7 +1,7 @@
 from pathlib import Path as P
 import zipfile,os,hashlib,ast,io,subprocess,sys,tempfile,textwrap
 root=P(__file__).resolve().parents[1]/'pc';src=root/'sohbet576'
-sha='dc48e756c9f0ed723a23c3b9d99603935b209f8e'
+sha='denetim/57.6.4-ikili'
 pc=(root/'jarvis_pc.py').read_text()
 assert hashlib.sha256(pc.encode('utf8')).hexdigest()=='076b7ac8c728e5ca6c9b4bd650533e73d2f581b31ef5f1af9962d1bf1098c9ea'
 needed={'mem_info','CounterPrompt','local_model'}
@@ -22,7 +22,7 @@ def isolated():
 """+Y[Y.index('def exchange('):]
 start="""import sys,runpy
 if sys.argv[1:]==['--test']:
-    for name in ['mantik_test','konum_test','sure_test','ileti_test']:
+    for name in ['mantik_test','konum_test','sure_test','ileti_test','gecis_test']:
         runpy.run_module(name,run_name='__main__')
     print('Yerel denetim tamamlandı. Gerçek model hizmeti ve fiziksel cihaz bu denemede sınanmadı.')
 elif not sys.argv[1:]:
@@ -31,7 +31,7 @@ elif not sys.argv[1:]:
 else:sys.exit('Kullanım: Satürn veya --test')
 """
 files={'__main__.py':start,'motor.py':code,'yerel.py':adapter}
-for f in ['konum.py','konum_test.py','mantik.py','sohbet.py','mantik_test.py','sure_test.py','ileti_test.py']:
+for f in ['konum.py','konum_test.py','mantik.py','sohbet.py','mantik_test.py','sure_test.py','ileti_test.py','gecis_test.py']:
  files[f]=(src/f).read_text().replace("sys.path.insert(0,str(Path(__file__).resolve().parent))\n","")
 for k,s in files.items():
  ast.parse(s)
@@ -67,7 +67,7 @@ if errorlevel 1 (
 )
 {end}
 """
-info="""SATÜRN   /   Windows yerel sohbet denemesi   /   57.6.4 • dc48e756
+info="""SATÜRN   /   Windows yerel sohbet denemesi   /   57.6.4 • ikili-5764
 
 Bu bağımsız deneme web uygulamasını güncellemez. Bilgisayara hizmet kurmaz,
 başlangıç ayarlarını değiştirmez ve açık ölçümlere müdahale etmez.
@@ -98,7 +98,7 @@ Yanlış anlaşılabilecek bir soruyu daha açık yazın. Bir soruda tek işlem 
 Diğer sorular için zaten kurulu ve çalışan yerel Ollama hizmeti ile belleğe
 sığan bir metin modeli gerekir. Bu paket model indirmez. /iki ve ardından soru
 yazarsanız iki model denenir. Uygun iki farklı model yoksa çapraz doğrulama
-yapılmış sayılmaz. Süre dönüştürücü her zaman yereldir. Model yanıtlarının
+yapılmış sayılmaz. Süre hesabı yereldir. /iki modunda sayısal süre sorusu ayrıca iki modele sorulur. Model yanıtlarının
 aynı olması doğru olduklarını kanıtlamaz. Yanıtlar arası fark ekranda gösterilir.
 
 Sohbet süreci kendi dosyasına konuşma kaydetmez. Uygun yerel hizmet
@@ -112,7 +112,7 @@ bu ortamda fiziksel bilgisayarda denenmedi. Kontrol, Python kodunu ve
 benzetilmiş model yanıtlarını sınar. Bağımsız güvenlik denetimi değildir.
 
 Teknik bilgi
-Sohbet ve hesap kodu dc48e756 test sürümünden paketlendi. Paketleme sırasında
+Sohbet ve hesap kodu ikili-5764 test sürümünden paketlendi. Paketleme sırasında
 tam bilgisayar yardımcısından yalnız bellek ölçümü ile yerel model seçimi
 alındı. Kaynak ve paket çalıştırıcıları bu nedenle byte düzeyinde farklıdır.
 Kaynak https://github.com/beyhanerden64-rgb/jarvis/tree/"""+sha+"""

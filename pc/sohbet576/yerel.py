@@ -51,9 +51,13 @@ def dialogue(pc,role,history,q,send=exchange):
     instruction='Türkçe ve kısa yanıt ver. Son soruyu yanıtlarken değişen bilgileri izle. İstenen biçimi koru. Araç kullanma.'
     rows=[{'role':'user','content':q}]
     for user,answer in reversed(history):
-        pair=[{'role':'user','content':user},{'role':'assistant','content':answer}]
-        if len(instruction)+sum(len(m['content'])+1 for m in pair+rows)>599:break
-        rows=pair+rows
+        if answer is None:
+            # Eksik asistan yanıtı uydurma. Ardışık kullanıcı iletilerini tek iletide tut.
+            candidate=[{'role':'user','content':'Önceki ileti: '+user+'\n'+rows[0]['content']}]+rows[1:]
+        else:
+            candidate=[{'role':'user','content':user},{'role':'assistant','content':answer}]+rows
+        if len(instruction)+sum(len(m['content'])+1 for m in candidate)>599:break
+        rows=candidate
     rows.insert(0,{'role':'system','content':instruction})
     content='\n'.join(m['content'] for m in rows)
     def call(path,payload=None):

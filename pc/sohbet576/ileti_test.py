@@ -31,3 +31,13 @@ with isolated() as pc,patch('builtins.input',side_effect=AssertionError()):
     else:raise AssertionError()
     assert len(calls)==n
 print('PASS Roller, iki yerel model, tam tur, geçmiş sınırı, eksik yanıt ve araç reddi')
+with isolated() as pc:
+    pc.mem_info=lambda:(0,16,4)
+    dialogue(pc,'check',[('Sırayı sakla','Peki'),('Birinci kart kırmızı',None),('İkinci kart mavi',None)],'Birincisi ne renk?',send)
+    packet=calls[-1]['messages']
+    assert [m['role'] for m in packet]==['system','user','assistant','user']
+    assert packet[-1]['content']=='Önceki ileti: Birinci kart kırmızı\nÖnceki ileti: İkinci kart mavi\nBirincisi ne renk?'
+    dialogue(pc,'check',[('a'*240,None),('b'*240,None)],'x'*205,send)
+    assert 'a'*240 not in str(calls[-1]) and 'b'*240 in str(calls[-1])
+    assert len('\n'.join(m['content'] for m in calls[-1]['messages']))<=600
+print('PASS Tek modelden karşılaştırmaya geçişte yalnız kullanıcı soruları ve ikinci modelin kendi geçmişi')

@@ -85,22 +85,26 @@ class Chat:
         q=self.checked(q)
         recent=[u for u,_ in self.history]+[q]
         proof=solve(recent) or positions(recent)
+        duration=sure(q)
+        # Geçersiz ve belirsiz saatler açıklama olarak kalır, sayısal sonuç sayılmaz.
+        if both and duration and re.fullmatch(r'[0-9]+(?:/[0-9]+)? (?:saat|gün|dakika|saniye)',duration):
+            proof=(duration,'süre hesabı')
         if proof and not both:
             self.history.append((q,proof[0]))
             self.review_history.append((q,proof[0]))
             return [],proof
         try:
-            rows=self.answer(q,both)
+            rows=self.answer(q,both,compare_time=bool(duration and proof))
         except (ValueError,TimeoutError,OSError,RuntimeError):
             if not proof:raise
             self.history.append((q,proof[0]))
             self.review_history.append((q,proof[0]))
             return [],proof
         return rows,proof
-    def answer(self,q,both=False):
+    def answer(self,q,both=False,*,compare_time=False):
         q=self.checked(q)
         deterministic=sure(q)
-        if deterministic:
+        if deterministic and not (both and compare_time):
             self.history.append((q,deterministic))
             self.review_history.append((q,deterministic))
             return [('Yerel hesap',deterministic,'')]
@@ -110,7 +114,7 @@ class Chat:
             if hasattr(self.pc,'dialogue'):
                 r=self.pc.dialogue(role,memory,q)
             else:
-                past=[f'Soru: {u}\nYanıt: {a}\n' for u,a in memory]
+                past=[f'Soru: {u}\nYanıt: {a}\n' if a is not None else f'Önceki soru: {u}\n' for u,a in memory]
                 prompt='Türkçe ve kısa yaz. Sadece sohbet et. Araç kullanamazsın. İşlem yapmış gibi konuşma.\n'
                 last=f'Soru: {q}\nYanıt:'
                 while past and len(prompt)+sum(map(len,past))+len(last)>600:
@@ -120,7 +124,8 @@ class Chat:
             out.append((text(r['data']['model']),text(r['text']),r['data'].get('digest','')))
         self.history.append((q,out[0][1]))
         if both:self.review_history.append((q,out[1][1]))
-        else:self.review_history.clear()
+        # Diğer modele yalnızca kullanıcının iletisini taşı. İlk yanıtını aktarma.
+        else:self.review_history.append((q,None))
         return out
 
 def cli():
