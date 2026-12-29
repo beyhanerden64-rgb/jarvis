@@ -67,14 +67,12 @@ class Chat:
         out=[]
         for role in (['plan','check'] if both else ['plan']):
             memory=self.history if role=='plan' else self.review_history
-            past=[f'Kullanıcı: {u}\nAsistan: {a}\n' for u,a in memory]
-            rule=('Türkçe yanıtla. Araç kullanma veya işlem yaptığını söyleme. '
-                  'Önceki konuşmadaki bilgileri koru. Son sorudaki değişiklikleri sırayla uygula. '
-                  'Yalnız son soruyu cevapla. İstenen biçime uy, ek açıklama yazma.')
-            last=f'\nSon soru: {q}\nYanıt:'
-            while past and len(rule)+1+sum(map(len,past))+len(last)>600:
+            past=[f'Soru: {u}\nYanıt: {a}\n' for u,a in memory]
+            prompt='Türkçe ve kısa yaz. Sadece sohbet et. Araç kullanamazsın. İşlem yapmış gibi konuşma.\n'
+            last=f'Soru: {q}\nYanıt:'
+            while past and len(prompt)+sum(map(len,past))+len(last)>600:
                 past.pop(0)
-            prompt=rule+'\n'+''.join(past)+last
+            prompt+=''.join(past)+last
             r=self.pc.local_model(prompt,review=role)
             out.append((text(r['data']['model']),text(r['text']),r['data'].get('digest','')))
         self.history.append((q,out[0][1]))
@@ -101,7 +99,8 @@ def cli():
                 for name,ans,_ in rows:print(name,'>',ans)
                 if len(rows)==2:
                     if not all(x[2] for x in rows) or rows[0][2]==rows[1][2]:print('İki ayrı model doğrulanamadı.')
-                    else:print('İki farklı model yanıt verdi. Yanıtların aynı olması doğruluğu garanti etmez.')
+                    elif tr(rows[0][1])!=tr(rows[1][1]):print('Yanıtlar farklı. Hangisinin doğru olduğu doğrulanamadı.')
+                    else:print('İki yanıt aynı görünüyor. Doğruluk ayrıca kontrol edilmeli.')
             except (EOFError,KeyboardInterrupt):break
             except (ValueError,TimeoutError,OSError,RuntimeError):
                 print('Yanıt alınamadı. Soru uzunluğunu ve içeriğini, yerel Ollama hizmetini, kurulu modeli ve belleği kontrol edin.')
