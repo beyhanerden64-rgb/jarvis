@@ -1,7 +1,7 @@
 SATÜRN 57.6.4 · Windows ölçümü ve terminal sohbeti
 Ölçülen sohbet arşivi 332f794b91ab, Windows yardımcısı 9.8.5
 
-Ortak paket kimliği e71ba3c47d8476e38ed9b7263036641de16b3f3383480820c2f43d965dd08734
+Ortak paket kimliği 23813b12171c36696155ed72a2b58ba2d97f9cdef2df73cd37979236637ab0e1
 Yeni sekme ve Windows kayıtlarında bu kimlik bulunur. İki kayıt
 aynı kimliği bildirmiyorsa KARSILASTIR.cmd birlikte başarı vermez.
 Önceki etiketsiz sekme kayıtları ayrıca süre denetiminde okunabilir.

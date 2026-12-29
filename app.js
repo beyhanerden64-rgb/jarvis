@@ -912,7 +912,7 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
 }
 /* 55.5: cevap alınamadığında sesli soruda SUSMA — neden kısaca söylenir, ayrıntısı ekranda */
 const arizaSozu = e => e?.yarim ? null : e?.status === 429 ? 'Yapay zekâ kotam şu an dolu, bu soruyu cevaplayamıyorum. Ayrıntısı ekranda.' : !navigator.onLine ? 'İnternet bağlantısı yok, bu soruyu cevaplayamıyorum.' : e?.bos ? 'Yapay zekâ boş cevap verdi. Soruyu biraz farklı sorar mısın?' : 'Yapay zekâ şu an yanıt vermiyor. Birazdan tekrar sorar mısın?';
-function stopAll() { window.SaturnCore?.stop?.(); window.jarvisMerkez?.videoIptal?.(); window.jarvisYurut?.stop?.(); window.jarvisDuyur?.temizle(); controller?.abort(); answering = false; voiceSession.stop('Sustum.'); recorder.stop(); }
+function stopAll() { window.jarvisKurtarma?.cancelPending?.(); window.SaturnCore?.stop?.(); window.jarvisMerkez?.videoIptal?.(); window.jarvisYurut?.stop?.(); window.jarvisDuyur?.temizle(); controller?.abort(); answering = false; voiceSession.stop('Sustum.'); recorder.stop(); }
 
 /* long-term memory: summarise older turns */
 async function remember(q, a) {

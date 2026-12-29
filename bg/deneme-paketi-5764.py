@@ -6,9 +6,9 @@ def sha(b):return hashlib.sha256(b).hexdigest()
 def checked(b,h):
     if sha(b)!=h:raise ValueError('Paketin sürüm bilgisi uyuşmuyor')
     return b
-web_hash='1e866638d35a0a6b6a5b51f6f494d8f2351235fd9e07582093f39c5e78d4e7e1'
-win_hash='1444f0a89df9c52646e04207606a63b37f2965f96f01e451235271921f6dc2f8'
-readme="""SATÜRN 57.6.4   •   Paket e71ba3c47d84   •   Yardımcı 332f794b
+web_hash='1f24c8c019b9208027016f584905e97726a500ff0f32b378fc5fd5207ce6ad43'
+win_hash='b93cea1a5e6797dcab7fd12bf9ded5e614d7968e5ea1e7b0f296069a9d686a5b'
+readme="""SATÜRN 57.6.4   •   Paket 23813b12171c   •   Yardımcı 332f794b
 Bu kopya GitHub Pages üzerinde çalışan sürümden ayrıdır. Python 3.10 veya
 üzeri önceden kurulu olmalıdır. Bu paket program kurmaz.
 
@@ -28,6 +28,9 @@ isteklerini kısıtlar. Canlı hava durumu, bulut sohbeti, gerçek uzak eşitlem
 uzak ekran veya harici siteleri bu denemeyle doğrulayamazsınız.
 
 Kurtarma
+Durumu belirsiz kalan bir işlem 9 saniye sonra yeniden gönderilmez.
+Gecikme kaydı komut metnini içermez. Yeni soru ve durdurma işlemi
+önceki bekleme uyarısını geçersiz kılar.
 İptal hatası dönen yerel veya yazılı komut temel yoldan tekrarlanmaz.
 Bozuk tanı kayıtları, sağlam satırların okunmasını önlemez.
 
@@ -52,8 +55,8 @@ BASLAT.cmd yalnız ayrıca başlatılan 72 saatlik yerel ölçümdür. Web sayfa
 onu otomatik başlatmaz. Ölçümün sınırları OKU-72.txt içinde anlatılır.
 Bu pakette gerçek bir 72 saat sonucu veya bağımsız denetim raporu yoktur.
 
-Web ve yardımcı https://github.com/beyhanerden64-rgb/jarvis/tree/denetim/57.6.4-ses-kurtarma
-Paket kimliği e71ba3c47d8476e38ed9b7263036641de16b3f3383480820c2f43d965dd08734
+Web ve yardımcı https://github.com/beyhanerden64-rgb/jarvis/tree/denetim/57.6.4-tek-komut
+Paket kimliği 23813b12171c36696155ed72a2b58ba2d97f9cdef2df73cd37979236637ab0e1
 Web dosya listesi SHA-256 """+web_hash+"""
 Windows yardımcı ZIP SHA-256 """+win_hash+'\n'
 launcher=r'''"""Yalnız yerel deneme. Dosyalar başlamadan önce doğrulanır."""
