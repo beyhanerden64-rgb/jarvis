@@ -58,3 +58,22 @@ const secret=vm.runInNewContext(part('ultra','  const SECRET =','  function back
 a.ok(secret.test('jarvisapp.set.ntfyTopic'));a.ok(secret.test('jarvisapp.ntfyTopic'));a.ok(!secret.test('jarvisapp.items'));
 console.log('PASS üç saat dilimi, ayrı süreler ve çevrimdışı 3B dosyaları');
 })().catch(e=>{console.error(e);process.exitCode=1});
+{
+  const mem = new Map();
+  let blocked = false;
+  const env = {window:{}, TOOLS:{}, day:()=> '2026-12-29', uid:()=> 'test', fold:s=>s.toLowerCase(),
+    renderKasa(){}, renderStock(){}, store:{get:(k,d)=>mem.get(k)??d,set(k,v){if(blocked)return false;mem.set(k,v);return true}}};
+  vm.runInNewContext(part('features','  let ledger =','  function renderKasa()'), env);
+  const {kasa,kasa_ozet,envanter}=env.TOOLS;
+  kasa.run(['gelir','20']); envanter.run(['bant','5']);
+  blocked=true;
+  a.throws(()=>kasa.run(['gelir','500']),/KAYDEDİLEMEDİ/);
+  a.throws(()=>envanter.run(['bant','+2']),/KAYDEDİLEMEDİ/);
+  a.throws(()=>envanter.run(['yeni','4']),/KAYDEDİLEMEDİ/);
+  a.match(kasa_ozet.run([]),/gelir 20 TL/);a.equal(envanter.run([]),'bant: 5');
+  blocked=false;
+  kasa.run(['gelir','2']);envanter.run(['bant','+1']);
+  a.deepEqual(Array.from(mem.get('ledger'),row=>row.amt),[20,2]);
+  a.equal(mem.get('stock').length,1);a.equal(mem.get('stock')[0].q,6);
+  console.log('PASS başarısız kasa ve stok yazmaları özete veya sonraki kayda sızmadı');
+}

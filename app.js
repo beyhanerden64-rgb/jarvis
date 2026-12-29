@@ -228,7 +228,7 @@ function sonucuOku(text) {
 }
 function bubble(kind, text, opts = {}) {
   /* 55.9: hafıza doluyken “kaydedildi” demek yalandır; kayıt yalnız bellekte kaldıysa açıkça söylenir */
-  if (kind === 'ai' && typeof text === 'string' && window.__storeFull && Date.now() - window.__storeFull < 1500 && /kaydedildi|kaydettim|eklendi|kuruldu|not ald[ıi]m|yaz[ıi]ld[ıi]/i.test(text)) text = '⚠ KAYDEDİLEMEDİ: telefon hafızası dolu; bu kayıt uygulama kapanınca silinir. Önce “yedek al” de, sonra eski görsel/arşivi sil.\n(' + text + ')';
+  if (kind === 'ai' && typeof text === 'string' && window.__storeFull && Date.now() - window.__storeFull < 1500 && /kaydedildi|kaydettim|eklendi|kuruldu|not ald[ıi]m|yaz[ıi]ld[ıi]/i.test(text)) text = '⚠ KAYDEDİLEMEDİ. Depolama alanını ve tarayıcı izinlerini kontrol et. Tekrar denemeden önce kayıtları gözden geçir.';
   if (kind !== 'me' && typeof text === 'string' && /play\(\) request was interrupted/.test(text)) text = 'Önceki parça durdu; yenisi açılıyor.'; /* tarayıcının İngilizce iç iletisi */
   $('empty')?.remove();
   const d = document.createElement('div');
@@ -690,7 +690,7 @@ function localCommand(text) {
   if ((m = t.match(/^(?:jarvis\s+)?(?:haritada|haritadan)\s+(.+?)\s+(?:göster|bul|aç)$/))) { pendingLinks.push({ url: 'https://www.google.com/maps/search/' + encodeURIComponent(m[1]), title: 'Harita: ' + m[1] }); return `${m[1]} için harita bağlantısı hazır.`; }
   const apps = { whatsapp: 'https://web.whatsapp.com/', instagram: 'https://www.instagram.com/', youtube: 'https://www.youtube.com/', gmail: 'https://mail.google.com/', takvim: 'https://calendar.google.com/', harita: 'https://www.google.com/maps' };
   if ((m = t.match(/^(?:jarvis\s+)?(whatsapp|instagram|youtube|gmail|takvim|harita)(?:'?[ıiyu]?)?\s*(?:aç|başlat)$/))) { pendingLinks.push({ url: apps[m[1]], title: m[1][0].toUpperCase() + m[1].slice(1) }); return `${m[1][0].toUpperCase() + m[1].slice(1)} bağlantısı hazır; açmak için dokun.`; }
-  if ((m = text.match(/^\s*(?:jarvis[,\s]+)?(?:sesli\s+)?not\s+al[:,\s]+(.{3,})$/i))) { if(!saveItem({ kind: 'note', title: m[1].slice(0, 50), text: m[1] }))return 'Not kaydedilemedi.'; window.jarvisLogOp?.('not', [m[1]], 'başarılı', 'Not kaydedildi'); return 'Not aldım: ' + m[1]; }
+  if ((m = text.match(/^\s*(?:jarvis[,\s]+)?(?:sesli\s+)?not\s+al[:,\s]+(.{3,})$/i))) { if(!saveItem({ kind: 'note', title: m[1].slice(0, 50), text: m[1] }))return '⚠ KAYDEDİLEMEDİ. Not için depolama alanını ve tarayıcı izinlerini kontrol et.'; window.jarvisLogOp?.('not', [m[1]], 'başarılı', 'Not kaydedildi'); return 'Not aldım: ' + m[1]; }
   const len = v => { $('length').value = v; store.set('set.length', v); };
   if (/^(?:jarvis\s+)?(?:kısa (?:cevap|yanıt) ver|kısa konuş|kısa tut)$/.test(t)) { len('kisa'); return 'Tamam, kısa yanıt vereceğim.'; }
   if (/^(?:jarvis\s+)?(?:detaylı|ayrıntılı|uzun) (?:anlat|cevap ver|yanıt ver)$/.test(t)) { len('detay'); return 'Tamam, ayrıntılı anlatacağım.'; }
