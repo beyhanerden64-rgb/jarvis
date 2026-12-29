@@ -8,6 +8,30 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
  const p=h.p;
  try{
   await p.waitForFunction(()=>window.SaturnDesk&&window.jarvisMerkez);
+  const summary=await p.evaluate(async()=>{
+    const t=Date.now()-3600000;
+    const orig=opLog.slice();
+    try{
+      opLog=Array.from({length:15},(_,i)=>({id:'ok'+i,t:t+i,tool:'rutin',status:'başarılı'}));
+      opLog.push({id:'fail',t:t+30,tool:'ses testi',status:'başarısız',args:'PRIVATE_X',result:'İzin gerekli PRIVATE_Y'});
+      renderOps();
+      const out=()=>document.getElementById('opReport').textContent;
+      const answer=jarvisYerelCoz('Son işlem hatasını göster').local;
+      const visible=out(),count=document.getElementById('hOps').textContent;
+      window.jarvisUltra.setGuest(true);
+      const masked=out()===''&&!document.getElementById('opsList').children.length;
+      window.jarvisUltra.setGuest(false);
+      const again=out()===visible;
+      const normal=usageOps().length;
+      await window.jarvisRunTools(['hesapla|2+3'],{ozTest:true,say:()=>{}});
+      const separated=usageOps().length===normal&&opLog.at(-1).tool==='__oz_hesapla';
+      return {visible,answer,count,masked,again,separated};
+    }finally{opLog=orig;store.set('oplog',orig);renderOps()}
+  });
+  a.match(summary.count,/15 başarılı · 1 hata/);a.match(summary.visible,/ses testi · İzin/);
+  a.equal(summary.answer,summary.visible);a.doesNotMatch(summary.answer,/PRIVATE/);
+  a.ok(summary.masked&&summary.again&&summary.separated,JSON.stringify(summary));
+  console.log('PASS '+BR+' · işlem geçmişi, yerel hata özeti, misafir ve öz test ayrımı');
   const features=await p.evaluate(()=>['Denetim panelini aç','Günlük hata raporu','Hangi kontroller kaldı?','Bugünkü planımı oku','Performans özetini göster'].map(q=>jarvisYerelCoz(q).local));
   a.match(features[0],/denetim açıldı/);
   a.ok(await p.locator('#coreRun').isVisible());
@@ -31,7 +55,7 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
       return JSON.parse(await file.text());
     }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click}
   });
-  a.equal(evidence.version,'57.6.1');a.equal(evidence.reached72h,false);a.ok(evidence.rows.length>0);
+  a.equal(evidence.version,'57.6.2');a.equal(evidence.reached72h,false);a.ok(evidence.rows.length>0);
   a.ok(evidence.rows.every(x=>x.length===2&&x.every(Number.isFinite)));
   a.deepEqual(Object.keys(evidence).sort(),['columns','consistent','current','gapsBeforeSegment','reached72h','rows','scope','seconds','version']);
   console.log('PASS '+BR+' · süre kaydında yalnız sürüm, kapsam ve ölçüm var');

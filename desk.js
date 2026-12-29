@@ -124,7 +124,7 @@
     return ['Son 24 saat · en çok 80 günlük satırı',selected.length+' biten adım. '+done.length+' sonuç, '+errors.length+' sorun, '+cancelled.length+' iptal.',
       ms.length?'Sonuç verenlerin %95’i '+ms[Math.ceil(ms.length*.95)-1]+' ms içinde.':'Yeterli süre ölçümü yok.',
       ...[...groups].map(([id,n])=>name(id)+' · '+n+' sorun'),
-      'Sayılar yalnız bu tarayıcıdaki çekirdek adımlarına aittir.'].join('\n');
+      'Sayılar yalnız bu tarayıcıdaki çekirdek adımlarına aittir.',...(typeof opAllowed==='function'&&opAllowed()?['İşlem defteri · son 24 saat · '+opReport(usageOps().filter(o=>o.t>date()-86400000))]:[])].join('\n');
   }
   function literature(data){
     if(core.restricted()||data?.schema!=='saturn.literature.1'||!['yuruyus','egzersiz','ses','astronomi','zeka'].includes(data.topic)||!Array.isArray(data.rows)||data.rows.length>24)throw Error('Biçim');
@@ -233,6 +233,7 @@
       section.scrollIntoView({block:'start',behavior:'instant'});
       return section.id==='deskPane'?'Çalışma masası açıldı.':'Canlı denetim açıldı.';
     }
+    if(/^(?:son islem hatasi|son islem hatasini goster|eski islem hatasini bul|son hatayi goster)$/.test(f))return typeof opAllowed==='function'&&opAllowed()?opReport():'İşlem özeti için oturumu aç.';
     if(/^(?:son 24 saati ozetle|gunluk sistem raporu|gunluk hata raporu)$/.test(f))return daily();
     if(/^(?:bekleyen kontrolleri goster|hangi kontroller kaldi)$/.test(f))return pending()?.map(s=>name(s.id)).join(' → ')||'Bekleyen kontrol yok.';
     if(/^(?:son islem sureleri|performans ozetini goster)$/.test(f))return core.stats();
@@ -428,7 +429,7 @@
   @media(max-width:480px){#deskPane .twins button{min-height:46px}#deskPane .deck{padding-inline:9px}}
   body.sat-audio #orb,body.sat-audio #arkaCv,body.sat-audio .left,body.sat-audio .right{visibility:hidden!important}
   </style>
-  <summary>Çalışma masası · 57.6.1</summary>
+  <summary>Çalışma masası · 57.6.2</summary>
   <div class="deck">
    <div class="hero"><div class="chip">SATURN　/　CANLI DURUM</div>
     <div class="unit"><b id="deskStatus"></b><span id="deskPC"></span></div>
@@ -441,7 +442,7 @@
     <p>Şu ifadeleri yazabilir veya dinleme açıkken söyleyebilirsin.</p>
     <ul>
      <li>Bugünkü planımı oku</li><li>Yarınki görevlerimi listele</li>
-     <li>Günlük hata raporu</li><li>Performans özetini göster</li>
+     <li>Günlük hata raporu</li><li>Son işlem hatasını göster</li><li>Performans özetini göster</li>
      <li>Mikrofon ve izinleri kontrol et</li><li>Hangi kontroller kaldı?</li>
      <li>Yarım kalan kontrolleri sürdür</li><li>Son işlemi iptal et</li>
     </ul>

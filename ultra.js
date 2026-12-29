@@ -299,7 +299,7 @@
   /* ================= 9) MİSAFİR MODU ================= */
   const GUEST_TOOLS = new Set(['hesapla', 'birim', 'doviz', 'hava', 'vikipedi', 'deprem', 'namaz', 'grafik', 'zamanlayici']);
   const guest = () => store.get('guest', false);
-  function setGuest(on) { store.set('guest', !!on); document.body.classList.toggle('guest', !!on); $('guestBtn') && ($('guestBtn').textContent = on ? 'Misafir modunu kapat' : 'Misafir modunu aç'); }
+  function setGuest(on) { store.set('guest', !!on); document.body.classList.toggle('guest', !!on); if(typeof renderOps==='function')renderOps(); $('guestBtn') && ($('guestBtn').textContent = on ? 'Misafir modunu kapat' : 'Misafir modunu aç'); }
   setGuest(guest());
   const _instr = instructions;
   instructions = voiceTurn => (guest()

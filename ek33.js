@@ -85,7 +85,7 @@ Küçük üslup farklarını, zevk meselelerini ve emin olmadığın şeyleri so
   }
   function status() {
     const mods = Object.keys(window).filter(k => /^jarvis[A-Z]/.test(k) && window[k]).length, tools = Object.keys(TOOLS).length;
-    const ops = (store.get('oplog', []) || []).filter(o => Date.now() - o.t < 864e5), ok = ops.filter(o => o.status === 'başarılı').length, bad = ops.filter(o => o.status === 'başarısız' || o.status === 'hata').length;
+    const ops = usageOps().filter(o => Date.now() - o.t < 864e5), ok = ops.filter(o => o.status === 'başarılı').length, bad = ops.filter(o => o.status === 'başarısız' || o.status === 'hata').length;
     const g = store.get('grdLast', null), gTxt = g?.res ? `${g.res.filter(r => r.ok).length}/${g.res.length} kaynak çalışıyor (${hm(g.t)})` : 'henüz taranmadı';
     let kb = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); kb += (k.length + (localStorage.getItem(k) || '').length) * 2 / 1024; } } catch {}
     const ver = (document.querySelector('script[src*="app.js?v="]')?.getAttribute('src') || '').split('v=')[1] || '?';
@@ -104,7 +104,7 @@ Küçük üslup farklarını, zevk meselelerini ve emin olmadığın şeyleri so
   setInterval(() => maintenance().catch(() => {}), 20 * 60000);
   const AUTO = /^(otonom bakım|merak motoru|açılış selamı|gün sonu özeti|öz-denetim|tam yetki|piyasa bekçisi|evrim|yaşam nabzı|otomasyon|ayar)$/i;
   function autoReport() {
-    const ops = (store.get('oplog', []) || []).filter(o => isoLocal(new Date(o.t)).slice(0, 10) === today() && (AUTO.test(o.tool) || /otonom|onaysız/i.test(o.result || '')) && !(o.tool === 'ayar' && /Beyhan/.test(o.result || '')));
+    const ops = usageOps().filter(o => isoLocal(new Date(o.t)).slice(0, 10) === today() && (AUTO.test(o.tool) || /otonom|onaysız/i.test(o.result || '')) && !(o.tool === 'ayar' && /Beyhan/.test(o.result || '')));
     const m = window.jarvisMerak?.today?.();
     if (!ops.length && !m) return '🤖 Bugün henüz kendi başıma bir şey yapmadım (boşta kalınca bakım ve merak araştırması yaparım).';
     return `🤖 BUGÜN KENDİ BAŞIMA YAPTIKLARIM\n${ops.slice(-15).map(o => `• ${hm(o.t)} ${o.tool}${o.args ? ' — ' + short(o.args, 60) : ''}${o.result ? ' → ' + short(o.result, 90) : ''}`).join('\n')}${m ? `\n• Merak: “${m.baslik}” (${m.alan}) konusunu araştırdım` : ''}`;

@@ -15,10 +15,42 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Error(msg || 'Zaman aşımı')), ms))]);
 
 /* ================= işlem kaydı (her araç: başarılı / başarısız / beklemede / iptal) ================= */
-let opLog = store.get('oplog', []);
+const validOp = x => x && typeof x.tool==='string' && typeof x.status==='string' && Number.isSafeInteger(x.t) && x.t>0 && x.t<8640000000000000;
+const validLog = a => Array.isArray(a)?a.filter(validOp):[];
+let opLog = validLog(store.get('oplog', []));
 // Deneme araçlarının bilinçli hatalarını işlem geçmişinde tut, kullanıcı istatistiklerine katma.
-const isProbeOp = o => /^__(?:oz_doviz|tst_kur_[ab]|tst_mesaj_gonder|bk_ana|bk_yedek|bq_doviz|ev_[ab]|idemT2|idemTest|k_ana|k_yedek|kanitTest|oztest_yaz|ikiz_t)$/.test(o.tool);
-const usageOps = () => opLog.filter(o => !isProbeOp(o));
+const isProbeOp = o => /^__(?:oz_doviz|tst_kur_[ab]|tst_mesaj_gonder|bk_ana|bk_yedek|bq_doviz|ev_[ab]|idemT2|idemTest|k_ana|k_yedek|kanitTest|oztest_yaz|oz_hesapla|ruya_t|ikiz_t)$/.test(o.tool);
+function opState(s){
+  const k=String(s).toLocaleLowerCase('tr-TR');
+  if(k==='hata'||k==='başarısız')return 'başarısız';
+  if(k==='bekliyor')return 'beklemede';
+  return k;
+}
+const usageOps = () => opLog.filter(o => validOp(o)&&o.t<=Date.now()&&!isProbeOp(o)).map(o=>({...o,status:opState(o.status)}));
+function opReason(o){
+  if(o.kapali)return 'Ayrıntı gizli';
+  const x=String(o.result||'').slice(0,400).toLocaleLowerCase('tr-TR');
+  if(/429|kota|quota|rate limit/i.test(x))return 'Kota veya istek sınırı';
+  if(/401|403|yetkisiz|erişim redd|izin|notallowed/i.test(x))return 'İzin veya erişim sorunu';
+  if(/timeout|timed out|zaman aşımı/i.test(x))return 'Zaman aşımı';
+  if(/network|fetch|bağlantı|çevrimdışı|ulaşılamadı|load failed/i.test(x))return 'Bağlantı sorunu';
+  if(/boş yanıt|yanıt alınamadı|^0 haber/i.test(x))return 'Sonuç alınamadı';
+  if(o.tool==='teşhis')return 'Sistem kontrolünde sorun';
+  return 'Neden doğrulanamadı';
+}
+function opReport(rows=usageOps()){
+  const failures=rows.filter(o=>o.status==='başarısız');
+  if(!failures.length)return rows.length?'Kayıtlı başarısız işlem yok.':'İşlem kaydı yok.';
+  const last=failures.at(-1);
+  const labels=new Set(['teşhis','gündem','akıcı ses','ses testi','canlı araç','canlı yerel','hesapla','otonom bakım','nöbet onarımı','rutin','pro','ultra','entegrasyon','hava_tahmini','web_ara']);
+  const name=labels.has(last.tool)?last.tool:last.tool.startsWith('pc · ')?'Bilgisayar':'Diğer araç';
+  const later=rows.some(x=>x.t>last.t&&x.tool===last.tool&&x.status==='başarılı');
+  return ['Geçmişte '+failures.length+' başarısız işlem. Son hata · '+dateTR(last.t)+' · '+name+' · '+opReason(last)+'.',
+    later?'Aynı araç daha sonra sonuç verdi. Eski işlemin tamamlandığı doğrulanmadı.':'Aynı araç için sonraki bir başarı kaydedilmedi.'].join(' ');
+}
+function opAllowed(){
+  return $('gate')?.hidden===true && $('lock')?.hidden===true && !store.get('guest',false) && !window.jarvisUltra?.guest?.();
+}
 let refreshOpMetrics;
 function logOp(tool, args, status, result = '') {
   const red = /(?:parola|şifre|sifre|password|authorization|bearer|cookie|token|api[_ -]?key|oturum|https?:\/\/[^\s]+[?@]|sk-|AIza|ghp_)/i;
@@ -31,16 +63,19 @@ function updateOp(e, status, result) { e.status = status; if (result !== undefin
 const activeAgents = new Map();
 function renderOps() {
   const box = $('opsList'); if (!box) return;
-  box.replaceChildren(...opLog.slice(-60).reverse().map(o => el('li', { class: 'op ' + ({ 'başarılı': 'ok', 'başarısız': 'bad', 'beklemede': 'wait', 'iptal': 'off' }[o.status] || '') },
+  box.replaceChildren(...(opAllowed()?opLog:[]).slice(-60).reverse().map(o => el('li', { class: 'op ' + ({ 'başarılı': 'ok', 'başarısız': 'bad', 'beklemede': 'wait', 'iptal': 'off' }[opState(o.status)] || '') },
     el('div', {}, el('b', {}, (isProbeOp(o) ? 'Öz test · ' : '') + o.tool), el('small', {}, ' · ' + dateTR(o.t) + ' · ' + o.status.toLocaleUpperCase('tr-TR'))),
     o.args ? el('div', { class: 'muted' }, o.args) : null, o.result ? el('div', {}, o.result) : null)));
   $('opsEmpty').hidden = opLog.length > 0;
   const ag = [...activeAgents.values()];
   $('hAgents').textContent = ag.length ? ag.join(' · ') : 'boşta';
-  const recent = usageOps().slice(-20);
-  const fails = recent.filter(o => o.status === 'başarısız').length;
-  $('hOps').textContent = recent.length ? `${recent.filter(o => o.status === 'başarılı').length} başarılı${fails ? ' · '  + fails + ' hata' : ''}` : '—';
-  $('hOps').title = 'Son 20 işlem · otomatik deneme araçları hariç';
+  const all=opAllowed()?usageOps():[],recent=all.slice(-20);
+  const count=status=>recent.filter(o=>o.status===status).length;
+  const ok=count('başarılı'),bad=count('başarısız'),cancel=count('iptal'),rest=recent.length-ok-bad-cancel;
+  $('hOps').textContent=recent.length?['Son '+recent.length,ok+' başarılı',bad&&bad+' hata',cancel&&cancel+' iptal',rest&&rest+' belirsiz veya bekliyor'].filter(Boolean).join(' · '):'—';
+  $('hOps').title='Son 20 kayıt · güncel arıza sayısı değildir · öz testler hariç';
+  const report=$('opReport');
+  if(report)report.textContent=opAllowed()?opReport(all):'';
   refreshOpMetrics?.();
 }
 
@@ -531,7 +566,7 @@ window.jarvisRunTools = async (calls, ctx) => {
     const fuse = name !== 'pc' && window.jarvisBreaker?.gate(name); // araç sigortası: art arda kod hatası veren araç dinlenmede
     if (fuse) return { text: `${name0}: BAŞARISIZ — ${fuse}` };
     const sub = name === 'pc' ? fold(args[0] || '').replace(/\s+/g, '_') : '';
-    const op = logOp(name === 'pc' ? 'pc · ' + sub : name, name === 'pc' ? args.slice(1) : args, 'beklemede');
+    const op = logOp(name==='hesapla' && ctx?.ozTest===true && raw==='hesapla|2+3' ? '__oz_hesapla' : name === 'pc' ? 'pc · ' + sub : name, name === 'pc' ? args.slice(1) : args, 'beklemede');
     try {
       const risky = (name === 'pc' && PC_RISKY.has(sub)) || tool.risky;
       const writes = WRITE_TOOLS.has(name) && !(name === 'pc' && PC_READONLY.has(sub));
@@ -635,6 +670,7 @@ window.jarvisSync = {
        eşzamanlı yazışta (iki cihaz aynı anda) öbürünün yeni kaydı kaybolmaz. */
     const kn = store.get('syncKnown', null) || {}; sn.known = {}; for (const k of Object.keys(cur)) sn.known[k] = [...new Set([...(kn[k] || []), ...(prev[k] || []), ...cur[k]])].slice(-3000);
     store.set('syncKnown', sn.known); /* yalnız büyür: silinen kaydın kimliği de “görüldü” kalır ki silme karşıya yayılsın */
+    sn.oplogFloor=sn.oplog.length===100?sn.oplog[0].t:0;
     sn.archiveFloor=sn.archive.length===400?sn.archive[0].t:0;
     sn.known={...sn.known,archive:sn.known.archive.filter(id=>Number(String(id).split('|')[0])>=sn.archiveFloor).slice(-400)};
     await sync.writeFile('jarvis.enc', await sync.encrypt(sn)); try { store.set('syncBase', cur); } catch {} }, /* 48.3: gönderilen = karşı tarafla ortak taban */
@@ -653,9 +689,9 @@ window.jarvisSync = {
        Taban = son başarılı eşitlemede bilinen kimlikler → tabanda olup bir tarafta olmayan = o tarafta SİLİNMİŞ; tabanda olmayan = YENİ. Çakışmada görevlerde son değişiklik (mt) kazanır. */
     const L = { ...snapshot(), archive, oplog: opLog }, M = crdtMerge(store.get('syncBase', null), L, d, d.updated > updated, store.get('syncKnown', null));
     const changedLocal = JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive, M.oplog]) !== JSON.stringify([L.items, L.patients, L.ledger, L.stock, L.archive, L.oplog]);
-    const remoteBehind = JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive.slice(-400)]) !== JSON.stringify([d.items || [], d.patients || [], d.ledger || [], d.stock || [], (d.archive || []).slice(-400)]);
+    const remoteBehind = JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive.slice(-400), M.oplog.slice(-100)]) !== JSON.stringify([d.items || [], d.patients || [], d.ledger || [], d.stock || [], (d.archive || []).slice(-400), (d.oplog || []).slice(-100)]);
     if (changedLocal || d.updated > updated) {
-      items = M.items; patients = M.patients; archive = M.archive; opLog = M.oplog;
+      items = M.items; patients = M.patients; archive = M.archive; opLog = validLog(M.oplog);
       if (d.updated > updated) { chat.messages = d.chat?.messages || chat.messages; chat.summary = d.chat?.summary || chat.summary; if (d.activeProject) store.set('activeProject', d.activeProject); }
       store.set('items', items); store.set('history', chat.messages); store.set('summary', chat.summary); store.set('archive', archive); store.set('patients', patients); store.set('oplog', opLog);
       store.set('ledger', M.ledger); store.set('stock', M.stock); try { window.jarvisKasaReload?.(); } catch {}
@@ -675,13 +711,19 @@ function crdtMerge(base, L, R, remoteNewer, LKN) {
   const out = {};
   for (const [k, key] of Object.entries(CRDT_KEY)) {
     const uniq = k !== 'stock', RK = uniq && R.known && Array.isArray(R.known[k]) ? new Set(R.known[k]) : null, LK = uniq && LKN && Array.isArray(LKN[k]) ? new Set(LKN[k]) : null, B = new Set((base && base[k]) || []), lm = new Map((L[k] || []).map(x => [key(x), x])), rm = new Map((R[k] || []).map(x => [key(x), x])), res = [];
-    const floor=k==='archive'?(R.archiveFloor??(rm.size>=400?R.archive[0].t:0)):0;
+    const floor=k==='oplog'?(R.oplogFloor??(rm.size===100?R.oplog[0].t:0)):k==='archive'?(R.archiveFloor??(rm.size>=400?R.archive[0].t:0)):0;
     for (const id of new Set([...lm.keys(), ...rm.keys()])) {
       const l = lm.get(id), r = rm.get(id);
-      if (l && r) { if (k === 'items') res.push((r.mt || 0) > (l.mt || 0) ? r : (l.mt || 0) > (r.mt || 0) ? l : remoteNewer ? r : l); else res.push(JSON.stringify(l) === JSON.stringify(r) ? l : remoteNewer ? r : l); }
+      if (l && r) {
+        if(k==='oplog'){
+          const finished=x=>/^(başarılı|başarısız|hata|iptal)$/.test(String(x.status).toLocaleLowerCase('tr-TR'));
+          if(finished(l)!==finished(r)){res.push(finished(l)?l:r);continue}
+          if(!finished(l)){res.push(l);continue}
+        }
+        if (k === 'items') res.push((r.mt || 0) > (l.mt || 0) ? r : (l.mt || 0) > (r.mt || 0) ? l : remoteNewer ? r : l); else res.push(JSON.stringify(l) === JSON.stringify(r) ? l : remoteNewer ? r : l); }
       /* SİLME KURALI (görülmüş kimlik): kaydı görmüş ama artık tutmayan taraf onu SİLMİŞTİR → silme kazanır; hiç görmediyse silmiş olamaz → korunur.
          Eşzamanlı yazışta ne yeni kayıt kaybolur ne silinen geri döner. Eski biçimde (known yok) taban kuralı. */
-      else if (l && k==='archive' && l.t<floor) res.push(l);
+      else if (l && (k==='archive'||k==='oplog') && l.t<floor) res.push(l);
       else if (l) { if (!(RK ? RK.has(id) : B.has(id))) res.push(l); }
       else if (r) { if (!(B.has(id) || (LK && LK.has(id)))) res.push(r); }
     }
@@ -761,6 +803,7 @@ function renderLockState() { $('lockState').textContent = store.get('lockCred', 
   pane('ops', el('h3', {}, 'ÇALIŞAN AJANLAR'), el('div', { class: 'muted', id: 'agentsNow' }, '—'),
     el('h3', {}, 'İŞLEM KAYDI'),
     el('p', { class: 'muted' }, 'Yaptığım her işlem burada: başarılı, başarısız, beklemede veya iptal. Gerçekleşmeyen bir işi yapılmış gibi göstermem.'),
+    el('p', { class: 'muted', id:'opReport', 'aria-live':'polite' }),
     el('ul', { class: 'list ops', id: 'opsList' }), el('p', { class: 'muted', id: 'opsEmpty' }, 'Henüz işlem yok.'),
     el('div', { class: 'row' }, el('button', { type: 'button', class: 'btn', onclick: () => { opLog = []; store.set('oplog', []); renderOps(); } }, 'Kaydı temizle')));
 
@@ -957,6 +1000,9 @@ window.jarvisArchive = archiveTurn;
 window.jarvisLogOp = logOp;
 /* ================= başlangıç ================= */
 renderOps(); renderProjects(); renderPatients(); renderHistory();
+for(const target of [$('gate'),$('lock'),$('p-ops')]){
+  if(target)new MutationObserver(renderOps).observe(target,{attributes:true,attributeFilter:['hidden']});
+}
 let retryingSync=false,syncRetries=0,syncRetryTimer=null;
 window.jarvisSync.retryLater=()=>{
   if(syncRetryTimer||syncRetries>=5||!store.get('sync.pending',0))return;
