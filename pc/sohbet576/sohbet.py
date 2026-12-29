@@ -6,6 +6,7 @@ from collections import deque
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from yerel import isolated, verify_code
 from mantik import solve
+from konum import positions
 
 def text(s):
     return ''.join(c for c in str(s) if c in '\n\t' or unicodedata.category(c)[0]!='C').strip()
@@ -82,7 +83,8 @@ class Chat:
         return q
     def respond(self,q,both=False):
         q=self.checked(q)
-        proof=solve([u for u,_ in self.history]+[q])
+        recent=[u for u,_ in self.history]+[q]
+        proof=solve(recent) or positions(recent)
         if proof and not both:
             self.history.append((q,proof[0]))
             self.review_history.append((q,proof[0]))
