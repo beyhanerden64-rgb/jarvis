@@ -1,10 +1,16 @@
 'use strict';
 const assert=require('node:assert/strict'),{inspect}=require('./dayaniklilik-kanit.cjs');
-const t=Date.parse('2026-12-29T00:00:00Z'),sha='1234567890abcdef',session='test',hours=24;
+const t=Date.parse('2026-12-29T00:00:00Z'),sha='1234567890abcdef1234567890abcdef12345678',session='test',hours=24;
 const mk=()=>{const rows=[{at:new Date(t).toISOString(),hours,sha,session,status:'START'}];
 for(let n=1;n<=1440;n++)rows.push({at:new Date(t+n*60000).toISOString(),session,hours,status:'SAMPLE',n,elapsed:n*60000,gap:60000,ok:true});
 rows.push({at:rows.at(-1).at,session,hours,sha,status:'END',samples:1440,elapsed:86400000,result:'PASS'});return rows};
 const tests=[
+ ['örnek başarı göstergesi yok',x=>{delete x[600].ok;return x},false],
+ ['geçersiz kısa aday kimliği',x=>{x[0].sha='fake';x.at(-1).sha='fake';return x},false],
+ ['sahte yinelenen zaman damgası',x=>{const a=x[599];x[600].at=a.at;x[600].elapsed=a.elapsed;x[600].gap=0;x[601].gap=105000;return x},false],
+ ['ölçüm negatif bellek değeri',x=>{x[600].heap=-24;return x},false],
+ ['bitiş hatası PASS ile saklanamaz',x=>{x.at(-1).error='cihaz kesildi';return x},false],
+ ['bitiş saati sayaçla uyuşmuyor',x=>{x.at(-1).at=new Date(t+86400000+60000).toISOString();return x},false],
  ['tam sentetik kanıt biçimi',x=>x,true],
  ['bitişi olmayan 35 dakika',x=>x.slice(0,36),false],
  ['sahte bitiş',x=>[...x.slice(0,36),x.at(-1)],false],
@@ -18,3 +24,4 @@ const tests=[
 ];
 for(const [label,mut,want]of tests){assert.equal(inspect(mut(mk()),{hours,sha}).pass,want,label);console.log('PASS '+label)}
 console.log('KANIT '+tests.length+'/'+tests.length+' (sentetik biçim, gerçek süre değildir)');
+
