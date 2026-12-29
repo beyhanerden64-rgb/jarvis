@@ -44,6 +44,8 @@ let fails=0;const check=(name,v)=>{if(!v)fails++;console.log(v?'PASS':'FAIL',nam
     };
     s.click();
     const frame=()=>document.querySelector('iframe[title="Satürn dijital ikizi"]');
+    await pause(250);
+    bubble('ai','BAĞIMSIZ BİLDİRİM 4590');
     let progress=null,ready=null,changed=null,final=null,frameSeen=false,error=false,report=false,seen=false;
     while(t()-start<70000){
       await pause(100);
@@ -66,9 +68,12 @@ let fails=0;const check=(name,v)=>{if(!v)fails++;console.log(v?'PASS':'FAIL',nam
     await pause(450);
     Element.prototype.remove=remove;
     const txt=w.body.querySelector('.ksSonuc')?.textContent||'';
-    return {observation,marked:txt.includes('Kopyada kayıt değişti.')&&txt.includes('Ana görev ve kasa kayıtları aynı.'),name,progress,ready,changed,final,report,seen,error,unmodified:initial===selected(),cleaned:!frame()};
+    const receipt = kind==='items'?txt.includes('SONUÇ: 📅 Eklendi: deneme görevi'):txt.includes('SONUÇ: Kaydedildi.')&&txt.includes('gelir 200 TL');
+    const isolated = !/BAĞIMSIZ BİLDİRİM|RİSK VE PİYASA|TAHMİN KARNESİ/.test(txt)&&document.getElementById('feed').textContent.includes('BAĞIMSIZ BİLDİRİM 4590');
+    return {receipt,isolated,observation,marked:txt.includes('Kopyada kayıt değişti.')&&txt.includes('Ana görev ve kasa kayıtları aynı.'),name,progress,ready,changed,final,report,seen,error,unmodified:initial===selected(),cleaned:!frame()};
   },[index,kind]);
   console.log('TWIN',JSON.stringify(r));
+  check('Yalnız ilgili sonuç '+kind,r.receipt&&r.isolated);
   check('Ana görev ve kasa kayıtları aynı '+kind,r.unmodified);
   check('Kopya kapandı '+kind,r.cleaned);
   check('Hazırlık tamamlandı '+kind,r.observation?.loaded&&r.observation?.state!=='loading');
