@@ -19,7 +19,7 @@ const validOp = x => x && typeof x.tool==='string' && typeof x.status==='string'
 const validLog = a => Array.isArray(a)?a.filter(validOp):[];
 let opLog = validLog(store.get('oplog', []));
 // Deneme araçlarının bilinçli hatalarını işlem geçmişinde tut, kullanıcı istatistiklerine katma.
-const isProbeOp = o => /^__(?:oz_doviz|tst_kur_[ab]|tst_mesaj_gonder|bk_ana|bk_yedek|bq_doviz|ev_[ab]|idemT2|idemTest|k_ana|k_yedek|kanitTest|oztest_yaz|oz_hesapla|ruya_t|ikiz_t)$/.test(o.tool);
+const isProbeOp = o => /^__(?:tatbikat_ag|oz_doviz|tst_kur_[ab]|tst_mesaj_gonder|bk_ana|bk_yedek|bq_doviz|ev_[ab]|idemT2|idemTest|k_ana|k_yedek|kanitTest|oztest_yaz|oz_hesapla|ruya_t|ikiz_t)$/.test(o.tool);
 function opState(s){
   const k=String(s).toLocaleLowerCase('tr-TR');
   if(k==='hata'||k==='başarısız')return 'başarısız';

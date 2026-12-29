@@ -41,3 +41,16 @@ env.window={};env.$=id=>({hidden:id!=='lock'});assert.equal(report.opAllowed(),f
 env.$=id=>({hidden:id!=='gate'});assert.equal(report.opAllowed(),false);
 assert.equal(JSON.stringify(report.opLog.slice(0,-2)),original);
 console.log('PASS tarihsel 15+1, öz test, gizli veri, giriş, kilit ve yanlış iyileşme');
+
+// Aynı 15 normal kullanım, 1 kasıtlı ağ hatası ve gerçek bir başarısızlık.
+const ordinary=log.slice(0,15);
+const probe={t:time+25,tool:'__tatbikat_ag',status:'başarısız',result:'Failed to fetch'};
+report.opLog.splice(0,report.opLog.length,...ordinary,probe);
+console.log('Ağ tatbikatından sonra kullanıcı hatası',report.usageOps().filter(x=>x.status==='başarısız').length);
+assert.equal(report.usageOps().length,15);
+assert.equal(report.opLog.length,16);
+assert.equal(report.opLog.at(-1),probe);
+report.opLog.push({...probe,tool:'web_ara'}, {...probe,tool:'__tatbikat_ag_gercek'});
+assert.equal(report.usageOps().filter(x=>x.status==='başarısız').length,2);
+assert.equal(report.opLog.length,18);
+console.log('PASS ağ tatbikatını ayır, gerçek hata ile benzer adlı aracı koru');
