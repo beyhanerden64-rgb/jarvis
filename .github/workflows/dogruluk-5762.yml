@@ -1,0 +1,27 @@
+name: Satürn 57.6.2 araç sonucu, ses sırası ve sayaç
+on:
+  push:
+    branches: ['inceleme/57.6.2-sonuc']
+permissions:
+  contents: read
+jobs:
+  olc:
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        br: [chromium, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: npm install --ignore-scripts --no-audit --no-save playwright@1.56.0 && npx playwright install --with-deps ${{ matrix.br }}
+      - env:
+          BR: ${{ matrix.br }}
+        run: |
+          if [[ "$BR" == webkit ]]; then export DEV='iPhone 15'; fi
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/http.log 2>&1 &
+          sleep 1
+          node bg/dogruluk-5762.cjs
