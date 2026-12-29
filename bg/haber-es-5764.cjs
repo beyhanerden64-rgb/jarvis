@@ -1,6 +1,7 @@
 // Haber akışı için yalnız yapay veriler. Başarılı başlık, toplu hata ve iyileşme.
 const {open}=require('./ortak.cjs'),assert=require('node:assert/strict');
 (async()=>{
+ const sources=new Set(["https://feeds.bbci.co.uk/turkce/rss.xml", "https://rss.dw.com/rdf/rss-tur-all", "https://www.aa.com.tr/tr/rss/default?cat=guncel", "https://www.trthaber.com/sondakika.rss", "https://feeds.bbci.co.uk/news/world/rss.xml", "https://www.aljazeera.com/xml/rss/all.xml", "https://www.theguardian.com/world/rss"]);
  let phase='ikinci', direct=0,alt=0,gdelt=0;
  const H=await open({extra:{'set.newsLive':'0','set.newsTr':'0'},setup:async c=>{
   const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};
@@ -9,6 +10,12 @@ const {open}=require('./ortak.cjs'),assert=require('node:assert/strict');
    if(r.request().method()==='OPTIONS')return r.fulfill({headers,status:204});
    if(u.hostname==='api.gdeltproject.org'){gdelt++;return r.fulfill({headers,json:{articles:[]}})}
    const proxy=/^(api\.rss2json\.com|r\.jina\.ai)$/.test(u.hostname);
+   const feed=u.hostname==='r.jina.ai'?u.href.slice(u.origin.length+1):proxy?u.searchParams.get('rss_url'):u.href;
+   if(!sources.has(feed)){
+     console.log('OTHER',u.hostname);
+     return r.fulfill({headers,status:503,body:''});
+   }
+   console.log('FEED',phase,u.hostname,new URL(feed).hostname);
    if(proxy)alt++;else direct++;
    await new Promise(res=>setTimeout(res,120));
    if(phase==='kapalı'||phase==='ikinci'&&!proxy)return r.fulfill({status:503,headers,body:''});
@@ -17,6 +24,7 @@ const {open}=require('./ortak.cjs'),assert=require('node:assert/strict');
  }});
  try{
   const p=H.p;
+  p.on('requestfailed',r=>console.log('FAILNET',new URL(r.url()).hostname,String(r.failure()?.errorText).slice(0,70)));
   await p.evaluate(()=>{window.__gdeltGap=0;window.jarvisResearch.ask=async()=>{throw Error('yapay deneme')};});
   for(const mode of ['ikinci','kapalı','dönüş']){
    phase=mode;direct=alt=gdelt=0;
