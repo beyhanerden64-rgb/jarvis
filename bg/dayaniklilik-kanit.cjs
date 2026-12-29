@@ -5,7 +5,7 @@ function inspect(rows,{hours,sha,maxGap=105000}={}){
  const issues=[],bad=m=>{if(!issues.includes(m))issues.push(m)};
  if(!Array.isArray(rows)||rows.length===0)return {pass:false,reason:['kayıt yok'],samples:0};
  const start=rows[0],h=hours??start.hours,expected=sha??start.sha;
- if(start.status!=='START'||![24,72].includes(h)||start.hours!==h||!expected||!start.sha||start.sha!==expected||!start.session||!Number.isFinite(Date.parse(start.at)))bad('başlangıç/aday kimliği doğrulanamadı');
+ if(start.status!=='START'||![24,72].includes(h)||start.hours!==h||!/^[0-9a-f]{40}$/.test(expected??'')||start.sha!==expected||typeof start.session!=='string'||!start.session.trim()||!Number.isFinite(Date.parse(start.at)))bad('başlangıç/aday kimliği doğrulanamadı');
  const target=h*3600000;let samples=0,firstIndex=null,elapsed=0,previous=Date.parse(start.at),maxObservedGap=0,end=false;
  for(let i=1;i<rows.length;i++){
    const row=rows[i],at=Date.parse(row.at),gap=at-previous;
@@ -17,10 +17,12 @@ function inspect(rows,{hours,sha,maxGap=105000}={}){
      if(gap>maxGap||row.gap>maxGap)bad('ölçüm kesintisi');
      if(!Number.isFinite(row.elapsed)||row.elapsed<elapsed||Math.abs(row.elapsed-(at-Date.parse(start.at)))>5000)bad('gerçek süre ve sayaç uyuşmuyor');
      if(!Number.isFinite(row.gap)||row.gap<0||Math.abs(row.gap-gap)>5000)bad('ölçüm aralığı uyuşmuyor');
-     if(row.error||row.ok===false)bad('örnek hata içeriyor');
+     if(row.error||row.ok!==true)bad('örnek başarısı doğrulanmadı');
+     if((samples>1 && gap<45000) || (samples===1 && firstIndex===1 && gap<45000))bad('örnek aralığı gerçek dakikalık ölçüme uygun değil');
+     for(const k of ['heap','nodes','log','ms']) if(row[k]!==undefined && !(k==='heap' && row[k]===null) && (!Number.isFinite(row[k])||row[k]<0))bad('ölçüm değeri geçersiz: '+k);
      elapsed=row.elapsed;maxObservedGap=Math.max(maxObservedGap,gap,row.gap||0);
    }else if(row.status==='END'){
-     if(i!==rows.length-1||end||row.sha!==expected||row.samples!==samples||row.elapsed!==elapsed||row.result!=='PASS'||gap>maxGap)bad('bitiş kanıtı geçersiz');
+     if(i!==rows.length-1||end||row.sha!==expected||row.samples!==samples||row.elapsed!==elapsed||row.result!=='PASS'||row.error||gap>maxGap||Math.abs(row.elapsed-(at-Date.parse(start.at)))>5000)bad('bitiş kanıtı geçersiz');
      end=true;
    }else bad('başarısız veya bilinmeyen kayıt');
    previous=at;
@@ -40,3 +42,4 @@ if(require.main===module){
    const r=inspect(rows,{hours:+h,sha});console.log(JSON.stringify(r,null,2));process.exitCode=r.pass?0:1;
  }catch(e){console.error('FAIL '+e.message);process.exitCode=1}
 }
+
