@@ -1,0 +1,28 @@
+name: Satürn 57.6.2 ayrı oturumlarda karşılaştırma
+on:
+  push:
+    branches: ['inceleme/57.6.2-izole']
+permissions:
+  contents: read
+jobs:
+  sohbet:
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [0,1,2,3,4,5,6]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: npm install --ignore-scripts --no-audit --no-save playwright@1.56.0 && npx playwright install chromium
+      - name: Yerel ve yalıtılmış sohbet
+        env:
+          N: ${{ matrix.n }}
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/http.log 2>&1 &
+          sleep 1
+          node bg/tekrar-5762.cjs "$((N*21))" "$((N*21+21))"
