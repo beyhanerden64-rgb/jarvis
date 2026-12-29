@@ -9,7 +9,7 @@
   const HEAL = []; // {t, ajan, mesaj, durum}
   const healLog = (ajan, mesaj, durum = 'onarıldı') => { HEAL.push({ t: Date.now(), ajan, mesaj, durum }); if (HEAL.length > 80) HEAL.shift(); store.set('healLog', HEAL.slice(-40)); render(); };
   try { HEAL.push(...(store.get('healLog', []) || []).filter(x => Date.now() - x.t < 3 * 86400000)); } catch {}
-  let pc = null, pcErr = '', pcAt = 0;
+  let pc = null, pcErr = '', pcAt = 0, pcSeq=0, pcSeen=0;
 
   /* ---------- 1) uygulama içi nöbetçiler ---------- */
   const errs = [];
@@ -89,8 +89,10 @@
     if (phase !== lastPhase) { lastPhase = phase; since.phase = phase; since.t = Date.now(); }
     for (const a of AGENTS) {
       const s = state[a.id]; if (Date.now() - s.son < (a.every || 20000)) continue;
-      s.son = Date.now();
-      try { s.durum = await a.run(); } catch (e) { s.durum = 'atla'; onErr('nöbetçi ' + a.id + ': ' + e.message, 'nöbet'); }
+      const seq=(s.seq||0)+1;
+      s.seq=seq;s.son=Date.now();s.durum='bekliyor';
+      try { const result=await a.run();if(s.seq===seq)s.durum=result; }
+      catch(e){if(s.seq===seq){s.durum='atla';onErr('nöbetçi '+a.id+': '+e.message,'nöbet');}}
     }
     render();
   }
@@ -104,7 +106,15 @@
   async function loadPc(force) {
     if (!force && Date.now() - pcAt < 50000) return pc;
     pcAt = Date.now();
-    try { const d = await pcCall('nobet', [], false); pc = d.data || null; pcErr = ''; } catch (e) { pcErr = e.message; }
+    const seq=++pcSeq;
+    try {
+      const d=await pcCall('nobet',[],false);
+      if(seq!==pcSeq)return pc;
+      const x=d?.data;
+      if(!x||!Array.isArray(x.ajanlar)||!Array.isArray(x.olaylar)||!x.gruplar||
+         !Number.isInteger(x.ajan)||x.ajan<0||!Number.isInteger(x.sorun)||x.sorun<0||x.sorun>x.ajan)throw Error('Yanıt eksik');
+      pc=x;pcSeen=Date.now();pcErr='';
+    } catch (e) { if(seq!==pcSeq)return pc;pc=null;pcSeen=0;pcErr=e.message||'Ölçüm gelmedi'; }
     render(); return pc;
   }
   async function decide(inc, yes) {
@@ -120,10 +130,17 @@
   const aiSel = el('select', { id: 'nobetAi' }); aiSel.append(new Option('Kapalı', '0'), new Option('Açık · gerçek sorunda Gemini kısa teşhis yazar (günde en çok 30)', '1'));
   aiSel.value = store.get('set.nobetAi', '0') || '0';
   aiSel.onchange = async () => {
-    store.set('set.nobetAi', aiSel.value);
+    const choice=aiSel.value, previous=store.get('set.nobetAi','0');aiSel.disabled=true;
     let key = ''; try { key = JSON.parse(localStorage.getItem('jarvisapp.key') || '""'); } catch {}
-    try { await fetch(PC + '/eslestir', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jarvis-Token': opt('pcToken') || '' }, body: JSON.stringify(aiSel.value === '1' ? { gemini: key, nobet_ai: true } : { nobet_ai: false }) }); note(aiSel.value === '1' ? 'Nöbetçi yapay zekâ teşhisi açıldı. Gemini anahtarın yalnız bu bilgisayardaki yardımcıya verildi.' : 'Nöbetçi yapay zekâ teşhisi kapatıldı.'); }
-    catch { note('Yardımcıya ulaşılamadı; bu ayarı yardımcının kurulu olduğu bilgisayardan yap.'); }
+    try {
+      if(choice==='1'&&!key)throw Error('Önce anahtar gerekli.');
+      const res=await withTimeout(fetch(PC+'/eslestir',{method:'POST',headers:{'Content-Type':'application/json','X-Jarvis-Token':opt('pcToken')||''},
+        body:JSON.stringify(choice==='1'?{gemini:key,nobet_ai:true}:{nobet_ai:false})}),5000);
+      if(!res.ok||!(await res.json())?.ok)throw Error('Yanıt doğrulanamadı.');
+      store.set('set.nobetAi',choice);
+      note(choice==='1'?'Teşhis tercihi kaydedildi. Yerel inceleme açıksa 9.8.5 yardımcısı bulut teşhisini çalıştırmaz.':'Nöbetçi bulut teşhisi kapatıldı.');
+    } catch { aiSel.value=previous;note('Tercih doğrulanamadı. Yardımcı bağlantısını ve anahtarı kontrol et.'); }
+    finally {aiSel.disabled=false;}
   };
   const p = el('div', { class: 'pane', id: 'p-nobet', role: 'tabpanel' },
     el('h3', {}, 'BİLGİSAYAR NÖBETÇİLERİ · 7/24'), el('div', { class: 'kvs', id: 'nbStats' }),
@@ -147,6 +164,7 @@
   const ago = t => { const s = Math.round((Date.now() - t * (t < 1e12 ? 1000 : 1)) / 1000); return s < 60 ? s + ' sn önce' : s < 3600 ? Math.round(s / 60) + ' dk önce' : Math.round(s / 3600) + ' sa önce'; };
   function render() {
     if (!$('nbStats')) return;
+    if(pc && (Date.now()<pcSeen || Date.now()-pcSeen>360000)){pc=null;pcErr='Son ölçüm eski. Yenile.'}
     if (pc) {
       $('nbStats').replaceChildren(...[['Ajan', `${pc.ajan} (${pc.calisan} etkin)`], ['Şu an sorun', pc.sorun], ['Yapılan denetim', Number(pc.tur).toLocaleString('tr-TR')], ['Çalışma süresi', ago(pc.baslangic).replace(' önce', '')], ['Yapay zekâ teşhisi (bugün)', pc.ai_kullanim]].flatMap(([k, v]) => [el('span', {}, k), el('b', {}, String(v))]));
       $('nbGroups').replaceChildren(...Object.entries(pc.gruplar).map(([g, x]) => el('span', { class: 'nbg ' + (x.sorun ? 'bad' : 'ok'), title: `${x.toplam} ajan, ${x.sorun} sorun, ${x.atla} geçerli değil` }, `${g} ${x.toplam - x.atla}${x.sorun ? ' · ' + x.sorun + '!' : ''}`)));
@@ -154,26 +172,52 @@
       $('nbInc').replaceChildren(...(inc.length ? inc.map(i => el('li', { class: 'item nbinc ' + (i.durum === 'onay bekliyor' ? 'wait' : i.durum === 'açık' ? 'bad' : 'ok') },
         el('span', {}, i.onem === 'kritik' ? '⚠' : i.durum === 'onarıldı' ? '↻' : '•'),
         el('div', {}, el('p', {}, el('b', {}, i.ad + ': '), i.mesaj), el('small', {}, `${ago(i.zaman)} · ${i.durum.toLocaleUpperCase('tr-TR')}${i.onarim ? ' · onarım: ' + i.onarim : ''}${i.sonuc ? ' · ' + short(i.sonuc, 120) : ''}`), i.teshis ? el('small', { class: 'nbdx' }, 'Teşhis: ' + i.teshis) : null),
-        i.durum === 'onay bekliyor' ? el('div', { class: 'nbbtns' }, el('button', { type: 'button', class: 'btn', onclick: () => decide(i, true) }, 'Onar'), el('button', { type: 'button', class: 'btn ghost', onclick: () => decide(i, false) }, 'Reddet')) : el('span'))) : [el('li', { class: 'muted' }, 'Kayıtlı olay yok — her şey yolunda.')]));
+        i.durum === 'onay bekliyor' ? el('div', { class: 'nbbtns' }, el('button', { type: 'button', class: 'btn', onclick: () => decide(i, true) }, 'Onar'), el('button', { type: 'button', class: 'btn ghost', onclick: () => decide(i, false) }, 'Reddet')) : el('span'))) : [el('li', { class: 'muted' }, 'Kayıtlı olay yok.')]));
       $('nbAgents').replaceChildren(...pc.ajanlar.map(a => el('li', { class: 'item' }, el('span', { class: 'nbd ' + (DUR[a.durum] || DUR.bekliyor)[1] }, (DUR[a.durum] || DUR.bekliyor)[0]), el('div', {}, el('p', {}, a.ad), el('small', {}, `${a.grup} · ${a.mesaj || a.durum}${a.son ? ' · ' + ago(a.son) : ''}`)), el('span'))));
     } else {
       $('nbStats').replaceChildren(el('span', {}, 'Durum'), el('b', {}, pcErr ? 'yardımcıya ulaşılamadı' : 'yükleniyor…'));
-      $('nbGroups').replaceChildren(el('p', { class: 'muted' }, pcErr ? 'Bilgisayar nöbetçileri için SATÜRN-PC yardımcısını (v7) kur ya da güncelle: BAĞLANTI → Bilgisayar yardımcısını indir. Telefondan bakmak için eşitleme açık olmalı. (' + short(pcErr, 100) + ')' : ''));
+      $('nbGroups').replaceChildren(el('p', { class: 'muted' }, pcErr ? 'Bilgisayar nöbetçileri için SATÜRN-PC yardımcısını kur ya da güncelle: BAĞLANTI → Bilgisayar yardımcısını indir. Telefondan bakmak için eşitleme açık olmalı. (' + short(pcErr, 100) + ')' : ''));
       $('nbInc').replaceChildren(); $('nbAgents').replaceChildren();
     }
     $('nbApp').replaceChildren(...AGENTS.map(a => { const s = state[a.id]; const [ic, cl] = DUR[s.durum] || DUR.bekliyor; return el('li', { class: 'item' }, el('span', { class: 'nbd ' + cl }, ic), el('div', {}, el('p', {}, a.ad), el('small', {}, s.son ? s.durum + ' · ' + ago(s.son) : 'bekliyor')), el('span')); }));
     const h = [...HEAL].reverse().slice(0, 20);
     $('nbHeal').replaceChildren(...(h.length ? h.map(x => el('li', { class: 'item' }, el('span', {}, '↻'), el('div', {}, el('p', {}, el('b', {}, x.ajan + ': '), x.mesaj), el('small', {}, dateTR(x.t) + ' · ' + x.durum)), el('span'))) : [el('li', { class: 'muted' }, 'Henüz onarım gerekmedi.')]));
-    const nAg = (pc?.ajan || 0) + AGENTS.length, bad = (pc?.sorun || 0) + AGENTS.filter(a => state[a.id].durum === 'sorun').length;
-    d.textContent = bad ? `NÖBET ${bad}!` : 'NÖBET'; d.classList.toggle('alert', !!bad); tb.classList.toggle('alert', !!bad); tb.textContent = d.textContent;
-    window.jarvisNobet = { ajan: nAg, sorun: bad };
+    const info=healthSnapshot(AGENTS,state,pc,Date.now());
+    const bad=info.sorun;
+    d.textContent=bad?'NÖBET '+bad+'!':'NÖBET';d.classList.toggle('alert',!!bad);
+    tb.classList.toggle('alert',!!bad);tb.textContent=d.textContent;
+    window.jarvisNobet=info;
   }
 
-  // ticker + yapay zekâya bilgi
+  function healthSnapshot(agents,states,computer,now){
+    let bad=0,unknown=0,passed=0;
+    for(const a of agents){
+      const s=states[a.id],age=now-s.son;
+      if(!s.son||age<0||age>(a.every||20000)+30000)unknown++;
+      else if(s.durum==='sorun')bad++;
+      else if(s.durum==='ok')passed++;
+      else unknown++;
+    }
+    let total=agents.length;
+    const connected=!!computer?.ajan;
+    if(connected){
+      total+=computer.ajan;
+      bad+=computer.sorun;
+      const good=computer.ajanlar.filter(a=>a.durum==='ok'&&a.son>0).length;
+      const count=Math.min(good,computer.ajan-computer.sorun);
+      passed+=count;unknown+=computer.ajan-computer.sorun-count;
+    }
+    const detail=[passed+'/'+total+' doğrulandı'];
+    if(bad)detail.push(bad+' sorun');
+    if(unknown)detail.push(unknown+' eksik veya bekliyor');
+    if(!connected)detail.push('PC doğrulanmadı');
+    return {ajan:total,sorun:bad,eksik:unknown,dogrulanan:passed,pc:connected,ozet:detail.join(' · '),at:now};
+  }
+
   const _rt = window.jarvisTickerExtra;
-  window.jarvisTickerExtra = (prev => () => [...(prev?.() || []), ...[window.jarvisNobet ? `NÖBET ${window.jarvisNobet.ajan} AJAN · ${window.jarvisNobet.sorun ? window.jarvisNobet.sorun + ' SORUN' : 'HER ŞEY YOLUNDA'}` : '', ...(_rt?.() || [])].filter(Boolean)])(window.jarvisTickerExtra);
+  window.jarvisTickerExtra = () => [...(_rt?.() || []), 'NÖBET · '+(window.jarvisNobet?.ozet||'bekliyor')];
   const _tp = toolsPrompt;
-  toolsPrompt = () => _tp() + `\nNÖBETÇİLER: Bilgisayar yardımcısında 7/24 çalışan ${pc?.ajan || 'yüzü aşkın'} izleme ajanı var (servisler, diskler, bellek, işlemci, ağ, Defender, güvenlik duvarı, hosts, başlangıç programları, hata kayıtları, çökmeler, disk sağlığı, saat, güncellemeler, yazıcı, pil, yedek, yardımcının kendisi). pc|nobet → durum ve açık olaylar (olay kimlikleriyle); pc|nobet_onay|olayKimliği|evet/hayir → bekleyen onarımı uygula/reddet (önce Beyhan’a sor); pc|nobet_tara → hepsini hemen yeniden denetle. “Bilgisayarım nasıl, sorun var mı” gibi sorularda önce pc|nobet kullan.${HEAL.length ? ' Uygulama içi son onarım: ' + HEAL.at(-1).ajan + ' — ' + HEAL.at(-1).mesaj : ''}`;
+  toolsPrompt = () => _tp() + `\nNÖBETÇİLER: Son durum: ${window.jarvisNobet?.ozet||'ölçülmedi'}. Eksik denetimleri başarı sayma. Bilgisayar yardımcısı çalışırken denetlenebilen alanlar (servisler, diskler, bellek, işlemci, ağ, Defender, güvenlik duvarı, hosts, başlangıç programları, hata kayıtları, çökmeler, disk sağlığı, saat, güncellemeler, yazıcı, pil, yedek, yardımcının kendisi). pc|nobet → durum ve açık olaylar (olay kimlikleriyle); pc|nobet_onay|olayKimliği|evet/hayir → bekleyen onarımı uygula/reddet (önce Beyhan’a sor); pc|nobet_tara → hepsini hemen yeniden denetle. “Bilgisayarım nasıl, sorun var mı” gibi sorularda önce pc|nobet kullan.${HEAL.length ? ' Uygulama içi son onarım: ' + HEAL.at(-1).ajan + ' — ' + HEAL.at(-1).mesaj : ''}`;
   setTimeout(() => { if (opt('pcToken') && !/iphone|ipad|android/i.test(navigator.userAgent)) loadPc(); }, 8000);
   setInterval(() => { if (!document.hidden && opt('pcToken') && !/iphone|ipad|android/i.test(navigator.userAgent)) loadPc(); }, 5 * 60000);
   render();

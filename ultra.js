@@ -113,40 +113,65 @@
     const L = [], add = (ok, k, v) => L.push({ ok, k, v });
     add(!!getKey(), 'Yapay zekâ anahtarı', getKey() ? 'var' : 'YOK — Bağlantı sekmesinden Gemini anahtarını gir');
     add(navigator.onLine, 'İnternet', navigator.onLine ? 'bağlı' : 'yok');
-    const B = window.jarvisBrain?.B; window.jarvisBrain?.AGENTS.find(a => a.id === 'oztest')?.run();
-    add(!B?.lastTest?.bad?.length, 'Öz-test', B?.lastTest ? (B.lastTest.bad.length ? 'bozuk: ' + B.lastTest.bad.join(', ') : '6/6 geçti') : '—');
-    const ms = Object.entries(B?.models || {}).filter(([m]) => !/tts|embedding/.test(m)), cooled = ms.filter(([, h]) => h.cool > Date.now());
-    add(!ms.length || cooled.length < ms.length, 'Yapay zekâ modelleri', ms.length ? `${ms.length - cooled.length}/${ms.length} hazır${cooled.length ? ' · dinlenmede: ' + cooled.map(([m]) => m.replace('gemini-', '')).join(', ') : ''}` : 'henüz istek yok');
-    const tts = Object.entries(B?.models || {}).filter(([m]) => /tts/.test(m));
-    add(true, 'Doğal ses', tts.length ? tts.filter(([, h]) => h.cool <= Date.now()).length + '/' + tts.length + ' model hazır' : 'henüz kullanılmadı (cihaz sesi hazır)');
-    try { const p = await navigator.permissions?.query({ name: 'microphone' }); add(p?.state !== 'denied', 'Mikrofon izni', { granted: 'verildi', prompt: 'ilk kullanımda sorulacak', denied: 'REDDEDİLMİŞ — tarayıcı ayarlarından aç' }[p?.state] || 'bilinmiyor'); } catch { add(true, 'Mikrofon izni', 'kontrol edilemedi'); }
-    add(window.Notification?.permission !== 'denied', 'Bildirim izni', { granted: 'verildi', default: 'sorulmadı', denied: 'reddedilmiş' }[window.Notification?.permission] || 'desteklenmiyor');
-    try { const e = await navigator.storage?.estimate?.(); add(!e || e.usage / e.quota < 0.85, 'Depolama', e ? `%${Math.round(e.usage / e.quota * 100)} dolu (${(e.usage / 1e6).toFixed(1)} MB)` : '—'); } catch {}
-    try { const r = await navigator.serviceWorker?.getRegistration(); add(!!r, 'Çevrimdışı çalışma', r ? 'hazır' : 'kurulmamış'); } catch {}
-    add(true, 'Eşitleme', window.jarvisSync?.enabled?.() ? 'açık (şifreli)' : 'kapalı');
-    add(true, 'Telefon bildirimleri', opt('ntfyOn') === '1' ? 'açık' : 'kapalı');
+    const brain=window.jarvisBrain;
+    try{
+      const probe=brain?.AGENTS?.find(a=>a.id==='oztest');
+      if(!probe)throw Error();
+      await probe.run();
+      const test=brain.B?.lastTest;
+      if(!Array.isArray(test?.bad)||!(Math.abs(Date.now()-test.t)<30000))throw Error();
+      add(!test.bad.length,'Öz-test',test.bad.length?'bozuk: '+test.bad.join(', '):'geçti');
+    }catch{add(null,'Öz-test','ölçülemedi')}
+    const models=Object.entries(brain?.B?.models||{});
+    function history(label,entries){
+      const n=entries.filter(([,h])=>h?.ok>0&&h.cool<=Date.now()).length;
+      const allBlocked=entries.length>0&&entries.every(([,h])=>h?.cool>Date.now());
+      add(allBlocked?false:null,label,allBlocked?'tümü beklemede':entries.length?n+'/'+entries.length+' geçmişte yanıt verdi · canlı sınanmadı':'henüz istek yok');
+    }
+    history('Yapay zekâ modelleri',models.filter(([m])=>!/tts|embedding/.test(m)));
+    history('Doğal ses',models.filter(([m])=>/tts/.test(m)));
+    let mic;
+    try{mic=(await navigator.permissions?.query({name:'microphone'}))?.state}catch{}
+    add(mic==='granted'?true:mic==='denied'?false:null,'Mikrofon izni',({granted:'verildi',denied:'reddedildi',prompt:'ilk kullanımda sorulacak'})[mic]||'kontrol edilemedi');
+    const push=window.Notification?.permission;
+    add(push==='granted'?true:push==='denied'?false:null,'Bildirim izni',({granted:'verildi',default:'sorulmadı',denied:'reddedilmiş'})[push]||'desteklenmiyor');
+    try{
+      const e=await navigator.storage?.estimate?.();
+      if(!(e?.quota>0&&Number.isFinite(e.usage)))throw Error();
+      add(e.usage/e.quota<.85,'Depolama','%'+Math.round(e.usage/e.quota*100)+' dolu');
+    }catch{add(null,'Depolama','ölçülemedi')}
+    try{const reg=await navigator.serviceWorker?.getRegistration();add(reg?.active?true:null,'Çevrimdışı hizmet',reg?.active?'etkin':'doğrulanmadı')}catch{add(null,'Çevrimdışı hizmet','ölçülemedi')}
+    add(null,'Eşitleme',window.jarvisSync?.enabled?.()?'yapılandırıldı, aktarım sınanmadı':'kapalı');
+    add(null,'Telefon bildirimleri',opt('ntfyOn')==='1'?'açık, teslimat sınanmadı':'kapalı');
     if (opt('pcToken') && !isPhone) {
       try {
         const r = await withTimeout(fetch(PC + '/durum', { headers: { 'X-Jarvis-Token': opt('pcToken') } }), 3000);
         const d = await r.json(); let latest = '';
         try { latest = (await (await fetch('pc/version.txt?x=' + Date.now(), { cache: 'no-store' })).text()).trim(); } catch {}
-        add(r.ok && (!latest || d.version === latest), 'Bilgisayar yardımcısı', r.ok ? `${d.pc} · sürüm ${d.version}${latest && d.version !== latest ? ' → yeni sürüm ' + latest + ' var (NÖBET → Yardımcıyı güncelle)' : ' (güncel)'}` : 'erişim kodu yanlış');
-      } catch { add(false, 'Bilgisayar yardımcısı', 'ulaşılamadı — bilgisayarda çalışmıyor olabilir'); }
-    } else add(true, 'Bilgisayar yardımcısı', opt('pcToken') ? 'telefondan köprüyle' : 'kurulmamış');
-    const nb = window.jarvisNobet; if (nb) add(!nb.sorun, 'Nöbetçiler', `${nb.ajan} ajan · ${nb.sorun ? nb.sorun + ' sorun (NÖBET sekmesi)' : 'sorun yok'}`);
+        const known=/^\d+\.\d+\.\d+$/.test(latest);
+        add(!r.ok?false:known?d.version===latest:null,'Bilgisayar yardımcısı',!r.ok?'erişim doğrulanamadı':'sürüm '+d.version+(!known?' · son sürüm bilinmiyor':d.version===latest?' · güncel':' · yayımlanan '+latest));
+      }catch{add(false,'Bilgisayar yardımcısı','ulaşılamadı')}
+    }else add(null,'Bilgisayar yardımcısı',opt('pcToken')?'telefon köprüsü sınanmadı':'bağlantı kurulmamış');
+    const nb=window.jarvisNobet;
+    const fresh=nb&&Date.now()>=nb.at&&Date.now()-nb.at<60000;
+    add(!fresh?null:nb.sorun?false:nb.eksik||!nb.pc?null:true,'Nöbetçiler',fresh?nb.ozet:'güncel ölçüm yok');
     const errs = store.get('appErrors', []).filter(e => Date.now() - e.t < DAY);
     add(errs.length < 3, 'Son 24 saat uygulama hatası', errs.length ? errs.length + ' (en son: ' + short(errs.at(-1).m, 60) + ')' : 'yok');
-    const lb = store.get('lastBackup', 0); add(Date.now() - lb < 30 * DAY || window.jarvisSync?.enabled?.(), 'Yedek', lb ? 'son yedek ' + dateTR(lb) : window.jarvisSync?.enabled?.() ? 'bulutta şifreli eşitleme var' : 'hiç alınmadı — OTOMASYON → Tam yedek');
-    { const pc = store.get('phoneCal', null); add(true, 'Takvim', [opt('icsUrl') ? 'iCal bağlı' : '', pc?.at ? 'iPhone takvimi ' + dateTR(pc.at) + ' okundu' : ''].filter(Boolean).join(' · ') || 'bağlı değil (OTOMASYON → Takvim veya “telefonumdaki takvimi oku”)'); }
-    add(true, 'Anlamsal hafıza', `${Object.keys(emb).length}/${docs().length} kayıt dizinli`);
-    const bad = L.filter(x => !x.ok);
-    logOp('teşhis', [], bad.length ? 'başarısız' : 'başarılı', bad.length ? bad.map(b => b.k).join(', ') : 'her şey yolunda');
-    return { L, bad, text: (bad.length ? `${L.length} kontrolden ${bad.length} tanesinde sorun var: ` + bad.map(b => `${b.k} — ${b.v}`).join('; ') : `${L.length} kontrolün hepsi geçti; her şey yolunda.`) };
+    const lb=store.get('lastBackup',0);
+    add(lb>0&&Date.now()>=lb&&Date.now()-lb<30*DAY,'Yerel yedek kaydı',lb?'son yedek '+dateTR(lb):'yedek kaydı yok');
+    const cal=store.get('phoneCal',null);
+    add(null,'Takvim',cal?.at?'son okuma '+dateTR(cal.at):opt('icsUrl')?'yapılandırıldı':'bağlı değil');
+    const total=docs().length, indexed=Object.keys(emb).length;
+    add(total?indexed===total:null,'Hafıza dizini',indexed+'/'+total+' kayıt');
+    const bad=L.filter(x=>x.ok===false),pending=L.filter(x=>x.ok!==true&&x.ok!==false);
+    const summary=L.filter(x=>x.ok===true).length+'/'+L.length+' doğrulandı · '+bad.length+' sorun · '+pending.length+' doğrulanmadı';
+    logOp('teşhis',[],bad.length?'başarısız':pending.length?'bekliyor':'başarılı',summary);
+    return {L,bad,pending,summary,text:summary+(bad.length?'. Sorunlar: '+bad.map(x=>x.k+' — '+x.v).join(', '):'')+(pending.length?'. Doğrulanmayanlar: '+pending.map(x=>x.k).join(', '):'')};
   }
   async function showDoctor() {
-    const r = await doctor();
-    const n = bubble('note', '🩺 Sistem teşhisi: ' + (r.bad.length ? r.bad.length + ' sorun — ' + r.bad.map(b => b.k).join(', ') : 'her şey yolunda'));
-    n.el.append(el('div', { class: 'kvs doctor' }, ...r.L.flatMap(x => [el('span', {}, (x.ok ? '✓ ' : '✗ ') + x.k), el('b', { class: x.ok ? '' : 'bad' }, x.v)])));
+    const r=await doctor();
+    const n=bubble('note','🩺 Sistem teşhisi · '+r.summary);
+    n.el.append(el('div',{class:'kvs doctor'},...r.L.flatMap(x=>[el('span',{},(x.ok===true?'✓ ':x.ok===false?'✗ ':'· ')+x.k),el('b',{class:x.ok===false?'bad':''},x.v)])));
     return r.text;
   }
 

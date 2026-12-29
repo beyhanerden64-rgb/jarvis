@@ -20,6 +20,21 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
   await p.waitForFunction(()=>document.getElementById('deskOutput').textContent.includes('adım sonuç verdi'));
   a.match(await p.locator('#deskOutput').textContent(),/^3\/3/);
   a.equal(await p.locator('#deskRoles .unit').count(),22);
+  const evidence=await p.evaluate(async()=>{
+    const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
+    let file;
+    URL.createObjectURL=x=>{file=x;return create.call(URL,x)};
+    HTMLAnchorElement.prototype.click=function(){};
+    try{
+      window.dispatchEvent(new Event('pageshow'));
+      document.getElementById('deskDuration').click();
+      return JSON.parse(await file.text());
+    }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click}
+  });
+  a.equal(evidence.version,'57.6.1');a.equal(evidence.reached72h,false);a.ok(evidence.rows.length>0);
+  a.ok(evidence.rows.every(x=>x.length===2&&x.every(Number.isFinite)));
+  a.deepEqual(Object.keys(evidence).sort(),['columns','consistent','current','gapsBeforeSegment','reached72h','rows','scope','seconds','version']);
+  console.log('PASS '+BR+' · süre kaydında yalnız sürüm, kapsam ve ölçüm var');
   await p.evaluate(()=>document.getElementById('deskDevice').click());
   await p.waitForFunction(()=>document.getElementById('deskAdvice').textContent.includes('Mikrofon izni'));
   await p.evaluate(()=>document.getElementById('deskSuggest').click());

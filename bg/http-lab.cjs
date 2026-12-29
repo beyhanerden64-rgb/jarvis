@@ -25,6 +25,6 @@ server.listen(0,'127.0.0.1',async()=>{
  assert(shell.includes('komut-kaydi-ozet.json')&&shell.includes('gok/gokyuzu.json'));
  assert.equal(JSON.parse(read('komut-kaydi-ozet.json')).toplam.komut,JSON.parse(read('komut-kaydi.json')).komutlar.length);
  assert(JSON.parse(read('gok/gokyuzu.json')).yildiz.length>1000);
- console.log('PASS HTTP',paths.length);assert(scripts.every(s=>shell.includes(s)&&s.endsWith('?v=57.6.0')));console.log('PASS HTML/SW',scripts.length);
+ console.log('PASS HTTP',paths.length);assert(scripts.every(s=>shell.includes(s)&&s.endsWith('?v=57.6.1')));console.log('PASS HTML/SW',scripts.length);
  }finally{server.close()}
 });
