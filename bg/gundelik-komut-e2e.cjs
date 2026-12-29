@@ -13,7 +13,7 @@ const D = [ // [söylenen, beklenen (RegExp) | null = yerel komut çalışmamal�
   ['1.500 doları tl ye çevir', /💱/], ["100 doları TL'ye çevir", /💱/],
   ['oyun oyna', null, /Parça/], ['borsa fiyatları neden düştü', null], ['kripto fiyatları düşecek mi', null], ['piyasa panosu nedir', null], ['hisse', null, /Piyasa panosu/],
   ['bunun anatomisi', null, /bunun anatomisi/], ['yüzde 18 kdv dahil 1180', /1\.000.*180|180.*1\.000/], ['hasta kayıtlarımı göster', /hasta/i, /Randevular/],
-  ['alarmı silme', /yapmıyorum/, /iptal|sildim/i], ['kamerayı açma', /yapmıyorum/], ['bu akşam ne yapsam', null],
+  ['alarmı silme', /^Sayaç ve hatırlatmalarda değişiklik yapmadım\.$/, /iptal|sildim/i], ['kamerayı açma', /yapmıyorum/], ['bu akşam ne yapsam', null],
   ['100 doları tl ye çevir', /💱/], ['bist 100 ne durumda', /Borsa/], ['meditasyon başlat', /Nefes/], ['yağmur sesi aç', /🎵/],
   ['hataları bul', /sistemlerin/], ['e posta yaz', /E-posta/], ['egzersiz programı hazırla', /Hangi bölge/],
   ['piyasaları göster', /Piyasa panosu/], ['kripto piyasasını göster', /Kripto önde/], ['borsayı göster', /Piyasa panosu/],
@@ -23,7 +23,7 @@ const D = [ // [söylenen, beklenen (RegExp) | null = yerel komut çalışmamal�
 (async () => {
   for (let i = 0; i < D.length; i += 10) {
     const H = await open({ reply: () => 'YZ-CEVABI' });
-    const R = await H.p.evaluate(async L => { window.open = () => null; const o = []; for (const v of L) { let r = ''; try { r = String(window.jarvisYerelCoz(v).local ?? ''); } catch (e) { r = 'HATA ' + e.message; } o.push(r); await new Promise(z => setTimeout(z, 60)); } return o; }, D.slice(i, i + 10).map(x => x[0]));
+    const R = await H.p.evaluate(async L => { window.open = () => null; const o = []; for (const v of L) { const verify=v==='alarmı silme'; if(verify){startTimer(420000,'alarm A');startTimer(480000,'alarm B');} const state=()=>JSON.stringify([timers.map(t=>[t.id,t.end,t.label]),store.get('sayaclar',[]),store.get('jobs',[])]); const before=verify?state():null; let r = ''; try { r = String(window.jarvisYerelCoz(v).local ?? ''); } catch (e) { r = 'HATA ' + e.message; } o.push(r); await new Promise(z => setTimeout(z, 60)); if(verify){if(before!==state() || timers.length<2)throw Error('Sayaç veya görev değişti');timers.slice(-2).forEach(t=>cancelTimer(t.id));} } return o; }, D.slice(i, i + 10).map(x => x[0]));
     D.slice(i, i + 10).forEach(([v, bek, yasak], j) => { const r = R[j]; const yerelYok = !r || /^🤔/.test(r);
       ok(`“${v}”`, (bek ? bek.test(r) : yerelYok) && !(yasak && yasak.test(r)), r || '(yerel yok → YZ)'); });
     if (H.errs.length) ok('sayfa hatası yok', false, H.errs.join(' | '));
@@ -43,3 +43,4 @@ const D = [ // [söylenen, beklenen (RegExp) | null = yerel komut çalışmamal�
     await H.b.close(); }
   process.exit(F ? 1 : 0);
 })().catch(e => { console.log('FAIL çöktü → ' + e.message); process.exit(1); });
+
