@@ -1,0 +1,93 @@
+name: Satürn • 168 soru, iki model ve tarayıcısız nöbet
+on:
+  push:
+    branches: ['denetim/57.6.4-donus']
+permissions:
+  contents: read
+jobs:
+  cekirdek:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          node bg/canli-devam-yaris-test.cjs
+          node bg/dayaniklilik-kanit-test.cjs
+          node --test bg/esitle-5764.cjs bg/kanit-5763.cjs bg/birlik-5763.cjs bg/kamera-akis-5763.cjs
+          for file in connection-test core-test denge-575 guncelleme-5722 tur-koruma istek-test desk-test sayim-test; do node "bg/$file.cjs"; done
+          python3 -I -B pc/sohbet576/durum_test.py
+          python3 -I -B bg/sayi-kontrol.py
+          python3 -I -B pc/sohbet576/iliski_test.py
+          python3 -I -B pc/sohbet576/gecis_test.py
+          python3 -I -B pc/sohbet576/olc.py
+          python3 -I -B bg/pc-test.py
+          python3 -I -B pc/sohbet576/sure_test.py
+          python3 -I -B pc/sohbet576/ileti_test.py
+          python3 -I -B pc/sohbet576/mantik_test.py
+          python3 -I -B pc/sohbet576/konum_test.py
+          sha256sum paket.json pc/jarvis_pc.py
+          python3 -B - <<'PYTHON'
+          from pathlib import Path
+          import json,hashlib
+          manifest=json.loads(Path('paket.json').read_text())
+          assert len(manifest)==235
+          for path,sha in manifest.items():assert hashlib.sha256(Path(path).read_bytes()).hexdigest()==sha,path
+          print('PASS 235 dosya')
+          PYTHON
+
+  local-models:
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [iliski-5764, aktar-5764, yeni-donus-5764, nobet-5764]
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: İki gerçek yerel model ve tarayıcısız yardımcı
+        run: |
+          set -euo pipefail
+          docker run --detach --name saturn-ollama --rm --memory=11g --cpus=4 --cap-drop ALL --security-opt=no-new-privileges -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 -e OLLAMA_MAX_LOADED_MODELS=2 ollama/ollama@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
+          trap 'docker stop saturn-ollama >/dev/null || true' EXIT
+          curl -fsS --retry 15 --retry-all-errors --max-time 5 --retry-delay 2 http://127.0.0.1:11434/api/version
+          for tag in gemma3:4b qwen3:4b-instruct-2507-q4_K_M; do
+            docker exec saturn-ollama ollama pull "$tag" >/tmp/pull.log 2>&1 || { tail -c 320 /tmp/pull.log; exit 1; }
+          done
+          docker exec saturn-ollama ollama list
+          for tag in gemma3:4b qwen3:4b-instruct-2507-q4_K_M; do
+            curl --silent --show-error --fail --max-time 120 http://127.0.0.1:11434/api/generate -H "Content-Type: application/json" -d "{\"model\":\"$tag\",\"stream\":false,\"keep_alive\":\"3m\",\"options\":{\"num_ctx\":2048}}" > /tmp/load.json
+            echo "READY $tag"
+          done
+          python3 -I -B bg/yerel-dagitim.py Saturn-Yerel.zip
+          echo "376a0cae6dd96d83e7073b0e1dcc7b2d192fa3039ccc35acb3f1fa08c1a4a9c6  Saturn-Yerel.zip" | sha256sum -c
+          sha256sum paket.json
+          if [ "${{ matrix.test }}" = "nobet-5764" ]; then
+            python3 -I -B bg/alan-5764.py Alan.zip
+            echo "57e1762492005702a261122a682eb997050b5ef9b3dc869afaa869ab1f77800f  Alan.zip" | sha256sum -c
+            python3 -I -B bg/nobet-5764.py Alan.zip
+          else
+            python3 -I -B bg/${{ matrix.test }}.py Saturn-Yerel.zip
+          fi
+  paket:
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Paket üretimi, iki başlatıcı ve dosya doğrulaması
+        shell: pwsh
+        run: |
+          python -I -B -X utf8 bg/alan-5764.py Saturn-Yerel.zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $actual = (Get-FileHash -Path .\Saturn-Yerel.zip -Algorithm SHA256).Hash
+          Write-Output $actual
+          if ($actual -ne '57e1762492005702a261122a682eb997050b5ef9b3dc869afaa869ab1f77800f') { throw 'Arşiv farklı' }

@@ -6,7 +6,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from durum import scenario
 from sohbet import Chat,tr
 class Offline:
-    def dialogue(self,*args):raise AssertionError('Model çağrıldı')
+    def dialogue(self,*args):raise AssertionError(args[-1])
 count=reject=0
 def check(*pairs):
     global count
@@ -73,3 +73,45 @@ for bad in ["Salon 10:30 başlayıp 60 dakika sürer. Kaçta biter?", "Tur 24:30
 decline(base,'Başka bir konuya geçelim.','Kaçta biter?')
 decline('Kaçta biter?')
 print('DURUM',count,'yanıt,',reject,'çekimser')
+newstart=count
+rejectstart=reject
+for compass,cycle in [('kuzeye','kuzey doğu güney batı'),('doğuya','doğu güney batı kuzey'),('batıya','batı kuzey doğu güney'),('güneye','güney batı kuzey doğu')]:
+    for k in range(1,9):
+        values=cycle.split()
+        check((f"Başlangıçta {compass} dönüğüm. Sağa {90*k} derece döndüm. Yönüm ne?",values[k%4]),
+              ('Sola çeyrek tur döndüm. Hangi yöne dönüğüm?',values[(k-1)%4]),
+              ('Saat yönünün tersine yarım tur döndüm. Yönüm nedir?',values[(k+1)%4]))
+for n in range(1,141):
+    vals=['zemin','yaprak','toprak','fidan']
+    check((f"Dizide sırayla zemin, yaprak, toprak ve fidan desenleri tekrar ediyor. {n}. desen ne?",vals[(n-1)%4]),
+          (f"İlk 3 deseni sildim. Kalan kısmın {n}. deseni nedir?",vals[(n+2)%4]))
+for a in range(1,11):
+    for b in range(2,9):
+        check((f"Giriş öğrenciler için {a}, öğretmenler için {b} TL. {b} öğretmen ile {a} öğrenci için kaç TL tutar?",b*b+a*a),
+              ('Gruptan iki öğretmen ayrıldı. Yeni tutar kaç TL?',(b-2)*b+a*a),
+              ('Gruba bir öğretmen eklendi. Toplam kaç lira oldu?',(b-1)*b+a*a))
+for owner in ('Bora','Mina','Arda','Aras','Işıl'):
+    for item,poss,acc in [('top','topunu','topu'),('kamera','kamerasını','kamerayı'),('kalem','kalemini','kalemi'),('kitap','kitabını','kitabı')]:
+        # Sesliyle biten isimlerde ilk ve sonraki nesne çekimi farklı.
+        check((f"{owner} {poss} Efe’ye emanet verdi. {item} kimde?",'efe'),
+              (f"Efe {acc} Tuna'ya teslim etti. {item} kime ait?",owner),
+              (f"Tuna {acc} sahibine iade etti. {item} şimdi kimde?",owner))
+for bad in ['Batıya bakıyorum. Çeyrek tur döndüm. Yönüm ne?',
+            'Doğuya dönüğüm. Sola 91 derece döndüm. Yönüm ne?',
+            'Doğuya dönüğüm. Sağa 90 derece dönmedim. Yönüm ne?',
+            'Sağa çeyrek tur döndüm. Yönüm ne?',
+            'Şeritte ay ve gün desenleri tekrarlanıyor. 0. desen ne?',
+            'Şeritte ay ve gün desenleri tekrarlanıyor. İlk desen taş. 3. desen ne?',
+            'Şeritte ay ve gün desenleri tekrarlanıyor. 4. renk ne?',
+            'Şeritte ay ve gün desenleri tekrarlanıyor. Son desen ne?',
+            'Cem topunu Cem’e ödünç verdi. Top kimde?',
+            'Cem topunu Can’a ödünç verdi. Efe topu Asya’ya teslim etti. Top kimde?',
+            'Cem topunu Can’a ödünç verdi. Can topu Asya’ya iade etti. Top kimde?',
+            'Cem topunu Can’a ödünç verdi. Kitap kimde?',
+            'Giriş çocuklar için 7, çocuklar için 5 lira. İki çocuk ve üç öğrenci için kaç lira?']:
+    decline(bad)
+ticket='Biletler öğrenciler için 2, yetişkinler için 3 TL. 1 öğrenci ve 2 yetişkin için kaç TL?'
+decline(ticket,'Üç yetişkin ayrıldı. Toplam kaç lira?')
+decline(ticket,'Toplam 9 lira indirim yapıldı. Son tutar kaç TL?')
+decline(ticket,'Toplam 2 lira indirim yapıldı. İki öğrenci ayrıldı. Son tutar kaç TL?')
+print('DONUS',count-newstart,'yanıt,',reject-rejectstart,'çekimser')

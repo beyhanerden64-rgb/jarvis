@@ -4,9 +4,9 @@ from pathlib import Path
 from contextlib import contextmanager
 import argparse, ctypes, hashlib, importlib.util, json, os, platform, shutil, sys, tempfile, threading, time, uuid
 ROOT=Path(__file__).resolve().parent
-SHA='4411649d451b4ce7f999310dacb0093d29bf6cc99fdd9e2cb3598ca14cc7dd36'
+SHA='43a678b82776845233d79b3e8769d2e52a84028d82c64277079b0abb6e96f11c'
 DIGEST='076b7ac8c728e5ca6c9b4bd650533e73d2f581b31ef5f1af9962d1bf1098c9ea'
-CHAT='4411649d451b4ce7f999310dacb0093d29bf6cc99fdd9e2cb3598ca14cc7dd36'
+CHAT='43a678b82776845233d79b3e8769d2e52a84028d82c64277079b0abb6e96f11c'
 GOAL=72*3600
 PERIOD=60
 def require(ok,label):
@@ -166,6 +166,36 @@ def run(trial):
     print('Kaynak uyarısı bulunan örnek',result['samples_with_resource_alert'],'· yerel sohbet turu',result['chat_turns'])
     return log
 
+def watch(short=False):
+    """Açıkça başlatılan, süreli yerel kontrol. 72 saat ölçümüne veri yazmaz."""
+    print('Yerel nöbet · Durdurmak için Ctrl+C. Tarayıcı ve sohbet kapatılabilir.',flush=True)
+    print('İki kurulu yerel model yalnız sayaçları sınıflandırır. Hiçbir ayar değişmez.',flush=True)
+    period,span=(15,30) if short else (300,3600)
+    with isolated() as h:
+        sys.path.insert(0,str(ROOT/'Saturn.pyz'))
+        from sohbet import Chat
+        require(str(ROOT/'Saturn.pyz') in sys.modules['sohbet'].__file__,'Yanlış sohbet modülü')
+        chat=Chat(None)
+        start=time.monotonic()
+        for n in range(1+span//period):
+            due=start+n*period
+            time.sleep(max(0,due-time.monotonic()))
+            verify_code()
+            if n and time.monotonic()-due>period:
+                raise ValueError('Nöbet kesintiye uğradı')
+            states=metrics(h)
+            counts={k:sum(s['durum']==k for s in states) for k in ('ok','sorun','atla','bekliyor')}
+            prompts=chat_probe(chat,n)
+            if n%3==0 or short:
+                result=h.check_counts(counts)
+                print('MODEL',result['state'],result['models'],flush=True)
+                if result['state']!='eşleşti' or result['models']<2:
+                    raise ValueError('İki yerel model doğrulanamadı. Ollama ve yerel modelleri kontrol edin.')
+            alerts=[k for k,s in zip(('RAM','CPU','Disk'),states) if s['durum']=='sorun']
+            print('NOBET',n+1,round(time.monotonic()-start,1),'sn',counts,'sohbet',prompts,
+                  'uyarı',','.join(alerts) or 'yok',flush=True)
+        print('Kısa nöbet tamamlandı.' if short else 'Bir saatlik nöbet tamamlandı.',flush=True)
+
 if __name__=='__main__':
     sys.stdout.reconfigure(encoding='utf-8',errors='replace')
     a=argparse.ArgumentParser()
@@ -173,11 +203,14 @@ if __name__=='__main__':
     g.add_argument('--prova',action='store_true')
     g.add_argument('--izle',action='store_true')
     g.add_argument('--denetle',type=Path)
+    g.add_argument('--nobet',action='store_true')
+    g.add_argument('--kisa-nobet',action='store_true')
     g.add_argument('--durum',action='store_true')
 
     args=a.parse_args()
     try:
-        if args.durum:
+        if args.nobet or args.kisa_nobet:watch(args.kisa_nobet)
+        elif args.durum:
             files=list((ROOT/'sonuclar').glob('olcum-*.jsonl'))
             require(files,'Bu klasörde gerçek ölçüm kaydı bulunamadı.')
             path=max(files,key=lambda f:f.stat().st_mtime_ns)

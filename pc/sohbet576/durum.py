@@ -182,6 +182,110 @@ class Cards:
         i=index(m[1],len(deck))
         return (deck[i],' → '.join(deck)) if i is not None else False
 
+class Compass:
+    names=('kuzey','doğu','güney','batı')
+    starts=('kuzeye','doğuya','güneye','batıya')
+    def __init__(self):self.facing=None
+    def step(self,s):
+        m=re.fullmatch(r"(?:başlangıçta |ilk olarak )?(kuzeye|doğuya|güneye|batıya) (?:doğru )?(?:bakıyorum|dönüğüm|bakıyordum)",s)
+        if m and self.facing is None:
+            self.facing=self.starts.index(m[1]);return True
+        if self.facing is None:return False
+        m=re.fullmatch(r"(?:aynı yerden |ardından |sonra |şimdi )?(?:(sağa|sola|saat yönünde|saat yönünün tersine) )?(çeyrek tur|yarım tur|üç çeyrek tur|tam tur|[0-9]{1,4} derece)(?: daha)? döndüm",s)
+        if m:
+            turn={'çeyrek tur':90,'yarım tur':180,'üç çeyrek tur':270,'tam tur':360}.get(m[2])
+            if turn is None:turn=int(m[2].split()[0])
+            if turn%90 or (not m[1] and turn%180):return False
+            self.facing=(self.facing+(-1 if m[1] in ('sola','saat yönünün tersine') else 1)*turn//90)%4
+            return True
+        if re.fullmatch(r'(?:(?:şimdi|artık|son durumda) )?(?:hangi yöne bakıyorum|hangi yöne dönüğüm|yönüm (?:ne|nedir)|son yönüm (?:ne|nedir)|nereye bakıyorum)',s):
+            return self.names[self.facing],'Yönler saat sırasıyla kuzey, doğu, güney, batı'
+        return False
+
+class Repeating:
+    def __init__(self):self.pattern=[];self.offset=0
+    def step(self,s):
+        m=re.fullmatch(r"(?:bir şerit üzerinde |bir dizide |şeritte |dizide )?(?:sırayla |sırasıyla )?(.+?) (desenleri|renkleri|şekilleri|sözcükleri|sayıları) (?:sürekli )?(?:tekrarlanıyor|tekrar ediyor|yineleniyor)",s)
+        if m and not self.pattern:
+            items=re.split(r', | ve ',m[1])
+            if not 2<=len(items)<=12 or not all(re.fullmatch('[a-zçğıöşü]{1,18}|[0-9]{1,6}',v) for v in items):return False
+            self.pattern=items
+            self.kind=dict(desenleri='desen',renkleri='renk',şekilleri='şekil',sözcükleri='sözcük',sayıları='sayı')[m[2]]
+            return True
+        if not self.pattern:return False
+        m=re.fullmatch(rf"ilk {self.kind} ({WORD}|[0-9]+)",s)
+        if m:return self.pattern[self.offset%len(self.pattern)]==m[1]
+        noun={'desen':'deseni','renk':'rengi','şekil':'şekli','sözcük':'sözcüğü','sayı':'sayıyı'}[self.kind]
+        m=re.fullmatch(rf"(?:baştan |ilk )(?:({N}) )?{noun} (?:kestim|çıkardım|sildim|attım)",s)
+        if m:
+            self.offset+=number(m[1]) if m[1] else 1
+            return True
+        possessive='sayısı' if self.kind=='sayı' else noun
+        m=re.fullmatch(rf"((?:aynı şeridin|kalan kısmın|şeridin|dizinin|yeni dizinin) )?([0-9]{{1,6}})\. ({self.kind}|{possessive}) (?:ne|nedir|hangisi|hangisidir)",s)
+        if m and int(m[2])>0 and m[3]==(possessive if m[1] else self.kind):
+            j=(int(m[2])-1+self.offset)%len(self.pattern)
+            return self.pattern[j],f'{len(self.pattern)} öğeli döngünün {j+1}. öğesi'
+        return False
+
+class Loan:
+    # Ödünç alan, mal sahibi ve eşyanın güncel taşıyıcısı ayrı tutulur.
+    def __init__(self):self.owner=None
+    def step(self,s):
+        m=re.fullmatch(rf"({WORD}) ({WORD})n[ıiuü] ({WORD})'y?[ae] (?:ödünç|emanet) verdi",s)
+        if m and not self.owner and simple(m[1]) and simple(m[3]) and m[1]!=m[3]:
+            self.owner,self.acc,self.holder=m.groups()
+            self.obj=self.acc;self.noun=None
+            return True
+        if not self.owner:return False
+        m=re.fullmatch(rf"({WORD}) {self.obj} ({WORD})'y?[ae] (?:teslim etti|ödünç verdi|emanet etti|geri verdi|iade etti)",s)
+        if m and m[1]==self.holder and simple(m[2]) and m[2]!=self.holder:
+            if s.endswith(('geri verdi','iade etti')) and m[2]!=self.owner:return False
+            self.holder=m[2];return True
+        if re.fullmatch(rf"{self.holder} {self.obj} (?:asıl )?sahibine (?:geri verdi|iade etti|teslim etti)",s):
+            self.holder=self.owner;return True
+        m=re.fullmatch(rf"({WORD}) (?:şimdi |artık |şu an )?(kimde|kimdedir|kimin malı|kime ait|kimin)",s)
+        if m and simple(m[1]):
+            from konum import inflect
+            forms=inflect(m[1])[0]
+            if m[1][-1] in 'aeıioöuü':
+                forms={x[:-2]+'s'+x[-1] for x in forms}
+            if self.acc not in forms or self.noun and self.noun!=m[1]:return False
+            self.noun=m[1]
+            if m[1][-1] in 'aeıioöuü':
+                self.obj=self.acc[:-2]+'y'+self.acc[-1]
+            if m[2].startswith('kimde'):return self.holder,'Son teslim alan kişi'
+            return self.owner,'Ödünç verilmesi sahipliği değiştirmez'
+        return False
+
+class Tickets:
+    def __init__(self):self.prices={};self.qty={};self.discount=0
+    def step(self,s):
+        m=re.fullmatch(rf"(?:biletler|giriş|bilet ücreti) (yetişkinler|öğrenciler|çocuklar|öğretmenler) için ({N}), (yetişkinler|öğrenciler|çocuklar|öğretmenler) için ({N}) (?:lira|tl)",s)
+        if m and not self.prices and m[1]!=m[3]:
+            self.prices={m[1][:-3]:number(m[2]),m[3][:-3]:number(m[4])}
+            return True
+        if not self.prices:return False
+        m=re.fullmatch(rf"({N}) ({WORD}) (?:ve|ile) ({N}) ({WORD}) için (?:toplam )?kaç (?:lira|tl)(?: ödenir| tutar| gerekir)?",s)
+        if m and not self.qty and {m[2],m[4]}==self.prices.keys():
+            self.qty={m[2]:number(m[1]),m[4]:number(m[3])}
+        elif not self.qty:return False
+        else:
+            m=re.fullmatch(rf"(?:gruba |gruptan )?({N}) ({WORD}) (?:daha )?(vazgeçti|ayrıldı|katıldı|eklendi)",s)
+            if m and m[2] in self.qty and not self.discount:
+                less=m[3] in ('vazgeçti','ayrıldı')
+                if (less and s.startswith('gruba ')) or (not less and s.startswith('gruptan ')):return False
+                self.qty[m[2]]+=(-1 if less else 1)*number(m[1])
+                return self.qty[m[2]]>=0
+            m=re.fullmatch(rf"(?:(?:kalan )?gruba )?toplam ({N}) (?:lira|tl) indirim (?:uygulandı|yapıldı)",s)
+            if m and not self.discount:
+                self.discount=number(m[1])
+                return self.discount<=sum(v*self.prices[k] for k,v in self.qty.items())
+            if not re.fullmatch(r"(?:(?:kalan )?grubun )?(?:bilet tutarı|son tutar|toplam tutar|yeni tutar|toplam) kaç (?:lira|tl)(?: oldu| tutar)?",s):return False
+        parts=[(v,self.prices[k]) for k,v in self.qty.items()]
+        reason=' + '.join(f'{v} × {p}' for v,p in parts)
+        if self.discount:reason+=f' − {self.discount}'
+        return str(sum(v*p for v,p in parts)-self.discount),reason+' lira'
+
 def scenario(turns):
     state=result=None
     for line in list(turns)[-4:]:
@@ -189,9 +293,9 @@ def scenario(turns):
         if not isinstance(line,str) or len(line)>240 or line.count('?')>1:
             state=None;continue
         s=END.sub('',norm(line)).rstrip('.!?')
-        clauses=re.split(r"[!?]\s*|\.(?!\d)\s*",s)
+        clauses=re.split(r"[!?]\s*|\.(?!\d| (?:desen|renk|reng|şekil|şekl|sözcük|sözcüğ|sayı)\w* (?:ne|hangi))\s*",s)
         # Bir önceki konuyu yalnız tam bir başlangıç ifadesi değiştirebilir.
-        for cls in (Schedule,Capacity,Packs,Race,Alphabet,Switches,Heading,Cards):
+        for cls in (Schedule,Capacity,Packs,Race,Alphabet,Switches,Heading,Cards,Compass,Repeating,Loan,Tickets):
             probe=cls()
             if probe.step(clauses[0]) is True:
                 if not (isinstance(state,Race) and cls==Race and not clauses[0].startswith(('yarışta ','bir yarışta '))):

@@ -1,5 +1,5 @@
 SATÜRN 57.6.4 · Windows ölçümü ve terminal sohbeti
-Ölçülen sohbet arşivi 4411649d451b, Windows yardımcısı 9.8.5
+Ölçülen sohbet arşivi 43a678b82776, Windows yardımcısı 9.8.5
 
 Windows 10/11, Python 3.10 veya üzeri. Tüm ZIP’i yeni bir klasöre çıkarın.
 Başka bir ölçüm açıksa onu kapatmayın. Bu paket kurulum yapmaz.
@@ -26,3 +26,17 @@ sürükleyebilirsiniz. Devam eden ölçümü yenilemeyin. KARSILASTIR.cmd
 Sekmenin görünmez olması süreyi kesebilir. Sekme kaydı tek başına iPhone,
 donanım, sesli komut, kod kimliği veya arka planda çalışma kanıtı sağlamaz.
 Sanal makine ile fiziksel cihaz bu günlüklerden ayırt edilemez.
+
+İSTEĞE BAĞLI YEREL NÖBET
+NOBET.cmd bir saatlik ayrı kaynak denetimi açar. Üçlü yerel sohbet
+kontrolü ve RAM, CPU, disk denetimi beş dakikada bir çalışır. İlk anda
+ve her 15 dakikada bir yalnız dört sayaç değeri bilgisayarınızda çalışan
+Ollama hizmetiyle değerlendirilir. Bir saat dolunca son değerlendirme
+tamamlanır ve nöbet biter. Ctrl+C ile durdurabilirsiniz. Yerel Ollama ve
+iki farklı kurulu metin modeli gerekir. Paket model indirmez. İki model
+doğrulanamazsa nöbet durur ve bir uyarı verir. Sonuçlar ekranda kalır.
+
+Tarayıcı ve SOHBET.cmd kapatılabilir. Nöbetin kendi penceresi ve
+Ollama açık kalmalıdır. Bilgisayar komutu, sesli sohbet, açılış hizmeti
+veya arka planda gizli kurulum yoktur. Nöbet, 72 saatlik ölçümden
+ayrıdır. BASLAT.cmd model gerektirmez. Çalışan ölçümü kapatmayın.
