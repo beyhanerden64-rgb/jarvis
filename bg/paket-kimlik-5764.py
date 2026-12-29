@@ -2,7 +2,7 @@
 import hashlib,json,re
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-SOURCES=['desk.js','pc/alan5764/izle.py','pc/alan5764/sure_kontrol.py','pc/alan5764/karsilastir.py']
+SOURCES=['desk.js','pc/alan5764/izle.py','pc/alan5764/sure_kontrol.py','pc/alan5764/karsilastir.py','pc/alan5764/nobet.py']
 def sha(b):return hashlib.sha256(b).hexdigest()
 def compute(root,release):
     # Kendi kimliğimizi hesaplamaya katmamak için üç etiket yerini sabitle.
@@ -11,7 +11,7 @@ def compute(root,release):
     files={}
     for name in SOURCES:
         b=(root/name).read_text('utf8').encode('utf8')
-        if name!=SOURCES[-1]:
+        if name in SOURCES[:3]:
             mark=(("release:'" if name=='desk.js' else "RELEASE='")+release+"'").encode()
             assert b.count(mark)==1,name
             b=b.replace(mark,mark.replace(release.encode(),b'@PAIR@'))

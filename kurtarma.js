@@ -4,9 +4,9 @@
  * Zincirdeki TEK bir modül o cihaza özgü bir veriyle hata atarsa, think() “senin mesajın” balonu çıkmadan düşüyor ve
  * temel typedTurn hatayı yutup yalnız küçük durum satırına “Yanıt alınamadı” yazıyordu → ekranda HİÇBİR cevap görünmüyordu.
  * Bu modül EN DIŞ katmandır (en son yüklenir):
- *  1 yerel komut zinciri hata atarsa → hata kaydedilir, temel yerel komutlarla devam edilir (yoksa yapay zekâya geçilir)
- *  2 düşünme zinciri ekrana hiçbir şey koymadan hata atarsa → temel düşünme yolundan yanıtlanır
- *  3 yazılı/sesli komut 9 sn içinde ekranda hiçbir iz bırakmazsa (takılma) → görünür uyarı + temel yoldan yanıt
+ *  1 durumu değiştirebilecek komut hata verirse sonucu belirsiz olarak bildir.
+ *  2 yalnız belirli salt okunur sorularda kesin kod hatası sonrası yedek yolu dene.
+ *  3 gecikme tek başına komutu yeniden çalıştırmaz. Aktif turda gerekirse bir kez uyar.
  *  4 bir yanıt 4 dakikadan uzun “düşünüyorum”da takılırsa → durdurulur, yeni komut verilebilir
  *  5 “neden cevap vermiyorsun” / “sistem tanısı”: ölçülen durum (anahtar, internet, sürüm sabitleme, acil durdurma, misafir,
  *    konuşmacı kilidi, CANLI ses, mikrofon izni, son hatalar ve hangi dosyadan geldikleri)
@@ -37,29 +37,41 @@
   addEventListener('error', e => { if (!e.message || /^__tatbikat/.test(e.message)) return; rec(e.message, (String(e.filename || '').split('/').pop().split('?')[0]) + (e.lineno ? ':' + e.lineno : '')); });
   addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError') return; rec(r?.message || r, srcOf(r)); });
   const feedN = () => document.querySelectorAll('#feed .msg').length;
+  // Açılış ve arka plan kartları komut yanıtı sayılmaz. Önceki turun gecikmiş yanıtını da ayır.
+  const replyCount = () => document.querySelectorAll('#feed .msg.ai[data-tur="1"]:not(.krsTanitim):not(.gec)').length;
   const busy = () => { try { return (typeof answering !== 'undefined' && answering) || (typeof phase !== 'undefined' && (phase === 'thinking' || phase === 'speaking')); } catch { return false; } };
 
   /* ---------- 1 yerel komut zinciri ---------- */
+  // Yalnız sonucu değiştirmeyen dar bir soru kümesinde, kesin hatadan sonra yedek yol.
+  // Cevabın gecikmesi işlemin gerçekleşmediğini göstermez.
+  const retryRead = text => typeof text === 'string' &&
+    /^(?:saat kac|saat kac oldu|bugun gunlerden ne|bugun ayin kaci|tarih ne|merhaba|selam|nasilsin|hesapla|(?:hesapla )?[0-9]{1,8}\s*[-+*/]\s*[0-9]{1,8})$/.test(fold(text));
+  const uncertain = 'İşlemin sonucunu doğrulayamadım. Tekrar çalıştırmadım. İşlem geçmişini kontrol edebilirsin.';
+  let generation = 0;
+  function cancelPending() { generation++; }
+  const hasPanel = () => !!document.querySelector('.mw-root:not([hidden]) .mw-win, .sheet:not([hidden])');
   const inner = { lc: localCommand, th: think, tt: typedTurn };
-  localCommand = text => {
+  localCommand = text => runLocal(text, rec);
+  function runLocal(text, record) {
     try { return inner.lc(text); }
     catch (e) {
       if (e?.name === 'AbortError') return 'İptal edildi.';
-      stat.yerelHata++; rec('yerel komut zinciri: ' + e.message, srcOf(e));
-      if (B.localCommand && B.localCommand !== inner.lc) { try { return B.localCommand(text); } catch (e2) { rec('temel yerel komut: ' + e2.message, srcOf(e2)); } }
+      stat.yerelHata++; record('yerel komut zincirinde hata', srcOf(e));
+      if (!retryRead(text) || e?.status || hasPanel()) return uncertain;
+      if (B.localCommand && B.localCommand !== inner.lc) { try { return B.localCommand(text); } catch (e2) { record('temel yerel komutta hata', srcOf(e2)); return uncertain; } }
       return null; /* null → yapay zekâ yanıtlar */
     }
   };
 
   /* ---------- 2 düşünme zinciri ---------- */
   think = async (text, o = {}) => {
-    const n0 = feedN();
+    const id = generation, n0 = feedN();
     try { return await inner.th(text, o); }
     catch (e) {
-      if (e?.name === 'AbortError' || o?.__kurtar) throw e;
-      rec('düşünme zinciri: ' + e.message, srcOf(e));
+      if (e?.name === 'AbortError' || o?.__kurtar || id !== generation) throw e;
+      rec('düşünme zincirinde hata', srcOf(e));
       const kod = e instanceof TypeError || e instanceof ReferenceError || e instanceof SyntaxError || /is not a function|Cannot read|is not defined|undefined/.test(String(e?.message)); /* yalnız KOD hatası kurtarılır; 429/ağ hataları kendi yolunda kalır */
-      if (kod && !e?.status && feedN() === n0 && typeof text === 'string' && text && B.think && B.think !== inner.th) {
+      if (kod && !e?.status && !o?.image && !o?.signal?.aborted && !hasPanel() && feedN() === n0 && retryRead(text) && B.think && B.think !== inner.th) {
         stat.dusunmeKurtarma++;
         return B.think(text, { ...o, __kurtar: 1 });
       }
@@ -69,21 +81,32 @@
 
   /* ---------- 3 yazılı/sesli komut: hata + takılma koruması ---------- */
   typedTurn = async (text, voiceTurn = false) => {
-    stat.tur++; const n0 = feedN(); let done = false, rescued = false;
-    const q = String(text ?? '');
+    stat.tur++;
+    const id = ++generation, n0 = feedN(), replies = replyCount(), q = String(text ?? '');
+    let done = false, warned = false, waiting = null;
     const guard = setTimeout(() => {
-      if (done || feedN() !== n0 || busy() || !q.trim() || !B.typedTurn) return;
-      if (document.querySelector('.mw-root:not([hidden]) .mw-win, .sheet:not([hidden])')) return; /* bir panel/onay açıldıysa iş görülüyor */
-      stat.takilma++; rescued = true; rec('komut 9 sn yanıtsız kaldı: “' + short(q, 40) + '”');
-      try { bubble('ai', '⚠ Bu komut iç zincirde takıldı; temel yoldan yanıtlıyorum. (Ayrıntı: “neden cevap vermiyorsun”)'); } catch {}
-      B.typedTurn(q, voiceTurn).catch(() => {});
+      if (done || id !== generation || replyCount() !== replies || busy() || !q.trim() || hasPanel()) return;
+      stat.takilma++; warned = true;
+      rec('komut 9 sn yanıtsız kaldı');
+      try { waiting = bubble('ai', 'Komutun sonucu henüz gelmedi. İkinci kez çalıştırmadım.'); } catch {}
     }, 9000);
     try { return await inner.tt(text, voiceTurn); }
     catch (e) {
-      if (e?.name === 'AbortError') return;
-      rec('komut: ' + e.message, srcOf(e));
-      if (!rescued && !e?.status && feedN() === n0 && B.typedTurn && q.trim()) { stat.komutKurtarma++; rescued = true; return B.typedTurn(q, voiceTurn); }
-      try { bubble('ai', '⚠ Komut çalışırken hata: ' + short(e.message, 160) + ' — “neden cevap vermiyorsun” ile ayrıntı.'); } catch {}
+      if (e?.name === 'AbortError' || id !== generation) return;
+      clearTimeout(guard);
+      rec('komut işlenirken hata', srcOf(e));
+      if (warned && waiting?.body?.isConnected) waiting.body.textContent = uncertain;
+      if (!warned && !e?.status && feedN() === n0 && !hasPanel() && !busy() && B.typedTurn && B.typedTurn !== inner.tt && retryRead(q)) {
+        stat.komutKurtarma++;
+        try { return await B.typedTurn(q, voiceTurn); }
+        catch (second) {
+          if (second?.name === 'AbortError' || id !== generation) return;
+          rec('temel komut yolunda hata', srcOf(second));
+        }
+      }
+      if (!warned && feedN() === n0 && !hasPanel()) {
+        try { bubble('ai', uncertain); } catch {}
+      }
     } finally { done = true; clearTimeout(guard); }
   };
 
@@ -215,9 +238,13 @@
   async function selfTest() {
     const R = [], T = async (ad, fn) => { try { const r = await fn(); R.push({ ad, ok: !!r.ok, k: r.k || '' }); } catch (e) { R.push({ ad, ok: false, k: e.message }); } };
     await T('temel işlevler yakalandı', async () => ({ ok: typeof B.localCommand === 'function' && typeof B.think === 'function' && typeof B.typedTurn === 'function' && B.localCommand !== localCommand, k: 'modüller sarmadan önceki yol saklı' }));
-    await T('yerel zincir hatası yutulmaz, temel yola düşer', async () => {
-      const o = inner.lc; inner.lc = t => { if (t === '__kurtar_test__') throw Error('sınama hatası'); return o(t); };
-      try { const r = localCommand('__kurtar_test__'); const last = errs[errs.length - 1]; return { ok: r === null || typeof r === 'string', k: 'hata kaydı: ' + short(last?.m, 40) }; } finally { inner.lc = o; errs.pop(); S.set('hatalar', errs.slice(-15)); stat.yerelHata--; }
+    await T('hatalı eylem yinelenmez ve tanı kaydı değişmez', async () => {
+      const old = inner.lc, count = stat.yerelHata;
+      inner.lc = () => { throw Error('sınama hatası'); };
+      try {
+        const r = runLocal('__kurtar_test__', () => {});
+        return { ok: r === uncertain, k: 'eylem tekrarı engellendi' };
+      } finally { inner.lc = old; stat.yerelHata = count; }
     });
     await T('tanı ölçülen alanları içerir', async () => { const t = await diagText(); return { ok: /SİSTEM TANISI/.test(t) && /anahtarı/.test(t) && /mikrofon izni/.test(t) && /Konuşmacı kilidi/.test(t), k: short(t.split('\n')[1], 60) }; });
     await T('sorun kuralları', async () => { const P = problems({ anahtar: false, internet: true, sw: { pin: '48.1' }, yanitliyor: false, onayBekliyor: false, kilit: true, kilitRed: 5, kilitKabul: 0, mik: 'denied', tanima: true, konusma: 'canli', misafir: false, estop: false, dolu: false }); const s = P.map(p => p[1]).join('|'); return { ok: /anahtarı yok/.test(s) && /SABİTLENMİŞ/.test(s) && /Konuşmacı kilidi/.test(s) && /REDDEDİLMİŞ/.test(s), k: P.length + ' sorun bulundu' }; });
@@ -225,5 +252,5 @@
     return { R, ok, n: R.length, text: `🛟 KURTARMA AĞI ÖZ-SINAMA ${ok}/${R.length}\n` + R.map(r => `${r.ok ? '✓' : '✗'} ${r.ad} — ${r.k}`).join('\n') };
   }
 
-  window.jarvisKurtarma = { errorReport, countTabs, owner: () => owner, diagText, repair, facts, problems, selfTest, stat, errs, inner, rec };
+  window.jarvisKurtarma = { cancelPending, errorReport, countTabs, owner: () => owner, diagText, repair, facts, problems, selfTest, stat, errs, inner, rec };
 })();

@@ -176,19 +176,31 @@
           const directory=m[1].startsWith('masaustu')?'Desktop':m[1].startsWith('belge')?'Documents':'Downloads';
           const title=({Desktop:'Masaüstü',Documents:'Belgeler',Downloads:'İndirilenler'})[directory];
           if((typeof pcLocal==='undefined'||!pcLocal)&&!(typeof sync!=='undefined'&&sync.ready?.()))return 'Bilgisayar yardımcısı bağlı değil. '+title+' klasörü okunmadı.';
+          // Yalnız açıkça klasör açma isteğinde pencere iste. Listeleme ayrı kalır.
+          const openFolder=/\b(?:klasorunu|klasoru) ac$/.test(f);
           const ticket=window.jarvisGec?.ep?.();
           const current=()=>!locked()&&ticket===window.jarvisGec?.ep?.();
           setTimeout(async()=>{
             if(!current())return;
             try{
-              const ok=await confirmAction(title+' klasöründeki en son 50 adı bu ekranda göster?',()=>{});
+              const prompt=openFolder
+                ? title+' klasörünü bağlı bilgisayarda açmak istiyor musun?'
+                : title+' klasöründeki en son 50 adı bu ekranda göster?';
+              const ok=await confirmAction(prompt,()=>{});
               if(!current())return;
               if(!ok){note('Klasör isteği iptal edildi.');return}
-              const result=await window.jarvisRunTools(['pc|klasor_listele|~/'+directory],{say:()=>{},voiceTurn:false});
-              if(current())note(result?.text||'Klasör listesi alınamadı.');
-            }catch{if(current())note('Klasör okunamadı. Bilgisayar bağlantısını kontrol et.')}
+              const action=openFolder?'klasor_ac':'klasor_listele';
+              const result=await window.jarvisRunTools(['pc|'+action+'|~/'+directory],{say:()=>{},voiceTurn:false,folderCurrent:current});
+              if(!current())return;
+              if(!openFolder){note(result?.text||'Klasör listesi alınamadı.');return}
+              const status=String(result?.text||'');
+              if(status.startsWith('pc: BEKLEMEDE — Klasör isteği iletildi.'))note(title+' için açma isteği iletildi. Pencerenin açıldığı doğrulanamadı.');
+              else if(status.startsWith('pc: DENEME MODU'))note('Deneme modu açık. Klasör isteği gönderilmedi.');
+              else if(status.startsWith('pc: İPTAL')||status.startsWith('pc: ENGELLENDİ'))note('Klasör isteği iptal edildi.');
+              else note('Klasörün açıldığı doğrulanamadı. Yeniden denemeden önce bilgisayarı kontrol edin.');
+            }catch{if(current())note(openFolder?'Açma işlemi doğrulanamadı. Yeniden denemeden önce bilgisayarı kontrol edin.':'Klasör okunamadı. Bilgisayar bağlantısını kontrol et.')}
           },0);
-          return title+' klasörü için onay bekleniyor.';
+          return title+(openFolder?' klasörünü açmak için onay bekleniyor.':' klasörü için onay bekleniyor.');
         }
       }
       { const m = t.replace(/^(?:hey\s+)?(?:satürn|saturn|jarvis)[,\s]+/i, '').match(/^(?!(?:ön|on|ana)\s)(.{2,80}?)\s+(?:ön ekrana|on ekrana|ekrana|ön ekranda|ekranda|öne|ana ekrana)\s+(?:yansıt|yansit|getir|göster|goster|aç|ac|al|koy|çıkar|cikar|ver)$/i) || t.match(/^(?:ön ekrana|ekrana)\s+(?:yansıt|getir|göster)\s*[:,]?\s*(.{2,80})$/i);

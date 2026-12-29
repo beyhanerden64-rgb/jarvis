@@ -313,7 +313,7 @@
     const r = ok.length ? await _rt(ok, ctx) : { text: '', image: null };
     return { ...r, text: [r.text, ...no.map(c => c.split('|')[0] + ': İPTAL — misafir modunda kapalı')].filter(Boolean).join('\n') };
   };
-  const _arch = archiveTurn; archiveTurn = (q, a) => { if (!guest()) _arch(q, a); }; window.jarvisArchive = archiveTurn;
+  const _arch = archiveTurn; archiveTurn = (q, a) => { if (!guest()) return _arch(q, a); }; window.jarvisArchive = archiveTurn;
   const _save = saveItem; saveItem = i => (guest() && ['memory', 'note', 'task', 'project'].includes(i.kind) ? null : _save(i));
   async function guestOff() {
     if (lock?.on?.() && !(await lock.reauth())) return 'Misafir modundan çıkmak için kimlik doğrulaması gerekiyor.';

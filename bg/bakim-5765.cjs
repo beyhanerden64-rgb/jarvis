@@ -15,6 +15,7 @@ const commit=part('app','function commitRecords(','function removeItem(');
 const wrap=part('control','const _persist = persist;', '\n');
 function scene(block){
  const mem=new Map(Object.entries(valid.veri)),el={},warnings=[];
+ mem.set('jarvisapp.updated','7');
  const context={items:[item],chat:{messages:[],summary:''},updated:7,window:{SaturnDesk:api},renderItems(){},renderChat(){},sysInfo(){},trigger:0,
   note:v=>warnings.push(v),scheduleSync:()=>context.trigger++,setTimeout:()=>0,clearTimeout(){},scheduleReminders(){},$:k=>el[k]??=( {} ),
   localStorage:{getItem:k=>mem.get(k)??null,setItem(k,v){if(k==='jarvisapp.'+block)throw Error('denied');mem.set(k,v)},removeItem:k=>mem.delete(k)}};
@@ -28,7 +29,7 @@ for(const block of ['items','history','summary','updated',null]){
  a.equal(c.items[0].text,block?'eski':'yeni');a.equal(c.trigger,block?0:1);
  a.equal(JSON.parse(mem.get('jarvisapp.items'))[0].text,block?'eski':'yeni');
  a.equal(result,block?null:'1');
- if(block){a.equal(mem.size,1);a.equal(c.updated,7)}
+ if(block){a.equal(mem.size,2);a.equal(mem.get('jarvisapp.updated'),'7');a.equal(c.updated,7)}
 }
 for(const block of ['updated',null]){
  const {context:c,el}=scene(block);
@@ -61,7 +62,7 @@ console.log('PASS üç saat dilimi, ayrı süreler ve çevrimdışı 3B dosyalar
 {
   const mem = new Map();
   let blocked = false;
-  const env = {window:{}, TOOLS:{}, day:()=> '2026-12-29', uid:()=> 'test', fold:s=>s.toLowerCase(),
+  const env = {localStorage:{getItem(key){const k=key.slice('jarvisapp.'.length);return mem.has(k)?JSON.stringify(mem.get(k)):null}},window:{}, TOOLS:{}, day:()=> '2026-12-29', uid:()=> 'test', fold:s=>s.toLowerCase(),
     renderKasa(){}, renderStock(){}, store:{get:(k,d)=>mem.get(k)??d,set(k,v){if(blocked)return false;mem.set(k,v);return true}}};
   vm.runInNewContext(part('features','  let ledger =','  function renderKasa()'), env);
   const {kasa,kasa_ozet,envanter}=env.TOOLS;

@@ -39,6 +39,7 @@
   const STOP = new Set(['ve', 'ile', 'icin', 'bana', 'beni', 'benim', 'bir', 'bu', 'su', 'o', 'da', 'de', 'mi', 'mu', 'lutfen', 'jarvis', 'saturn', 'hey', 'simdi', 'hemen', 'acaba', 'neler', 'ne']);
   const stem = w => w.length <= 4 ? w : w.replace(/(lari|leri|lar|ler|larin|lerin|imi|ini|ina|ine|unu|uyu|iyi|yi|yu|ni|nu|si|su|in|un|ım|im|um|i|u|a|e)$/, '').replace(/(lar|ler)$/, '');
   const toks = s => fold(s).split(' ').filter(w => w && !STOP.has(w)).map(stem).filter(w => w.length >= 2);
+  const distinct = new Set(KAT.map(([text]) => text)).size;
   const KT = KAT.map(([k, f]) => ({ k, f, t: toks(k) }));
   function find(q, n = 8) {
     const qt = toks(q); if (!qt.length) return [];
@@ -86,7 +87,7 @@
   /* ---------- 3 yapay zekâ + CANLI ses için arama aracı ---------- */
   TOOLS.komut_bul = { d: 'komut_bul|Beyhan’ın isteği (ör. “beden analizi”, “deprem haritası”, “mikrofon testi”) — SATÜRN’ün modüllerindeki GERÇEK komut cümlelerini arar; bulunanı komut|<cümle> ile çalıştır. “Böyle bir özelliğim yok” demeden ÖNCE mutlaka bununla ara', run: ([q]) => { const R = find(q || '', 8); return R.length ? 'Bulunan SATÜRN komutları — Beyhan bir iş istiyorsa uygun olanı ⟦ARAC|komut|<cümle>⟧ ile ÇALIŞTIR; özellik soruyorsa bu GERÇEK komut cümlelerini söyle (uydurma araç adı söyleme):\n' + R.map(r => `• ${r.k}  (${r.f}, aramaya benzerlik %${Math.round(r.s * 100)})`).join('\n') + '\nNOT: Bu yüzdeler YALNIZ aranan cümleye benzerliktir; komutun çalışıp çalışmadığını, uyumunu ya da sistem sağlığını GÖSTERMEZ — bunları rapor gibi sunma. Sistem/komut sağlığı sorulursa “güvenli tarama” komutunu çalıştır.' : `“${q}” için katalogda komut bulunamadı (${KAT.length} komut tarandı).`; } };
   TOOL_GROUPS.push([/.*/, /^(komut_bul|komut)$/]);
-  const _tp = toolsPrompt; toolsPrompt = () => _tp() + `\nKOMUT KATALOĞU: SATÜRN’ün ${KAT.length} hazır komutu ve ${new Set(KAT.map(k => k[1])).size} modülü var. Beyhan bir özellik/panel/ölçüm/test isterse ve araç listesinde açık karşılığı yoksa ÖNCE komut_bul|<istek>, sonra komut|<bulunan cümle>. Aramadan “yapamam / böyle bir özelliğim yok” DEME.`;
+  const _tp = toolsPrompt; toolsPrompt = () => _tp() + `\nKOMUT KATALOĞU: SATÜRN kataloğunda ${KAT.length} kayıt, ${distinct} farklı ifade ve ${new Set(KAT.map(k => k[1])).size} modül var. Katalog eşleşmesi işlemin başarıyla tamamlandığını kanıtlamaz. Beyhan bir özellik/panel/ölçüm/test isterse ve araç listesinde açık karşılığı yoksa ÖNCE komut_bul|<istek>, sonra komut|<bulunan cümle>. Aramadan “yapamam / böyle bir özelliğim yok” DEME.`;
 
   /* yapay zekâya giden her yazılı/sesli soruda: katalogda güçlü aday varsa GERÇEK komut cümleleri soruyla birlikte veri olarak verilir
    * (sistem istemindeki uzun listede gözden kaçıyordu: “alkışla uyandırma var mı?” → “eller_serbest aracıyla…” gibi uydurma ad) */
@@ -103,10 +104,10 @@
     };
   } catch {}
 
-  function stats() { const by = {}; for (const [, f] of KAT) by[f] = (by[f] || 0) + 1; return { n: KAT.length, mod: Object.keys(by).length, by }; }
+  function stats() { const by = {}; for (const [, f] of KAT) by[f] = (by[f] || 0) + 1; return { n: KAT.length, distinct, mod: Object.keys(by).length, by }; }
   async function selfTest() {
     const R = [], T = (ad, fn) => { try { const r = fn(); R.push({ ad, ok: !!r.ok, k: r.k || '' }); } catch (e) { R.push({ ad, ok: false, k: e.message }); } };
-    T('katalog derlendi', () => { const s = stats(); return { ok: s.n > 1500 && s.mod > 60, k: `${s.n} komut · ${s.mod} modül` }; });
+    T('katalog derlendi', () => { const s = stats(); return { ok: s.n > 1500 && s.mod > 60, k: `${s.n} kayıt · ${s.distinct} farklı ifade · ${s.mod} modül` }; });
     T('doğal söyleyiş sadeleşir', () => { const v = variants('Satürn, beden analizini aç lütfen'), w = variants('Jarvis küresel haritayı gösterir misin?'); return { ok: v.includes('beden analizi') && w.includes('küresel harita'), k: v.join(' / ') + ' | ' + w.join(' / ') }; });
     T('katalog araması', () => { const r = find('deprem haritası göster'); return { ok: r.length > 0 && /deprem/.test(r[0].k), k: r.slice(0, 2).map(x => x.k).join(', ') }; });
     T('tehlikeli komut yakın eşleşmeyle çalışmaz', () => ({ ok: DANG.test(fold('ses imzami sil')) && DANG.test(fold('tum verileri sifirla')), k: 'sil/sıfırla/kapat/gönder… yalnız tam söyleyişle' }));
@@ -118,7 +119,7 @@
     const f = fold(variants(text)[0] || text);
     let m;
     if ((m = f.match(/^(?:komut bul|komut ara|hangi komut|nasil derim)\s+(.+)$/))) { if (/^\s*\S+\s+\S+\s*:/.test(String(text))) return _lc3(text); /* “komut bul: …” (iki nokta) = var olan ikiz.js sıfır menü */ return TOOLS.komut_bul.run([m[1]]); }
-    if (/^(komut katalogu|komut bilgisi|kac komutun var|tum komutlar)$/.test(f)) { const s = stats(), m2 = M(); return `🗂 KOMUT KATALOĞU: ${s.n} hazır komut · ${s.mod} modül (kaynak koddan derlemede çıkarıldı)\nDoğal söyleyişten kurtarılan: ${m2.dogalKurtarma || 0} · yakın eşleşmeyle çalıştırılan: ${m2.yakinEslesme || 0}\nEn çok komutu olan: ${Object.entries(s.by).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${k} ${n}`).join(', ')}\nAra: “komut bul deprem”.`; }
+    if (/^(komut katalogu|komut bilgisi|kac komutun var|tum komutlar)$/.test(f)) { const s = stats(), m2 = M(); return `🗂 KOMUT KATALOĞU: ${s.n} kayıt · ${s.distinct} farklı ifade · ${s.mod} modül\nAynı ifade birden fazla modülde yer alabilir. Bu sayılar cihazda başarıyla tamamlanan işlemleri göstermez.\nDoğal söyleyişten kurtarılan: ${m2.dogalKurtarma || 0} · yakın eşleşmeyle çalıştırılan: ${m2.yakinEslesme || 0}\nEn çok komutu olan: ${Object.entries(s.by).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${k} ${n}`).join(', ')}\nAra: “komut bul deprem”.`; }
     if (/^(komut bilgisi testi|komut katalogu testi)$/.test(f)) { setTimeout(async () => bubble('ai', (await selfTest()).text), 10); return '🗂 Sınanıyor…'; }
     return _lc3(text);
   };

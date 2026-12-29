@@ -62,6 +62,7 @@
     const L = S.get('aktarim', []);
     if (/bilgisayar|pc/.test(fold(target)) && opt('pcToken') && TOOLS.pc_ajan) { L.push({ t: Date.now(), task: short(task, 80), hedef: 'bilgisayar' }); S.set('aktarim', L.slice(-30)); const r = await window.jarvisRunTools([`pc_ajan|${task}`], {}); return `🖥 Bilgisayara aktarıldı: “${short(task, 60)}” — yardımcı ekranı görerek sürdürüyor (kritik adımda onay ister).\n${short(r?.text || '', 500)}`; }
     const id = saveItem({ kind: 'task', text: `[AKTARIM:${DEV}] ${short(task, 300)}` });
+    if (!id) return 'Görev kaydedilemedi. Diğer cihaza aktarım başlatılmadı.';
     L.push({ t: Date.now(), task: short(task, 80), hedef: 'diğer cihaz', id }); S.set('aktarim', L.slice(-30));
     let sync = 'kapalı'; try { if (window.jarvisSync?.enabled?.()) { sync = await window.jarvisSync.push() ? 'gönderildi' : 'yeni kayıt bekliyor'; } } catch (e) { sync = 'hata: ' + short(e.message, 40); }
     if (sync !== 'gönderildi')

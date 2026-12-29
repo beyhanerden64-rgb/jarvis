@@ -182,9 +182,11 @@ function stats(list) {
 let archive = store.get('archive', []);
 function archiveTurn(q, a) {
   if(window.jarvisUltra?.guest?.()||![true,1,'1','true'].includes(store.get('core.memory',true))||window.jarvisHassas?.(q)||window.jarvisNet?.hastaVar?.(q)||/(?:şifre|parola|api[ _-]?key|token)\s*[:=]|\b\d{11,16}\b/i.test(q+' '+a))return;
-  if (window.jarvisHassas?.(a)) a = '🩻 [radyoloji okuması — sağlık verisi olduğu için arşive yazılmadı]'; /* bakım 2026-12-20 */ archive.push({ t: Date.now(), q: short(q, 2000), a: short(a, 4000) }); const cap=store.get('desk.prefs',{})?.longMemory===true?2000:Math.max(600,archive.length-1);
-  archive=archive.slice(-cap);
-  store.set('archive', archive);
+  if (window.jarvisHassas?.(a)) a = '🩻 [radyoloji okuması — sağlık verisi olduğu için arşive yazılmadı]'; /* bakım 2026-12-20 */ const addition = { t: Date.now(), q: short(q, 2000), a: short(a, 4000) }; const cap=store.get('desk.prefs',{})?.longMemory===true?2000:Math.max(600,archive.length);
+  const next = archive.concat(addition).slice(-cap);
+  if (store.set('archive', next) === false) return false;
+  archive = next;
+  return true;
 }
 function searchArchive(q, n = 6) {
   const words = fold(q).split(/\s+/).filter(w => w.length > 2);
@@ -600,7 +602,15 @@ window.jarvisRunTools = async (calls, ctx) => {
         try {
           if (ctx?.signal?.aborted) throw Error('İşlem iptal edildi.');
           if (name === 'pc') {
+            if (ctx?.folderCurrent && !ctx.folderCurrent()) throw new DOMException('Klasör isteği iptal edildi.','AbortError');
             const d = await pcCall(sub, args.slice(1), onay); text = d.text || (d.image||d.file ? 'Dosya alındı.' : '');
+            if (sub==='klasor_ac' && /^~\/(?:Downloads|Desktop|Documents)$/.test(args[1])) {
+              // Yardımcı yalnız açma isteğinin kabul edildiğini bildirebilir.
+              const receipt=String(d.text||'').trim().match(/^Klasör açıldı: ([^\r\n]+)$/u);
+              const base=receipt?.[1].replace(/\\/g,'/').split('/').pop();
+              if (base!==args[1].slice(2)) throw Error('İstenen klasör için yanıt doğrulanamadı. Yeniden denemeden önce bilgisayarı kontrol edin.');
+              text='Klasör isteği iletildi. Pencerenin açıldığı doğrulanamadı.';
+            }
             if (d.image) image = { mediaType: d.mime || 'image/jpeg', data: d.image };
             if (d.screen) window.jarvisLastScreen = d.screen;
             if (d.file) { const bytes = Uint8Array.from(atob(d.file.data), c => c.charCodeAt(0)); pendingLinks.push({ url: URL.createObjectURL(new Blob([bytes])), title: '⬇ ' + d.file.name, download: d.file.name }); text += ' — indirme bağlantısı hazır'; }
@@ -687,6 +697,33 @@ const sync = {
   async writeFile(name, content) { const r = await fetch(GH + '/gists/' + this.gistId, { method: 'PATCH', headers: this.headers(), body: JSON.stringify({ files: { [name]: { content } } }) }); if (!r.ok) throw Error('Gist yazılamadı (' + r.status + ')'); }
 };
 const snapshot = () => ({ items, chat: { messages: chat.messages.slice(-28), summary: chat.summary }, archive: archive.slice(-400), patients, oplog: opLog.slice(-100), activeProject: store.get('activeProject', ''), ledger: store.get('ledger', []), stock: store.get('stock', []), updated }); // kasa ve stok da yedeğe girer
+// Modüller kısmi bir görüntü gönderebilir. Mevcut alanları birleştirmeden önce denetle.
+function validateSyncRecord(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d) || !Number.isSafeInteger(d.updated) || d.updated < 0)
+    throw Error('Geçersiz eşitleme zamanı.');
+  const fields = { 'jarvisapp.updated': JSON.stringify(d.updated) };
+  if ('items' in d) fields['jarvisapp.items'] = JSON.stringify(d.items);
+  if ('chat' in d) {
+    if (!d.chat || typeof d.chat !== 'object' || Array.isArray(d.chat)) throw Error('Geçersiz sohbet kaydı.');
+    if ('messages' in d.chat) fields['jarvisapp.history'] = JSON.stringify(d.chat.messages);
+    if ('summary' in d.chat) fields['jarvisapp.summary'] = JSON.stringify(d.chat.summary);
+  }
+  if ('activeProject' in d && typeof d.activeProject !== 'string') throw Error('Geçersiz etkin proje.');
+  if ('known' in d && (!d.known || typeof d.known !== 'object' || Array.isArray(d.known) ||
+      Object.keys(CRDT_KEY).some(k=>k in d.known && !Array.isArray(d.known[k]))))
+    throw Error('Geçersiz eşitleme geçmişi.');
+  if (!window.SaturnDesk?.validateBackup) throw Error('Kayıt denetimi henüz hazır değil.');
+  window.SaturnDesk.validateBackup({jarvis:'yedek', veri:fields});
+}
+// Kullanıcıya görünen sıra korunur. Sadece karşılaştırma için listeleri sıradan bağımsız yap.
+function syncContent(data) {
+  return Object.keys(CRDT_KEY).map(k=>{
+    let rows = data[k] || [];
+    if (k==='archive') rows=rows.slice(-400);
+    if (k==='oplog') rows=rows.slice(-100);
+    return rows.map(row=>JSON.stringify(row)).sort();
+  });
+}
 window.jarvisSync = {
   enabled: () => sync.ready(),
   /* 52.1 KÖK NEDEN DÜZELTMESİ — VERİ KAYBI: push() buluttakini OKUMADAN yerel anlık görüntüyü yazıyordu. Değişiklik sonrası otomatik gönderim (2,5 sn) ya da günlük
@@ -694,40 +731,57 @@ window.jarvisSync = {
    * üç yollu birleştirir, sonra yazar; çekme/gönderme tek kuyrukta sırayla çalışır (açılıştaki çekme ile otomatik gönderim çakışmaz). */
   _q: Promise.resolve(),
   _lock(fn) { const r = this._q.then(fn, fn); this._q = r.catch(() => {}); return r; },
-  async _raw() {
+  async _raw(expected) {
+    if (window.__yedekYuklendi) return false;
+    const revision = JSON.stringify(snapshot()), pending = store.get('sync.pending',0);
+    const changed = () => window.__yedekYuklendi || pending !== store.get('sync.pending',0) || revision !== JSON.stringify(snapshot());
     const sn = snapshot(), prev = store.get('syncBase', null) || {}, cur = crdtBase({ ...sn, archive, oplog: opLog });
     /* “known”: bu cihazın GÖRDÜĞÜ kimlikler. Karşı taraf bir kaydı “silinmiş” sayabilmek için bu cihazın onu görmüş olmasını şart koşar —
        eşzamanlı yazışta (iki cihaz aynı anda) öbürünün yeni kaydı kaybolmaz. */
+    validateSyncRecord(sn);
     const kn = store.get('syncKnown', null) || {}; sn.known = {}; for (const k of Object.keys(cur)) sn.known[k] = [...new Set([...(kn[k] || []), ...(prev[k] || []), ...cur[k]])].slice(-3000);
-    if (store.set('syncKnown', sn.known) === false) throw Error('Görülen kayıtlar saklanamadı.'); /* yalnız büyür: silinen kaydın kimliği de “görüldü” kalır ki silme karşıya yayılsın */
+    const seen = sn.known;
     sn.oplogFloor=sn.oplog.length===100?sn.oplog[0].t:0;
     sn.archiveFloor=sn.archive.length===400?sn.archive[0].t:0;
     sn.known={...sn.known,archive:sn.known.archive.filter(id=>Number(String(id).split('|')[0])>=sn.archiveFloor).slice(-400)};
-    await sync.writeFile('jarvis.enc', await sync.encrypt(sn));
-    // Gönderim sırasında yeni kayıt gelebilir. Yalnız gönderilen kopyayı ortak taban yap.
-    if (store.set('syncBase', cur) === false) throw Error('Eşitleme tabanı kaydedilemedi.');
+    const encoded = await sync.encrypt(sn);
+    if (changed()) return false;
+    // Hazırlık sırasında diğer cihazın yazdığı dosyayı önce yeniden birleştir.
+    // İki okuma arasındaki eşzamanlı yazmayı sunucu kilidi olmadan tamamen önleyemeyiz.
+    if (await sync.readFile('jarvis.enc') !== expected || changed()) return false;
+    await sync.writeFile('jarvis.enc', encoded);
+    if (changed()) return false;
+    // Sunucunun başarılı yanıtı, bu sürümün hâlâ orada olduğunu kanıtlamaz.
+    const saved = await sync.readFile('jarvis.enc');
+    if (!saved || saved !== encoded || changed()) return false;
+    if (store.set('syncKnown', seen) === false || store.set('syncBase', cur) === false)
+      throw Error('Eşitleme bilgileri kaydedilemedi.');
+    return true;
   },
   push() { return this._lock(async () => {
     const stamp=store.get('sync.pending',0);
-    const r = await this._pull();
+    const r = await this._pull(true);
     if (r === 'pending') return false;
-    if (r !== 'merged' && r !== 'pushed') await this._raw();
     if(stamp && stamp===store.get('sync.pending',0)) store.set('sync.pending',0);
-    return !store.get('sync.pending',0);
+    const done = !store.get('sync.pending',0);
+    if (done) this.clearRetry?.();
+    return done;
   }); },
   pull() { return this._lock(() => this._pull()); },
-  async _pull() {
+  async _pull(send = false) {
+    if (window.__yedekYuklendi) return 'pending';
+    const revision = JSON.stringify(snapshot());
     const before = updated, pending = store.get('sync.pending',0);
     const raw = await sync.readFile('jarvis.enc');
     if (!raw) throw Error('Eşitleme dosyası boş veya bulunamadı.');
     const d = await sync.decrypt(raw);
-    if (!d || !Number.isSafeInteger(d.updated) || d.updated < 0) throw Error('Geçersiz eşitleme zamanı.');
+    validateSyncRecord(d);
     for (const k of Object.keys(CRDT_KEY)) {
       if (!(k in d)) continue; // Önceki sürümler tüm listeleri içermeyebilir.
       if (!Array.isArray(d[k]) || d[k].some(x => !x || typeof x !== 'object' || Array.isArray(x)))
         throw Error('Geçersiz eşitleme listesi.');
     }
-    if (before !== updated || pending !== store.get('sync.pending',0)) return 'pending';
+    if (window.__yedekYuklendi || before !== updated || pending !== store.get('sync.pending',0) || revision !== JSON.stringify(snapshot())) return 'pending';
     /* 48.3 CRDT benzeri ÜÇ YOLLU BİRLEŞTİRME: iki cihaz çevrimdışıyken ikisi de kayıt eklediyse ikisi de korunur (eskiden yeni anlık görüntü eskisini EZİYORDU).
        Taban = son başarılı eşitlemede bilinen kimlikler → tabanda olup bir tarafta olmayan = o tarafta SİLİNMİŞ; tabanda olmayan = YENİ. Çakışmada görevlerde son değişiklik (mt) kazanır. */
     const L = { ...snapshot(), archive, oplog: opLog }, M = crdtMerge(store.get('syncBase', null), L, d, d.updated > updated, store.get('syncKnown', null));
@@ -737,7 +791,7 @@ window.jarvisSync = {
       L.chat.summary !== (d.chat?.summary ?? '') ||
       JSON.stringify(L.chat.messages) !== JSON.stringify(d.chat?.messages ?? []) ||
       L.activeProject !== (d.activeProject ?? ''));
-    const remoteBehind = localChatNewer || JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive.slice(-400), M.oplog.slice(-100)]) !== JSON.stringify([d.items || [], d.patients || [], d.ledger || [], d.stock || [], (d.archive || []).slice(-400), (d.oplog || []).slice(-100)]);
+    const remoteBehind = localChatNewer || JSON.stringify(syncContent(M)) !== JSON.stringify(syncContent(d));
     if (changedLocal || d.updated > updated) {
       const newer = d.updated > updated;
       const next = {
@@ -777,7 +831,9 @@ window.jarvisSync = {
       const stamp = Math.max(updated, Date.now());
       if (store.set('updated', stamp) === false) throw Error('Eşitleme zamanı kaydedilemedi.');
       updated = stamp;
-      await this._raw();
+    }
+    if (send || remoteBehind) {
+      if (!await this._raw(raw)) return 'pending';
       return changedLocal ? 'merged' : 'pushed';
     }
     const base = crdtBase(M), prior = store.get('syncBase',null) || {};
@@ -1101,9 +1157,15 @@ renderOps(); renderProjects(); renderPatients(); renderHistory();
 for(const target of [$('gate'),$('lock'),$('p-ops')]){
   if(target)new MutationObserver(renderOps).observe(target,{attributes:true,attributeFilter:['hidden']});
 }
-let retryingSync=false,syncRetries=0,syncRetryTimer=null;
+let retryingSync=false,syncRetries=0,syncRetryTimer=null,syncRetryStamp=0;
+window.jarvisSync.clearRetry=()=>{
+  if(syncRetryTimer!==null)clearTimeout(syncRetryTimer);
+  syncRetryTimer=null;syncRetries=0;syncRetryStamp=0;
+};
 window.jarvisSync.retryLater=()=>{
-  if(syncRetryTimer||syncRetries>=5||!store.get('sync.pending',0))return;
+  const stamp=store.get('sync.pending',0);
+  if(stamp!==syncRetryStamp){window.jarvisSync.clearRetry();syncRetryStamp=stamp}
+  if(syncRetryTimer!==null||syncRetries>=5||!stamp)return;
   syncRetryTimer=setTimeout(()=>{syncRetryTimer=null;recoverSync()},15000*2**syncRetries++);
 };
 async function recoverSync(){
@@ -1111,7 +1173,6 @@ async function recoverSync(){
   retryingSync=true;
   try{
     const done=await window.jarvisSync.push();
-    syncRetries=0;clearTimeout(syncRetryTimer);syncRetryTimer=null;
     if(!done)window.jarvisSync.retryLater();
     chip('cMem',done?'Hafıza: eşitlendi':'Hafıza: yeni kayıt bekliyor',done)
   }

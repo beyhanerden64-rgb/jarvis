@@ -47,7 +47,7 @@
         text = (await r.text()).split('\u0000')[0].trim();
       } else text = await f.text();
       if (!text) throw Error('Belge boş');
-      saveItem({ kind: 'doc', title: f.name, text: text.slice(0, 20000), src: 'belge' });
+      if (!saveItem({ kind: 'doc', title: f.name, text: text.slice(0, 20000), src: 'belge' })) throw Error('Belge kaydedilemedi. Listeyi ve depolama alanını kontrol edin.');
       updateOp(op, 'başarılı', `${f.name} bilgi tabanına eklendi (${text.length} karakter)`);
       renderDocs();
       note(`“${f.name}” bilgi tabanına eklendi. Artık bu belge hakkında soru sorabilirsin.`);
@@ -116,16 +116,30 @@
 
   /* ================= 5) klinik: randevular, eksik programlar, kasa, envanter ================= */
   let ledger = store.get('ledger', []), stock = store.get('stock', []);
-  function saveLedger(next) {
-    if (!store.set('ledger', next)) throw Error('KAYDEDİLEMEDİ. Kasa değişmedi. Depolama alanını ve tarayıcı izinlerini kontrol et.');
-    ledger = next;
-    renderKasa();
+  // Ekrana ancak yeni listeyi depodan doğruladıktan sonra yansıt.
+  function saveClinicList(key, before, next) {
+    const name = 'jarvisapp.' + key;
+    let current;
+    try { current = localStorage.getItem(name); }
+    catch { throw Error('KAYDEDİLEMEDİ. Kayıt alanına erişilemiyor.'); }
+    if ((current === null ? '[]' : current) !== JSON.stringify(before)) {
+      throw Error('KAYDEDİLEMEDİ. Kayıt değişti. Listeyi yenileyip kontrol edin.');
+    }
+    let written = false;
+    try { written = store.set(key, next) === true; } catch {}
+    let actual;
+    try { actual = localStorage.getItem(name); } catch {}
+    if (!written || actual !== JSON.stringify(next)) {
+      if (actual === current) throw Error('KAYDEDİLEMEDİ. Depolama alanını ve izinleri kontrol edin.');
+      try { window.jarvisKasaReload?.(); } catch {}
+      throw Error('Kayıt doğrulanamadı. Tekrar denemeden önce listeyi kontrol edin.');
+    }
+    if (key === 'ledger') ledger = next; else stock = next;
+    try { if (key === 'ledger') renderKasa(); else renderStock(); }
+    catch { try { note('Kayıt yazıldı. Liste görünümünü yenileyin.'); } catch {} }
   }
-  function saveStock(next) {
-    if (!store.set('stock', next)) throw Error('KAYDEDİLEMEDİ. Stok değişmedi. Depolama alanını ve tarayıcı izinlerini kontrol et.');
-    stock = next;
-    renderStock();
-  }
+  const saveLedger = next => saveClinicList('ledger', ledger, next);
+  const saveStock = next => saveClinicList('stock', stock, next);
   window.jarvisKasaReload = () => { ledger = store.get('ledger', []) || []; stock = store.get('stock', []) || []; try { renderKasa(); renderStock(); } catch {} }; /* 48.3 eşitleme birleştirmesinden sonra bellekteki kopyayı tazele */
   const tl = n => Number(n || 0).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + ' TL';
   function monthSum(m = day().slice(0, 7)) { const e = ledger.filter(x => x.d.startsWith(m)); const g = e.filter(x => x.type === 'gelir').reduce((s, x) => s + x.amt, 0), c = e.filter(x => x.type === 'gider').reduce((s, x) => s + x.amt, 0); return { m, g, c, net: g - c, n: e.length }; }
@@ -138,22 +152,22 @@
     } },
     eksik_program: { d: 'eksik_program — ev egzersiz programı olmayan veya ev programına uymayan hastalar', run: () => { const a = patients.filter(p => !p.program), b = patients.filter(p => p.seanslar?.at(-1)?.uyum === 'uymadı'); return `Programı olmayan (${a.length}): ${a.map(p => aiName(p) + (p.tani ? ' – ' + p.tani : '')).join(', ') || 'yok'}\nEv programına uymayan (${b.length}): ${b.map(aiName).join(', ') || 'yok'}`; } },
     program_kaydet: { d: 'program_kaydet|hasta adı|program metni — hastanın ev egzersiz programını kaydeder', run: ([q, t]) => { const p = findPatient(q); if (!p) throw Error('Hasta bulunamadı: ' + q); if (!t) throw Error('Program metni boş'); p.program = String(t).slice(0, 8000); p.programT = Date.now(); savePatients(); return 'Program kaydedildi: ' + initials(p.ad); } },
-    kasa: { d: 'kasa|gelir veya gider|tutar|açıklama — klinik gelir/gider kaydı', run: ([t, a, desc = '']) => { const amt = Number(String(a).replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.').replace(/[^\d.]/g, '')); if (!/^(gelir|gider)$/.test(fold(t)) || !(amt > 0)) throw Error('Biçim: kasa|gelir veya gider|tutar|açıklama'); saveLedger([...ledger, { id: uid('k'), d: day(), type: fold(t), amt, desc }]); const s = monthSum(); return `Kaydedildi. Bu ay: gelir ${tl(s.g)}, gider ${tl(s.c)}, net ${tl(s.net)}.`; } },
+    kasa: { d: 'kasa|gelir veya gider|tutar|açıklama — klinik gelir/gider kaydı', run: ([t, a, desc = '']) => { const amt = Number(String(a).replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.').replace(/[^\d.]/g, '')); if (!/^(gelir|gider)$/.test(fold(t)) || !Number.isFinite(amt) || !(amt > 0)) throw Error('Biçim: kasa|gelir veya gider|tutar|açıklama'); saveLedger([...ledger, { id: uid('k'), d: day(), type: fold(t), amt, desc }]); const s = monthSum(); return `Kaydedildi. Bu ay: gelir ${tl(s.g)}, gider ${tl(s.c)}, net ${tl(s.net)}.`; } },
     kasa_ozet: { d: 'kasa_ozet|YYYY-MM (boş: bu ay) — aylık gelir, gider, net ve en büyük kalemler', run: ([m]) => { const s = monthSum(m || undefined); const top = ledger.filter(x => x.d.startsWith(s.m) && x.type === 'gider').sort((a, b) => b.amt - a.amt).slice(0, 5); return `${s.m}: gelir ${tl(s.g)}, gider ${tl(s.c)}, net ${tl(s.net)} (${s.n} kayıt). En büyük giderler: ${top.map(x => x.desc + ' ' + tl(x.amt)).join(', ') || '-'}`; } },
-    envanter: { d: 'envanter|malzeme|adet (+/- ile değişim)|en az adet — malzeme/ekipman stoğu', run: ([n, q, min]) => { if (!n) return stock.map(s => `${s.n}: ${s.q}${s.q <= s.min ? ' (AZALDI)' : ''}`).join('\n') || 'Envanter boş.'; const say = x => Number(String(x || '0').trim().replace(/^([+-])\s+/, '$1').replace(',', '.').replace(/\s*(adet|kutu|paket)$/i, '')), v = String(q || '0').trim(), k = say(v), mn = say(min); if (!Number.isFinite(k) || !Number.isFinite(mn)) throw Error(`Adet sayı olmalı (“${q}” geldi); stok değişmedi.`); const next = stock.map(x => ({...x})); let s = next.find(x => fold(x.n) === fold(n)); if (!s) { s = { n, q: 0, min: 0 }; next.push(s); } s.q = /^[+-]/.test(v) ? (Number(s.q) || 0) + k : k; if (min) s.min = mn; saveStock(next); return `${s.n}: ${s.q} adet${s.q <= s.min ? ' — en az seviyenin altında, sipariş ver' : ''}.`; } }
+    envanter: { d: 'envanter|malzeme|adet (+/- ile değişim)|en az adet — malzeme/ekipman stoğu', run: ([n, q, min]) => { if (!n) return stock.map(s => `${s.n}: ${s.q}${s.q <= s.min ? ' (AZALDI)' : ''}`).join('\n') || 'Envanter boş.'; const say = x => Number(String(x || '0').trim().replace(/^([+-])\s+/, '$1').replace(',', '.').replace(/\s*(adet|kutu|paket)$/i, '')), v = String(q || '0').trim(), k = say(v), mn = say(min); if (!Number.isFinite(k) || !Number.isFinite(mn)) throw Error(`Adet sayı olmalı (“${q}” geldi); stok değişmedi.`); const next = stock.map(x => ({ ...x })); let s = next.find(x => fold(x.n) === fold(n)); if (!s) { s = { n, q: 0, min: 0 }; next.push(s); } s.q = /^[+-]/.test(v) ? (Number(s.q) || 0) + k : k; if (min) s.min = mn; if (!Number.isFinite(s.q)) throw Error('Geçersiz stok adedi.'); saveStock(next); return `${s.n}: ${s.q} adet${s.q <= s.min ? ' — en az seviyenin altında, sipariş ver' : ''}.`; } }
   });
   function renderKasa() {
     const s = monthSum(); $('kasaSum').textContent = `${s.m} · gelir ${tl(s.g)} · gider ${tl(s.c)} · net ${tl(s.net)}`;
-    $('kasaList').replaceChildren(...ledger.slice(-12).reverse().map(x => el('li', { class: 'item' }, el('span', {}, x.type === 'gelir' ? '▲' : '▼'), el('div', {}, el('p', {}, `${tl(x.amt)} · ${x.desc || '-'}`), el('small', {}, x.d)), el('button', { type: 'button', class: 'x', 'aria-label': 'Sil', onclick: () => { try { saveLedger(ledger.filter(y => y !== x)); } catch (er) { note(er.message); } } }, '×'))));
+    $('kasaList').replaceChildren(...ledger.slice(-12).reverse().map(x => el('li', { class: 'item' }, el('span', {}, x.type === 'gelir' ? '▲' : '▼'), el('div', {}, el('p', {}, `${tl(x.amt)} · ${x.desc || '-'}`), el('small', {}, x.d)), el('button', { type: 'button', class: 'x', 'aria-label': 'Sil', onclick: () => { try { saveLedger(ledger.filter(y => y !== x)); } catch (e) { note(e.message); } } }, '×'))));
   }
   function renderStock() {
     $('stockList').replaceChildren(...stock.map(x => el('li', { class: 'item' + (x.q <= x.min ? ' late' : '') }, el('span', {}, '▪'), el('div', {}, el('p', {}, `${x.n}: ${x.q} adet`), el('small', {}, x.q <= x.min ? 'AZALDI · en az ' + x.min : 'en az ' + x.min)),
-      el('button', { type: 'button', class: 'x', 'aria-label': 'Bir azalt', onclick: () => { try { saveStock(stock.map(y => y === x ? {...y, q: Math.max(0, y.q - 1)} : y)); } catch (er) { note(er.message); } } }, '−'))));
+      el('button', { type: 'button', class: 'x', 'aria-label': 'Bir azalt', onclick: () => { try { saveStock(stock.map(y => y === x ? { ...y, q: Math.max(0, y.q - 1) } : y)); } catch (e) { note(e.message); } } }, '−'))));
   }
   const kasaForm = el('form', { class: 'add pat-add' }, sel('kType', [['gelir', 'Gelir'], ['gider', 'Gider']]), el('input', { id: 'kAmt', placeholder: 'Tutar (TL)', inputmode: 'decimal', 'aria-label': 'Tutar' }), el('input', { id: 'kDesc', placeholder: 'Açıklama (ör. seans, kira)', 'aria-label': 'Açıklama' }), el('button', {}, 'Kaydet'));
   kasaForm.onsubmit = e => { e.preventDefault(); try { TOOLS.kasa.run([$('kType').value, $('kAmt').value, $('kDesc').value]); kasaForm.reset(); } catch (er) { note(er.message); } };
   const stockForm = el('form', { class: 'add pat-add' }, el('input', { id: 'sName', placeholder: 'Malzeme (ör. kinesio bant)', 'aria-label': 'Malzeme' }), el('input', { id: 'sQty', placeholder: 'Adet', inputmode: 'numeric', 'aria-label': 'Adet' }), el('input', { id: 'sMin', placeholder: 'En az', inputmode: 'numeric', 'aria-label': 'En az adet' }), el('button', {}, 'Ekle / güncelle'));
-  stockForm.onsubmit = e => { e.preventDefault(); if ($('sName').value.trim()) { try { TOOLS.envanter.run([$('sName').value.trim(), $('sQty').value || '0', $('sMin').value || '0']); stockForm.reset(); } catch (er) { note(er.message); } } };
+  stockForm.onsubmit = e => { e.preventDefault(); if ($('sName').value.trim()) try { TOOLS.envanter.run([$('sName').value.trim(), $('sQty').value || '0', $('sMin').value || '0']); stockForm.reset(); } catch (er) { note(er.message); } };
   $('p-clinic').append(el('h3', {}, 'KASA (GELİR · GİDER)'), el('div', { class: 'muted', id: 'kasaSum' }), kasaForm, el('ul', { class: 'list', id: 'kasaList' }),
     el('h3', {}, 'MALZEME · EKİPMAN ENVANTERİ'), stockForm, el('ul', { class: 'list', id: 'stockList' }));
   renderKasa(); renderStock();

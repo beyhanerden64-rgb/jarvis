@@ -347,7 +347,9 @@
     function stop(){
       if(first!==null&&last-first>=86400000){
         const prior=evidence(last,wall);
-        if(prior.reached24h&&(!completed||prior.seconds>completed.seconds))completed=prior;
+        // Daha uzun fakat seyrek bir dönem, doğrulanmış 72 saati düşürmemeli.
+        if(prior.reached24h&&(!completed||(prior.reached72h&&!completed.reached72h)||
+           (prior.reached72h===completed.reached72h&&prior.seconds>completed.seconds)))completed=prior;
       }
       if(first!==null)gaps++;
       first=firstWall=last=wall=null;samples=0;points=[];head=0;
@@ -364,11 +366,12 @@
         if(points.length-head>28000){head++;[first,firstWall]=points[head]}
         if(head>=4096){points=points.slice(head);head=0}
       }
-      last=now;wall=utc;samples++;best=Math.max(best,last-first);
+      last=now;wall=utc;samples++;best=Math.max(best,Math.min(last-first,wall-firstWall));
     }
     function read(now,utc){
-      const current=last!==null&&now>=last&&utc>=wall&&now-last<=90000&&utc-wall<=90000&&Math.abs((now-last)-(utc-wall))<=5000;
-      return {seconds:current?Math.floor((last-first)/1000):0,samples:current?samples:0,gaps,best:Math.floor(best/1000),current};
+      const current=last!==null&&now>=last&&utc>=wall&&now-last<=90000&&utc-wall<=90000&&Math.abs((now-last)-(utc-wall))<=5000&&
+        Math.abs((now-first)-(utc-firstWall))<=5000;
+      return {seconds:current?Math.floor(Math.min(last-first,wall-firstWall)/1000):0,samples:current?samples:0,gaps,best:Math.floor(best/1000),current};
     }
     function evidence(now,utc){
       const status=read(now,utc);
@@ -381,7 +384,7 @@
         const [m,w]=rows[i],prev=rows[i-1];
         if(m<=prev[0]||w<=prev[1]||m-prev[0]>90000||w-prev[1]>90000||Math.abs((w-prev[1])-(m-prev[0]))>5000||Math.abs((w-a[1])-(m-a[0]))>5000)valid=false;
       }
-      return {release:'9b33ea45fe886790c93e5c29e11daaa61fcd387cb390c86cfd5923a39a1bd9d9',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
+      return {release:'4f4509abb4e7947d86d1721cf6a806352084513b2db8d966375a12854c8c9565',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
         current:status.current,gapsBeforeSegment:gaps,seconds:span,consistent:valid,
         reached24h:valid&&span>=86400&&rows.length>=1441,
         reached72h:valid&&span>=259200&&rows.length>=4321,
@@ -424,6 +427,8 @@
   setInterval(measure,30000);
   document.addEventListener('visibilitychange',measure);
   W.addEventListener('pagehide',duration.stop);
+  document.addEventListener('freeze',duration.stop);
+  document.addEventListener('resume',measure);
   W.addEventListener('pageshow',measure);
   W.addEventListener('saturn-stop',duration.stop);
   const pane=document.createElement('details');
@@ -453,6 +458,14 @@
   #deskPane .unit span{font-size:12px;color:#a3bed3}
   #deskPane .unit button{padding:5px 10px;min-height:32px}
   #deskPane summary+div{color:inherit}
+  #deskDurationNote{margin:0 0 4px;letter-spacing:normal}
+  #deskDuration{scroll-margin-block:80px}
+  @media(max-width:760px){
+    body:has(#drawer.open #p-system:not([hidden]) #deskPane[open]) #ultronPulse{display:none!important}
+    #drawer #deskPane{overflow:visible}
+    #drawer #deskPane[open]{scroll-margin-block-start:12px}
+    #drawer #deskDuration{min-height:48px;width:100%;touch-action:manipulation}
+  }
   #deskPane [hidden]{display:none}
   @media(min-width:790px){#deskPane[open]{resize:vertical;overflow:auto;min-height:240px;max-height:76vh}}
   @media(max-width:480px){#deskPane .twins button{min-height:46px}#deskPane .deck{padding-inline:9px}}
@@ -460,6 +473,9 @@
   </style>
   <summary>Çalışma masası · 57.6.5</summary>
   <div class="deck">
+   <button id="deskDuration" aria-describedby="deskDurationNote" type="button">Görünür süre kaydını indir</button>
+   <p class="chip" id="deskDurationNote">Yalnız açık sekmedeki son kesintisiz dönem ve zaman damgaları. Cihaz kilitlenir, sekme gizlenir veya yenilenirse süre baştan başlar. Ses, mesaj veya konum eklenmez.</p>
+
    <div class="hero"><div class="chip">SATURN　/　CANLI DURUM</div>
     <div class="unit"><b id="deskStatus"></b><span id="deskPC"></span></div>
     <canvas id="deskGraph" width="660" height="210" aria-label="Son adımlar ve mikrofonun dört frekans aralığı"></canvas>
@@ -486,9 +502,7 @@
    <label>CANLI arka plan sınırı <select id="deskHidden"><option value="45000">45 saniye</option><option value="90000">90 saniye</option><option value="180000">3 dakika</option></select></label>
    <p>Uzun oturum daha fazla kota kullanabilir. Cihaz arka planda ses akışını askıya alabilir.</p>
    <button id="deskPrevious">Önceki tamamlanmış süreyi indir</button>
-   <p>Bu sekme açık kaldığı sürece en az 24 saati geçen en uzun eski dönem ayrı tutulur. Oturumlar toplanmaz.</p>
-   <button id="deskDuration" type="button">Görünür süre kaydını indir</button>
-   <p>Yalnız açık sekmedeki son kesintisiz dönem ve zaman damgaları. Cihaz kilitlenir, sekme gizlenir veya yenilenirse süre baştan başlar. Ses, mesaj veya konum eklenmez.</p>
+   <p>Bu sekme açıkken önce geçerli 72 saatlik dönem, yoksa 24 saatlik dönem saklanır. Aynı düzeyde daha uzun kayıt seçilir. Oturumlar toplanmaz.</p>
    <button id="deskObserver">Windows nöbetçisinin son ölçümünü göster</button>
    <output id="deskObservation" aria-live="polite"></output>
    <output id="deskAuto" aria-live="polite"></output>
@@ -585,7 +599,7 @@
     const url=URL.createObjectURL(file),a=document.createElement('a');
     a.href=url;a.download=(previous?'Saturn-Sure-Onceki-':'Saturn-Sure-')+APP_V+'-'+date()+'.json';
     a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
-    ui('Observation').textContent=data.seconds+' sn · '+data.rows.length+' kayıt · '+'görünür sekme · 24 saat '+(data.reached24h?'ölçüldü':'bekliyor')+' · 72 saat '+(data.reached72h?'ölçüldü':'henüz doğrulanmadı');
+    ui('Observation').textContent=(previous?'Önceki dönem · ':'Güncel dönem · ')+data.seconds+' sn · '+data.rows.length+' kayıt · '+'görünür sekme · 24 saat '+(data.reached24h?'ölçüldü':'bekliyor')+' · 72 saat '+(data.reached72h?'ölçüldü':'henüz doğrulanmadı');
   };
   let pollId=0;
   ui('Observer').onclick=async()=>{

@@ -29,14 +29,14 @@ function simulate(bad=[]){
  console.log('PASS 3 iptal, 7 hatalı günlük ve karışık geçmiş');
  const g=simulate();
  a.equal(g.ctx.localCommand('hesapla'),'temel');a.equal(g.counts.cmd,1);
- a.equal(await g.ctx.think('soru'),'yanıt');a.equal(g.counts.think,1);
- a.equal(await g.ctx.typedTurn('deneme'),'döndü');a.equal(g.counts.typed,1);
+ a.equal(await g.ctx.think('saat kaç'),'yanıt');a.equal(g.counts.think,1);
+ a.equal(await g.ctx.typedTurn('bugün günlerden ne'),'döndü');a.equal(g.counts.typed,1);
  a.match(g.ctx.localCommand('son hatalar'),/yerel komut zinciri/);
  for(const e of [Object.assign(Error('iptal'),{name:'AbortError'}),Object.assign(Error('Cannot read'),{status:429}),Error('internet')]){
-   g.api.inner.th=async()=>{throw e};await a.rejects(g.ctx.think('soru'));a.equal(g.counts.think,1);
+   g.api.inner.th=async()=>{throw e};await a.rejects(g.ctx.think('saat kaç'));a.equal(g.counts.think,1);
  }
  g.api.inner.th=async()=>{g.visible();throw Error('Cannot read')};
- await a.rejects(g.ctx.think('soru'));a.equal(g.counts.think,1);
+ await a.rejects(g.ctx.think('saat kaç'));a.equal(g.counts.think,1);
  g.ctx.answering=true;g.call(5000);g.advance(240000);g.call(5000);a.equal(g.counts.stop,0);g.advance(5000);g.call(5000);a.equal(g.counts.stop,1);
  for(let i=0;i<50;i++)g.api.rec('örnek '+i);
  a.equal(g.api.errs.length,25);a.equal(g.history.at(-1).length,15);
@@ -47,7 +47,20 @@ function simulate(bad=[]){
     if(condition==='visible')x.visible();
     if(condition==='busy')x.ctx.answering=true;
     if(condition==='panel')x.ctx.document.querySelector=()=>({});
-    x.call(9000);end();await p;a.equal(x.counts.typed,condition==='normal'?1:0);
+    x.call(9000);end();await p;a.equal(x.counts.typed,0);a.equal(x.api.stat.takilma,condition==='normal'?1:0);
  }
+ for(const kind of ['tanıtım','arka plan','eski yanıt','komut yanıtı']){
+   const x=simulate();let end,shown=0,notes=0;
+   x.ctx.document.querySelectorAll=selector=>{
+     if(selector==='#feed .msg')return Array(shown);
+     a.ok(selector.includes('data-tur="1"') && selector.includes(':not(.krsTanitim)') && selector.includes(':not(.gec)'));
+     return Array(kind==='komut yanıtı'?shown:0);
+   };
+   x.ctx.bubble=()=>{notes++};
+   x.api.inner.tt=async()=>new Promise(r=>end=r);
+   const p=x.ctx.typedTurn('örnek');shown=1;x.call(9000);end();await p;
+   a.equal(notes,kind==='komut yanıtı'?0:1);a.equal(x.counts.typed,0);
+ }
+ console.log('PASS dört kart ve yanıt ayrımı');
  console.log('PASS temel yollar, hata kaydı, durdurma ve 4 bekleme durumu');
 })().catch(e=>{console.error(e);process.exitCode=1})

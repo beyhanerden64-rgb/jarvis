@@ -136,7 +136,7 @@
   // konuşmadan öğrenme (bütçeli) + çelişki yakalama
   let turns = 0;
   const _rem = remember;
-  remember = async (q, a) => { const r = await _rem(q, a); try { if (!guest() && opt('zihinLearn') !== '0' && ++turns % 6 === 0) setTimeout(() => learnFromChat().catch(() => {}), 4000); } catch {} return r; };
+  remember = async (q, a) => { const r = await _rem(q, a); if (r === false) return false; try { if (!guest() && opt('zihinLearn') !== '0' && ++turns % 6 === 0) setTimeout(() => learnFromChat().catch(() => {}), 4000); } catch {} return r; };
   async function learnFromChat(force) {
     const d = S.get('learnDay', {}); const n = d.k === ymd() ? d.n : 0; if (!force && n >= 5) return;
     S.set('learnDay', { k: ymd(), n: n + 1 });

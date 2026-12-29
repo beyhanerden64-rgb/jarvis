@@ -4,10 +4,10 @@ from pathlib import Path
 from contextlib import contextmanager
 import argparse, ctypes, hashlib, importlib.util, json, os, platform, shutil, sys, tempfile, threading, time, uuid
 ROOT=Path(__file__).resolve().parent
-SHA='332f794b91abd795859dbfcfabb776925c497e5c21f4bf13b826426089b7d3df'
+SHA='024ed621c0a3e59c2040a7dc0da230ac8650ca70924ea14a81f610afe8bbba16'
 DIGEST='076b7ac8c728e5ca6c9b4bd650533e73d2f581b31ef5f1af9962d1bf1098c9ea'
-CHAT='332f794b91abd795859dbfcfabb776925c497e5c21f4bf13b826426089b7d3df'
-RELEASE='9b33ea45fe886790c93e5c29e11daaa61fcd387cb390c86cfd5923a39a1bd9d9'
+CHAT='024ed621c0a3e59c2040a7dc0da230ac8650ca70924ea14a81f610afe8bbba16'
+RELEASE='4f4509abb4e7947d86d1721cf6a806352084513b2db8d966375a12854c8c9565'
 GOAL=72*3600
 PERIOD=60
 def require(ok,label):
@@ -94,6 +94,14 @@ def event_clock(r,previous):
         require(previous is not None and (r.get('event')=='INTERRUPTED' or now-previous<90),'Geç kapanış')
     return now
 
+# Her olay yalnızca o sürümün gerçekten ürettiği alanlarla kabul edilir.
+COMMON={'sha','release','digest','chat_digest','session','event','utc'}
+FIELDS={
+ 'BEGIN':{'trial','os','clocks','models'},
+ 'SAMPLE':{'resources','chat_turns','n','clocks','seconds','samples','gaps','counts','review'},
+ 'END':{'n'},'TRIAL_OK':{'n'},'INTERRUPTED':{'n','reason'}
+}
+
 def check(path,trial=False,partial=False):
     start=prev=stamp=None
     count=0
@@ -113,7 +121,10 @@ def check(path,trial=False,partial=False):
                 release=r.get('release','')
                 require(release==RELEASE,'Paket kimliği farklı')
             require(('release' in r)==bool(release) and r.get('release','')==release,'Paket kimliği değişti')
-            require(not r.get('error') and r.get('ok',True) is True,'Başarısız işlem kaydı')
+            event=r.get('event')
+            require(type(event) is str and event in FIELDS and set(r)==COMMON|FIELDS[event],'Olay türü veya alanları beklenen biçimle uyuşmuyor')
+            if event=='INTERRUPTED':
+                require(type(r['reason']) is str and 0<len(r['reason'])<=128,'Kesinti nedeni eksik')
             stamp=event_clock(r,stamp)
             require(not interrupted and not done and r['sha']==SHA and r['digest']==DIGEST and r['chat_digest']==CHAT,'farklı sürüm veya fazla kayıt')
             if start is None:
@@ -145,7 +156,7 @@ def check(path,trial=False,partial=False):
                 require(sum(v>=limit for v,limit in zip(vals,(92,95,95)))==r['counts']['sorun'],'Kaynak sayaçları uyuşmuyor')
                 peak_ram=max(peak_ram,vals[0])
                 if r['counts']['sorun']:problems+=1
-                require(type(r.get('review')) is dict and r['review'].get('state')=='yeni ölçüm bekleniyor','Çevrimdışı durum tutarsız')
+                require(type(r.get('review')) is dict and set(r['review'])=={'state','models'} and r['review'].get('state')=='yeni ölçüm bekleniyor','Çevrimdışı durum tutarsız')
                 require(type(r['review']['models']) is int and r['review']['models']==0,'Çevrimdışı denetimde model beklenmez')
                 last_review=r['review']['state']
                 count+=1
@@ -158,12 +169,13 @@ def check(path,trial=False,partial=False):
                 require(sec>=(3 if trial else GOAL) and count>=(4 if trial else GOAL//PERIOD+1),'süre kısa')
                 done=True
     require(count>0 and (partial or done),'bitiş kaydı yok')
+    require(stamp<=time.time()+90,'Kayıt gelecekte bitiyor. Cihaz saatlerini denetleyin.')
     if interrupted:
         print('KESİLDİ · Geçerli örnekler korundu. 72 saat tamamlanmadı.')
     elif partial and not done:
         age=time.time()-prev[1]
         print('TAMAMLANMADI · Son örnek',round(age),'saniye önce ·', 'son kayıt güncel' if 0<=age<90 else 'son kayıt eski veya cihaz saati farklı')
-    return {'interrupted':interrupted,'release':release,'chat_turns':count*3,'accepted24':not trial and sec>=86400 and count>=1441,'peak_ram_percent':peak_ram,'trial_passed':trial and done,'complete':not trial and done,'samples_with_resource_alert':problems,'max_gap_seconds':round(maxgap,2),'last_review':last_review,'trial':trial,'session':sid,'sha':SHA,'seconds':int(sec),'samples':count,'samples_with_agreement':reviews,'scope':'Yerel sohbet, yardımcı ve üç kaynak ölçümü. Fiziksel donanım kimliğini veya ses işlevini kanıtlamaz.'}
+    return {'start_ms':start[1]*1000,'end_ms':prev[1]*1000,'interrupted':interrupted,'release':release,'chat_turns':count*3,'accepted24':not trial and sec>=86400 and count>=1441,'peak_ram_percent':peak_ram,'trial_passed':trial and done,'complete':not trial and done,'samples_with_resource_alert':problems,'max_gap_seconds':round(maxgap,2),'last_review':last_review,'trial':trial,'session':sid,'sha':SHA,'seconds':int(sec),'samples':count,'samples_with_agreement':reviews,'scope':'Yerel sohbet, yardımcı ve üç kaynak ölçümü. Fiziksel donanım kimliğini veya ses işlevini kanıtlamaz.'}
 
 def run(trial):
     require(trial or os.name=='nt','Bu ölçüm Windows gerektirir.')
