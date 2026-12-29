@@ -64,8 +64,16 @@ let teklif = [['HBO Max', 'https://www.hbomax.com/tr/film/x', 229.9, 'ProvideSer
   r = await p.evaluate(async () => {
     const C = [], g = pcCall, o = pcLocal, wait = () => new Promise(resolve => setTimeout(resolve, 100));
     let prices=0;
+    const priceQuery=(t,a)=>t==='web_al' && a.length===1 && typeof a[0]==='string' && (
+      a[0].startsWith('https://query1.finance.yahoo.com/v8/finance/chart/') ||
+      /^https:\/\/stooq\.com\/q\/d\/l\/\?s=[a-z0-9-]+\.(?:us|de|uk|jp|hk|fr|nl|ch|it|es)&i=d$/.test(a[0])
+    );
+    const quote='https://stooq.com/q/d/l/?s=msft.us&i=d';
+    if(!priceQuery('web_al',[quote])||priceQuery('oynatici',[quote])||priceQuery('web_al',[quote,'durdur'])||
+      priceQuery('web_al',[quote+'&x=1'])||priceQuery('web_al',['https://stooq.com/other'])||
+      priceQuery('web_al',['https://example.com/q/d/l/?s=msft.us&i=d']))throw Error('Piyasa isteği ayrımı bozuk');
     pcCall = async (t, a=[]) => {
-      if (t==='web_al' && String(a[0]).startsWith('https://query1.finance.yahoo.com/v8/finance/chart/')) prices++;
+      if (priceQuery(t,a)) prices++;
       else C.push([t, ...a].join('|'));
       return {text:'tamam'};
     };
@@ -84,6 +92,7 @@ let teklif = [['HBO Max', 'https://www.hbomax.com/tr/film/x', 229.9, 'ProvideSer
       return {C, before, offline, prices, yok:String(yok?.text||yok)};
     } finally {pcCall=g;pcLocal=o;}
   });
+  console.log('Piyasa sorguları',r.prices,'oynatıcı sırası',JSON.stringify(r.C));
   ok('“bilgisayarda …” oynatıcı sözleri yardımcıya gider', JSON.stringify(r.C.slice(0, 6)) === JSON.stringify(['oynatici|durdur', 'oynatici|ileri|600', 'oynatici|oynat', 'oynatici|tamekran', 'pencere|monitor|edge', 'oynatici|geri|300']), r); ok('ön ekran boş, yardımcı bağlıysa “filmi durdur” bilgisayara gider', r.before===6 && r.offline===6 && r.C.length===7 && r.C[6] === 'oynatici|durdur', r);
   { const K = path.join(__dirname, '..', 'pc'), py = fs.readFileSync(path.join(K, 'jarvis_pc.py'), 'utf8').match(/^VERSION = '([^']+)'/m)[1], vt = fs.readFileSync(path.join(K, 'version.txt'), 'utf8').trim(), z = require('child_process').execFileSync('python3', ['-c', 'import zipfile,sys;print(zipfile.ZipFile(sys.argv[1]).read("JARVIS-PC/jarvis_pc.py")==open(sys.argv[2],"rb").read())', path.join(K, 'JARVIS-PC.zip'), path.join(K, 'jarvis_pc.py')]).toString().trim(); ok('yardımcının dosyası, zip’i ve version.txt aynı sürüm', py === vt && z === 'True', { py, vt, z }); }
   if (!wk) { r = await bul('Charlie Chaplin filmi aç', 30000); ok('oyuncu adı → onun serbest filmi', oynadi(r), r); await kapat(); }
