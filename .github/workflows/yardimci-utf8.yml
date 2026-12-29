@@ -1,0 +1,21 @@
+name: Satürn 57.6.4 • Windows yardımcı ve Türkçe günlük doğrulama
+on:
+  push:
+    branches: ['denetim/57.6.4-yardimci-utf8']
+permissions:
+  contents: read
+jobs:
+  windows:
+    env:
+      PYTHONUTF8: "1"
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          python -c "import sys; print(sys.stdout.encoding); assert sys.stdout.encoding.lower()=='utf-8'"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python bg/pc-windows.py
