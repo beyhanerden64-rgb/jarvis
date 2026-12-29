@@ -2,7 +2,11 @@
 // SATÜRN uygulama kabuğu: arayüz çevrimdışı da açılır; /api/ istekleri asla önbelleğe alınmaz.
 const CACHE = 'jarvis-app-57.6.3';
 const SHELL = ['./', 'icon-maskable.png', 'komut-kaydi-ozet.json', 'gok/gokyuzu.json', 'app.js?v=57.6.3', 'plus.js?v=57.6.3', 'kaynak.js?v=57.6.3', 'hud.js?v=57.6.3', 'features.js?v=57.6.3', 'control.js?v=57.6.3', 'voices.js?v=57.6.3', 'social.js?v=57.6.3', 'agent.js?v=57.6.3', 'figure.js?v=57.6.3', 'sentinel.js?v=57.6.3', 'brain.js?v=57.6.3', 'cumle.js?v=57.6.3', 'pro.js?v=57.6.3', 'ultra.js?v=57.6.3', 'klinik.js?v=57.6.3', 'live.js?v=57.6.3', 'research.js?v=57.6.3', 'research2.js?v=57.6.3', 'markets.js?v=57.6.3', 'news.js?v=57.6.3', 'imagegen.js?v=57.6.3', 'visual.js?v=57.6.3', 'research3.js?v=57.6.3', 'klinik2.js?v=57.6.3', 'forecast.js?v=57.6.3', 'picks.js?v=57.6.3', 'expert.js?v=57.6.3', 'voice2.js?v=57.6.3', 'ultron.js?v=57.6.3', 'ultron-life.js?v=57.6.3', 'guardian.js?v=57.6.3', 'uretken.js?v=57.6.3', 'gunluk.js?v=57.6.3', 'pratik.js?v=57.6.3', 'izle.js?v=57.6.3', 'video.js?v=57.6.3', 'analiz.js?v=57.6.3', 'verim.js?v=57.6.3', 'ekler.js?v=57.6.3', 'ek26.js?v=57.6.3', 'ek27.js?v=57.6.3', 'ek28.js?v=57.6.3', 'ek29.js?v=57.6.3', 'yeni.js?v=57.6.3', 'entegre.js?v=57.6.3', 'yeni2.js?v=57.6.3', 'yeni3.js?v=57.6.3', 'kahin.js?v=57.6.3', 'proaktif.js?v=57.6.3', 'hizli.js?v=57.6.3', 'zeki.js?v=57.6.3', 'akil.js?v=57.6.3', 'deha.js?v=57.6.3', 'usta.js?v=57.6.3', 'bilim35.js?v=57.6.3', 'bilim.js?v=57.6.3', 'mimar.js?v=57.6.3', 'zihin.js?v=57.6.3', 'bilim2.js?v=57.6.3', 'karusel.js?v=57.6.3', 'oztest.js?v=57.6.3', 'irade.js?v=57.6.3', 'ek30.js?v=57.6.3', 'ek31.js?v=57.6.3', 'ek32.js?v=57.6.3', 'ek33.js?v=57.6.3', 'omega.js?v=57.6.3', 'gorev.js?v=57.6.3', 'algi.js?v=57.6.3', 'iletisim.js?v=57.6.3', 'cihaz.js?v=57.6.3', 'kesif.js?v=57.6.3', 'kasa.js?v=57.6.3', 'bagisiklik.js?v=57.6.3', 'insa.js?v=57.6.3', 'ustbilis.js?v=57.6.3', 'ongoru.js?v=57.6.3', 'cortex.js?v=57.6.3', 'chronos.js?v=57.6.3', 'evrim.js?v=57.6.3', 'aegis.js?v=57.6.3', 'hivemind.js?v=57.6.3', 'ruya.js?v=57.6.3', 'metabilis.js?v=57.6.3', 'nesil.js?v=57.6.3', 'yasam.js?v=57.6.3', 'kolay.js?v=57.6.3', 'ikiz.js?v=57.6.3', 'canli.js?v=57.6.3', 'benlik.js?v=57.6.3', 'orkestra.js?v=57.6.3', 'mucit.js?v=57.6.3', 'refleks.js?v=57.6.3', 'egemen.js?v=57.6.3', 'belge.js?v=57.6.3', 'platform.js?v=57.6.3', 'medya.js?v=57.6.3', 'zaman.js?v=57.6.3', 'komuta.js?v=57.6.3', 'bakim.js?v=57.6.3', 'otonomi.js?v=57.6.3', 'cekirdek.js?v=57.6.3', 'finans-core.js?v=57.6.3', 'finans.js?v=57.6.3', 'ustun.js?v=57.6.3', 'elsiz.js?v=57.6.3', 'hiper.js?v=57.6.3', 'nexus.js?v=57.6.3', 'harita.js?v=57.6.3', 'kure.js?v=57.6.3', 'beden.js?v=57.6.3', 'asistan.js?v=57.6.3', 'beden2.js?v=57.6.3', 'kontrol.js?v=57.6.3', 'claw.js?v=57.6.3', 'anatomi3d.js?v=57.6.3', 'gecit.js?v=57.6.3', 'ekip.js?v=57.6.3', 'piton.js?v=57.6.3', 'dunya.js?v=57.6.3', 'denetim.js?v=57.6.3', 'holoprism.js?v=57.6.3', 'radyoloji.js?v=57.6.3', 'anatomi-pro.js?v=57.6.3', 'anatomi-eklem.js?v=57.6.3', 'anatomi-deger.js?v=57.6.3', 'uzman.js?v=57.6.3', 'gokyuzu.js?v=57.6.3', 'bilimhesap.js?v=57.6.3', 'odak.js?v=57.6.3', 'sade.js?v=57.6.3', 'sarki.js?v=57.6.3', 'eylem.js?v=57.6.3', 'anlam.js?v=57.6.3', 'py-isci.js', 'guvenlik.js?v=57.6.3', 'ikiz-boot.js?v=57.6.3', 'tamtarama.js?v=57.6.3', 'komutlar.js?v=57.6.3', 'kurtarma.js?v=57.6.3', 'niyet.js?v=57.6.3', 'ultron3d.js?v=57.6.3', 'beceri.js?v=57.6.3', 'soyleyis.js?v=57.6.3', 'butce.js?v=57.6.3', 'rehber.js?v=57.6.3', 'farkindalik.js?v=57.6.3', 'ruh.js?v=57.6.3', 'superzeka.js?v=57.6.3', 'gelecek.js?v=57.6.3', 'finans2.js?v=57.6.3', 'yerelses.js?v=57.6.3', 'sestrafik.js?v=57.6.3', 'run28.html', 'kum.js', 'voice-engine.js?v=57.6.3', 'audiohub.js?v=57.6.3', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'direct.js?v=57.6.3', 'vad.js?v=57.6.3', 'denoise.js?v=57.6.3', 'ondevice.js?v=57.6.3', 'gunaydin.js?v=57.6.3', 'pilot.js?v=57.6.3', 'gelisim.js?v=57.6.3', 'tani.js?v=57.6.3', 'gozcu.js?v=57.6.3', 'yetenek.js?v=57.6.3', 'sesagi.js?v=57.6.3', 'telefon.js?v=57.6.3', 'otoacilis.js?v=57.6.3', 'karsilama.js?v=57.6.3', 'teklif.js?v=57.6.3', 'otocekirdek.js?v=57.6.3', 'sohbet.js?v=57.6.3', 'entegrasyon.js?v=57.6.3', 'kesin.js?v=57.6.3', 'gundelik.js?v=57.6.3', 'internet.js?v=57.6.3', 'sayfa.html', 'rota.js?v=57.6.3', 'rotalar.js?v=57.6.3', 'sorun.js?v=57.6.3', 'renk.js?v=57.6.3', 'sekil.js?v=57.6.3', 'kesif573.js?v=57.6.3', 'arkaplan.js?v=57.6.3', 'sahneler.js?v=57.6.3', 'dogruis.js?v=57.6.3', 'pencere.js?v=57.6.3', 'operasyon.js?v=57.6.3', 'tanrigozu.js?v=57.6.3', 'sinema.js?v=57.6.3', 'istek.js?v=57.6.3', 'yonet.js?v=57.6.3', 'iz.js?v=57.6.3', 'merkez.js?v=57.6.3', 'pusula.js?v=57.6.3', 'desk.js?v=57.6.3'];
+// Yeni çalışan, activate olayı başlamadan da mesaj alabilir.
+// Yeniden başlatılan ve zaten etkin olan çalışan kurulum beklemez.
+let transition = Promise.resolve(), installed;
 self.addEventListener('install', e => {
+  transition = new Promise(resolve=>{ installed=resolve; });
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 // Kararlı sürüme dönüş (madde 50): bir önceki sürümün dosyaları telefonda SAKLANIR. Yeni sürüm sağlık kontrolünden kalırsa
@@ -15,20 +19,24 @@ const vnum = v => verOf(v).split('.').map(Number).reduce((a, x, i) => a + (x || 
 let PIN; // undefined: henüz okunmadı
 const pinNow = async () => { if (PIN === undefined) { const p = await metaGet('pin'); PIN = p && Date.now() - p.t < 3 * 864e5 && await caches.has(p.cache) ? p.cache : null; } return PIN; };
 // Chromium denetleyiciyi etkinleştirme bitmeden bağlayabilir.
-let transition = Promise.resolve();
 self.addEventListener('activate', e => {
-  e.waitUntil(transition = (async () => {
+  transition = (async () => {
     const keys = await caches.keys(), cur = await metaGet('cur');
     let prev = cur && cur !== CACHE ? cur : await metaGet('prev');
     if (!prev || prev === CACHE || !keys.includes(prev)) prev = keys.filter(k => k.startsWith('jarvis-app-') && k !== CACHE).sort((a, b) => vnum(b) - vnum(a))[0] || null;
-    await metaSet('cur', CACHE); await metaSet('prev', prev); await metaSet('pin', null); PIN = null;
+    await metaSet('prev', prev); await metaSet('cur', CACHE); await metaSet('pin', null); PIN = null;
     await Promise.all(keys.filter(k => k.startsWith('jarvis-app-') && k !== CACHE && k !== prev).map(k => caches.delete(k)));
     await self.clients.claim();
-  })());
+  })();
+  if (installed) { installed(transition); installed=null; }
+  e.waitUntil(transition);
 });
 self.addEventListener('message', e => {
   const d = e.data || {}, port = e.ports && e.ports[0], reply = x => { try { port && port.postMessage(x); } catch {} };
-  if (d.type === 'surum') e.waitUntil((async () => { await transition; const prev = await metaGet('prev'); reply({ cur: verOf(CACHE), prev: prev && await caches.has(prev) ? verOf(prev) : null, pin: (await pinNow()) ? verOf(PIN) : null }); })());
+  if (d.type === 'surum') e.waitUntil((async () => { await transition;
+    const last = await metaGet('cur');
+    const prev = last && last !== CACHE ? last : await metaGet('prev');
+    reply({ cur: verOf(CACHE), prev: prev && prev!==CACHE && await caches.has(prev) ? verOf(prev) : null, pin: (await pinNow()) ? verOf(PIN) : null }); })());
   if (d.type === 'sabitle') e.waitUntil((async () => { await transition;
     const prev = await metaGet('prev');
     if (!prev || !(await caches.has(prev))) return reply({ ok: false, why: 'önceki sürüm bu cihazda saklı değil' });
