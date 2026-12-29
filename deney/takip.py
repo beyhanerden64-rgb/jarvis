@@ -6,7 +6,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request
 from html import unescape
 
 TOPICS = {'yuruyus': 'gait rehabilitation', 'egzersiz': 'exercise physiotherapy',
-          'ses': 'speech recognition', 'astronomi': 'stellar spectroscopy'}
+          'ses': 'speech recognition', 'zeka': 'artificial intelligence', 'astronomi': 'stellar spectroscopy'}
 SOURCES = ('Europe PMC', 'Crossref')
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args):
@@ -21,7 +21,7 @@ def read(source, keyword, day):
     elif source == SOURCES[1]:
         url='https://api.crossref.org/works?'+urlencode({'query.bibliographic':keyword,'rows':12,
             'filter':f'from-pub-date:{start},until-pub-date:{day},type:journal-article',
-            'select':'DOI,title,published,abstract'})
+            'sort':'published','order':'desc','select':'DOI,title,published,abstract'})
     else:
         raise ValueError('Kaynak tanımsız')
     req = Request(url, headers={'User-Agent':'SaturnResearch/1.0 (literature metadata)', 'Accept':'application/json'})
@@ -30,7 +30,7 @@ def read(source, keyword, day):
         if response.status!=200 or len(data)>2500000: raise ValueError('Yanıt kabul edilmedi')
         j=json.loads(data)
     if source==SOURCES[0]:
-        return [(r.get('doi'),r.get('title'),r.get('firstPublicationDate'),r.get('abstractText')) for r in j['resultList']['result']]
+        return [(r.get('doi'),r.get('title'),r.get('firstPublicationDate'),r.get('abstractText')) for r in j['resultList']['result'] if r.get('isRetracted')!='Y']
     out=[]
     for r in j['message']['items']:
         parts=(r.get('published',{}).get('date-parts') or [[]])[0]
@@ -41,18 +41,22 @@ def read(source, keyword, day):
 def clean(t):
     return ' '.join(re.sub(r'<[^>]*>', ' ', unescape(str(t or ''))).split())
 
+def valid_doi(doi):
+    return (isinstance(doi,str) and re.fullmatch(r'10\.\d{4,9}/[-a-z0-9._;()/+:]{1,190}',doi)
+            and all(x not in ('','.','..') for x in doi.split('/')))
+
 def filter_records(records, day, keyword):
     out={}
     tokens={s.lower()[:5] for s in keyword.split()}
     for doi,title,when,abstract in records:
         doi=str(doi or '').strip().lower()
-        if not re.fullmatch(r'10\.\d{4,9}/[-a-z0-9._;()/+:]{1,190}',doi):continue
+        if not valid_doi(doi):continue
         try: date=dt.date.fromisoformat(when)
         except (TypeError,ValueError):continue
         if not 0<=(day-date).days<=365:continue
         title=clean(title)[:320]
         abstract=clean(abstract)
-        if len(title)<9 or re.search(r'\bretract(ed|ion)\b',title,re.I):continue
+        if len(title)<9 or re.search(r'\b(retract(ed|ion)|withdrawn|expression of concern)\b',title,re.I):continue
         def words(v):return {w[:5] for w in re.findall('[a-z]{4,}',v.lower())}
         if not (words(title)|words(abstract))&tokens:continue
         out[doi]={'title':title,'date':str(date),'doi':doi,'sourceText':bool(abstract),
@@ -65,7 +69,20 @@ def connect(filename):
     con.execute('CREATE TABLE IF NOT EXISTS emitted(topic PRIMARY KEY,digest TEXT)')
     return con
 
-def scan(con, topic, loader=read, clock=time.time):
+def cached(prev, now, day):
+    if not prev or not isinstance(prev[0],int) or not 0<=now-prev[0]<3600:return None
+    try:
+        rows=json.loads(prev[1])
+        if not isinstance(rows,list) or not 1<=len(rows)<=12:return None
+        for row in rows:
+            if not isinstance(row,dict) or not valid_doi(row.get('doi')):return None
+            if not isinstance(row.get('title'),str) or not 9<=len(row['title'])<=320:return None
+            if not 0<=(day-dt.date.fromisoformat(row['date'])).days<=365:return None
+        return rows
+    except (ValueError,KeyError,TypeError,RecursionError):
+        return None
+
+def scan(con, topic, loader=read, clock=time.time, retries=None):
     now=int(clock())
     day=dt.datetime.fromtimestamp(now,dt.timezone.utc).date()
     keyword=TOPICS[topic]
@@ -74,9 +91,14 @@ def scan(con, topic, loader=read, clock=time.time):
     sources={}
     for source in SOURCES:
         prev=con.execute('SELECT t,payload FROM batch WHERE topic=? AND source=?',(topic,source)).fetchone()
-        if prev and 0<=now-prev[0]<3600:
-            rows=json.loads(prev[1])
+        rows=cached(prev,now,day)
+        slot=(topic,source)
+        count,until=retries.get(slot,(0,0)) if retries is not None else (0,0)
+        if rows:
             at=prev[0]
+        elif now<until:
+            errors.append([source,'Beklemede'])
+            continue
         else:
             try:
                 records=loader(source,keyword,day)
@@ -86,8 +108,11 @@ def scan(con, topic, loader=read, clock=time.time):
                     con.execute('INSERT OR REPLACE INTO batch VALUES(?,?,?,?)',(topic,source,now,json.dumps(rows)))
                 at=now
             except (OSError,ValueError,KeyError,TypeError,IndexError) as e:
+                if retries is not None:
+                    retries[slot]=(min(3,count+1),now+(300,900,1800,3600)[count])
                 errors.append([source,type(e).__name__])
                 continue
+        if retries is not None:retries.pop(slot,None)
         sources[source]=at
         for row in rows:
             row=row.copy()
@@ -114,21 +139,45 @@ def report(path,data):
     stage.write_text(json.dumps(data,ensure_ascii=False,indent=2), encoding='utf8')
     os.replace(stage,path)
 
+def cycle(con, topics, home, retries, loader=read, clock=time.time):
+    delay=3600
+    failed=False
+    for topic in dict.fromkeys(topics):
+        try:
+            result=scan(con,topic,loader,clock,retries)
+            path=home/(topic+'.json')
+            if not result['errors']:report(home/(topic+'.son-tam.json'),result)
+            report(path,result)
+            print(topic,result['status'],len(result['rows']),result['sources'],result['errors'],path,flush=True)
+            if result['status']=='değişti':print('Yayın listesi değişti.',flush=True)
+            failed=failed or bool(result['errors'])
+            for source in SOURCES:
+                until=(result['sources'][source]+3600 if source in result['sources']
+                       else retries[(topic,source)][1])
+                delay=min(delay,until-int(clock()))
+        except (sqlite3.Error,OSError) as err:
+            print(topic,'Yerel kayıt hatası:',type(err).__name__,flush=True)
+            failed=True
+            delay=min(delay,300)
+    return failed,max(1,delay)
+
 if __name__=='__main__':
     import sys
     if hasattr(sys.stdout,'reconfigure'):sys.stdout.reconfigure(encoding='utf-8',errors='replace')
     p=argparse.ArgumentParser(description='İki kaynaklı yayın takibi. Sadece yayın künyesi ve başlık-özet sözcük örtüşmesi.')
-    p.add_argument('konu',choices=TOPICS)
+    p.add_argument('konu',choices=TOPICS,nargs='+')
     p.add_argument('--izle',action='store_true',help='Kapatılana dek yerel izleme')
     args=p.parse_args()
     home=Path.home()/'.saturn-literatur'
     home.mkdir(exist_ok=True,mode=0o700)
     con=connect(home/'is.sqlite')
-    while True:
-        result=scan(con,args.konu)
-        path=home/(args.konu+'.json')
-        report(path,result)
-        print(result['status'],len(result['rows']),result['sources'],result['errors'],path,flush=True)
-        if result['status']=='değişti':print('\aYayın listesi değişti.',flush=True)
-        if not args.izle:raise SystemExit(1 if result['errors'] else 0)
-        time.sleep(300 if result['errors'] else 3600)
+    retries={}
+    try:
+        while True:
+            failed,delay=cycle(con,args.konu,home,retries)
+            if not args.izle:raise SystemExit(int(failed))
+            time.sleep(delay)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        con.close()

@@ -1,4 +1,9 @@
-# Saturn 57.3.0 · Matrix ve yayın radarı
+# Saturn 57.4.0 · Çalışma masası ve yayın takibi
+
+- Sistem → Çalışma masası → Sıradaki kontrolü öner. Öncelik sırası: yarım kontrol, 15 dakikada art arda 3 hata, aynı zaman diliminde 2 ayrı gün kullanılan araçlar. Öneri kendi başına işlem başlatmaz.
+- Ağ geri geldiğinde devam, yalnız kutu işaretlenmişse ve masa görünüyorsa 30 dakika içinde bir kez denenir. Kişisel görevler ve bilgisayar işlemleri otomatik tekrarlanmaz.
+- Yerel model bölümünde Windows yardımcısı ve Ollama ile plan, sınama ve risk için ayrı yanıtlar alınır. Yanıt tekrarı tespiti yazı karşılaştırmasıdır; anlamsal veya bilimsel doğrulama değildir.
+- Cihaz denetimi kamerayı veya mikrofonu açmadan izin durumunu ve bu sürümün önbellek kapsamını sorgular. Gerçek telefonda ayrıca uçak modunda yeniden açılış ve konuşmayı deneyin.
 
 Bu dalda otomatik üretim dağıtımı yok. Geliştirme sunucusunu doğrudan kaynak şablonuyla başlatmayın.
 
@@ -12,12 +17,12 @@ Bu dalda otomatik üretim dağıtımı yok. Geliştirme sunucusunu doğrudan kay
 ![Altı Matrix sahnesinin örnek kareleri](bg/matrix-573-preview.webp)
 
 - İlk kurulumda 10 dakikalık döngü; eski tercihler korunur. “Matrix modunu aç”, “Matrix modunu kapat”. Hareket azaltma ve güç tasarrufu geçişleri bekletir. Sekme yeniden görünür olduğunda geçen zaman hesaba katılır.
-- “Yayın radarını aç” → konu seç → Şimdi tara veya Saatlik otomatik tarama. Dış bağlantı isteğe bağlıdır. Açık ve görünür kullanıcı oturumunda, beş sabit konudan biriyle arar. Tarama çalışması erişim izinlerine ve sağlayıcıya bağlıdır. Kaynaklar hata verirse bağımsız 5/15/30/60 dakika aralıklarıyla yeniden dener. Sonuçlar sayfa belleğindedir. İnternetten kod çalıştırmaz ve kendi sürümünü yayımlamaz.
+- “Yayın radarını aç” → konu seç → Şimdi tara veya Saatlik otomatik tarama. Dış bağlantı isteğe bağlıdır. Açık ve görünür kullanıcı oturumunda, beş sabit konudan biriyle arar. Tarama çalışması erişim izinlerine ve sağlayıcıya bağlıdır. Kaynaklar hata verirse bağımsız 5/15/30/60 dakika aralıklarıyla yeniden dener. Otomatik tarama ve hafıza açıksa son konu için en fazla 24 saatlik sekme künyeleri geri yüklenebilir. Durdurmak kaydedilen sekme kopyasını kaldırır. İnternetten kod çalıştırmaz ve kendi sürümünü yayımlamaz.
 - 'node bg/matrix-573.cjs' ile zaman ve ayrıştırma; 'node bg/kesif-573-e2e.cjs' ile yerel test sunucusunda tarayıcı benzetimi. Gerçek ağ, telefon, mikrofon doğrulaması değildir.
 
 ## Bağımsız bileşenler
 
-- Araştırma için `python deney/takip.py yuruyus` komutu iki yayın dizininde sabit bir konu arar. Diğer konular egzersiz, ses ve astronomi. Bir saatlik önbellek ve yarım iş durumu kullanıcı klasöründeki .saturn-literatur içinde saklanır. Aynı konu için tek örnek açın. Sürekli yerel kullanımda `--izle` seçeneği gerekir. Ctrl+C ile durur. Otomatik başlangıç kurulmaz. Raporu Çalışma masası içindeki Günlük durum ve yayınlar bölümünde açabilirsiniz. DOI eşleşmesi ve sözcük örtüşmesi bilimsel doğrulama sağlamaz.
+- Araştırma için `python deney/takip.py yuruyus` komutu iki yayın dizininde sabit bir konu arar. Diğer konular egzersiz, ses, zeka ve astronomi. Birden çok konu örneği: python deney/takip.py ses zeka --izle. Son tam rapor, kısmi sonuçlardan ayrı tutulur. Bir saatlik önbellek ve yarım iş durumu kullanıcı klasöründeki .saturn-literatur içinde saklanır. Aynı konu için tek örnek açın. Sürekli yerel kullanımda `--izle` seçeneği gerekir. Ctrl+C ile durur. Otomatik başlangıç kurulmaz. Raporu Çalışma masası içindeki Günlük durum ve yayınlar bölümünde açabilirsiniz. DOI eşleşmesi ve sözcük örtüşmesi bilimsel doğrulama sağlamaz.
 - Yerel iOS prototipinde `python3 ios/project.py` Xcode projesini oluşturur. Saat, cihaz durumu, 25 dakika odak, iptal ve dur komutları vardır. Uygulama açıkken kullanıcının başlattığı dinleme en fazla 20 saniyedir. Türkçe cihaz içi tanıma hazır olmadığında yazıya geçer. Site bağlantısı ayrı açılır. Eşitleme veya arka planda sürekli ses kaydı yoktur. Simülatör derlemesi cihaz dağıtım imzası içermez.
 
 ## Yayın kararı

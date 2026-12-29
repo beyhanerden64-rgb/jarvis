@@ -11,12 +11,12 @@
    if(!Array.isArray(list))throw Error('Katalog yanıtı eksik');
    const rows=[];
    for(const a of list.slice(0,24)){
-     const title=String(i?a?.title?.[0]||'':a?.title||'').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim().slice(0,250);
+     const title=String(i?a?.title?.[0]||'':a?.title||'').replace(/<[^>]*>/g,'').replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/g,' ').trim().slice(0,250);
      const id=String(i?a?.DOI:a?.doi).trim().toLowerCase();
      const parts=a?.published?.['date-parts']?.[0];
      const date=i&&Array.isArray(parts)?parts.map(n=>String(n).padStart(2,'0')).join('-'):a?.firstPublicationDate;
      if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||dates(new Date(date+'T12:00:00'))!==date||date>dates(now)||date<dates(now-365*DAY))continue;
-     if(!/^10\.\d{4,9}\/[-a-z0-9._;()/+:]{2,160}$/.test(id)||id.includes('/../')||title.length<8||/retract(ed|ion)|withdrawn|expression of concern/i.test(title)||a?.isRetracted==='Y')continue;
+     if(!/^10\.\d{4,9}\/[-a-z0-9._;()/+:]{2,160}$/.test(id)||id.split('/').some(x=>!x||x==='.'||x==='..')||title.length<8||/retract(ed|ion)|withdrawn|expression of concern/i.test(title)||a?.isRetracted==='Y')continue;
      rows.push({id,title,date,sources:[names[i]]});
    }
    return rows;
@@ -25,8 +25,12 @@
    const items=new Map();
    for(const row of batches.flat()){
      const old=items.get(row.id);
-     if(old){old.sources=[...new Set([...old.sources,...row.sources])];if(row.date<old.date)old.date=row.date}
-     else items.set(row.id,{...row});
+     if(old){
+       old.sources=[...new Set([...old.sources,...row.sources])];
+       for(const field of ['title','date']){
+         if(old[field].toLowerCase()!==row[field].toLowerCase()&&!old.conflicts.includes(field))old.conflicts.push(field);
+       }
+     }else items.set(row.id,{...row,conflicts:[]});
    }
    return [...items.values()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10);
  }
@@ -37,7 +41,7 @@
  const choices=[['Ses tanıma','speech recognition'],['Yapay zekâ','artificial intelligence'],['Yürüyüş','gait rehabilitation'],['Egzersiz','exercise physiotherapy'],['Astronomi','stellar spectroscopy']];
  const key='saturn.discovery.v1',el=document.createElement('details');
  el.id='satDiscovery';
- el.innerHTML='<summary>Yayın radarı</summary><div class="drBody"><p>Son 12 ay · Europe PMC ve Crossref. Yalnızca seçilen hazır konu gönderilir. Başlıklar bilimsel onay anlamına gelmez.</p><label>Konu <select></select></label><label><input type="checkbox"> Saatlik otomatik tarama</label><div class="row"><button class="btn" type="button">Şimdi tara</button><button class="btn" type="button">Durdur</button></div><output aria-live="polite"></output><ol></ol><button type="button" class="btn">Radarı ve öğrenilen çizim kalitesini sıfırla</button></div>';
+ el.innerHTML='<summary>Yayın radarı</summary><div class="drBody"><p>Son 12 ay · Europe PMC ve Crossref. Yalnızca seçilen hazır konu gönderilir. Başlıklar bilimsel onay anlamına gelmez.</p><label>Konu <select></select></label><label><input type="checkbox"> Saatlik otomatik tarama · Son künyeler bu sekmede en fazla 24 saat saklanır.</label><div class="row"><button class="btn" type="button">Şimdi tara</button><button class="btn" type="button">Durdur</button></div><output aria-live="polite"></output><ol></ol><button type="button" class="btn">Radarı ve öğrenilen çizim kalitesini sıfırla</button></div>';
  panel.prepend(el);
  window.jarvisRota.ekle({id:'kesif.radar',grup:'Araştırma',ornek:['yayın radarını aç'],kalip:/^yayin radarini ac$/,is:()=>{
    if(!allowed())return 'Yayın radarı için önce kilidi aç.';
@@ -60,6 +64,31 @@
    }catch{}
  }
  function save(){if(persist())try{localStorage.setItem(key,JSON.stringify({topic,auto:enabled,weight,due}))}catch{msg.textContent+=' Tercih yalnız bu sekmede geçerli.'}}
+ const snapshotKey='saturn.results.574';
+ function forgetResults(){try{sessionStorage.removeItem(snapshotKey)}catch{}}
+ function snapshot(){
+   if(!enabled||!persist()){forgetResults();return}
+   try{sessionStorage.setItem(snapshotKey,JSON.stringify({topic,batches:cache.get(topic)||[]}))}
+   catch{forgetResults()}
+ }
+ function restore(){
+   if(!enabled||!persist()){forgetResults();return}
+   if(cache.has(topic))return;
+   try{
+     const s=sessionStorage.getItem(snapshotKey);
+     if(!s||s.length>100000)return;
+     const data=JSON.parse(s),now=Date.now(),rows=[];
+     if(data?.topic!==topic||!Array.isArray(data.batches))return;
+     for(const i of [0,1]){
+       const b=data.batches[i];
+       if(!Number.isSafeInteger(b?.at)||b.at>now||b.at<=now-DAY||!Array.isArray(b.items))continue;
+       const records=b.items.slice(0,24).map(x=>({title:x?.title,doi:x?.id,firstPublicationDate:x?.date}));
+       const items=parse(0,{resultList:{result:records}},now).map(r=>({...r,sources:[names[i]]}));
+       rows[i]={at:b.at,items};
+     }
+     if(rows.length)cache.set(topic,rows);else forgetResults();
+   }catch{forgetResults()}
+ }
  function abort(){clearTimeout(timer);op?.abort();op=null;run.disabled=false;stop.disabled=!enabled}
  function schedule(){
    clearTimeout(timer);
@@ -71,10 +100,12 @@
    results.replaceChildren();msg.textContent=note;
    if(!allowed())return;
    const rows=cache.get(topic)||[];
+   for(const i of [0,1])if(rows[i]&&(rows[i].at<=Date.now()-DAY||rows[i].at>Date.now()))delete rows[i];
    for(const r of merge(rows.filter(Boolean).map(a=>a.items))){
      const li=document.createElement('li'),link=document.createElement('a'),info=document.createElement('small');
      link.href='https://doi.org/'+r.id;link.textContent=r.title;link.target='_blank';link.rel='noopener noreferrer';
-     info.textContent=r.date+' · '+r.sources.join(' + ');
+     const fields=r.conflicts.map(k=>k==='date'?'tarih':'başlık');
+     info.textContent=r.date+' · '+r.sources.join(' + ')+(fields.length?' · Künye uyuşmuyor: '+fields.join(' ve ')+'. DOI bağlantısından özgün kaydı kontrol et.':'');
      li.append(link,info);results.append(li);
    }
  }
@@ -120,29 +151,36 @@
    const time=t=>new Date(t).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'});
    const last=rows.map((r,i)=>r&&names[i]+' '+time(r.at)).filter(Boolean);
    show(status.join(' · ')+(last.length?'\nSon başarılı tarama: '+last.join(' · '):'')+(enabled?'\nOtomatik tarama açık.':''));
-   save();schedule();
+   save();snapshot();schedule();
  }
  function suspend(){abort();msg.textContent='';results.replaceChildren();if(!document.hidden&&!allowed()){enabled=false;cache.clear();select.value='0';auto.checked=false}}
  function resume(){
    if(!allowed()){suspend();return}
-   if(!op){read();select.value=String(topic);auto.checked=enabled;stop.disabled=!enabled;
-   if(!msg.textContent)show((enabled?'Otomatik tarama açık. ':'Elle tarama. ')+(cache.has(topic)?'Önceki oturum içi sonuçlar.':''));
+   if(!op){read();restore();select.value=String(topic);auto.checked=enabled;stop.disabled=!enabled;
+   if(!msg.textContent)show((enabled?'Otomatik tarama açık. ':'Elle tarama. ')+(cache.has(topic)?'Önceki sonuçlar · '+cache.get(topic).filter(Boolean).map(r=>new Date(r.at).toLocaleString('tr-TR')).join(' / '):''));
    if(enabled&&!cache.has(topic)&&due.length===names.length&&due.every(x=>x>Date.now()))msg.textContent+=' Sonuçlar bu sekmede saklanır. Yeni tarama için Şimdi tara.';
    schedule()}
  }
- function disable(){enabled=false;auto.checked=false;paused=true;abort();save();show('Otomatik tarama durdu.')}
- auto.onchange=()=>{if(!allowed())return;if(!auto.checked){disable();return}enabled=true;paused=false;save();stop.disabled=false;show('Saatlik tarama açık.');schedule()};
- select.onchange=()=>{if(!allowed())return;abort();topic=clean(+select.value);due=[];save();show('Konu: '+choices[topic][0]);schedule()};
+ function disable(){enabled=false;auto.checked=false;paused=true;abort();forgetResults();save();show('Otomatik tarama durdu.')}
+ auto.onchange=()=>{if(!allowed())return;if(!auto.checked){disable();return}enabled=true;paused=false;save();snapshot();stop.disabled=false;show('Saatlik tarama açık.');schedule()};
+ select.onchange=()=>{if(!allowed())return;abort();topic=clean(+select.value);due=[];weight=[];save();snapshot();show('Konu: '+choices[topic][0]);schedule()};
  run.onclick=()=>scan(true);
  stop.onclick=disable;
  reset.onclick=()=>{if(!allowed())return;disable();cache.clear();weight=[];due=[];select.value='0';topic=0;try{localStorage.removeItem('saturn.draw.v1');localStorage.removeItem(key)}catch{}show('Tercihler ve sonuçlar sıfırlandı.')};
+ document.getElementById('coreMemory')?.addEventListener('change',()=>{
+   if(window.SaturnCore.privateOff()){
+     enabled=false;paused=true;abort();cache.clear();forgetResults();auto.checked=false;
+     try{localStorage.removeItem(key)}catch{}
+     show('Yerel hafıza kapalı. Otomatik tarama durdu.');
+   }
+ });
  document.getElementById('estop')?.addEventListener('click',()=>{if(allowed())disable();else suspend()});
  for(const e of ['online','pageshow'])addEventListener(e,resume);
  navigator.connection?.addEventListener?.('change',resume);
  addEventListener('offline',()=>{abort();show('Çevrimdışı · Önceki sonuçlar')});
  addEventListener('pagehide',suspend);
  document.addEventListener('visibilitychange',resume);
- addEventListener('storage',e=>{if(e.key===key||e.key===null){abort();paused=false;msg.textContent='';resume()}});
+ addEventListener('storage',e=>{if(e.key===key||e.key==='jarvisapp.core.memory'||e.key===null){abort();paused=false;enabled=false;cache.clear();msg.textContent='';resume()}});
  const guard=new MutationObserver(resume);
  for(const id of ['lock','gate']){const node=document.getElementById(id);if(node)guard.observe(node,{attributes:true,attributeFilter:['hidden']})}
  resume();

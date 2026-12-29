@@ -14,5 +14,9 @@ const x=parse(0,{resultList:{result:[e,{...e,doi:'javascript:bad'}, {...e,firstP
 const y=parse(1,{message:{items:[b,{...b,published:{'date-parts':[[2027,1,1]]}}]}},now);
 a.equal(x.length,1);a.equal(y.length,1);
 a.equal(merge([x,y]).length,1);a.equal(merge([x,y])[0].sources.length,2);
+const mismatch=merge([x,[{...y[0],date:'2026-12-15',title:'A different speech study'}]])[0];
+a.deepEqual(mismatch.conflicts.sort(),['date','title']);
+a.equal(merge([x,y])[0].conflicts.length,0);
+a.equal(parse(0,{resultList:{result:[{...e,doi:'10.1234/path/..'}]}},now).length,0);
 a.throws(()=>parse(1,{error:'bad'},now));
 console.log('PASS Matrix · 6 sahne, 10 dk sınırı, saat geri alma, performans, yayın tarihi ve DOI birleştirme');

@@ -12,7 +12,7 @@ for f,expected in files.items():
     shutil.copy(src,out/f)
 for f in ['paket.json','baslat.py','bg/deneme572.py','deney/takip.py']:
     shutil.copy(root/f,out/Path(f).name)
-(out/'BASLA.txt').write_text("""SATURN 57.3.0 · Yerel deneme
+(out/'BASLA.txt').write_text("""SATURN 57.4.0 · Yerel deneme
 
 Bu paket test içindir. Mevcut kurulumun üzerine kopyalamayın.
 Arşivi ayrı bir klasöre çıkarın. Python 3.10 veya üstü ile bu klasörde
@@ -29,6 +29,8 @@ Kalıcı kullanım için tasarlanmadı. Bilgisayar yardımcısı kurulmaz.
 Sistem > Çalışma masası bölümünde ilk olarak Hatalar ve izinler listesini sınayın.
 Arka planlar galerisinde Kehribar Satürn, Prizma Akıntısı, Veri Küresi ve Ses Tacı var.
 İsteğe bağlı yayın taramasında python takip.py yuruyus komutu iki açık dizine bağlanır.
+Arka planda iki konu için: python takip.py ses zeka --izle
+Komut açık kaldığı sürece çalışır. Ctrl+C durdurur. Son tam rapor .son-tam.json ile biter.
 Sonuçlar kullanıcı klasöründeki .saturn-literatur içinde saklanır.
 """,encoding='utf-8-sig')
 subprocess.run([sys.executable,'-B','deneme572.py','--test'],cwd=out,check=True)

@@ -54,7 +54,7 @@
  function ranked(docs,q,links){
   const terms=tokens(q),df=new Map(),edges=new Map();
   if(!terms.length)return 'Aranacak konuyu yaz.';
-  const rows=docs.sort((a,b)=>b.t-a.t).slice(0,800).map(doc=>{
+  const rows=docs.sort((a,b)=>b.t-a.t).slice(0,2500).map(doc=>{
    const keys=tokens(doc.text);
    for(const k of keys)df.set(k,(df.get(k)||0)+1);
    return {doc,keys};
@@ -73,7 +73,12 @@
    const list=[...edges].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,n])=>labels.get(k)+' · '+n+' kayıt');
    return list.length?'Aynı kayıtlarda geçen konular\n'+list.join('\n'):'Birlikte geçen başka konu bulunamadı.';
   }
-  return hits.sort((a,b)=>b.score-a.score||b.doc.t-a.doc.t).map(x=>x.doc);
+  const seen=new Set();
+  return hits.sort((a,b)=>b.score-a.score||b.doc.t-a.doc.t).map(x=>x.doc).filter(doc=>{
+    const key=doc.kind+'|'+normalize(doc.text);
+    if(seen.has(key))return false;
+    seen.add(key);return true;
+  });
  }
  const visible=x=>x&&!x.private&&!x.arsiv&&!x.archived&&!x.done&&!x.deleted&&!x.silindi&&!x.incognito&&!x.hidden;
  function recall(q){
@@ -82,7 +87,7 @@
   const local=f.match(/^yerel (hafizada ara|baglantilar)(?: (.*))?$/);
   if(local&&sensitive(q))return 'Kişisel bilgi içermeyen bir konu yaz.';
   const docs=[...items.filter(visible).map(x=>({kind:x.kind,t:x.mt||x.created,text:[x.title,x.text].filter(Boolean).join(' ')})),
-    ...archive.slice(-400).filter(x=>visible(x)&&!sensitive(x.a||'')&&!/^yerel (hafizada ara|baglantilar)\b/.test(normalize(x.q))).map(x=>({kind:'konuşma',t:x.t,text:x.q}))].filter(x=>x.text&&!sensitive(x.text)&&x.t>0&&x.t<=now()&&normalize(x.text)!==f);
+    ...archive.slice(local?-2000:-400).filter(x=>visible(x)&&!sensitive(x.a||'')&&!/^yerel (hafizada ara|baglantilar)\b/.test(normalize(x.q))).map(x=>({kind:'konuşma',t:x.t,text:x.q}))].filter(x=>x.text&&!sensitive(x.text)&&x.t>0&&x.t<=now()&&normalize(x.text)!==f);
   let matches;
   if(local){
    matches=ranked(docs,local[2]||'',local[1]==='baglantilar');
@@ -156,7 +161,23 @@
  role('fizyovita','Fizyovita sayfa denetimi','ağ',checkSite,v=>hasUrl(v)&&v.includes('H1'));
  role('innovation','Whisper.cpp sürümü','ağ',async(_,signal)=>{const r=await get(pubSites.innovation,signal);required(r.tag_name&&r.published_at&&r.html_url?.startsWith('https://github.com/ggml-org/whisper.cpp/'));return short(r.tag_name)+' · '+r.published_at+'\n'+r.html_url},hasUrl);
  role('content','YouTube planı','kişisel',a=>{const q=short(a.q);return ['Başlık · '+q+' nasıl çalışır?','0–3 sn · '+q+' hakkında tek soru sor.','3–25 sn · Önce tahmini, sonra gözlemi göster.','25–35 sn · '+q+' için açıklamayı kaynakla eşleştir.','35–40 sn · İzleyiciden bir sonraki deneyi seçmesini ve abone olmasını iste.'].join('\n')},v=>v.includes('Başlık'));
- role('vision','Kamera görüntü ölçümü','kişisel',()=>{const video=Array.from(document.querySelectorAll('video')).find(v=>v.srcObject?.getVideoTracks?.().some(t=>t.readyState==='live'&&t.enabled)&&v.readyState>=2&&v.videoWidth);required(video,'Önce izinle kamerayı aç');const canvas=document.createElement('canvas');canvas.width=64;canvas.height=48;const ctx=canvas.getContext('2d');ctx.drawImage(video,0,0,64,48);const d=ctx.getImageData(0,0,64,48).data;let y=0;for(let i=0;i<d.length;i+=4)y+=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];return video.videoWidth+' × '+video.videoHeight+' · Ortalama parlaklık %'+Math.round(y/3072/2.55)},v=>v.includes('parlaklık'));
+ role('vision','Kamera görüntü ölçümü','kişisel',()=>{
+   const video=Array.from(document.querySelectorAll('video')).find(v=>!v.paused&&!v.ended&&v.srcObject?.getVideoTracks?.().some(t=>t.readyState==='live'&&t.enabled&&!t.muted)&&v.readyState>=2&&v.videoWidth&&v.videoHeight);
+   required(video&&!document.hidden,'Önce izinle kamerayı aç');
+   const canvas=document.createElement('canvas');canvas.width=64;canvas.height=48;
+   const ctx=canvas.getContext('2d');required(ctx,'Görüntü okunamadı');
+   ctx.drawImage(video,0,0,64,48);
+   const d=ctx.getImageData(0,0,64,48).data;
+   let sum=0,sq=0,dark=0,light=0;
+   for(let i=0;i<d.length;i+=4){
+     const y=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];
+     sum+=y;sq+=y*y;if(y<12)dark++;if(y>243)light++;
+   }
+   const n=d.length/4,mean=sum/n,contrast=Math.sqrt(Math.max(0,sq/n-mean*mean));
+   const tip=dark>.65*n?'Çok karanlık; ışığı artır.':light>.65*n?'Çok aydınlık; doğrudan ışığı azalt.':'';
+   return video.videoWidth+' × '+video.videoHeight+' · Ortalama parlaklık %'+Math.round(mean/2.55)+' · '+tip+
+     ' Parlaklık kontrastı (standart sapma): '+Math.round(contrast)+'/255.'+(contrast<12?' Düşük kontrast.':'')+' Tek kare, 64 × 48 örnek; netlik ölçümü değil.';
+ },v=>v.includes('parlaklık'));
  role('translation','Yerel çeviri','kişisel',async(a,signal)=>{const T=W.Translator;required(T,'Tarayıcıda yerel çeviri yok');const opts={sourceLanguage:'tr',targetLanguage:a.lang==='de'?'de':'en'};required(await T.availability(opts)==='available','Dil paketi kurulu değil');const tr=await T.create({...opts,signal});try{return await tr.translate(a.q,{signal})}finally{tr.destroy()}},nonempty,15000);
  role('verification','Kaynak teyidi','kişisel',()=>{const r=S.get('webResHist',[])[0];required(r?.report&&Array.isArray(r.sources),'Araştırma kaydı yok');const refs=[...r.report.matchAll(/\[(\d+)\]/g)].map(m=>r.sources[Number(m[1])-1]);required(refs.length&&refs.every(x=>/^https:\/\//.test(x?.url||'')),'Eksik atıf');return refs.length+' atıf, '+new Set(refs.map(x=>new URL(x.url).hostname)).size+' alan adı. Bağlantı eşleşmesi kontrol edildi. Olgusal teyit bekliyor.'},v=>v.includes('atıf'));
  role('hava','Hava tahmini','ağ',(a,signal)=>W.jarvisForecast.weather(a.city,a.day,1,signal),v=>nonempty(v)&&v.includes('°C')&&!/NaN|undefined/.test(v),32000);
@@ -237,6 +258,32 @@
   const text=strip(r.text),checked=guardReview(a.q,text,a.review);
   return checked===text?'Ollama · '+short(r.data.model)+'\n'+text:'Yerel denetim · '+checked
  },v=>/^(?:Ollama|Yerel kural|Yerel denetim) · /.test(v),30000);
+ async function reviewTeam(q,signal){
+   required(!restricted()&&typeof q==='string'&&q.trim()&&q.length<=160&&!sensitive(q)&&!/[<>\r\n\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(q),'Kişisel bilgi içermeyen kısa bir konu gerekli');
+   const stamp=epoch,seen=new Set(),lines=[],labels={plan:'Plan',check:'Sınama',risk:'Risk'};
+   const guard=()=>{signal?.throwIfAborted();if(stamp!==epoch||restricted()||document.hidden)throw new DOMException('İptal','AbortError')};
+   guard();
+   if(typeof pcLocal==='undefined'||!pcLocal)return {unique:0,guarded:0,text:'Yerel model çalışmadı. Windows yardımcısını bağla.\nElle kontrol: Beklenen sonucu tanımla. Önce bir kopyada dene. Bağlantı kesildiğinde nasıl geri döneceğini sına.'};
+   let guarded=0;
+   for(const review of reviewModes.keys()){
+     guard();
+     const label=labels[review]+' · ';
+     try{
+       const v=await run('local',{q:q.trim(),review},signal);
+       guard();
+       if(v.startsWith('Yerel denetim · ')){guarded++;lines.push(label+v);continue}
+       const body=v.slice(v.indexOf('\n')+1).trim();
+       const key=normalize(body);
+       if(!key||sensitive(body)){guarded++;lines.push(label+'Yanıt gösterime uygun değil.');continue}
+       if(seen.has(key)){lines.push(label+'Önceki yanıtı tekrarladı.');continue}
+       seen.add(key);lines.push(label+v);
+     }catch(err){
+       guard();if(err.name==='AbortError')throw err;
+       lines.push(label+(err.name==='TimeoutError'?'Süre doldu.':'Yanıt alınamadı.'));
+     }
+   }
+   return {unique:seen.size,guarded,text:seen.size+'/3 farklı model yanıtı · Aynı yerel modelin ayrı görevleri; bağımsız doğrulama değildir.\n\n'+lines.join('\n\n')};
+ }
  const plan=['health','browser','debug','security','voice'];
  role('orchestrator','Sistem denetimi','yerel',async(_,signal)=>{const out=[];for(const id of plan){signal.throwIfAborted();const v=await run(id,{},signal);out.push(roles.get(id).label+'\n'+v)}return out.join('\n\n')},v=>plan.every(k=>v.includes(roles.get(k).label)),45000);
 
@@ -361,7 +408,7 @@
   const quant=q=>l[Math.ceil(q*l.length)-1];
   return l.length+' adım · Ort. '+Math.round(l.reduce((a,b)=>a+b,0)/l.length)+' ms · Medyan '+quant(.5)+' ms · P95 '+quant(.95)+' ms';
  };
- W.SaturnCore=Object.freeze({intent,route,run,stop,stats,historyRows,privateOff,diagnose,silentOnly,restricted,denied,onStep:fn=>{bus.addEventListener('step',fn);return ()=>bus.removeEventListener('step',fn)},roles:[...roles.values()].map(({id,label,scope,timeout,cost})=>({id,label,scope,timeout,cost}))});
+ W.SaturnCore=Object.freeze({intent,route,run,stop,reviewTeam,stats,historyRows,privateOff,diagnose,silentOnly,restricted,denied,onStep:fn=>{bus.addEventListener('step',fn);return ()=>bus.removeEventListener('step',fn)},roles:[...roles.values()].map(({id,label,scope,timeout,cost})=>({id,label,scope,timeout,cost}))});
  const panel=document.getElementById?.('corePanel');
  if(!panel)return;
  const ui=id=>document.getElementById('core'+id);

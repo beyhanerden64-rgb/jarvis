@@ -40,6 +40,13 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
    a.match(await root.locator('small').innerText(),/Europe PMC \+ Crossref/);
    a.equal(await root.locator('a').getAttribute('href'),'https://doi.org/10.1234/sat.dv');
    a.equal(calls.filter(s=>/query.title=|TITLE_ABS/.test(s)).length,2);
+   await root.locator('input').check();
+   await p.reload();
+   await p.waitForFunction(()=>document.querySelector('#satDiscovery li a'));
+   a.equal(await root.locator('li').count(),1);
+   a.equal(calls.filter(s=>/query.title=|TITLE_ABS/.test(s)).length,2);
+   await p.evaluate(()=>document.querySelectorAll('#satDiscovery button')[1].click());
+   a.equal(await p.evaluate(()=>sessionStorage.getItem('saturn.results.574')),null);
    a.equal(h.errs.length,0,JSON.stringify(h.errs));
    console.log('PASS '+BR+' Matrix sesli metin yolu, iki taklit kaynak, tek DOI ve görünür kaynak bağlantısı');
  }finally{await h.b.close()}

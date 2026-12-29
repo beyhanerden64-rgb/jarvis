@@ -5,7 +5,7 @@
   if(!core)return;
   const normalize=t=>fold(String(t||'')).replace(/['’]/g,' ').replace(/[.,!?:;]+/g,' ').replace(/\s+/g,' ').trim()
     .replace(/^(?:hey )?(?:saturn|ayse|jarvis) /,'').replace(/^(?:bana |lutfen )+/,'').replace(/ lutfen$/,'');
-  const historyRows=()=>core.historyRows?.()??store.get('core.log',[]);
+  const historyRows=()=>{const a=core.historyRows?.()??store.get('core.log',[]);return Array.isArray(a)?a.filter(r=>r&&typeof r.id==='string'&&Number.isSafeInteger(r.t)):[]};
   const memoryEnabled=()=>[true,1,'1','true'].includes(store.get('core.memory',true));
   const role=id=>core.roles.find(r=>r.id===id);
   const name=id=>role(id)?.label||'İşlem';
@@ -44,8 +44,7 @@
     const a=aliases().find(r=>r.key===m[1]);
     return a?preset(a.pack):null;
   }
-  function usage(){
-    if(core.restricted()||!memoryEnabled())return 'Kullanım önerileri kapalı.';
+  function patterns(){
     const hour=t=>new Date(t).getHours();
     const n=hour(date());
     const bucket=h=>h<6?'gece':h<12?'sabah':h<18?'öğleden sonra':'akşam';
@@ -57,7 +56,24 @@
       freq.get(rec.id).add(new Date(rec.t).toDateString());
     }
     const common=[...freq].sort((a,b)=>b[1].size-a[1].size).filter(x=>x[1].size>=2).slice(0,3);
-    return common.length?'Bu saat diliminde en az iki ayrı gün kullandığın araçlar · '+bucket(n)+'\n'+common.map(([id,days])=>name(id)+' · '+days.size+' gün').join('\n'):'Öneri için iki ayrı günde aynı saat diliminde sonuç gerekli.';
+    return {common,period:bucket(n)};
+  }
+  function usage(){
+    if(core.restricted()||!memoryEnabled())return 'Kullanım önerileri kapalı.';
+    const {common,period}=patterns();
+    return common.length?'Bu saat diliminde en az iki ayrı gün kullandığın araçlar · '+period+'\n'+common.map(([id,days])=>name(id)+' · '+days.size+' gün').join('\n'):'Öneri için iki ayrı günde aynı saat diliminde sonuç gerekli.';
+  }
+  function suggest(){
+    if(core.restricted())return null;
+    const steps=pending();
+    if(steps)return {kind:'pending',steps,why:'Son 30 dakikada yarım kalan kontroller'};
+    if(!memoryEnabled())return null;
+    const problem=audit();
+    if(problem)return {kind:'audit',steps:preset('yerel hata ozeti'),why:problem};
+    const {common,period}=patterns();
+    const recent=common.filter(([id])=>['health','debug','browser','voice','security','finance','news'].includes(id));
+    if(!recent.length)return null;
+    return {kind:'routine',why:'Son 7 günde en az iki ayrı gün · '+period,steps:recent.map(([id])=>({id}))};
   }
   function timeline(){
     if(core.restricted()||!memoryEnabled())return '';
@@ -92,24 +108,31 @@
       'Sayılar yalnız bu tarayıcıdaki çekirdek adımlarına aittir.'].join('\n');
   }
   function literature(data){
-    if(core.restricted()||data?.schema!=='saturn.literature.1'||!['yuruyus','egzersiz','ses','astronomi'].includes(data.topic)||!Array.isArray(data.rows)||data.rows.length>24)throw Error('Biçim');
+    if(core.restricted()||data?.schema!=='saturn.literature.1'||!['yuruyus','egzersiz','ses','astronomi','zeka'].includes(data.topic)||!Array.isArray(data.rows)||data.rows.length>24)throw Error('Biçim');
     const sources=['Europe PMC','Crossref'];
     const usable=s=>sources.includes(s)&&Number.isSafeInteger(data.sources?.[s])&&data.sources[s]*1000<=date()&&date()-data.sources[s]*1000<86400000;
     const seen=new Set();
     const rows=data.rows.map(r=>{
-      if(!Array.isArray(r.sources)||!r.sources.length||!r.sources.every(usable)||!Array.isArray(r.conflicts)||typeof r.title!=='string'||r.title.length>320||typeof r.doi!=='string'||!/^10\.\d{4,9}\/[-a-z0-9._;()/+:]{1,190}$/.test(r.doi)||seen.has(r.doi)||!/^\d{4}-\d\d-\d\d$/.test(r.date)||!(Date.parse(r.date)<=date())||date()-Date.parse(r.date)>367*86400000)throw Error('Kayıt');
+      if(!Array.isArray(r.sources)||!r.sources.length||!r.sources.every(usable)||!Array.isArray(r.conflicts)||typeof r.title!=='string'||r.title.length>320||typeof r.doi!=='string'||!/^10\.\d{4,9}\/[-a-z0-9._;()/+:]{1,190}$/.test(r.doi)||r.doi.split('/').some(x=>!x||x==='.'||x==='..')||seen.has(r.doi)||!/^\d{4}-\d\d-\d\d$/.test(r.date)||!(Date.parse(r.date)<=date())||new Date(r.date).getUTCDate()!==Number(r.date.slice(-2))||date()-Date.parse(r.date)>367*86400000)throw Error('Kayıt');
       seen.add(r.doi);
       const count=new Set(r.sources).size;
       return r.date+' · '+count+' dizin'+(r.conflicts.length?' · künye uyuşmuyor':'')+'\n'+r.title.replace(/[\u0000-\u001F\u202a-\u202e\u2066-\u2069]/g,' ')+'\nDOI '+r.doi;
     });
     return [sources.filter(usable).length+'/2 son 24 saatte sorgulanan dizin · '+rows.length+' yayın','Yerel dosyanın beyanıdır. Tam metin ve bilimsel sonuç doğrulanmadı.',...rows].join('\n\n');
   }
-  let pendingOnline=false;
-  const recheck=()=>{if(!pendingOnline||document.hidden||!navigator.onLine||core.restricted()||active||!opt('recover',false)||!visible())return;
-    const saved=pending();
-    const list=pendingOnline;
-    pendingOnline=false;
-    if(Array.isArray(list)&&JSON.stringify(saved)===JSON.stringify(list)&&list.every(s=>['health','debug','browser','voice','security','finance','hava','news'].includes(s.id)))launch(list,true)};
+  const eligible=steps=>valid(steps)&&steps.every(s=>['health','debug','browser','voice','security','finance','hava','news'].includes(s.id));
+  function claimRetry(){
+    if(!navigator.onLine||active||core.restricted()||!memoryEnabled()||!opt('recover',false))return null;
+    const m=store.get(pendingKey,null);
+    if(m?.offline!==true||!eligible(m.steps)||JSON.stringify(m.steps)!==JSON.stringify(pending())||store.get('desk.prefs',{}).recover!==true||store.set(pendingKey,{...m,offline:false})===false)return null;
+    return m.steps;
+  }
+  const recheck=()=>{
+    if(document.hidden||active||core.restricted()||!visible()||!navigator.onLine||!opt('recover',false))return;
+    const resume=()=>{if(visible()){const steps=claimRetry();if(steps)return launch(steps,true)}};
+    if(navigator.locks?.request)navigator.locks.request('saturn.desk.retry',{ifAvailable:true},lock=>lock?resume():null).catch(()=>{});
+    else resume();
+  };
 
   function plan(text){
     if(typeof text!=='string'||text.length>220||/[\n\r]/.test(text))return null;
@@ -134,10 +157,9 @@
   const valid=a=>Array.isArray(a)&&a.length>0&&a.length<=5&&a.every(r=>r&&accept.has(r.id)&&Object.keys(r).every(k=>['id','day','city'].includes(k))
     &&(r.day===undefined||(['personal','hava'].includes(r.id)&&(r.day===0||r.day===1)))&&(r.id==='hava'?r.city==='Cizre':r.city===undefined));
   let generation=0, active=null, timer=0, refresh=()=>{}, view=()=>{}, captured=null;
-  const pending=()=>{const m=store.get(pendingKey,null);return m&&Number.isSafeInteger(m.at)&&m.at<=date()&&m.at>date()-1800000&&valid(m.steps)?m.steps:null};
+  const pending=()=>{if(core.restricted())return null;const m=store.get(pendingKey,null);return m&&Number.isSafeInteger(m.at)&&m.at<=date()&&m.at>date()-1800000&&valid(m.steps)?m.steps:null};
   function cancel(keep=false){
     generation++;
-    pendingOnline=false;
     if(active)active.controller.abort();
     active=null;if(!keep)store.set(pendingKey,null);
     refresh();
@@ -173,9 +195,9 @@
         }
         check();
         const out=(steps.length-retry.length)+'/'+steps.length+' adım sonuç verdi · '+Math.round(performance.now()-begin)+' ms\n'+lines.join('\n\n');
-        if(lostNetwork&&retry.length)pendingOnline=retry;
+        if(lostNetwork&&memoryEnabled()&&eligible(retry))store.set(pendingKey,{at:date(),steps:retry,offline:true});
         write(out);return out;
-      }finally{if(active===op)active=null;refresh();if(pendingOnline&&navigator.onLine)queueMicrotask(recheck)}
+      }finally{if(active===op)active=null;refresh();if(lostNetwork&&navigator.onLine)queueMicrotask(recheck)}
     };
     op.task=action();return op.task;
   }
@@ -265,7 +287,44 @@
       throw Error(failed?'Geri dönüş eksik. Yedeği koru ve kayıtlara bak.':'İçe aktarma durdu. Yazılan kayıtlar geri alındı.');
     }
   }
-  W.SaturnDesk=Object.freeze({route,plan,execute,cancel,pending,style,meter,spectrum,validateBackup,applyBackup,learn,forget,daily,literature,usage,timeline,audit});
+  const panels=['Görev','Hafıza','Proje','Araştırma','Bağlantı','İşlem'];
+  const flags=['clock','automatic','eco','audio'];
+  function decode(v){
+    if(core.restricted()||!memoryEnabled()||v?.schema!=='saturn.view.1'||Object.keys(v).length!==6||
+       !Array.isArray(v.pins)||v.pins.length!==6||!panels.every(p=>v.pins.includes(p))||
+       !flags.every(k=>Object.hasOwn(v,k)&&typeof v[k]==='boolean'))throw Error('Görünüm geçersiz');
+    return {pins:v.pins.slice(),...Object.fromEntries(flags.map(k=>[k,v[k]]))};
+  }
+  function portable(){
+    const p=opt('pins',[]);
+    const pins=[...new Set([...(Array.isArray(p)?p:[]),...panels])].filter(x=>panels.includes(x));
+    const v={schema:'saturn.view.1',pins,...Object.fromEntries(flags.map(k=>[k,opt(k,false)]))};
+    decode(v);return v;
+  }
+  async function deviceReport(){
+    if(core.restricted()||document.hidden)throw Error('Kapalı');
+    const lines=['Bu cihaz · '+new Date().toLocaleString('tr-TR')];
+    const api=!!navigator.serviceWorker?.controller;
+    lines.push('Sayfanın çevrimdışı hizmeti: '+(api?'denetimde':'bağlı değil'));
+    try{
+      const cacheName='jarvis-app-'+APP_V;
+      const urls=[new URL('./',location.href).href,...Array.from(document.scripts).map(s=>s.src).filter(s=>s&&new URL(s).origin===location.origin)];
+      const required=[...new Set(urls)];
+      const present=await Promise.all(required.map(async u=>(await caches.match(u,{cacheName}))?.ok===true));
+      lines.push('Bu sürümün önbelleğinde ana sayfa ve yerel betikler: '+present.filter(Boolean).length+'/'+required.length);
+      if(present.includes(false))lines.push('Eksik: '+required.filter((u,i)=>!present[i]).map(u=>new URL(u).pathname.split('/').pop()||'ana sayfa').slice(0,5).join(', '));
+    }catch{lines.push('Önbellek doğrulanamadı.')}
+    for(const name of ['microphone','camera']){
+      let state;
+      try{state=(await navigator.permissions.query({name})).state}catch{}
+      lines.push((name==='camera'?'Kamera':'Mikrofon')+' izni: '+({granted:'verilmiş',denied:'kapalı',prompt:'sorulacak'}[state]||'okunamadı'));
+    }
+    const voices=W.speechSynthesis?.getVoices?.()||[];
+    lines.push('Cihazda listelenen yerel Türkçe ses: '+voices.filter(v=>v.localService&&/^tr(?:-|$)/i.test(v.lang)).length);
+    lines.push('Ses ve görüntü kaydı yapılmadı. Tam çevrimdışı kullanım için bağlantıyı kapatıp yeniden açılışı da dene.');
+    return lines.join('\n');
+  }
+  W.SaturnDesk=Object.freeze({route,plan,execute,cancel,pending,suggest,claimRetry,portable,decode,style,meter,spectrum,validateBackup,applyBackup,learn,forget,daily,literature,usage,timeline,audit});
   if(!$id('p-system'))return;
   const pane=document.createElement('details');
   pane.id='deskPane';
@@ -299,7 +358,7 @@
   @media(max-width:480px){#deskPane .twins button{min-height:46px}#deskPane .deck{padding-inline:9px}}
   body.sat-audio #orb,body.sat-audio #arkaCv,body.sat-audio .left,body.sat-audio .right{visibility:hidden!important}
   </style>
-  <summary>Çalışma masası · 57.3.0</summary>
+  <summary>Çalışma masası · 57.4.0</summary>
   <div class="deck">
    <div class="hero"><div class="chip">SATURN　/　CANLI DURUM</div>
     <div class="unit"><b id="deskStatus"></b><span id="deskPC"></span></div>
@@ -318,11 +377,27 @@
     </ul>
     <p>“Akıllı söz sonu aç” ek bir model indirir. “Akıllı söz sonu kapat” ile devre dışı bırakabilirsin.</p>
    </details>
+   <div class="twins"><button id="deskSuggest">Sıradaki kontrolü öner</button><button id="deskDevice">Cihazı ve önbelleği denetle</button></div>
+   <output id="deskAdvice" aria-live="polite"></output>
+   <button id="deskApply" hidden>Önerilen kontrolleri çalıştır</button>
+   <details class="node"><summary>Yerel model · Plan, sınama ve risk</summary>
+    <p>Aynı konuyu bağlı Windows yardımcısındaki Ollama modeline üç kez sorar. Kişisel bilgi yazma. Yanıtlar komut olarak çalıştırılmaz.</p>
+    <input id="deskSubject" aria-label="İnceleme konusu" type="text" autocomplete="off" maxlength="160" placeholder="Örnek: Yedekleri sınama">
+    <div class="twins"><button id="deskReview">Üç açıdan incele</button><button id="deskEnd" disabled>İncelemeyi durdur</button></div>
+    <output id="deskViews" aria-live="polite"></output>
+   </details>
    <label for="deskPlan">Kontrol listesi</label>
    <select id="deskPlan"><option value="cihaz hazirlik raporu">Cihaz ve ses</option><option value="sabah kontrol listesi">Sabah · plan, hava, haber, döviz</option><option value="yerel hata ozeti">Hatalar ve izinler</option><option value="piyasa veri kontrolu">Piyasa ve veri güncelliği</option></select>
    <div class="twins"><button class="solid" id="deskStart">Çalıştır</button><button id="deskStop">İptal et</button><button id="deskResume">Kalanı sürdür</button><button id="deskReady">15 ön koşulu gör</button></div>
    <output id="deskOutput" aria-live="polite"></output>
    <label><input type="checkbox" data-pref="recover">Ağ geri gelince açık panelde kalan uygun adımları bir kez dene</label>
+   <details class="node"><summary>Görünümü başka cihaza taşı</summary>
+    <p>Sadece panel sırası, renk, güç ve ses odağı tercihleri taşınır. Konuşma, hesap ve bağlantı bilgileri dahil değildir.</p>
+    <button id="deskExport">Görünüm dosyasını indir</button>
+    <input type="file" aria-label="Görünüm dosyasını seç" accept=".json,application/json" id="deskImport">
+    <output id="deskTransfer" aria-live="polite"></output>
+    <button id="deskSetView" hidden>Bu görünümü uygula</button>
+   </details>
    <details class="node"><summary>Kendi sesli kısayollarım</summary>
     <p>Yukarıdaki listeye kişisel bilgi içermeyen bir ad ver. Örneğin “Kontrolüm pusula”. Bu cihazda kalır. Adım ekleme veya dış işlem yapma yetkisi vermez.</p>
     <input id="deskKey" type="text" autocomplete="off" maxlength="29" aria-label="Kısayol adı" placeholder="pusula">
@@ -368,6 +443,42 @@
   });
   const show=t=>ui('Output').textContent=core.restricted()?'Kilitli':document.hidden?'':t;
   const launch=(steps,recovery=false)=>execute(steps,show,recovery).catch(e=>{if(e.name!=='AbortError')show('Liste doğrulanamadı.')});
+  let proposal=null,team=null,deviceRun=0;
+  const endTeam=()=>{
+    team?.abort();team=null;ui('Review').disabled=false;ui('End').disabled=true;
+    ui('Views').textContent='';ui('Subject').value='';
+  };
+  function clearAdvice(){
+    deviceRun++;proposal=null;ui('Advice').textContent='';ui('Apply').hidden=true;
+  }
+  ui('Suggest').onclick=()=>{
+    clearAdvice();if(core.restricted())return;
+    proposal=suggest();
+    ui('Advice').textContent=proposal?proposal.why+'\n'+proposal.steps.map(s=>name(s.id)).join(' → '):'Öneri için yeterli yerel geçmiş yok. Cihaz ve ses listesiyle başlayabilirsin.';
+    ui('Apply').hidden=!proposal;
+  };
+  ui('Apply').onclick=()=>{
+    if(core.restricted()||active||!proposal)return;
+    if(JSON.stringify(suggest())!==JSON.stringify(proposal)){ui('Suggest').click();return}
+    const steps=proposal.steps;clearAdvice();launch(steps);
+  };
+  ui('Device').onclick=async()=>{
+    clearAdvice();const token=deviceRun;
+    let text;
+    try{text=await deviceReport()}catch{text='Cihaz bilgisi okunamadı.'}
+    if(token===deviceRun&&!core.restricted()&&!document.hidden)ui('Advice').textContent=text;
+  };
+  ui('Review').onclick=async()=>{
+    if(team||core.restricted()||document.hidden)return;
+    const c=team=new AbortController();
+    ui('Review').disabled=true;ui('End').disabled=false;ui('Views').textContent='İnceleniyor…';
+    let text;
+    try{text=(await core.reviewTeam(ui('Subject').value,c.signal)).text}
+    catch(err){text=err.name==='AbortError'?'Durduruldu.':'Kişisel bilgi içermeyen kısa bir konu yaz.'}
+    if(team!==c)return;
+    endTeam();if(!core.restricted()&&!document.hidden)ui('Views').textContent=text;
+  };
+  ui('End').onclick=endTeam;
   ui('Start').onclick=()=>launch(preset(ui('Plan').value));
   ui('Stop').onclick=()=>{cancel();show('İptal edildi.')};
   ui('Resume').onclick=()=>launch(pending());
@@ -416,7 +527,40 @@
   };
   $id('coreMemory')?.addEventListener('change',()=>{ui('AliasState').textContent='';ui('History').textContent='';renderAliases()});
   pane.addEventListener('toggle',renderAliases);
-  const panels=['Görev','Hafıza','Proje','Araştırma','Bağlantı','İşlem'];
+  let transfer=null,reading=0;
+  function hideTransfer(){
+    reading++;transfer=null;ui('SetView').hidden=true;ui('Transfer').textContent='';
+  }
+  ui('Export').onclick=()=>{
+    hideTransfer();
+    try{
+      const a=document.createElement('a');
+      const url=URL.createObjectURL(new Blob([JSON.stringify(portable())],{type:'application/json'}));
+      a.href=url;a.download='Saturn-Gorunum.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),15000);
+    }catch{ui('Transfer').textContent='Aktarım için yerel hafıza ve dosya indirme açık olmalı.'}
+  };
+  ui('Import').onchange=async e=>{
+    const f=e.target.files?.[0];e.target.value='';hideTransfer();
+    if(!f||core.restricted())return;
+    const id=reading;
+    try{
+      if(f.size>2048)throw Error();
+      const view=decode(JSON.parse(await f.text()));
+      if(id!==reading||document.hidden)return;
+      transfer=view;
+      const labels=['Saat rengi','Uyarlanan renk','Düşük güç','Ses odağı'];
+      ui('Transfer').textContent=view.pins.join(' → ')+'\n'+flags.map((k,i)=>labels[i]+': '+(view[k]?'açık':'kapalı')).join(' · ');
+      ui('SetView').hidden=false;
+    }catch{if(id===reading)ui('Transfer').textContent='Dosya uygun değil veya yerel hafıza kapalı.'}
+  };
+  ui('SetView').onclick=()=>{
+    if(core.restricted()||!memoryEnabled()||!transfer)return;
+    const next={...settings,...transfer};
+    if(store.set('desk.prefs',next)===false){ui('Transfer').textContent='Kaydedilemedi.';return}
+    settings=next;hideTransfer();order();visual();
+    for(const cb of pane.querySelectorAll('[data-pref]'))cb.checked=opt(cb.dataset.pref,false);
+    ui('Transfer').textContent='Görünüm uygulandı.';
+  };
   const pins=()=>{const p=opt('pins',[]);return [...new Set([...(Array.isArray(p)?p:[]),...panels])].filter(x=>panels.includes(x))};
   function order(){
     ui('Pins').replaceChildren();ui('Order').replaceChildren();
@@ -444,7 +588,7 @@
   }
   for(const cb of pane.querySelectorAll('[data-pref]')){
     cb.checked=opt(cb.dataset.pref,false);
-    cb.onchange=()=>{save(cb.dataset.pref,cb.checked);if(cb.dataset.pref==='recover'&&!cb.checked)pendingOnline=false;visual()};
+    cb.onchange=()=>{save(cb.dataset.pref,cb.checked);if(cb.dataset.pref==='recover'&&!cb.checked&&pending())remember(pending());visual()};
   }
   W.addEventListener('storage',e=>{
     if(e.key!==null&&e.key!=='jarvisapp.desk.prefs')return;
@@ -494,7 +638,7 @@
     clearTimeout(timer);
     const locked=core.restricted();
     if(locked){
-      generation++;
+      generation++;endTeam();clearAdvice();hideTransfer();
       ui('Articles').textContent='';ui('Report').textContent='';ui('Warn').textContent='';ui('History').textContent='';ui('Key').value='';ui('AliasState').textContent='';ui('Aliases').replaceChildren();
       show('');ui('Check').textContent='';ui('Progress').textContent='';ui('Timing').textContent='';ui('PC').textContent='';ui('Status').textContent='';
       rows.forEach(el=>el.textContent='');if(g)g.clearRect(0,0,660,210);return;
@@ -519,12 +663,13 @@
   const observer=new MutationObserver(()=>{if(core.restricted()&&active)cancel();refresh();recheck()});
   for(const id of ['drawer','p-system','lock'])if($id(id))observer.observe($id(id),{attributes:true,attributeFilter:['class','hidden']});
   core.onStep(()=>{if(visible())refresh()});
+  $id('coreMemory')?.addEventListener('change',()=>{if(!memoryEnabled()){clearAdvice();hideTransfer();cancel()}});
   W.addEventListener('online',()=>{refresh();recheck()});W.addEventListener('offline',refresh);
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){cancel(true);for(const id of ['Output','History','Report','Articles','Check'])ui(id).textContent=''}
+    if(document.hidden){endTeam();clearAdvice();hideTransfer();cancel(true);for(const id of ['Output','History','Report','Articles','Check'])ui(id).textContent=''}
     refresh();recheck()
   });
-  W.addEventListener('pagehide',()=>{if(active)cancel(true);clearTimeout(timer)});
-  W.addEventListener('pageshow',refresh);
-  $id('estop')?.addEventListener('click',()=>{cancel();show('Durduruldu.')});
+  W.addEventListener('pagehide',()=>{endTeam();clearAdvice();if(active)cancel(true);clearTimeout(timer)});
+  W.addEventListener('pageshow',()=>{refresh();recheck()});
+  $id('estop')?.addEventListener('click',()=>{endTeam();clearAdvice();cancel();show('Durduruldu.')});
 })();

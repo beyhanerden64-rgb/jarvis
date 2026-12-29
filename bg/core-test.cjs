@@ -50,5 +50,35 @@ let bad=0;async function test(label,fn){try{await fn();console.log('PASS '+label
  const h=read('bg/tur-koruma.cjs');const voice=vm.runInNewContext(h.slice(h.indexOf('function voice()'),h.indexOf('(async()=>{'))+'voice',{vm,read,console,setTimeout,clearTimeout});
  for(const [t,n] of [['mesajı gönder',0],['dosya sil',0],['kamerayı aç',0],['dur',0],['Cizre hava nasıl',1]])await test('geçici ses olayı '+t,async()=>{const {v,r,emit,sent}=voice();emit(0,[t,false]);r.onend?.();await wait(5);v.stop();assert.equal(sent.length,n)});
  await test('iptal süreleri',async()=>{const ms=[];for(let i=0;i<100;i++){const p=core.run('hava',{city:'Ankara',day:0});const t=performance.now();core.stop();await assert.rejects(p);ms.push(performance.now()-t)}ms.sort((a,b)=>a-b);console.log('SÜRE',ms.reduce((a,b)=>a+b)/ms.length,ms[49],ms[94]);assert(ms[94]<300);assert(state.get('core.log').length<=80)});
+ await test('yerel inceleme: tekrar, kontrol, iptal ve gizlilik',async()=>{
+   const orig=browser.pcLocalCall;
+   let n=0;
+   try{
+     browser.pcLocalCall=async()=>({ok:true,data:{model:'test'},text:++n===3?'Ölçtüm, 44 saniye sürdü.':'Örneği incele.'});
+     await assert.rejects(core.reviewTeam('şifre 1234'));assert.equal(n,0);
+     const report=await core.reviewTeam('Kopyanın tutarlılığı');
+     assert.equal(n,3);assert.equal(report.unique,1);assert.equal(report.guarded,1);
+     assert.doesNotMatch(report.text,/44 saniye/);
+     const p=core.reviewTeam('Ses kaydı');core.stop();await assert.rejects(p,{name:'AbortError'});
+     browser.pcLocal=false;assert.equal((await core.reviewTeam('Ses kaydı')).unique,0);
+   }finally{browser.pcLocal=true;browser.pcLocalCall=orig}
+ });
+ await test('tüm arşivde eski ve benzersiz eşleşme',async()=>{
+   const t=Date.now()-500000;
+   browser.archive.push({q:'Denizaltı ekibi',t},...Array.from({length:410},(_,i)=>({q:'Toplantı',t:t+i+1})));
+   assert.match(await core.run('memory',{q:'yerel hafizada ara denizalti'}),/Denizaltı/);
+ });
+ await test('sabit açık kamera karesinde pozlama ve kontrast',async()=>{
+   const doc=browser.document;
+   const video={srcObject:{getVideoTracks:()=>[{readyState:'live',enabled:true}]},readyState:3,videoWidth:800,videoHeight:600};
+   const copy={...doc};
+   try{
+     doc.querySelectorAll=()=>[video];
+     doc.createElement=()=>({getContext:()=>({drawImage(){},getImageData:()=>({data:new Uint8Array(64*48*4)})})});
+     assert.match(await core.run('vision'),/karanlık.*kontrast/i);
+     video.paused=true;
+     await assert.rejects(core.run('vision'));
+   }finally{browser.document=copy}
+ });
  process.exitCode=bad?1:0;
 })();
