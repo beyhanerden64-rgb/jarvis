@@ -3,11 +3,22 @@ const { open } = require('./ortak.cjs'); let F = 0; const ok = (n, c, x = '') =>
 (async () => {
   const L = { ws: null, gelen: [] };
   const H = await open({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'], perms: ['microphone'], extra: { 'set.autoListen': '0', 'teklif.kapali': true }, ctxOpts: {serviceWorkers:'block'}, setup: async c => {
-    await require('./canli-ses-576.cjs')(c);
+    // WebKit'te bağlam açıldıktan sonra eklenen betik ilk sekmede atlanabilir.
+    // Ses kaynağını test sayfasındaki uygulama betiklerinden önce kur ve işaretle.
+    const fixture=async script=>{
+      await c.route(process.env.SATURN_URL,async route=>{
+        const upstream=await route.fetch();
+        const html=await upstream.text();
+        if(!/<script/i.test(html))throw Error('Başlangıç sayfası eksik');
+        const injected='<script>window.__fakeStart=!!navigator.mediaDevices;('+script.toString()+')();<\/script>';
+        await route.fulfill({response:upstream,body:html.replace(/<script/i,()=>injected+'<script')});
+      });
+    };
+    await require('./canli-ses-576.cjs')({addInitScript:fixture});
     await c.routeWebSocket(/BidiGenerateContent/, ws => { L.ws = ws; ws.onMessage(raw => { let m = {}; try { m = JSON.parse(raw); } catch { return; } if (m.setup) return ws.send(JSON.stringify({ setupComplete: {} })); if (!m.realtimeInput) L.gelen.push(m); }); }); } });
   const p = H.p, yolla = o => L.ws.send(JSON.stringify(o)), ses = { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: Buffer.alloc(4800).toString('base64') } }] } };
   await p.evaluate(()=>{
-    window.audioTest={device:!!navigator.mediaDevices,input:!!navigator.mediaDevices?.getUserMedia,source:!!window.AudioContext?.prototype?.createMediaStreamDestination};
+    window.audioTest={injected:window.__fakeStart,device:!!navigator.mediaDevices,input:!!navigator.mediaDevices?.getUserMedia,source:!!window.AudioContext?.prototype?.createMediaStreamDestination};
     const old=AudioHub.mic,cap=AudioHub.capture;
     AudioHub.mic=async function(...args){
       try{const stream=await old.apply(this,args);audioTest.track=stream.getAudioTracks()?.[0]?.readyState;return stream}
@@ -27,6 +38,8 @@ const { open } = require('./ortak.cjs'); let F = 0; const ok = (n, c, x = '') =>
   await p.waitForFunction(()=>Boolean(window.startPending),null,{timeout:12000,polling:100});
   await p.evaluate(()=>window.startPending);
   console.log('START',await p.evaluate(()=>JSON.stringify(audioTest)));
+  const tracks=await p.evaluate(()=>window.__saturnTestAudio?.map(s=>[s.ac.state,s.out.stream.getAudioTracks()[0]?.readyState])||[]);
+  ok('Yapay mikrofon kaynağı gerçekten kullanıldı',tracks.some(([ctx,track])=>ctx==='running'&&track==='live'),tracks);
   try {
     await p.waitForFunction(()=>jarvisLive.state()?.ready,null,{timeout:15000,polling:100});
     ok('CANLI açıldı (sahte sunucu)',true);
