@@ -323,18 +323,21 @@
   }
   // Aktif sayfa yaşam süresi. Cihazları veya ayrı oturumları birleştirme.
   function continuity(){
-    let first=null,last=null,wall=null,samples=0,gaps=0,best=0,points=[],head=0;
+    let first=null,firstWall=null,last=null,wall=null,samples=0,gaps=0,best=0,points=[],head=0;
     function stop(){
       if(first!==null)gaps++;
-      first=last=wall=null;samples=0;points=[];head=0;
+      first=firstWall=last=wall=null;samples=0;points=[];head=0;
     }
     function sample(now,utc,active){
       if(!active||!Number.isFinite(now)||!Number.isFinite(utc)){stop();return}
-      if(last!==null&&(now<last||utc<wall||now-last>90000||utc-wall>90000||Math.abs((now-last)-(utc-wall))>5000))stop();
-      if(first===null)first=now;
+      if(last!==null&&(now<last||utc<wall||now-last>90000||utc-wall>90000||Math.abs((now-last)-(utc-wall))>5000||
+          Math.abs((now-first)-(utc-firstWall))>5000))stop();
+      const prev=points[points.length-1];
+      if(prev&&(now-prev[0]>90000||utc-prev[1]>90000||Math.abs((now-prev[0])-(utc-prev[1]))>5000))stop();
+      if(first===null){first=now;firstWall=utc}
       if(!points.length||now-points[points.length-1][0]>=10000){
         points.push([now,utc]);
-        if(points.length-head>28000)head++;
+        if(points.length-head>28000){head++;[first,firstWall]=points[head]}
         if(head>=4096){points=points.slice(head);head=0}
       }
       last=now;wall=utc;samples++;best=Math.max(best,last-first);
@@ -352,9 +355,9 @@
       let valid=rows.length>0;
       for(let i=1;i<rows.length;i++){
         const [m,w]=rows[i],prev=rows[i-1];
-        if(m<=prev[0]||w<=prev[1]||m-prev[0]>90000||w-prev[1]>90000||Math.abs((w-a[1])-(m-a[0]))>5000)valid=false;
+        if(m<=prev[0]||w<=prev[1]||m-prev[0]>90000||w-prev[1]>90000||Math.abs((w-prev[1])-(m-prev[0]))>5000||Math.abs((w-a[1])-(m-a[0]))>5000)valid=false;
       }
-      return {scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
+      return {release:'ef4e657b6c551f55afee8f7d129f57a18ef879c782d12199da14a6ad7a2a39d3',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
         current:status.current,gapsBeforeSegment:gaps,seconds:span,consistent:valid,
         reached72h:valid&&span>=259200&&rows.length>=4321,
         columns:['monotonicMs','epochMs'],rows};

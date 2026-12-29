@@ -7,6 +7,7 @@ ROOT=Path(__file__).resolve().parent
 SHA='332f794b91abd795859dbfcfabb776925c497e5c21f4bf13b826426089b7d3df'
 DIGEST='076b7ac8c728e5ca6c9b4bd650533e73d2f581b31ef5f1af9962d1bf1098c9ea'
 CHAT='332f794b91abd795859dbfcfabb776925c497e5c21f4bf13b826426089b7d3df'
+RELEASE='ef4e657b6c551f55afee8f7d129f57a18ef879c782d12199da14a6ad7a2a39d3'
 GOAL=72*3600
 PERIOD=60
 def require(ok,label):
@@ -106,6 +107,11 @@ def check(path,trial=False,partial=False):
             require(len(line)<8192,'Uzun kayıt satırı')
             r=json.loads(line,object_pairs_hook=unambiguous)
             require(type(r) is dict,'Kayıt nesnesi gerekli')
+            if start is None:
+                release=r.get('release','')
+                require('release' not in r or release==RELEASE,'Paket kimliği farklı')
+            require(('release' in r)==bool(release) and r.get('release','')==release,'Paket kimliği değişti')
+            require(not r.get('error') and r.get('ok',True) is True,'Başarısız işlem kaydı')
             stamp=event_clock(r,stamp)
             require(not done and r['sha']==SHA and r['digest']==DIGEST and r['chat_digest']==CHAT,'farklı sürüm veya fazla kayıt')
             if start is None:
@@ -144,7 +150,7 @@ def check(path,trial=False,partial=False):
     if partial and not done:
         age=time.time()-prev[1]
         print('TAMAMLANMADI · Son örnek',round(age),'saniye önce ·', 'son kayıt güncel' if 0<=age<90 else 'son kayıt eski veya cihaz saati farklı')
-    return {'chat_turns':count*3,'complete':done,'samples_with_resource_alert':problems,'max_gap_seconds':round(maxgap,2),'last_review':last_review,'trial':trial,'session':sid,'sha':SHA,'seconds':int(sec),'samples':count,'samples_with_agreement':reviews,'scope':'Yerel sohbet, yardımcı ve üç kaynak ölçümü. Fiziksel donanım kimliğini veya ses işlevini kanıtlamaz.'}
+    return {'release':release,'chat_turns':count*3,'complete':done,'samples_with_resource_alert':problems,'max_gap_seconds':round(maxgap,2),'last_review':last_review,'trial':trial,'session':sid,'sha':SHA,'seconds':int(sec),'samples':count,'samples_with_agreement':reviews,'scope':'Yerel sohbet, yardımcı ve üç kaynak ölçümü. Fiziksel donanım kimliğini veya ses işlevini kanıtlamaz.'}
 
 def run(trial):
     require(trial or os.name=='nt','Bu ölçüm Windows gerektirir.')
@@ -155,7 +161,7 @@ def run(trial):
     period,goal=(1,3) if trial else (PERIOD,GOAL)
     with isolated() as h, log.open('x',encoding='utf8') as stream:
         def write(event,**fields):
-            row=dict(event=event,chat_digest=CHAT,sha=SHA,digest=DIGEST,session=sid,utc=datetime.now(timezone.utc).isoformat(),**fields)
+            row=dict(event=event,release=RELEASE,chat_digest=CHAT,sha=SHA,digest=DIGEST,session=sid,utc=datetime.now(timezone.utc).isoformat(),**fields)
             stream.write(json.dumps(row,ensure_ascii=False)+'\n')
             stream.flush()
             os.fsync(stream.fileno())

@@ -5,6 +5,15 @@ const mk=()=>{const rows=[{at:new Date(t).toISOString(),hours,sha,session,status
 for(let n=1;n<=1440;n++)rows.push({at:new Date(t+n*60000).toISOString(),session,hours,status:'SAMPLE',n,elapsed:n*60000,gap:60000,ok:true});
 rows.push({at:rows.at(-1).at,session,hours,sha,status:'END',samples:1440,elapsed:86400000,result:'PASS'});return rows};
 const tests=[
+ ['arada farklı sürüm',x=>{x[11].sha='a'.repeat(40);return x},false],
+ ['arada boş sürüm değeri',x=>{x[200].sha=null;return x},false],
+ ['her satır aynı sürüm',x=>x.map(r=>({...r,sha})),true],
+ ['ilk satır hata',x=>{x[0].error='Başlamadı';return x},false],
+ ['ilk satır olumsuz',x=>{x[0].ok=false;return x},false],
+ ['son satır olumsuz',x=>{x.at(-1).ok=false;return x},false],
+ ['eksik örnek nesnesi',x=>{x[1]=null;return x},false],
+ ['son örnek 1 ms erken',x=>{x.at(-2).at=new Date(t+86400000-1).toISOString();return x},false],
+ ['kapanış dahil kısa ölçüm',x=>{x.at(-1).at=x.at(-2).at=new Date(t+86400000-1000).toISOString();x.at(-2).gap=59000;return x},false],
  ['örnek başarı göstergesi yok',x=>{delete x[600].ok;return x},false],
  ['geçersiz kısa aday kimliği',x=>{x[0].sha='fake';x.at(-1).sha='fake';return x},false],
  ['sahte yinelenen zaman damgası',x=>{const a=x[599];x[600].at=a.at;x[600].elapsed=a.elapsed;x[600].gap=0;x[601].gap=105000;return x},false],

@@ -1,0 +1,25 @@
+'use strict';
+// İzole profilde gerçek dışa aktarma düğmesi. Kişisel cihaz veya kalıcı veri kullanılmaz.
+const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict'),fs=require('node:fs');
+(async()=>{
+ const h=await open({extra:{'set.autoListen':'0','set.speakOn':'0','teklif.kapali':true},ctxOpts:{serviceWorkers:'block'},setup:async ctx=>{
+   await ctx.routeWebSocket(/.*/,()=>{});
+   await ctx.route('**/*',r=>new URL(r.request().url()).origin==='http://localhost:8000'?r.fallback():r.abort());
+ }});
+ try{
+   const p=h.p;
+   await p.waitForFunction(()=>window.SaturnDesk?.route);
+   const state=await p.evaluate(()=>window.SaturnDesk.route('Çalışma masasını aç'));
+   a.match(state,/Çalışma masası açıldı/);
+   const [download]=await Promise.all([p.waitForEvent('download',{timeout:12000}),p.locator('#deskDuration').click({timeout:10000})]);
+   a.match(download.suggestedFilename(),/^Saturn-Sure-57\.6\.4-\d+\.json$/);
+   const data=JSON.parse(fs.readFileSync(await download.path(),'utf8'));
+   a.equal(data.reached72h,false);a.equal(data.current,true);a.equal(data.consistent,true);
+   a(data.rows.length>0&&data.rows.length<60);
+   const id=fs.readFileSync(__dirname+'/../pc/alan5764/izle.py','utf8').match(/RELEASE='([0-9a-f]{64})'/)[1];
+   a.equal(data.release,id);
+   const result=require('node:child_process').spawnSync(process.platform==='win32'?'python':'python3',['-I','-B','-X','utf8',__dirname+'/../pc/alan5764/sure_kontrol.py',await download.path()],{encoding:'utf8'});
+   a.equal(result.status,1);a.match(result.stderr,/Süre veya örnek yetersiz/);
+   console.log('EXPORT',BR,'kısa kayıt indirildi, aynı kimlik, 72 saat sayılmadı',data.rows.length);
+ }finally{await h.b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})
