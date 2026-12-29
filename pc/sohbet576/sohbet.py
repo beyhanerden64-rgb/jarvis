@@ -85,13 +85,16 @@ class Chat:
         out=[]
         for role in (['plan','check'] if both else ['plan']):
             memory=self.history if role=='plan' else self.review_history
-            past=[f'Soru: {u}\nYanıt: {a}\n' for u,a in memory]
-            prompt='Türkçe ve kısa yaz. Sadece sohbet et. Araç kullanamazsın. İşlem yapmış gibi konuşma.\n'
-            last=f'Soru: {q}\nYanıt:'
-            while past and len(prompt)+sum(map(len,past))+len(last)>600:
-                past.pop(0)
-            prompt+=''.join(past)+last
-            r=self.pc.local_model(prompt,review=role)
+            if hasattr(self.pc,'dialogue'):
+                r=self.pc.dialogue(role,memory,q)
+            else:
+                past=[f'Soru: {u}\nYanıt: {a}\n' for u,a in memory]
+                prompt='Türkçe ve kısa yaz. Sadece sohbet et. Araç kullanamazsın. İşlem yapmış gibi konuşma.\n'
+                last=f'Soru: {q}\nYanıt:'
+                while past and len(prompt)+sum(map(len,past))+len(last)>600:
+                    past.pop(0)
+                prompt+=''.join(past)+last
+                r=self.pc.local_model(prompt,review=role)
             out.append((text(r['data']['model']),text(r['text']),r['data'].get('digest','')))
         self.history.append((q,out[0][1]))
         if both:self.review_history.append((q,out[1][1]))

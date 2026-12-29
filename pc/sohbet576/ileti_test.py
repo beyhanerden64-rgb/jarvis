@@ -1,0 +1,33 @@
+from pathlib import Path
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from yerel import dialogue,isolated
+from unittest.mock import patch
+calls=[]
+def send(path,body=None):
+    if path=='/api/tags':return {'models':[{'name':n,'size':2000000+i,'digest':n*64} for i,n in enumerate(['a','b'])]}
+    assert path=='/api/chat' and 'prompt' not in body and 'tools' not in body
+    calls.append(body)
+    return {'model':body['model'],'message':{'role':'assistant','content':'Örnek'},'done':True}
+with isolated() as pc,patch('builtins.input',side_effect=AssertionError()):
+    pc.mem_info=lambda:(0,16,4)
+    for k,name in [('plan','a'),('check','b')]:
+        r=dialogue(pc,k,[('Dünkü soru','İlk cevap')],'Yeni soru',send)
+        assert r['text']=='Örnek' and r['data']['model']==name
+        assert [m['role'] for m in calls[-1]['messages']]==['system','user','assistant','user']
+    dialogue(pc,'check',[('uzun'*50,'z'*300)],'son soru',send)
+    assert len(calls[-1]['messages'])==2
+    for bad in [{'done_reason':'length'},{'model':'c'},{'done':False},{'message':{'role':'user','content':'a'}},{'message':{'role':'assistant','content':'x','tool_calls':[1]}}]:
+        def invalid(path,body=None):
+            data=send(path,body)
+            if body:data.update(bad)
+            return data
+        try:dialogue(pc,'plan',[],'Örnek',invalid)
+        except ValueError:continue
+        raise AssertionError(bad)
+    n=len(calls)
+    try:dialogue(pc,'check',[],'şifre',send)
+    except ValueError:pass
+    else:raise AssertionError()
+    assert len(calls)==n
+print('PASS Roller, iki yerel model, tam tur, geçmiş sınırı, eksik yanıt ve araç reddi')
