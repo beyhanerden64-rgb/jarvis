@@ -5,6 +5,7 @@ from fractions import Fraction
 from collections import deque
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from yerel import isolated, verify_code
+from mantik import solve
 
 def text(s):
     return ''.join(c for c in str(s) if c in '\n\t' or unicodedata.category(c)[0]!='C').strip()
@@ -73,10 +74,29 @@ class Chat:
     def clear(self):
         self.history.clear()
         self.review_history.clear()
-    def answer(self,q,both=False):
+    @staticmethod
+    def checked(q):
         q=text(q)
         if not 1<=len(q)<=240 or re.search(r'(?i)hasta|şifre|password|api.?key|token|\d{9}|@|https?://',q):
             raise ValueError('1–240 karakterlik, kişisel bilgi içermeyen bir metin gerekli.')
+        return q
+    def respond(self,q,both=False):
+        q=self.checked(q)
+        proof=solve([u for u,_ in self.history]+[q])
+        if proof and not both:
+            self.history.append((q,proof[0]))
+            self.review_history.append((q,proof[0]))
+            return [],proof
+        try:
+            rows=self.answer(q,both)
+        except (ValueError,TimeoutError,OSError,RuntimeError):
+            if not proof:raise
+            self.history.append((q,proof[0]))
+            self.review_history.append((q,proof[0]))
+            return [],proof
+        return rows,proof
+    def answer(self,q,both=False):
+        q=self.checked(q)
         deterministic=sure(q)
         if deterministic:
             self.history.append((q,deterministic))
@@ -116,10 +136,16 @@ def cli():
                 if tr(q)=='/unut':
                     c.clear();print('Sohbet bağlamı temizlendi.');continue
                 both=q.startswith('/iki ')
-                rows=c.answer(q[5:] if both else q,both)
+                rows,proof=c.respond(q[5:] if both else q,both)
+                if proof:
+                    print('Yerel sonuç >',proof[0],' · ',proof[1])
+                    if both and not rows:print('İki modelden yanıt alınamadı. Yalnızca yerel kural uygulandı.')
                 for name,ans,_ in rows:print(name,'>',ans)
                 if len(rows)==2:
                     if not all(x[2] for x in rows) or rows[0][2]==rows[1][2]:print('İki ayrı model doğrulanamadı.')
+                    elif proof:
+                        matches=sum(tr(x[1].strip('*'))==tr(proof[0]) for x in rows)
+                        print('Yerel sonuçla eşleşen yanıt sayısı',matches,'/ 2')
                     elif tr(rows[0][1])!=tr(rows[1][1]):print('Yanıtlar farklı. Hangisinin doğru olduğu doğrulanamadı.')
                     else:print('İki yanıt aynı görünüyor. Doğruluk ayrıca kontrol edilmeli.')
             except (EOFError,KeyboardInterrupt):break
