@@ -510,24 +510,37 @@ $('addMemory').onsubmit = e => { e.preventDefault(); const v = $('memoryInput').
 let syncTimer = null, syncing = false;
 function scheduleSync() { if (window.jarvisSync?.enabled()) { store.set('sync.pending',Math.max(Date.now(),Number(store.get('sync.pending',0)) + 1 || 1)); clearTimeout(syncTimer); syncTimer = setTimeout(() => window.jarvisSync.push().then(done => chip('cMem', done?'Hafıza: eşitlendi':'Hafıza: yeni kayıt bekliyor', done), () => {window.jarvisSync.retryLater?.();chip('cMem', 'Hafıza: eşitlenemedi', false)}), 2500); return; } if (!server.sync) return; clearTimeout(syncTimer); syncTimer = setTimeout(pushSync, 1500); }
 async function pushSync() {
-  if (!server.sync || syncing) return; syncing = true;
-  try { await api('/api/sync', { method: 'PUT', body: JSON.stringify({ items, chat: { messages: chat.messages.slice(-28), summary: chat.summary }, updated }) }); chip('cMem', 'Hafıza: eşitlendi', true); }
-  catch { chip('cMem', 'Hafıza: bu cihaz', false); } finally { syncing = false; }
+  if (!server.sync) return false;
+  if (syncing) { chip('cMem','Hafıza: yeni kayıt bekliyor',false); return false; }
+  syncing = true;
+  const stamp = updated;
+  try {
+    const r = await api('/api/sync', { method: 'PUT', body: JSON.stringify({ items, chat: { messages: chat.messages.slice(-28), summary: chat.summary }, updated }) });
+    if (!r.ok) throw Error('Eşitleme reddedildi');
+    const done = updated === stamp;
+    chip('cMem', done ? 'Hafıza: eşitlendi' : 'Hafıza: yeni kayıt bekliyor', done);
+    return done;
+  } catch { chip('cMem', 'Hafıza: eşitlenemedi', false); return false; }
+  finally { syncing = false; if (updated !== stamp) scheduleSync(); }
 }
 async function pullSync() {
   if (window.jarvisSync?.enabled()) { if (answering) return; try { await window.jarvisSync.pull(); const pending=store.get('sync.pending',0); chip('cMem',pending?'Hafıza: yeni kayıt bekliyor':'Hafıza: eşitlendi',!pending); } catch { chip('cMem', 'Hafıza: eşitlenemedi', false); } return; }
-  if (!server.sync || answering) return;
+  if (!server.sync || answering || syncing) return;
+  const stamp = updated;
   try {
-    const r = await api('/api/sync'); if (!r.ok) return;
+    const r = await api('/api/sync'); if (!r.ok) throw Error('Eşitleme okunamadı');
     const d = await r.json();
-    if (d && d.updated > updated) {
+    if (updated !== stamp || syncing || answering) { chip('cMem','Hafıza: yeni kayıt bekliyor',false); return; }
+    if (!d || typeof d.updated !== 'number' || !Number.isFinite(d.updated)) throw Error('Geçersiz eşitleme zamanı');
+    if (d.updated > updated) {
       items = Array.isArray(d.items) ? d.items : items;
-      if (d.chat) { chat.messages = Array.isArray(d.chat.messages) ? d.chat.messages : chat.messages; chat.summary = d.chat.summary || chat.summary; }
+      if (Array.isArray(d.chat?.messages)) chat.messages = d.chat.messages;
+      if (typeof d.chat?.summary === 'string') chat.summary = d.chat.summary;
       updated = d.updated; store.set('items', items); store.set('history', chat.messages); store.set('summary', chat.summary); store.set('updated', updated);
-      renderItems(); renderChat(); $('summary').textContent = chat.summary || $('summary').textContent; sysInfo();
-    } else if (d && d.updated < updated) pushSync();
+      renderItems(); renderChat(); $('summary').textContent = chat.summary || 'Sohbetler uzadıkça eski kısımları buraya özetlerim.'; sysInfo();
+    } else if (d.updated < updated) return await pushSync();
     chip('cMem', 'Hafıza: eşitlendi', true);
-  } catch {}
+  } catch { chip('cMem','Hafıza: eşitlenemedi',false); }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pullSync(); });
 setInterval(() => { if (!document.hidden) pullSync(); }, 60000);
@@ -866,6 +879,7 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
     answerTools(out.el, c);
     applyActions(full);
     remember(text || '(görsel gönderdi)', c);
+    if (image && shown.trim() && !ctl.signal.aborted) cameraReplies.add(image);
     return c;
   } catch (e) {
     if (ctl.signal.aborted || e.name === 'AbortError') { if (controller === ctl) store.set('pendingTask', null); const yeni = ctl.yeniSoru; out.body.textContent = yeni ? (shown ? shown + '\n⏹ (yeni soru geldi — bu cevap iptal edildi)' : '⏹ (yeni soru geldi — bu cevap iptal edildi)') : shown ? shown + '\n⏹ (yarıda durduruldu — cevap tamamlanmadı)' : '(durduruldu)'; out.el.classList.add('yarim'); return null; }
@@ -1207,6 +1221,7 @@ $('clearChat').onclick = () => { chat.messages = []; persist(); renderChat(); no
 $('testVoice').onclick = () => { window.jarvisUnlock(); stopAll(); voiceSession.read('Merhaba Beyhan, ben Jarvis. Sesim böyle; hızımı ve tonumu buradan değiştirebilirsin.'); };
 
 /* images: resize on the phone before sending (faster, cheaper, within API limits) */
+const cameraReplies = new WeakSet();
 async function prepareImage(file) {
   const bmp = await createImageBitmap(file).catch(() => null);
   if (!bmp) throw Error('Görsel açılamadı.');
@@ -1284,7 +1299,7 @@ $('backupFile').onchange = async () => {
     if (d.chat?.messages?.length > chat.messages.length) chat.messages = d.chat.messages.filter(m => m && typeof m.content === 'string');
     if (d.chat?.summary && !chat.summary) chat.summary = d.chat.summary;
     for (const [k, v] of Object.entries(d.settings || {})) if ($(k) && [...$(k).options].some(o => o.value === v)) { $(k).value = v; store.set('set.' + k, v); }
-    persist(); renderChat(); $('summary').textContent = chat.summary || $('summary').textContent;
+    persist(); renderChat(); $('summary').textContent = chat.summary || 'Sohbetler uzadıkça eski kısımları buraya özetlerim.';
     note(`Yedek yüklendi: ${d.items.length} kayıt.`);
   } catch { note('Bu dosya bir SATÜRN yedeği değil.'); }
 };

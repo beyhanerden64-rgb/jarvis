@@ -1,7 +1,7 @@
 'use strict';
 /* SATÜRN 51.9 — EYLEM MOTORU: konuşmayı gerçek işleme bağlar.
  *  1 KAMERA: ön/arka kamera, kamera değiştir, geniş açı/telefoto (cihazın kamera listesinden), sesle fotoğraf çek, sesle nesne analizi
- *    (analiz: var olan görüntü yolu — setImage + typedTurn → Gemini görüntü). Fotoğraf yalnız bu cihazda; sunucuya gitmez (analiz istenmedikçe).
+ *    (analiz: var olan görüntü yolu — prepareImage + typedTurn → Gemini görüntü). Fotoğraf yalnız bu cihazda; sunucuya gitmez (analiz istenmedikçe).
  *  2 SÖYLEYİŞ YÖNLENDİRİCİ: önce VAR OLAN komutlar çalışır; hiçbiri anlamazsa farklı söyleyişler var olan karşılık fonksiyona yönlenir
  *    (konum, nöbetçi eczane, Instagram hesabım, WhatsApp’tan yaz, piyasa analizi, hesap motorları, modül durumu). Yeni kopya özellik YOK.
  *  3 “eylem testi”: 15 temel komutun bu cihazdaki GERÇEK hazırlığını ölçer (izin durumu, kamera sayısı, bağlantılar) — tahmin değil.
@@ -70,13 +70,34 @@
     const f = await frame(); stat.foto++;
     const name = `satürn-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.jpg`, u = URL.createObjectURL(f.blob);
     const b = bubble('ai', `📸 Fotoğraf çekildi (${f.w}×${f.h}, ${C.facing === 'user' ? 'ön' : 'arka'} kamera). Yalnız bu cihazda; analiz istemedikçe hiçbir yere gönderilmez.`);
-    try { b.el.append(el('img', { src: f.url, alt: 'Çekilen fotoğraf', style: 'max-width:100%;border-radius:10px;margin-top:6px' }), el('div', { class: 'tool' }, el('a', { href: u, download: name, class: 'btn' }, '⬇ Kaydet'), el('button', { type: 'button', onclick: () => analyzeBlob(f.blob) }, '🔍 Analiz et'))); } catch {}
+    try { b.el.append(el('img', { src: f.url, alt: 'Çekilen fotoğraf', style: 'max-width:100%;border-radius:10px;margin-top:6px' }), el('div', { class: 'tool' }, el('a', { href: u, download: name, class: 'btn' }, '⬇ Kaydet'), el('button', { type: 'button', onclick: () => analyzeBlob(f.blob).catch(e => bubble('ai','⚠ ' + e.message)) }, '🔍 Analiz et'))); } catch {}
     logR('foto', true, `${f.w}x${f.h}`); return '';
   }
   async function analyzeBlob(blob, q) {
-    stat.analiz++; await setImage(new File([blob], 'kamera.jpg', { type: 'image/jpeg' }), 'Kamera');
-    typedTurn(q || 'Bu kamera görüntüsündeki nesne(ler)i tanımla. Ne olduğunu, varsa markasını/modelini, görünür yazıları ve dikkat çeken özelliklerini söyle. Emin olmadığın şeyi tahmin olarak belirt; ölçü verme (kalibrasyon yok).', false);
-    logR('analiz', true); return '';
+    if (pendingImage) throw Error('Önce ekli görseli gönder veya kaldır.');
+    const ticket = camTicket;
+    let image;
+    try {
+      image = await prepareImage(new File([blob], 'kamera.jpg', { type: 'image/jpeg' }));
+    } catch {
+      logR('analiz', false, 'ImageDecode');
+      throw Error('Kamera görüntüsü hazırlanamadı. Görsel gönderilmedi.');
+    }
+    if (ticket !== camTicket || pendingImage || turnNoImage || guest()) {
+      URL.revokeObjectURL(image.url);
+      throw Error('Görüntü işlemi değişti. Fotoğraf gönderilmedi.');
+    }
+    pendingImage = image;
+    try {
+      await typedTurn(q || 'Bu kamera görüntüsündeki nesne(ler)i tanımla. Ne olduğunu, varsa markasını/modelini, görünür yazıları ve dikkat çeken özelliklerini söyle. Emin olmadığın şeyi tahmin olarak belirt; ölçü verme (kalibrasyon yok).', false);
+      if (!cameraReplies.has(image)) throw Error('Görüntü yanıtı doğrulanamadı.');
+      stat.analiz++; logR('analiz', true, 'ModelReply'); return '';
+    } catch (e) {
+      logR('analiz', false, 'ImageReplyMissing');
+      throw e;
+    } finally {
+      if (pendingImage === image) { pendingImage = null; URL.revokeObjectURL(image.url); }
+    }
   }
   async function analyze(q) { const f = await frame(); camClose(false); return analyzeBlob(f.blob, q); }
   async function switchCam() {
@@ -148,7 +169,7 @@ Bunu iPhone’da gerçekten sağlayan tek yol, Xcode ile derlenip App Store/Test
     const R = [
       ['Ön kamerayı aç', !!navigator.mediaDevices?.getUserMedia && cam === 'granted' && devs.length>0, `${devs.length || '?'} kamera · ${P(cam)}`],
       ['Arka kamera + fotoğraf', cam==='granted' && devs.some(d=>/rear|back|arka|environment/i.test(d.label)), 'Arka lens ve fotoğraf ayrıca sınanmalı'],
-      ['Görüntüdeki nesneyi analiz', typeof setImage === 'function' && !!store.get('key','') && navigator.onLine, 'Gemini görüntü analizi (anahtar ' + (store.get('key', '') ? 'var' : 'YOK') + ')'],
+      ['Görüntüdeki nesneyi analiz', typeof prepareImage === 'function' && !!store.get('key','') && navigator.onLine, 'Gemini görüntü analizi (anahtar ' + (store.get('key', '') ? 'var' : 'YOK') + ')'],
       ['YouTube aç + video bul', !!window.jarvisMedya?.playQuery, 'ön ekranda gömülü oynatıcı'],
       ['Filmi platformda/ön ekranda aç', !!window.jarvisMedya?.parseFilm, 'tam hâli YouTube’da; söylenen sitede arama; platform bağlantısı'],
       ['WhatsApp aç + mesaj hazırla', typeof waMsg==='function' && typeof window.open==='function', 'wa.me bağlantısı; gönderme senin onayınla'],
@@ -206,6 +227,6 @@ Denetim: “eylem testi” (15 temel komutun bu cihazdaki gerçek hazırlığı)
     for (const [re, fn] of RULES) if (re.test(f)) { stat.yon++; logR('yonlendir', true, f); return fn(); }
     return null;
   };
-  try { Object.assign(TOOLS, { kamera_ac: { d: 'kamera_ac|on ya da arka — kamerayı gerçekten açar', run: async a => camOpen({ facing: /on|ön|user|selfie/i.test(String(a?.[0] || '')) ? 'user' : 'environment' }) }, fotograf_cek: { d: 'fotograf_cek|on/arka — kamerayla fotoğraf çeker (cihazda kalır)', run: async a => { return (await snapFlow(/on|ön|selfie/i.test(String(a?.[0] || '')) ? 'user' : null, false)) || 'Fotoğraf çekildi ve ekranda.'; } }, kamera_analiz: { d: 'kamera_analiz|soru — kameradan kare alıp görüntü analizine gönderir', run: async a => { return (await snapFlow(null, true)) || 'Görüntü analize gönderildi.'; } } }); } catch {}
+  try { Object.assign(TOOLS, { kamera_ac: { d: 'kamera_ac|on ya da arka — kamerayı gerçekten açar', run: async a => camOpen({ facing: /on|ön|user|selfie/i.test(String(a?.[0] || '')) ? 'user' : 'environment' }) }, fotograf_cek: { d: 'fotograf_cek|on/arka — kamerayla fotoğraf çeker (cihazda kalır)', run: async a => { return (await snapFlow(/on|ön|selfie/i.test(String(a?.[0] || '')) ? 'user' : null, false)) || 'Fotoğraf çekildi ve ekranda.'; } }, kamera_analiz: { d: 'kamera_analiz|soru — kameradan kare alıp görüntü analizine gönderir', run: async a => { return (await snapFlow(null, true)) || 'Görüntü için modelden yanıt alındı.'; } } }); } catch {}
   window.jarvisEylem = { camOpen, camClose, photo, analyze, switchCam, lens, camList, actionTest, engines, selfTest, stat: () => stat, isOpen };
 })();

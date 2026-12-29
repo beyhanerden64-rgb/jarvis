@@ -30,6 +30,8 @@ const usageOps = () => opLog.filter(o => validOp(o)&&o.t<=Date.now()&&!isProbeOp
 function opReason(o){
   if(o.kapali)return 'Ayrıntı gizli';
   const x=String(o.result||'').slice(0,400).toLocaleLowerCase('tr-TR');
+  if(o.tool==='eylem:analiz' && /imagedecode|ımagedecode/.test(x))return 'Kamera görüntüsü hazırlanamadı';
+  if(o.tool==='eylem:analiz' && /imagereplymissing|ımagereplymissing/.test(x))return 'Görüntü yanıtı doğrulanamadı';
   if(o.tool==='eylem:kamera'){
     if(/notfound|overconstrained/.test(x))return 'Uygun kamera bulunamadı';
     if(/notreadable|trackstart/.test(x))return 'Kamera okunamadı';
@@ -50,7 +52,7 @@ function opReport(rows=usageOps()){
   if(!failures.length)return rows.length?'Kayıtlı başarısız işlem yok.':'İşlem kaydı yok.';
   const last=failures.at(-1);
   const labels=new Set(['teşhis','gündem','akıcı ses','ses testi','canlı araç','canlı yerel','hesapla','otonom bakım','nöbet onarımı','rutin','pro','ultra','entegrasyon','hava_tahmini','web_ara']);
-  const name=last.tool==='eylem:kamera'?'Kamera':labels.has(last.tool)?last.tool:last.tool.startsWith('pc · ')?'Bilgisayar':'Diğer araç';
+  const name=['eylem:kamera','eylem:analiz'].includes(last.tool)?'Kamera':labels.has(last.tool)?last.tool:last.tool.startsWith('pc · ')?'Bilgisayar':'Diğer araç';
   const later=rows.some(x=>x.t>last.t&&x.tool===last.tool&&x.status==='başarılı');
   return ['Geçmişte '+failures.length+' başarısız işlem. Son hata · '+dateTR(last.t)+' · '+name+' · '+opReason(last)+'.',
     later?'Aynı araç daha sonra sonuç verdi. Eski işlemin tamamlandığı doğrulanmadı.':'Aynı araç için sonraki bir başarı kaydedilmedi.'].join(' ');
@@ -704,11 +706,11 @@ window.jarvisSync = {
     const remoteBehind = JSON.stringify([M.items, M.patients, M.ledger, M.stock, M.archive.slice(-400), M.oplog.slice(-100)]) !== JSON.stringify([d.items || [], d.patients || [], d.ledger || [], d.stock || [], (d.archive || []).slice(-400), (d.oplog || []).slice(-100)]);
     if (changedLocal || d.updated > updated) {
       items = M.items; patients = M.patients; archive = M.archive; opLog = validLog(M.oplog);
-      if (d.updated > updated) { chat.messages = d.chat?.messages || chat.messages; chat.summary = d.chat?.summary || chat.summary; if (d.activeProject) store.set('activeProject', d.activeProject); }
+      if (d.updated > updated) { if (Array.isArray(d.chat?.messages)) chat.messages = d.chat.messages; if (typeof d.chat?.summary === 'string') chat.summary = d.chat.summary; if (typeof d.activeProject === 'string') store.set('activeProject', d.activeProject); }
       store.set('items', items); store.set('history', chat.messages); store.set('summary', chat.summary); store.set('archive', archive); store.set('patients', patients); store.set('oplog', opLog);
       store.set('ledger', M.ledger); store.set('stock', M.stock); try { window.jarvisKasaReload?.(); } catch {}
       updated = Math.max(updated, d.updated || 0); store.set('updated', updated);
-      renderItems(); renderChat(); renderProjects(); renderPatients(); renderOps(); $('summary').textContent = chat.summary || $('summary').textContent;
+      renderItems(); renderChat(); renderProjects(); renderPatients(); renderOps(); $('summary').textContent = chat.summary || 'Sohbetler uzadıkça eski kısımları buraya özetlerim.';
     }
     { const kn = store.get('syncKnown', null) || {}, ob = store.get('syncBase', null) || {}, nb = crdtBase(M); for (const k of Object.keys(nb)) kn[k] = [...new Set([...(kn[k] || []), ...(ob[k] || []), ...nb[k]])].slice(-3000); store.set('syncKnown', kn); }
     store.set('syncBase', crdtBase(M));
