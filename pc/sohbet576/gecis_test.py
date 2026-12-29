@@ -47,3 +47,33 @@ if __name__=='__main__':
     try:f();print('PASS',f.__name__)
     except AssertionError:n+=1;print('FAIL',f.__name__)
  assert not n,n
+
+# Bir ara tur yanıtsız kalırsa eski bilgiye dayanarak kesin cevap verme.
+def gaptest():
+ from yerel import ShortReply
+ cases=0
+ for err in [TimeoutError,OSError,ValueError,RuntimeError,ShortReply]:
+    class Lost:
+        def dialogue(self,*args):raise err('deneme')
+    for dual in [False,True]:
+        for first,interrupted,later,new in [
+          ('Kutuda beş kalem var. Kaç kalem var?','İki kalemi okul için ayırdım. Kaç kalem var?','Kaç kalem kaldı?','Kutuda 3 kalem var. Kaç kalem var?'),
+          ('Ders 11:30 başlayıp on dakika sürer. Kaçta biter?','Derste ara verildi. Saat kaç?','Kaçta biter?','Ders 12:00 başlayıp 10 dakika sürer. Kaçta biter?'),
+          ('Bugün salı. Yarın hangi gün?','Bir hafta sonu geçti. Gün ne?','Dün hangi gündü?','Bugün pazar. Dün hangi gündü?')]:
+            c=Chat(Lost());assert c.respond(first)[1]
+            try:c.respond(interrupted,dual)
+            except (ValueError,OSError,RuntimeError):pass
+            else:raise AssertionError(interrupted)
+            assert not c.history and not c.review_history and any('temizlendi' in s for s in c.warnings)
+            try:c.respond(later)
+            except (ValueError,OSError,RuntimeError):pass
+            else:raise AssertionError(later)
+            assert c.respond(new)[1] and not c.warnings
+            cases+=1
+        c=Chat(Lost())
+        c.respond('Kutuda dört kalem var. Kaç kalem var?')
+        assert c.respond('İki kalem eklendi. Kaç kalem var?',dual)[1][0]=='6'
+        assert c.respond('Bir kalem alındı. Kaç kalem kaldı?')[1][0]=='5'
+        cases+=1
+ print('PASS ARALIK',cases,'kesinti ve geçerli yerel sonuç')
+if __name__=='__main__':gaptest()

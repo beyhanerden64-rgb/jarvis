@@ -4,9 +4,9 @@ from pathlib import Path
 from contextlib import contextmanager
 import argparse, ctypes, hashlib, importlib.util, json, os, platform, shutil, sys, tempfile, threading, time, uuid
 ROOT=Path(__file__).resolve().parent
-SHA='c5a133eeeb1d866b8b71ec828496cb9aaf731c1decc9e118c9240fcc0d79fa5d'
+SHA='332f794b91abd795859dbfcfabb776925c497e5c21f4bf13b826426089b7d3df'
 DIGEST='076b7ac8c728e5ca6c9b4bd650533e73d2f581b31ef5f1af9962d1bf1098c9ea'
-CHAT='c5a133eeeb1d866b8b71ec828496cb9aaf731c1decc9e118c9240fcc0d79fa5d'
+CHAT='332f794b91abd795859dbfcfabb776925c497e5c21f4bf13b826426089b7d3df'
 GOAL=72*3600
 PERIOD=60
 def require(ok,label):

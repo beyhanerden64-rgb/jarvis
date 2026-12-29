@@ -71,7 +71,7 @@ def queue(q):
 # Miktar takibi. Adı ve birimi farklı nesneler arasında çıkarım yapılmaz.
 colors='mavi yeşil sarı beyaz siyah kırmızı turuncu mor gri pembe lacivert kahverengi'.split()
 C=opts(colors)
-objects='elma kalem masa sandalye kitap bardak kutu top taş oyuncak boncuk bilye kart çiçek defter silgi tabak şişe küp dosya paket'.split()
+objects='elma kalem masa sandalye kitap bardak kutu top taş oyuncak boncuk bilye kart çiçek defter silgi tabak şişe küp dosya paket düğme pul balon blok misket toka mandal yaprak mum'.split()
 O=opts(objects)
 locations=[('rafta','rafa','raftaki'),('masada','masaya','masadaki'),('masanın üstünde','masaya','masadaki'),('kutuda','kutuya','kutudaki'),('çantada','çantaya','çantadaki'),('sepette','sepete','sepetteki'),('dolapta','dolaba','dolaptaki')]
 L=opts([w for r in locations for w in r])
@@ -92,12 +92,38 @@ class Stock:
     def __init__(self,loc,unit,values):
         self.loc=loc;self.unit=unit;self.values=values
         self.math={k:str(v) for k,v in values.items()}
+        self.removed={k:0 for k in values}
+    def change(self,key,delta,restore=False):
+        if key not in self.values or self.values[key]+delta<0:return False
+        if restore and (delta<=0 or self.removed[key]<delta):return False
+        if delta<0 or restore:self.removed[key]-=delta
+        self.math[key]+=(' + ' if delta>=0 else ' − ')+str(abs(delta))
+        self.values[key]+=delta
+        return True
     def step(self,q):
+        q=re.sub(r'^(?:geriye|şimdi|artık) ','',q)
+        # "İki yeşil bilyeyi çıkarınca sepette hangi renk kaldı?"
+        m=re.fullmatch(r'(.+?) (çıkarınca|alınca|geri koyunca|ekleyince) (.+)',q)
+        if m:
+            verb={'çıkarınca':'çıkardım','alınca':'aldım','geri koyunca':'geri koydum','ekleyince':'ekledim'}[m[2]]
+            if self.step(m[1]+' '+verb) is not True:return False
+            return self.step(m[3])
         a=re.fullmatch(rf'(?:aynı )?({L}) (.+)',q)
         if a:
             if where(a[1])!=self.loc:return False
             q=a[2]
         if q.startswith('toplam '):q=q[7:]
+        if '' not in self.values:
+            active=[color for color,n in self.values.items() if n>0]
+            why=', '.join(f'{k} = {n}' for k,n in self.values.items())
+            if re.fullmatch(r'kaç (?:ayrı |farklı |çeşit )?renk (?:var|kaldı|oldu)',q):
+                return str(len(active)),why
+            if re.fullmatch(r'hangi renk (?:var|kaldı)',q):
+                return (active[0],why) if len(active)==1 else False
+            if re.fullmatch(r'hangi renkler (?:var|kaldı)',q) and active:
+                return ', '.join(active),why
+            m=re.fullmatch(rf'({C}) {self.unit} (?:var mı|kaldı mı)',q)
+            if m and m[1] in self.values:return ('evet' if self.values[m[1]] else 'hayır'),why
         plural=self.unit
         if plural=='kitap':root='kitab'
         elif plural=='bardak':root='bardağ'
@@ -112,7 +138,27 @@ class Stock:
             expr=self.math[key] if key else ' + '.join('('+e+')' if len(self.math)>1 else e for e in self.math.values())
             if den>1:expr=f'({expr}) / {den}'
             return str(Fraction(n,den)),expr
-        a=re.fullmatch(rf'{amount}(?: ({C}))? {self.unit} (eklendi|ekledim|geldi|alındı|eksildi|çıkarıldı|çıkardım|kaldırdım)',q)
+        # Belirtme durumu ve renk adıyla yapılan tekil gönderimler.
+        forms={'kitap':'kitabı','bardak':'bardağı','oyuncak':'oyuncağı','boncuk':'boncuğu',
+               'çiçek':'çiçeği','tabak':'tabağı','küp':'küpü','blok':'bloğu','yaprak':'yaprağı'}
+        def definite(w):
+            last=next(c for c in reversed(w) if c in 'aeıioöuü')
+            return forms.get(w,w+('y' if w[-1] in 'aeıioöuü' else '')+dict(zip('aıeiouöü','ııiiuuüü'))[last])
+        act=r'(geri koydum|geri ekledim|aldım|çıkardım|kaldırdım)'
+        short=re.fullmatch(rf'([a-zçğıöşü]+)(?: da| de)? {act}',q)
+        if short and '' not in self.values:
+            key=next((k for k in self.values if definite(k)==short[1]),None)
+            restore=short[2].startswith('geri')
+            if key is None or (self.removed if restore else self.values)[key]!=1:return False
+            return self.change(key,1 if restore else -1,restore)
+        explicit=re.fullmatch(rf'(?:{amount} )?(?:({C}) )?{definite(self.unit)}(?: da| de)? {act}',q)
+        if explicit:
+            key=explicit[2] or ''
+            restore=explicit[3].startswith('geri')
+            if not explicit[1] and (self.removed if restore else self.values).get(key)!=1:return False
+            n=number(explicit[1]) if explicit[1] else 1
+            return self.change(key,n if restore else -n,restore)
+        a=re.fullmatch(rf'{amount}(?: ({C}))? {self.unit} (eklendi|ekledim|geldi|alındı|aldım|eksildi|çıkarıldı|çıkardım|kaldırdım)',q)
         b=re.fullmatch(rf'(?:({C}) )?{self.unit}(?:lardan|lerden) (birini|ikisini|üçünü|dördünü|beşini|{N} tane(?:sini)?) (?:aldım|kaldırdım|çıkardım)',q)
         if a:
             key=a[2] or ''
@@ -122,16 +168,13 @@ class Stock:
             names=['birini','ikisini','üçünü','dördünü','beşini']
             delta=-(names.index(b[2])+1 if b[2] in names else number(b[2].split(' tane')[0]))
         else:return False
-        if key not in self.values or self.values[key]+delta<0:return False
-        self.math[key]+=(' + ' if delta>=0 else ' − ')+str(abs(delta))
-        self.values[key]+=delta
-        return True
+        return self.change(key,delta)
 
 def solve(turns):
     """Yanıt ile dayanak döndürür. Belirsizlik, konu değişimi veya eksik veri varsa çekilir."""
     anchor=line=items=None
     result=None
-    for original in list(turns)[-3:]:
+    for original in list(turns)[-4:]:
         if not isinstance(original,str) or not 1<=len(original)<=240:return
         text=norm(original)
         if text.count('?')>1:

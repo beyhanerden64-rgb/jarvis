@@ -7,8 +7,8 @@ def checked(b,h):
     if sha(b)!=h:raise ValueError('Paketin sürüm bilgisi uyuşmuyor')
     return b
 web_hash='8fa495b677198cd26d9c6dba93e89b92609fc8bf7cb37b3fcbc0976c317d5fe0'
-win_hash='f3583fe03cfacc1d97da98d7795a96087b3906439dfe20c5212751ce1dbc5a26'
-readme="""SATÜRN 57.6.4   •   Web bad2ff6b   •   Yardımcı c5a133ee
+win_hash='08f6de9bad72b5cd31314943bc31f4b95166d54b9a88d115f0e2f114be54e0b9'
+readme="""SATÜRN 57.6.4   •   Web bad2ff6b   •   Yardımcı 332f794b
 Bu kopya GitHub Pages üzerinde çalışan sürümden ayrıdır. Python 3.10 veya
 üzeri önceden kurulu olmalıdır. Bu paket program kurmaz.
 
@@ -39,7 +39,7 @@ BASLAT.cmd yalnız ayrıca başlatılan 72 saatlik yerel ölçümdür. Web sayfa
 onu otomatik başlatmaz. Ölçümün sınırları OKU-72.txt içinde anlatılır.
 Bu pakette gerçek bir 72 saat sonucu veya bağımsız denetim raporu yoktur.
 
-Yerel yardımcı https://github.com/beyhanerden64-rgb/jarvis/tree/denetim/57.6.4-iki-model
+Yerel yardımcı https://github.com/beyhanerden64-rgb/jarvis/tree/denetim/57.6.4-baglam
 Web kopyası https://github.com/beyhanerden64-rgb/jarvis/tree/bad2ff6b3e1b4b265a3f4e2aaa87d5f259064181
 Web dosya listesi SHA-256 """+web_hash+"""
 Windows yardımcı ZIP SHA-256 """+win_hash+'\n'

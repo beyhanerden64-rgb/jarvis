@@ -182,6 +182,63 @@ class Cards:
         i=index(m[1],len(deck))
         return (deck[i],' → '.join(deck)) if i is not None else False
 
+class Shapes:
+    shape=r'(?:ay|yıldız|kare|daire|elips|üçgen|dikdörtgen|kalp|ok|çiçek|güneş|bulut|çember|altıgen|baklava|artı|eksi)'
+    def __init__(self):
+        self.deck=[]
+        self.held=None
+    def step(self,s):
+        if not self.deck:
+            first=re.fullmatch(rf'({N}) karttan (.+)',s)
+            if first:
+                order=['ilki','ikincisi','üçüncüsü','dördüncüsü','beşincisi','altıncısı','yedincisi','sekizincisi']
+                terms=re.split(', | ve ',first[2])
+                if not 2<=len(terms)<=8 or number(first[1])!=len(terms):return False
+                for i,item in enumerate(terms):
+                    m=re.fullmatch(rf'{order[i]} ({self.shape})',item)
+                    if not m:return False
+                    self.deck.append(m[1])
+                return True
+            m=re.fullmatch(r'(?:kartlarda |kartların üzerinde )(?:soldan sağa |sırayla |sırasıyla )(.+) (?:var|yazıyor)',s)
+            if not m:return False
+            self.deck=re.split(', | ve ',m[1])
+            return 2<=len(self.deck)<=8 and all(re.fullmatch(self.shape,v) for v in self.deck)
+        pos=rf'(?:{R}|en soldaki|en sağdaki|soldaki|sağdaki)'
+        def at(k):
+            if k in ('en soldaki','soldaki'):return 0
+            if k in ('en sağdaki','sağdaki'):return len(self.deck)-1
+            return index(k,len(self.deck))
+        m=re.fullmatch(rf'({pos}) kart(?:la| ile) ({pos}) kartı (?:yer değiştir(?:dim|dik)|takas ettim)',s)
+        if m:
+            i,j=at(m[1]),at(m[2])
+            if None in (i,j) or i==j:return False
+            self.deck[i],self.deck[j]=self.deck[j],self.deck[i]
+            return True
+        m=re.fullmatch(rf'({pos}) kartı (?:aldım|çıkardım|kaldırdım)',s)
+        if m:
+            i=at(m[1])
+            if i is None or self.held is not None or len(self.deck)==1:return False
+            self.held=self.deck.pop(i)
+            return True
+        m=re.fullmatch(r'(?:aldığım|çıkardığım|kaldırdığım) kartı (?:sıranın )?(başına|sonuna) (?:koydum|ekledim)',s)
+        if m and self.held:
+            self.deck.insert(0 if m[1]=='başına' else len(self.deck),self.held)
+            self.held=None
+            return True
+        desc=' → '.join(self.deck)
+        s=re.sub(r'^(?:şimdi |artık )','',s)
+        m=re.fullmatch(rf'({pos}) (?:kartın şekli (?:ne|nedir)|kartta hangi şekil var|hangi şekil var)',s)
+        if m:
+            i=at(m[1])
+            return (self.deck[i],desc) if i is not None else False
+        m=re.fullmatch(rf'(soldan sağa|sağdan sola) (?:kalan )?(?:({N}) )?şek(?:li|illeri) (?:sırayla )?(?:say|yaz|söyle|söyler misin)',s)
+        if m:
+            if m[2] and number(m[2])!=len(self.deck):return False
+            return ', '.join(self.deck if m[1]=='soldan sağa' else self.deck[::-1]),desc
+        if s in ('kaç farklı şekil var','kaç farklı şekil kaldı'):return str(len(set(self.deck))),desc
+        if s in ('kaç kart var','kaç kart kaldı'):return str(len(self.deck)),desc
+        return False
+
 class Compass:
     names=('kuzey','doğu','güney','batı')
     starts=('kuzeye','doğuya','güneye','batıya')
@@ -606,7 +663,7 @@ def scenario(turns):
         s=END.sub('',norm(line)).rstrip('.!?')
         clauses=re.split(r"[!?]\s*|\.(?!\d| (?:desen|renk|reng|şekil|şekl|sözcük|sözcüğ|sayı)\w* (?:ne|hangi))\s*",s)
         # Bir önceki konuyu yalnız tam bir başlangıç ifadesi değiştirebilir.
-        for cls in (Schedule,Capacity,Packs,Race,Alphabet,Switches,Heading,Cards,Compass,Repeating,Loan,Tickets,RelativeAges,Recurring,RelativeDates,Compartments):
+        for cls in (Schedule,Capacity,Packs,Race,Alphabet,Switches,Heading,Cards,Shapes,Compass,Repeating,Loan,Tickets,RelativeAges,Recurring,RelativeDates,Compartments):
             probe=cls()
             first=probe.step(clauses[0])
             if isinstance(first,tuple) and cls is RelativeDates:

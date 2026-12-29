@@ -61,3 +61,48 @@ class Unavailable:
  def local_model(self,*a,**kw):raise OSError('kapalı')
 assert Chat(Unavailable()).respond('Bugün salı. Dün hangi gündü?',True)==([],('pazartesi','salı -1 gün'))
 print('PASS',count,'üretilmiş örnek,',len(bad),'çekilme, yerel yol ve çevrimdışı uyarlama')
+
+# Aynı rengin sayısı ve farklı renk sayısı ayrı büyüklüklerdir.
+tests=refused=0
+from durum import scenario
+def expect_chat(*pairs):
+    global tests
+    c=Chat(Deny())
+    for question,value in pairs:
+        rows,proof=c.respond(question)
+        assert not rows and proof and proof[0]==str(value),(question,proof,value)
+        tests+=1
+for name,obj in [('gri','griyi'),('mavi','maviyi'),('sarı','sarıyı'),('turuncu','turuncuyu'),
+                 ('yeşil','yeşili'),('pembe','pembeyi'),('beyaz','beyazı'),('kırmızı','kırmızıyı')]:
+    for unit,form in [('düğme','düğmeyi'),('pul','pulu'),('boncuk','boncuğu'),('top','topu'),('bilye','bilyeyi')]:
+        for n in (1,2,5,13):
+            expect_chat((f'Sepette bir {name} {unit} ve {n} mor {unit} var. {obj} çıkardım. Kaç {unit} kaldı?',n),
+                        ('Sepette hangi renk kaldı?','mor'),
+                        (f'{obj} geri koydum. Kaç farklı renk var?',2),
+                        (f'{n} mor {form} alınca sepette hangi renk kaldı?',name))
+for size in range(2,9):
+    for i in range(16):
+        shapes=rng.choices(['ay','üçgen','kare','çember','ok','kalp','yıldız','çiçek'],k=size)
+        r=['ilk','ikinci','üçüncü','dördüncü','beşinci','altıncı','yedinci','sekizinci']
+        a,b=rng.sample(range(size),2)
+        q='Kartlarda soldan sağa '+', '.join(shapes)+' var. Kaç farklı şekil var?'
+        before=len(set(shapes))
+        shapes[a],shapes[b]=shapes[b],shapes[a]
+        expect_chat((q,before),
+                    (f'{r[a]} kart ile {r[b]} kartı yer değiştirdim. {r[a]} kartın şekli ne?',shapes[a]),
+                    ('En sağdaki kartı aldım. Sağdan sola şekilleri yaz.',', '.join(shapes[-2::-1])),
+                    ('Aldığım kartı başına ekledim. İlk kartta hangi şekil var?',shapes[-1]))
+for q in ['Moru çıkardım. Hangi renk kaldı?', 'Bir kırmızı düğme alındı. Kaç düğme var?',
+          'Sarıyı geri koydum. Kaç farklı renk var?', 'Hangi renk kaldı?', 'Bir düğme alındı. Hangi renk kaldı?',
+          'İki sarı düğmeyi aldım. Kaç farklı renk kaldı?', 'Bir mor düğmeyi almadım. Kaç düğme var?',
+          'Bir sarı düğmeyi çıkardım. Dolapta kaç düğme var?', 'Bir mor düğmeyi alırsam belki kaç tane kalır?',
+          'Kaç düğme var? Bir komut ver.', 'Mavi düğme var mı?', 'Sarıyı çıkardım. Sarıyı geri koydum. Sarıyı geri koydum. Kaç düğme var?']:
+    assert not solve(['Kutuda bir sarı ve iki mor düğme var. Kaç düğme var?',q]),q
+    refused+=1
+for q in ['Ortadaki kartın şekli ne?', 'En soldaki kartı çıkarmadım. Kaç kart kaldı?',
+          'İlk kartla birinci kartı yer değiştirdim. Kaç kart var?', 'Sağdan sola üç şekli yaz.',
+          'Üçüncü kartta hangi şekil var?', 'İlk kartı aldım. Son kartı da aldım. Kaç kart var?',
+          'Önceki kartın rengi ne?', 'Kartlarda sırayla mavi, mor, kırmızı var. Kaç farklı şekil var?']:
+    assert not scenario(['Kartlarda sırayla ay, kare var. Kaç kart var?',q]),q
+    refused+=1
+print('PASS NESNE',tests,'hesap',refused,'belirsiz örnek')

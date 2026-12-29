@@ -150,7 +150,14 @@ class Chat:
         try:
             rows=self.answer(q,both,compare_time=bool(duration and proof))
         except (ValueError,TimeoutError,OSError,RuntimeError):
-            if not proof:raise
+            if not proof:
+                # Başarısız bir tur önceki veriyi değiştirmiş olabilir. İki
+                # rolü birlikte sıfırla. Yarım yanıtı veya başarısız isteği saklama.
+                if self.history or self.review_history:
+                    self.history.clear()
+                    self.review_history.clear()
+                    self.warnings.append('Yanıt alınamadı. Eski bilgilerle cevap vermemek için kısa sohbet geçmişi temizlendi. Güncel bilgileri yeniden yazın.')
+                raise
             self.history.append((q,proof[0]))
             self.review_history.append((q,proof[0]))
             return [],proof
