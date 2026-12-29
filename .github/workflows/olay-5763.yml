@@ -1,0 +1,40 @@
+name: Satürn 57.6.3 WebKit kapanış gözlemi
+on:
+  push:
+    branches: ['denetim/57.6.3-webkit-izle']
+permissions:
+  contents: read
+jobs:
+  sessiz:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [alone, sequential, natural]
+    env:
+      BR: webkit
+      MODE: ${{ matrix.mode }}
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 19
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: npm install --ignore-scripts --no-audit --no-save playwright@1.56.0 && npx playwright install --with-deps webkit
+      - name: Yerel ve yalıtılmış sohbet
+        run: |
+          set -euo pipefail
+          python3 -B bg/yerel-5763.py >/tmp/http.log 2>&1 &
+          sleep 1
+          python3 -B bg/derle-572.py
+          if [[ "$MODE" != "alone" ]]; then node bg/sessiz-5763.cjs; fi
+          ulimit -c 0
+          free -m
+          df -h /dev/shm
+          set +e
+          DEBUG=pw:browser node bg/olay-5763.cjs >/tmp/stage.log 2>&1
+          code=$?
+          set -e
+          grep -E '^(PASS|TRACE|PHASE|EVENT|page[.]|Error| +at )|signal=|Out of memory|[Kk]illed|abort trap|SIG(SEGV|TRAP|KILL|ABRT)|WebProcess.*(exit|crash)' /tmp/stage.log | tail -60 | cut -c1-200
+          free -m
+          exit "$code"
