@@ -14,6 +14,34 @@ async function navigation(status,page='./',cached=200){
  const r=await result;a(r);return [r.status,await r.text()];
 }
 (async()=>{
+ const count={v:0,a:0,f:0};
+ let offline=false;
+ const loadMock=async id=>{
+   count[id]++;
+   if(offline)throw Error('offline');
+   const n={loadFromUri:async()=>{}};
+   return {FilesetResolver:{forAudioTasks:async()=>({}),forVisionTasks:async()=>({})},
+    AudioClassifier:{createFromOptions:async()=>({})},ObjectDetector:{createFromOptions:async()=>({})},
+    nets:{tinyFaceDetector:n,faceLandmark68Net:n,faceRecognitionNet:n}};
+ };
+ const mockEng=part('algi.js','  const ENG =','  /* ---------------- Türkçe adlar').replaceAll('import(URLS.','loadMock(URLS.');
+ const ctx={timeout:p=>p,loadMock,URLS:{vision:'v',audio:'a',face:'f'}};
+ const eng=vm.runInNewContext(mockEng+';ENG',ctx);
+ for(const key of ['vision','face','audio']){
+   const r=await Promise.all(Array.from({length:12},()=>eng[key]()));
+   a.equal(new Set(r).size,1);
+ }
+ a.deepEqual(count,{v:1,f:1,a:1});
+ eng._v=null;offline=true;
+ const rejected=await Promise.allSettled(Array.from({length:8},()=>eng.vision()));
+ a.equal(rejected.filter(x=>x.status==='rejected').length,8);a.equal(count.v,2);
+ offline=false;await eng.vision();a.ok(eng._v);a.equal(count.v,3);
+ let calls=0;
+ const run=vm.runInNewContext(part('algi.js','  const checks = new Map();','  async function runCheck')+'selfCheck',{runCheck:async key=>{calls++;return key}});
+ const reports=await Promise.all([...Array.from({length:12},()=>run(true)),run(false)]);
+ a.equal(calls,2);a.equal(reports.at(-1),false);a.ok(reports[0]);
+ await run(true);a.equal(calls,3);
+ console.log('PASS taklit algı motorları, 36 çağrı, geçici hata ve bağımsız durum kontrolü');
  const history=['oplog','usageLog','voiceLog','metrics','ytHist','webResHist','ultronHist','ultronFaults','pulse','items','history','sorun.gunluk'];
  for(const mode of ['full','retry','denied']){
   let calls=0;
