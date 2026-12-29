@@ -85,7 +85,8 @@ function check(name,ok){console.log(ok?'PASS':'FAIL',name);if(!ok)process.exitCo
      await p.unroute(regex);
    }else if(mode==='accepted'){
      const [resp,ok]=await Promise.all([p.waitForResponse(r=>regex.test(r.url()),{timeout:10000}),p.evaluate(()=>checkUpdate(false))]);
-     check('yerel sürüm denetimi tamamlandı',resp.ok()&&ok===true);
+     const source=await resp.text();
+     check('sunucudaki sürüm aynı ve yenileme gerekmiyor',resp.ok()&&source.includes("const CACHE = 'jarvis-app-57.6.4';")&&ok===false);
    }else if(mode==='pending'){
      let signal;
      const started=new Promise(resolve=>signal=resolve);
