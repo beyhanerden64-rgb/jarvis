@@ -72,6 +72,10 @@ function check(name,ok){console.log(ok?'PASS':'FAIL',name);if(!ok)process.exitCo
  const both='uzak-görev,yerel-görev';
  check('kesintide görevler ve yeniden deneme kaybolmadı',partial.failed&&partial.queue&&partial.list===both&&partial.base.length===0);
  // Gerçek checkUpdate ile yanıt, açıkken ağ kesintisi veya yenileme anında bekleyen istek.
+ if(process.env.AFTER_BOOT==='1'){
+   await b.p.waitForFunction(()=>performance.now()>5500);
+   await b.p.waitForLoadState('networkidle',{timeout:15000});
+ }
  if(mode!=='normal'){
    const regex=/\/sw\.js\?u=/;
    const p=b.p;
