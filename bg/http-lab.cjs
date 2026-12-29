@@ -13,15 +13,20 @@ for(const {vo,vn,io,fn} of atlas.parca){
 }
 console.log('PASS atlas',atlas.parca.length);
 const server=http.createServer((req,res)=>{
- const p=req.url.slice(1).split('?')[0]||'index.html';if(!/^(?:gok\/)?[a-z0-9.-]+$/i.test(p)||!fs.existsSync(p)){res.writeHead(404);res.end();return}res.end(fs.readFileSync(p))
+ const p=req.url.slice(1).split('?')[0]||'index.html';if(!Object.hasOwn(files,p)||!fs.existsSync(p)){res.writeHead(404);res.end();return}res.end(fs.readFileSync(p))
 });
 server.listen(0,'127.0.0.1',async()=>{
  try {
  const root='http://127.0.0.1:'+server.address().port+'/';
  const paths=shell.map(p=>new URL(p,root).href);assert.equal(new Set(paths).size,paths.length);
  for(let i=0;i<paths.length;i+=10)await Promise.all(paths.slice(i,i+10).map(async u=>{
- const r=await fetch(u);assert.equal(r.status,200,u);const b=Buffer.from(await r.arrayBuffer());assert.ok(b.length);if(u.match(/\.js(\?|$)/))new vm.Script(b.toString(),{filename:u});
+ const r=await fetch(u);assert.equal(r.status,200,u);const b=Buffer.from(await r.arrayBuffer());assert.ok(b.length);const name=new URL(u).pathname.slice(1)||'index.html';
+ assert.equal(require('node:crypto').createHash('sha256').update(b).digest('hex'),files[name],name);
+ if(/^anatomi\/three-.*\.js$/.test(name)){
+   require('node:child_process').execFileSync(process.execPath,['--input-type=module','--check'],{input:b});
+ }else if(name.endsWith('.js'))new vm.Script(b.toString(),{filename:u});
  }));
+ assert(required.filter(p=>p.startsWith('anatomi/')).every(p=>shell.includes(p)));
  assert(shell.includes('komut-kaydi-ozet.json')&&shell.includes('gok/gokyuzu.json'));
  assert.equal(JSON.parse(read('komut-kaydi-ozet.json')).toplam.komut,JSON.parse(read('komut-kaydi.json')).komutlar.length);
  assert(JSON.parse(read('gok/gokyuzu.json')).yildiz.length>1000);
