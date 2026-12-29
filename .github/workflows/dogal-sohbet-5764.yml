@@ -1,0 +1,37 @@
+name: Satürn • Tamamen yapay konuşmalarda yanıt ölçümü
+on:
+  push:
+    branches: ['denetim/57.6.4-dogal-sohbet']
+permissions:
+  contents: read
+jobs:
+  local-models:
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [ilk-1, ilk-2, kisa-1, kisa-2]
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: İki gerçek yerel model ve tarayıcısız yardımcı
+        run: |
+          set -euo pipefail
+          docker run --detach --name saturn-ollama --rm --memory=11g --cpus=4 --cap-drop ALL --security-opt=no-new-privileges -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 -e OLLAMA_MAX_LOADED_MODELS=2 ollama/ollama@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
+          trap 'docker stop saturn-ollama >/dev/null || true' EXIT
+          curl -fsS --retry 15 --retry-all-errors --max-time 5 --retry-delay 2 http://127.0.0.1:11434/api/version
+          for tag in gemma3:4b qwen3:4b-instruct-2507-q4_K_M; do
+            docker exec saturn-ollama ollama pull "$tag" >/tmp/pull.log 2>&1 || { tail -c 320 /tmp/pull.log; exit 1; }
+          done
+          docker exec saturn-ollama ollama list
+          for tag in gemma3:4b qwen3:4b-instruct-2507-q4_K_M; do
+            curl --silent --show-error --fail --max-time 120 http://127.0.0.1:11434/api/generate -H "Content-Type: application/json" -d "{\"model\":\"$tag\",\"stream\":false,\"keep_alive\":\"3m\",\"options\":{\"num_ctx\":2048}}" > /tmp/load.json
+            echo "READY $tag"
+          done
+          python3 -I -B bg/yerel-dagitim.py Saturn-Yerel.zip
+          echo "c9ceeedf37da36957a2bea3196f79d0f238069c48c1c88fc29df3746fe15a0fd  Saturn-Yerel.zip" | sha256sum -c
+          sha256sum paket.json
+          python3 -I -B bg/sohbet-dogal-5764.py Saturn-Yerel.zip ${{ matrix.test }}
