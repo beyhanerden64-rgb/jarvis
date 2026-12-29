@@ -1,0 +1,173 @@
+name: Satürn • Komut yanıtı ve tanıtım kartlarını ayır
+on:
+  push:
+    branches: ['denetim/57.6.4-komut-yanit']
+permissions:
+  contents: read
+jobs:
+  cekirdek:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          python3 -I -B bg/alan-5764.py aday.zip
+          echo "11207020a044e77c9b1beee62035df84d702538bb0e613fd6ec7c017b410f012  aday.zip" | sha256sum -c
+          echo "7a347c0e6a5e6c367ea6706da95505aae968a568d267c99725c9388f34382252  paket.json" | sha256sum -c
+          node bg/canli-devam-yaris-test.cjs
+          node bg/dayaniklilik-kanit-test.cjs
+          python3 -I -B bg/paket-kimlik-5764.py
+          node bg/sekme-sure-5764.cjs
+          node bg/kurtarma-5764.cjs
+          node bg/tekrar-5764.cjs
+          node bg/gec-ses-5764.cjs
+          node bg/ses-yasam-5764.cjs
+          node bg/model-5721.cjs
+          node bg/regression-5721.cjs
+          python3 -I -B bg/ortak-sure-5764.py
+          node --test bg/esitle-5764.cjs bg/kanit-5763.cjs bg/birlik-5763.cjs bg/kamera-akis-5763.cjs
+          for file in connection-test core-test denge-575 guncelleme-5722 tur-koruma istek-test desk-test sayim-test; do node "bg/$file.cjs"; done
+          python3 -I -B pc/sohbet576/durum_test.py
+          python3 -I -B pc/sohbet576/eslesme_test.py
+          python3 -I -B bg/sayi-kontrol.py
+          python3 -I -B bg/eslesme-5764.py --offline
+          python3 -I -B bg/kesinti-5764.py --offline
+          python3 -I -B pc/sohbet576/iliski_test.py
+          python3 -I -B pc/sohbet576/gecis_test.py
+          python3 -I -B pc/sohbet576/olc.py
+          python3 -I -B bg/pc-test.py
+          python3 -I -B pc/sohbet576/sure_test.py
+          python3 -I -B pc/sohbet576/ileti_test.py
+          python3 -I -B pc/sohbet576/mantik_test.py
+          python3 -I -B pc/sohbet576/konum_test.py
+          sha256sum paket.json pc/jarvis_pc.py
+          python3 -B - <<'PYTHON'
+          from pathlib import Path
+          import json,hashlib
+          manifest=json.loads(Path('paket.json').read_text())
+          assert len(manifest)==235
+          for path,sha in manifest.items():assert hashlib.sha256(Path(path).read_bytes()).hexdigest()==sha,path
+          print('PASS 235 dosya')
+          PYTHON
+
+  deneme:
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: '1'
+      BR: chromium
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+        with:
+          path: kaynak
+          persist-credentials: false
+      - name: Sabit sürüm, aynı arşiv
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd kaynak
+          git rev-parse HEAD
+          python -I -B -X utf8 bg/derle-572.py
+          python -I -B -X utf8 bg/paket-kimlik-5764.py
+          python -I -B -X utf8 bg/ortak-sure-5764.py
+          python -I -B -X utf8 bg/alan-5764.py Yardimci.zip
+          python -I -B -X utf8 bg/deneme-paketi-5764.py Deneme.zip Yardimci.zip
+          python -I -B -X utf8 bg/istek-kesinti-5764.py Deneme.zip
+          echo "c94fe371dc03d645dcd5fd0571502a0ae56b1e611d55cc598c0e34d6ae6fc3b9  Deneme.zip" | sha256sum -c
+      - name: Yerel sunucu ve iki geçici tarayıcı profili
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd kaynak/bg
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund --ignore-scripts playwright@1.56.0
+          npx playwright install chromium
+          cd ..
+          python -I -B -X utf8 bg/deneme-sina-5764.py Deneme.zip --tarayici
+      - name: Windows doğrulama başlatıcısı
+        shell: cmd
+        run: |
+          cd kaynak\demo
+          echo. | call DOGRULA.cmd
+          if errorlevel 1 exit /b 1
+
+  indirme:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        br: [webkit, chromium]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Geçici profilde süre kaydı
+        env:
+          BR: ${{ matrix.br }}
+        run: |
+          set -euo pipefail
+          python3 -I -B bg/paket-kimlik-5764.py
+          cd bg
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund --ignore-scripts playwright@1.56.0
+          timeout 240s npx playwright install --with-deps "$BR"
+          cd ..
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/yerel.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER"' EXIT
+          curl -fsS --retry 8 --retry-all-errors http://127.0.0.1:8000/ >/dev/null
+          result=0
+          timeout 90s node bg/tek-ekran-5764.cjs || result=1
+          timeout 90s node bg/komut-iz-5764.cjs || result=1
+          LOCK_MIC=1 timeout 100s node bg/ses-tarayici-5764.cjs || result=1
+          LOCK_MIC=0 timeout 100s node bg/ses-tarayici-5764.cjs || result=1
+          timeout 100s node bg/desk-e2e.cjs || result=1
+          export AFTER_BOOT=1
+          timeout 100s node bg/sure-disa-5764.cjs || result=1
+          for trial in denied accepted pending normal normal normal; do
+            echo "CASE $trial"
+            UPDATE_CASE=$trial timeout 95s node bg/ekran-kiyas-5764.cjs || result=1
+          done
+          exit "$result"
+  local-models:
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [nobet-5764]
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: İki gerçek yerel model ve tarayıcısız yardımcı
+        run: |
+          set -euo pipefail
+          docker run --detach --name saturn-ollama --rm --memory=11g --cpus=4 --cap-drop ALL --security-opt=no-new-privileges -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 -e OLLAMA_MAX_LOADED_MODELS=2 ollama/ollama@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
+          trap 'docker stop saturn-ollama >/dev/null || true' EXIT
+          curl -fsS --retry 15 --retry-all-errors --max-time 5 --retry-delay 2 http://127.0.0.1:11434/api/version
+          for tag in gemma3:4b qwen3:4b-instruct-2507-q4_K_M; do
+            docker exec saturn-ollama ollama pull "$tag" >/tmp/pull.log 2>&1 || { tail -c 320 /tmp/pull.log; exit 1; }
+          done
+          docker exec saturn-ollama ollama list
+          for tag in gemma3:4b qwen3:4b-instruct-2507-q4_K_M; do
+            curl --silent --show-error --fail --max-time 120 http://127.0.0.1:11434/api/generate -H "Content-Type: application/json" -d "{\"model\":\"$tag\",\"stream\":false,\"keep_alive\":\"3m\",\"options\":{\"num_ctx\":2048}}" > /tmp/load.json
+            echo "READY $tag"
+          done
+          python3 -I -B bg/yerel-dagitim.py Saturn-Yerel.zip
+          echo "f87793ad763162891a7a9651b9241013fdd830f71db9cc93d452af1e03bd6e49  Saturn-Yerel.zip" | sha256sum -c
+          sha256sum paket.json
+          python3 -I -B bg/paket-kimlik-5764.py
+          python3 -I -B bg/alan-5764.py Alan.zip
+          echo "11207020a044e77c9b1beee62035df84d702538bb0e613fd6ec7c017b410f012  Alan.zip" | sha256sum -c
+          python3 -I -B bg/nobet-5764.py Alan.zip
+          python3 -I -B bg/tek-model-5764.py Alan.zip

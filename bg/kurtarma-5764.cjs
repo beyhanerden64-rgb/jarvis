@@ -49,5 +49,18 @@ function simulate(bad=[]){
     if(condition==='panel')x.ctx.document.querySelector=()=>({});
     x.call(9000);end();await p;a.equal(x.counts.typed,0);a.equal(x.api.stat.takilma,condition==='normal'?1:0);
  }
+ for(const kind of ['tanıtım','arka plan','eski yanıt','komut yanıtı']){
+   const x=simulate();let end,shown=0,notes=0;
+   x.ctx.document.querySelectorAll=selector=>{
+     if(selector==='#feed .msg')return Array(shown);
+     a.ok(selector.includes('data-tur="1"') && selector.includes(':not(.krsTanitim)') && selector.includes(':not(.gec)'));
+     return Array(kind==='komut yanıtı'?shown:0);
+   };
+   x.ctx.bubble=()=>{notes++};
+   x.api.inner.tt=async()=>new Promise(r=>end=r);
+   const p=x.ctx.typedTurn('örnek');shown=1;x.call(9000);end();await p;
+   a.equal(notes,kind==='komut yanıtı'?0:1);a.equal(x.counts.typed,0);
+ }
+ console.log('PASS dört kart ve yanıt ayrımı');
  console.log('PASS temel yollar, hata kaydı, durdurma ve 4 bekleme durumu');
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -37,6 +37,8 @@
   addEventListener('error', e => { if (!e.message || /^__tatbikat/.test(e.message)) return; rec(e.message, (String(e.filename || '').split('/').pop().split('?')[0]) + (e.lineno ? ':' + e.lineno : '')); });
   addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError') return; rec(r?.message || r, srcOf(r)); });
   const feedN = () => document.querySelectorAll('#feed .msg').length;
+  // Açılış ve arka plan kartları komut yanıtı sayılmaz. Önceki turun gecikmiş yanıtını da ayır.
+  const replyCount = () => document.querySelectorAll('#feed .msg.ai[data-tur="1"]:not(.krsTanitim):not(.gec)').length;
   const busy = () => { try { return (typeof answering !== 'undefined' && answering) || (typeof phase !== 'undefined' && (phase === 'thinking' || phase === 'speaking')); } catch { return false; } };
 
   /* ---------- 1 yerel komut zinciri ---------- */
@@ -79,10 +81,10 @@
   /* ---------- 3 yazılı/sesli komut: hata + takılma koruması ---------- */
   typedTurn = async (text, voiceTurn = false) => {
     stat.tur++;
-    const id = ++generation, n0 = feedN(), q = String(text ?? '');
+    const id = ++generation, n0 = feedN(), replies = replyCount(), q = String(text ?? '');
     let done = false, warned = false, waiting = null;
     const guard = setTimeout(() => {
-      if (done || id !== generation || feedN() !== n0 || busy() || !q.trim() || hasPanel()) return;
+      if (done || id !== generation || replyCount() !== replies || busy() || !q.trim() || hasPanel()) return;
       stat.takilma++; warned = true;
       rec('komut 9 sn yanıtsız kaldı');
       try { waiting = bubble('ai', 'Komutun sonucu henüz gelmedi. İkinci kez çalıştırmadım.'); } catch {}
