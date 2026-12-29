@@ -1,0 +1,10 @@
+Satürn 57.6.5 • Windows x64 ve Edge
+Ürün kimliği bd0d7f31ff31893854b98c5e054a647e29cfb076
+
+ZIP dosyasını kısa bir klasöre çıkarın. BASLAT-5765.cmd dosyasına bir kez çift tıklayın. Windows'ta kurulum, yönetici erişimi veya hesap gerekmez. Paket Node.js, Playwright Core ve Satürn uygulama dosyalarını içerir. Tarayıcı olarak bilgisayarda kurulu Microsoft Edge kullanılır. Uygulama bu özel test profilinde çalışırken dış istekler engellenir.
+
+İşlem açık kaldığı sürece her dakika tek bir Edge oturumunda çekirdek tanısı çalışır. İlk 24 saat ve toplam 72 saat aynı örnekleri paylaşır. Bunlar birbirine eklenmez. Mevcut Satürn sekmelerinize veya Windows yardımcınıza dokunulmaz. Test gerçek kamera, mikrofon, iPhone, bulut servisleri veya ofis yardımcısı bağlantısı için kanıt sağlamaz.
+
+Siyah pencereyi açık bırakın. Uyku, yeniden başlatma, 105 saniyeyi aşan aralık, saat sapması veya sayfa değişimi ölçümü geçersiz kılabilir. Sistem ve izin ayarlarını değiştirmez. Aynı programı yeniden açmak yeni bir ölçüm başlatır. Devam eden bir oturuma süre eklenmez.
+
+OLCUM- klasöründeki 24.jsonl ve 72.jsonl dosyalarını koruyun. Her hedef ancak kendi son satırında END ve PASS varsa değerlendirilir. Dosyalarda zaman, sürüm, işlem kimliği ve teknik ölçümler vardır. Program dosyaları bir yere yüklemez. GitHub'daki kısa kontrol PROBE sonucudur ve süre hedefi değildir.
