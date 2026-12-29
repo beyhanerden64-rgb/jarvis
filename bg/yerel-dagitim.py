@@ -1,0 +1,146 @@
+from pathlib import Path as P
+import zipfile,os,hashlib,ast,io,subprocess,sys,tempfile,textwrap
+root=P(__file__).resolve().parents[1]/'pc';src=root/'sohbet576'
+sha='dc48e756c9f0ed723a23c3b9d99603935b209f8e'
+pc=(root/'jarvis_pc.py').read_text()
+assert hashlib.sha256(pc.encode('utf8')).hexdigest()=='076b7ac8c728e5ca6c9b4bd650533e73d2f581b31ef5f1af9962d1bf1098c9ea'
+needed={'mem_info','CounterPrompt','local_model'}
+parts=[n for n in ast.parse(pc).body if getattr(n,'name',None) in needed];assert len(parts)==3
+code="import os,ctypes,json,re\nWIN=os.name=='nt'\n"+'\n'.join(ast.get_source_segment(pc,n) for n in parts)+'\n'
+# Include only local model and available memory handling. No PC controller or service.
+Y=(src/'yerel.py').read_text()
+adapter="""from contextlib import contextmanager
+import motor
+def require(ok,label):
+    if not ok:raise ValueError(label)
+def verify_code():
+    require(hasattr(motor,'local_model'),'Model bileşeni yüklenemedi')
+@contextmanager
+def isolated():
+    motor.dialogue=lambda role,history,q:dialogue(motor,role,history,q)
+    yield motor
+"""+Y[Y.index('def exchange('):]
+start="""import sys,runpy
+if sys.argv[1:]==['--test']:
+    for name in ['mantik_test','konum_test','sure_test','ileti_test']:
+        runpy.run_module(name,run_name='__main__')
+    print('Yerel denetim tamamlandı. Gerçek model hizmeti ve fiziksel cihaz bu denemede sınanmadı.')
+elif not sys.argv[1:]:
+    from sohbet import cli
+    cli()
+else:sys.exit('Kullanım: Satürn veya --test')
+"""
+files={'__main__.py':start,'motor.py':code,'yerel.py':adapter}
+for f in ['konum.py','konum_test.py','mantik.py','sohbet.py','mantik_test.py','sure_test.py','ileti_test.py']:
+ files[f]=(src/f).read_text().replace("sys.path.insert(0,str(Path(__file__).resolve().parent))\n","")
+for k,s in files.items():
+ ast.parse(s)
+ assert not any(t in s for t in ['subprocess','powershell','cmd.exe','webbrowser','jarvis_pc.json','urlopen(','https://github.com','Server(','os.system(']),k
+def archive(files):
+ b=io.BytesIO()
+ with zipfile.ZipFile(b,'w',zipfile.ZIP_STORED) as z:
+    for name,data in files.items():
+        meta=zipfile.ZipInfo(name,(2026,12,29,0,0,0))
+        meta.create_system=3
+        meta.compress_type=zipfile.ZIP_STORED
+        meta.external_attr=0o600<<16
+        z.writestr(meta,data)
+ return b.getvalue()
+pyz=archive(files)
+cmd="""@echo off
+setlocal
+cd /d "%~dp0"
+chcp 65001 >nul
+set "SATURN_EXE=python"
+where py >nul 2>nul && set "SATURN_EXE=py -3"
+%SATURN_EXE% -I -B -c "import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)"
+if errorlevel 1 (
+  echo Python 3.10 veya ustu gerekli. Kurulum yapilmadi.
+  pause
+  exit /b 1
+)
+%SATURN_EXE% -I -B -X utf8 Saturn.pyz{args}
+if errorlevel 1 (
+  echo Yardimci calistirilamadi.
+  pause
+  exit /b 1
+)
+{end}
+"""
+info="""SATÜRN   /   Windows yerel sohbet denemesi   /   57.6.4 • dc48e756
+
+Bu bağımsız deneme web uygulamasını güncellemez. Bilgisayara hizmet kurmaz,
+başlangıç ayarlarını değiştirmez ve açık ölçümlere müdahale etmez.
+Python 3.10 veya daha yeni bir sürümün kurulu olması gerekir.
+
+1. ZIP dosyasını yeni bir klasöre çıkarın.
+2. KONTROL.cmd ile yerel kontrolleri çalıştırın.
+3. SOHBET.cmd ile soru sorun. Tarayıcı gerekmez.
+4. /unut komutu geçmişi temizler. /cik ile çıkabilirsiniz.
+
+Örnekler
+   İki buçuk günün beşte ikisi kaç saat?
+   Bugün cuma. Üç gün sonrası hangi gün?
+   Sepette 12 elma var, 5 elma alındı. Kaç elma kaldı?
+   Sepete 4 elma eklendi. Şimdi kaç elma var?
+   /unut
+   Kitap masada, kalem çantada. Kitap nerede?
+   Kalemi çantadan alıp kutuya koydum. Kitap nerede?
+
+Eşya takibi yalnızca yazdığınız son üç iletideki bilgileri kullanır.
+Gerçek eşyanın yerini algılamaz. Konuşma kapandığında bu kayıtlar silinir.
+
+Sınırlar
+Desteklenen miktar, süre, hafta günü, eşya konumu ve sıra ifadeleri yerel hesapla
+yanıtlanır. Dil kuralları yalnız sınırlı Türkçe kalıpları destekler.
+Yanlış anlaşılabilecek bir soruyu daha açık yazın. Bir soruda tek işlem sorun.
+
+Diğer sorular için zaten kurulu ve çalışan yerel Ollama hizmeti ile belleğe
+sığan bir metin modeli gerekir. Bu paket model indirmez. /iki ve ardından soru
+yazarsanız iki model denenir. Uygun iki farklı model yoksa çapraz doğrulama
+yapılmış sayılmaz. Süre dönüştürücü her zaman yereldir. Model yanıtlarının
+aynı olması doğru olduklarını kanıtlamaz. Yanıtlar arası fark ekranda gösterilir.
+
+Sohbet süreci kendi dosyasına konuşma kaydetmez. Uygun yerel hizmet
+127.0.0.1 üzerindeki 11434 numaralı bağlantı noktasından çağrılır.
+Model hizmetinin kendi ayarları, geçmişi ve günlükleri ayrı olabilir.
+Gerçek hasta verisi, parola, hesap anahtarı veya özel bilgi yazmayın.
+
+Pencere kapandıktan sonra bu yardımcı çalışmaz. Kamera, e-posta ve
+bilgisayar kontrolü veya web otomasyonu içermez. Windows başlatıcıları
+bu ortamda fiziksel bilgisayarda denenmedi. Kontrol, Python kodunu ve
+benzetilmiş model yanıtlarını sınar. Bağımsız güvenlik denetimi değildir.
+
+Teknik bilgi
+Sohbet ve hesap kodu dc48e756 test sürümünden paketlendi. Paketleme sırasında
+tam bilgisayar yardımcısından yalnız bellek ölçümü ile yerel model seçimi
+alındı. Kaynak ve paket çalıştırıcıları bu nedenle byte düzeyinde farklıdır.
+Kaynak https://github.com/beyhanerden64-rgb/jarvis/tree/"""+sha+"""
+Saturn.pyz SHA-256  """+hashlib.sha256(pyz).hexdigest()+'\n'
+z=archive({'Saturn.pyz':pyz,'OKU.txt':info.replace('\n','\r\n').encode('utf-8-sig'),
+   **{f:cmd.format(args=arg,end=end).replace('\n','\r\n').encode('ascii') for f,arg,end in [('KONTROL.cmd',' --test','pause'),('SOHBET.cmd','','')]}})
+with tempfile.TemporaryDirectory() as tmp:
+ with zipfile.ZipFile(io.BytesIO(z)) as pack:
+    assert pack.testzip() is None
+    pack.extractall(tmp)
+    for name in ['KONTROL.cmd','SOHBET.cmd']:assert b'\r\n' in pack.read(name)
+ tests=['2 saatin yarısı kaç dakika?','Bugün cuma. Üç gün sonrası hangi gün?','Sepette 12 elma var, 5 elma alındı. Kaç elma kaldı?','Sepete 4 elma eklendi. Şimdi kaç elma var?','/unut','Kitap masada, kalem çantada. Kitap nerede?','Kalemi çantadan alıp kutuya koydum. Kitap nerede?','/cik']
+ for args in [['--test'],[]]:
+    r=subprocess.run([sys.executable,'-I','-B','-X','utf8','Saturn.pyz',*args],input='\n'.join(tests)+'\n',cwd=tmp,capture_output=True,encoding='utf-8',timeout=35)
+    print(r.returncode,r.stdout[-450:],r.stderr[:460])
+    assert not r.returncode
+    if not args:
+        for a in ['60 dakika','pazartesi','> 7 ','> 11 ','temizlendi']:assert a in r.stdout
+    if not args:assert r.stdout.count('> masada ')==2
+ if os.name=='nt':
+    for batch in ['KONTROL.cmd','SOHBET.cmd']:
+        inp='x\r\n' if batch=='KONTROL.cmd' else '\r\n'.join(tests)+'\r\n'
+        r=subprocess.run(['cmd.exe','/d','/c',batch],cwd=tmp,input=inp,encoding='utf-8',errors='replace',capture_output=True,timeout=60)
+        print('CMD',batch,r.returncode,r.stdout[-420:],r.stderr[:200])
+        assert r.returncode==0
+        if batch=='KONTROL.cmd':assert '1008' in r.stdout and '1287' in r.stdout
+        else:assert '60 dakika' in r.stdout and r.stdout.count('> masada ')==2
+ assert len(list(P(tmp).iterdir()))==4
+if len(sys.argv)==2:
+ with P(sys.argv[1]).open('xb') as f:f.write(z)
+print('package',len(z),hashlib.sha256(z).hexdigest())

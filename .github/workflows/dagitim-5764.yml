@@ -1,0 +1,23 @@
+name: Satürn 57.6.4 • Windows terminal paketi
+on:
+  push:
+    branches: ['denetim/57.6.4-yerel-paket']
+permissions:
+  contents: read
+jobs:
+  paket:
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Paket üretimi, iki başlatıcı ve dosya doğrulaması
+        shell: pwsh
+        run: |
+          python -I -B -X utf8 bg/yerel-dagitim.py Saturn-Yerel.zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $actual = (Get-FileHash -Path .\Saturn-Yerel.zip -Algorithm SHA256).Hash
+          Write-Output $actual
+          if ($actual -ne 'ca01511c805421f03e7c7d1ce1ec050ff508b211379247cb17d1db671f7d3998') { throw 'Arşiv farklı' }
