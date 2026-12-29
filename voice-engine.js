@@ -848,12 +848,18 @@ class JarvisSpeechPlayer {
     // synthesis failure and pushed the whole session to the device voice for a cooldown).
     if (this.pending.size >= 1 && !force) return;
     const controller = new AbortController();
+    // Yalnız sıradaki kısa cümleye, cihaz sesi etkin ve hazırsa kısa süre tanı.
+    // Önceden yüklenen parçalar ve yedeksiz cihazlar doğal sesi bekler.
+    const normalMs = this.fetchTimeout + Math.min(12000, text.length * 25);
+    const canSwitch = force && text.length <= 100 && !!this.UtteranceClass &&
+      typeof this.synth?.speak === 'function' && this.deviceFallback();
+    const waitMs = canSwitch ? Math.min(normalMs, 2600) : normalMs;
     let timer;
     const deadline = new Promise((_, reject) => {
       timer = this.timers.setTimeout(() => {
         controller.abort();
         reject(Object.assign(Error('Ses hazırlama zaman aşımı.'), { code: 'speech_timeout' }));
-      }, this.fetchTimeout + Math.min(12000, text.length * 25));
+      }, waitMs);
       timer?.unref?.();
     });
     const operation = (() => {
