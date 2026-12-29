@@ -6,7 +6,7 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
 const D = [
   ['5 metre çelik kiriş', /açıklık ve yük gerekli/],                                       // statik: gundelik.js t0 tanımsız → sessiz çökme
   ['görsel arama', null, /yapmıyorum/], ['görev ekleme', null, /yapmıyorum/], ['video indirme', null, /yapmıyorum/], // olumsuz emir yanlış pozitif
-  ['alarmı silme', /yapmıyorum/], ['beni arama', /yapmıyorum/],
+  ['alarmı silme', /^Sayaç ve hatırlatmalarda değişiklik yapmadım\.$/], ['beni arama', /yapmıyorum/],
   ['sistem durum raporu', null, /Tanrı|God/i], ['klinik durum özeti', null, /Tanrı|God/i], ['canlı dünya haberlerini anlat', null, /Tanrı|God/i],
   ['yemek tarifi söyle', null, null, /yemeksepeti|getir/i], ['kebap nasıl yapılır söyle', null, null, /yemeksepeti|getir/i],
   ['bana bir fıkra de', null, /hitap|diyeceğim|sesleneceğim/i],
@@ -28,11 +28,12 @@ const D = [
   for (let i = 0; i < D.length; i += 8) {
     const H = await open({ reply: () => 'YZ-CEVABI' });
     const R = await H.p.evaluate(async L => { const sek = []; window.open = u => { sek.push(String(u)); return null; }; window.confirm = () => false; const o = [];
-      for (const v of L) { sek.length = 0; let r = ''; try { r = window.jarvisYerelCoz(v).local; if (r?.then) r = await Promise.race([r, new Promise(z => setTimeout(() => z('(bekliyor)'), 1500))]); r = String(r ?? ''); } catch (e) { r = 'HATA ' + e.message; }
-        await new Promise(z => setTimeout(z, 300)); o.push({ r, sek: sek.join(' ') }); } return o; }, D.slice(i, i + 8).map(x => x[0]));
+      for (const v of L) { const verify=v==='alarmı silme'; if(verify){startTimer(420000,'alarm A');startTimer(480000,'alarm B');} const state=()=>JSON.stringify([timers.map(t=>[t.id,t.end,t.label]),store.get('sayaclar',[]),store.get('jobs',[])]); const before=verify?state():null; sek.length = 0; let r = ''; try { r = window.jarvisYerelCoz(v).local; if (r?.then) r = await Promise.race([r, new Promise(z => setTimeout(() => z('(bekliyor)'), 1500))]); r = String(r ?? ''); } catch (e) { r = 'HATA ' + e.message; }
+        await new Promise(z => setTimeout(z, 300)); if(verify){if(before!==state() || timers.length<2||sek.length)throw Error('Alarm veya görev değişti');timers.slice(-2).forEach(t=>cancelTimer(t.id));} o.push({ r, sek: sek.join(' ') }); } return o; }, D.slice(i, i + 8).map(x => x[0]));
     D.slice(i, i + 8).forEach(([v, bek, yasak, sekYasak], j) => { const { r, sek } = R[j]; const yok = !r || /^🤔/.test(r);
       ok(`“${v}”`, (bek ? bek.test(r) : (yok || !yasak || !yasak.test(r))) && !(yasak && yasak.test(r)) && !(sekYasak && sekYasak.test(sek)), (r || '(yerel yok → YZ)') + (sek ? ' | sekme: ' + sek : '')); });
     await H.b.close();
   }
   process.exit(F ? 1 : 0);
 })().catch(e => { console.log('FAIL çöktü → ' + e.message); process.exit(1); });
+
