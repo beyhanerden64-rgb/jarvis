@@ -1,0 +1,35 @@
+name: Satürn • Komut beklemesinde ekranın durumu
+on:
+  push:
+    branches: ['denetim/57.6.4-komut-iz']
+permissions:
+  contents: read
+jobs:
+  indirme:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        br: [webkit, chromium]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Geçici profilde süre kaydı
+        env:
+          BR: ${{ matrix.br }}
+        run: |
+          set -euo pipefail
+          python3 -I -B bg/paket-kimlik-5764.py
+          cd bg
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund --ignore-scripts playwright@1.56.0
+          timeout 240s npx playwright install --with-deps "$BR"
+          cd ..
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/yerel.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER"' EXIT
+          curl -fsS --retry 8 --retry-all-errors http://127.0.0.1:8000/ >/dev/null
+          timeout 90s node bg/komut-iz-5764.cjs
