@@ -1,7 +1,7 @@
 from pathlib import Path as P
 import zipfile,os,hashlib,ast,io,subprocess,sys,tempfile,textwrap
 root=P(__file__).resolve().parents[1]/'pc';src=root/'sohbet576'
-sha='denetim/57.6.4-donus'
+sha='denetim/57.6.4-kesinti'
 pc=(root/'jarvis_pc.py').read_text()
 assert hashlib.sha256(pc.encode('utf8')).hexdigest()=='076b7ac8c728e5ca6c9b4bd650533e73d2f581b31ef5f1af9962d1bf1098c9ea'
 needed={'mem_info','CounterPrompt','local_model'}
@@ -67,7 +67,7 @@ if errorlevel 1 (
 )
 {end}
 """
-info="""SATÜRN   /   Windows yerel sohbet denemesi   /   57.6.4 • donus-5764
+info="""SATÜRN   /   Windows yerel sohbet denemesi   /   57.6.4 • kesinti-5764
 
 Bu bağımsız deneme web uygulamasını güncellemez. Bilgisayara hizmet kurmaz,
 başlangıç ayarlarını değiştirmez ve açık ölçümlere müdahale etmez.
@@ -81,6 +81,9 @@ Python 3.10 veya daha yeni bir sürümün kurulu olması gerekir.
 Kısa sorular için son üç kullanıcı iletisi ve şu anki ileti değerlendirilir.
 Desteklenen kalıplar sınırlıdır. Yalnız yerel kuralla çözülen işlemlerde
 model gerekmez. Birden fazla soru yerine her adımı ayrı yazın.
+
+/iki ile karşılaştırmada bir model eksik yanıt verirse diğeri de denenir.
+Yalnız bir yanıt varsa iki model doğrulamış sayılmaz.
 
 Örnekler
    Batıya bakıyorum. Sola çeyrek tur döndüm. Yönüm ne?
@@ -138,7 +141,7 @@ bu ortamda fiziksel bilgisayarda denenmedi. Kontrol, Python kodunu ve
 benzetilmiş model yanıtlarını sınar. Bağımsız güvenlik denetimi değildir.
 
 Teknik bilgi
-Sohbet ve hesap kodu donus-5764 test sürümünden paketlendi. Paketleme sırasında
+Sohbet ve hesap kodu kesinti-5764 test sürümünden paketlendi. Paketleme sırasında
 tam bilgisayar yardımcısından yalnız bellek ölçümü ile yerel model seçimi
 alındı. Kaynak ve paket çalıştırıcıları bu nedenle byte düzeyinde farklıdır.
 Kaynak https://github.com/beyhanerden64-rgb/jarvis/tree/"""+sha+"""

@@ -111,26 +111,34 @@ class Chat:
             self.review_history.append((q,deterministic))
             return [('Yerel hesap',deterministic,'')]
         out=[]
+        replies={}
         question=q
         if compare_time and both and deterministic:
             question+=' Yalnızca sonucu sayı ve istenen birimle yaz.'
         for role in (['plan','check'] if both else ['plan']):
             memory=self.history if role=='plan' else self.review_history
-            if hasattr(self.pc,'dialogue'):
-                r=self.pc.dialogue(role,memory,question)
-            else:
-                past=[f'Soru: {u}\nYanıt: {a}\n' if a is not None else f'Önceki soru: {u}\n' for u,a in memory]
-                prompt='Türkçe ve kısa yaz. Sadece sohbet et. Araç kullanamazsın. İşlem yapmış gibi konuşma.\n'
-                last=f'Soru: {question}\nYanıt:'
-                while past and len(prompt)+sum(map(len,past))+len(last)>600:
-                    past.pop(0)
-                prompt+=''.join(past)+last
-                r=self.pc.local_model(prompt,review=role)
-            out.append((text(r['data']['model']),text(r['text']),r['data'].get('digest','')))
-        self.history.append((q,out[0][1]))
-        if both:self.review_history.append((q,out[1][1]))
-        # Diğer modele yalnızca kullanıcının iletisini taşı. İlk yanıtını aktarma.
-        else:self.review_history.append((q,None))
+            try:
+                if hasattr(self.pc,'dialogue'):
+                    r=self.pc.dialogue(role,memory,question)
+                else:
+                    past=[f'Soru: {u}\nYanıt: {a}\n' if a is not None else f'Önceki soru: {u}\n' for u,a in memory]
+                    prompt='Türkçe ve kısa yaz. Sadece sohbet et. Araç kullanamazsın. İşlem yapmış gibi konuşma.\n'
+                    last=f'Soru: {question}\nYanıt:'
+                    while past and len(prompt)+sum(map(len,past))+len(last)>600:
+                        past.pop(0)
+                    prompt+=''.join(past)+last
+                    r=self.pc.local_model(prompt,review=role)
+                row=(text(r['data']['model']),text(r['text']),r['data'].get('digest',''))
+                if not row[0] or not row[1]:raise ValueError('Eksik model yanıtı')
+            except (ValueError,TimeoutError,OSError,RuntimeError):
+                if not both:raise
+                # Geçerli cevabı koru. Yarım yanıtı diğer modele ve geçmişe aktarma.
+                continue
+            out.append(row)
+            replies[role]=row[1]
+        if not out:raise ValueError('İki modelden de eksiksiz yanıt alınamadı')
+        self.history.append((q,replies.get('plan')))
+        self.review_history.append((q,replies.get('check')))
         return out
 
 def cli():
@@ -153,6 +161,8 @@ def cli():
                     print('Yerel sonuç >',proof[0],' · ',proof[1])
                     if both and not rows:print('İki modelden yanıt alınamadı. Yalnızca yerel kural uygulandı.')
                 for name,ans,_ in rows:print(name,'>',ans)
+                if both and len(rows)==1 and rows[0][0]!='Yerel hesap':
+                    print('Yalnız bir model yanıtladı. İki modelle karşılaştırma tamamlanmadı.')
                 if len(rows)==2:
                     if not all(x[2] for x in rows) or rows[0][2]==rows[1][2]:print('İki ayrı model doğrulanamadı.')
                     elif proof:

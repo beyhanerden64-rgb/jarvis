@@ -10,7 +10,7 @@ steps['NOBET']='%PY% -I -B -X utf8 izle.py --nobet\nif errorlevel 1 (pause & exi
 with tempfile.TemporaryDirectory() as td:
     folder=P(td);inner=folder/'yerel.zip'
     subprocess.run([sys.executable,'-I','-B','-X','utf8',str(base/'bg/yerel-dagitim.py'),str(inner)],check=True)
-    assert digest(inner.read_bytes())=='376a0cae6dd96d83e7073b0e1dcc7b2d192fa3039ccc35acb3f1fa08c1a4a9c6'
+    assert digest(inner.read_bytes())=='ea8afad648a68dd8abc1ec788c27d7911354cade38c34b3064ea21970adf4b19'
     with zipfile.ZipFile(inner) as z: parts={k:z.read(k) for k in z.namelist()}
     parts.update({k+'.cmd':normalized(cmd+v) for k,v in steps.items()})
     parts['yardimci.dat']=(base/'pc/jarvis_pc.py').read_text('utf8').encode('utf8')

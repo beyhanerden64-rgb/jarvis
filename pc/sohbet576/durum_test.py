@@ -115,3 +115,43 @@ decline(ticket,'Üç yetişkin ayrıldı. Toplam kaç lira?')
 decline(ticket,'Toplam 9 lira indirim yapıldı. Son tutar kaç TL?')
 decline(ticket,'Toplam 2 lira indirim yapıldı. İki öğrenci ayrıldı. Son tutar kaç TL?')
 print('DONUS',count-newstart,'yanıt,',reject-rejectstart,'çekimser')
+check(("Doruk saatini Cem’e emanet verdi. Saat kimin?",'doruk'),
+      ("Cem saati Pınar’a teslim etti. Saat şimdi kimde?",'pınar'),
+      ("Pınar saati sahibine geri verdi. Saat kimde?",'doruk'))
+decline("Doruk saatini Cem’e verdi. Saat kimin?")
+decline("Doruk saatini Cem’e ödünç verdi. Saç kimde?")
+class Partial:
+    def __init__(self,broken,error):self.broken=broken;self.error=error;self.calls=[]
+    def dialogue(self,role,memory,q):
+        self.calls.append((role,list(memory)))
+        if role in self.broken:raise self.error('kesinti')
+        return dict(text=role+' yanıtı',data=dict(model=role,digest=role*8))
+for error in (ValueError,TimeoutError,OSError,RuntimeError):
+    for bad in ['plan','check']:
+        good='check' if bad=='plan' else 'plan'
+        pc=Partial([bad],error)
+        c=Chat(pc)
+        q='Başlıktaki sözcük deniz olsun.'
+        rows,r=c.respond(q,True)
+        assert not r and len(rows)==1 and rows[0][0]==good
+        assert [x[0] for x in pc.calls]==['plan','check']
+        pc.broken=[]
+        rows,r=c.respond('Sözcük neydi?',True)
+        assert len(rows)==2
+        assert dict(pc.calls[2:])=={bad:[(q,None)],good:[(q,good+' yanıtı')]}
+        c.clear()
+        pc.broken=[bad]
+        rows,r=c.respond('Batıya bakıyorum. Sağa 90 derece döndüm. Yönüm ne?',True)
+        assert len(rows)==1 and rows[0][0]==good and r[0]=='kuzey'
+        pc.broken=['plan','check']
+        c.clear()
+        try:c.respond(q,True)
+        except ValueError:pass
+        else:raise AssertionError('Eksik yanıt onaylandı')
+        assert not c.history and not c.review_history
+        pc.calls=[]
+        try:c.respond(q)
+        except error:pass
+        else:raise AssertionError('Tekil istek ikinci modele gönderildi')
+        assert len(pc.calls)==1
+print('PASS 8 tekil arıza senaryosu, ayrı geçmişler, yerel sonuç, iki hata, yalnız tek model ve ekli sözcükler')

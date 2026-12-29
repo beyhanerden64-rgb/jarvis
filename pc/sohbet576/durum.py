@@ -249,6 +249,9 @@ class Loan:
             forms=inflect(m[1])[0]
             if m[1][-1] in 'aeıioöuü':
                 forms={x[:-2]+'s'+x[-1] for x in forms}
+            # Alıntı sözcüklerde ünlü uyumu farklı olabilir. Kökün tamamı korunmalı.
+            if m[1][-1] not in 'aeıioöuü' and self.acc[:-1]==m[1] and self.acc[-1] in 'ıiuü':
+                forms.add(self.acc)
             if self.acc not in forms or self.noun and self.noun!=m[1]:return False
             self.noun=m[1]
             if m[1][-1] in 'aeıioöuü':
