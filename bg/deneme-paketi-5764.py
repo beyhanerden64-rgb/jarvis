@@ -6,9 +6,9 @@ def sha(b):return hashlib.sha256(b).hexdigest()
 def checked(b,h):
     if sha(b)!=h:raise ValueError('Paketin sürüm bilgisi uyuşmuyor')
     return b
-web_hash='7a347c0e6a5e6c367ea6706da95505aae968a568d267c99725c9388f34382252'
-win_hash='11207020a044e77c9b1beee62035df84d702538bb0e613fd6ec7c017b410f012'
-readme="""SATÜRN 57.6.4   •   Paket 231e6e3ce9be   •   Yardımcı 332f794b
+web_hash='e6327e7c32d89c72bbb83dfdef2bc550f72b3b75b27a63dd645bc14fea84976d'
+win_hash='be78306e917b7e28803f83979c69fd23ae2c29c87f5a1215cd987600e36e278a'
+readme="""SATÜRN 57.6.4   •   Paket 262ecaf8a55f   •   Yardımcı 332f794b
 Bu kopya GitHub Pages üzerinde çalışan sürümden ayrıdır. Python 3.10 veya
 üzeri önceden kurulu olmalıdır. Bu paket program kurmaz.
 
@@ -26,6 +26,10 @@ hesap anahtarı girmeyin. Gerçek hesabınızı, kamerayı ya da bilgisayar
 denetimini bağlamanız gerekmez. Yerel önizleme sayfası dış veri ve servis
 isteklerini kısıtlar. Canlı hava durumu, bulut sohbeti, gerçek uzak eşitleme,
 uzak ekran veya harici siteleri bu denemeyle doğrulayamazsınız.
+
+Çalışma masası
+Görünür süre kaydını indirme düğmesi panelin üstündedir.
+Ölçüm koşulları değişmedi. Kısa bir kayıt 72 saat sayılmaz.
 
 Kurtarma
 Tanıtım ve arka plan kartları, bekleyen komutun yanıtı sayılmaz.
@@ -56,8 +60,8 @@ BASLAT.cmd yalnız ayrıca başlatılan 72 saatlik yerel ölçümdür. Web sayfa
 onu otomatik başlatmaz. Ölçümün sınırları OKU-72.txt içinde anlatılır.
 Bu pakette gerçek bir 72 saat sonucu veya bağımsız denetim raporu yoktur.
 
-Web ve yardımcı https://github.com/beyhanerden64-rgb/jarvis/tree/denetim/57.6.4-komut-yanit
-Paket kimliği 231e6e3ce9be2cefea584075a26c6008549890c545aad30c0fe2a62d670e5b0f
+Web ve yardımcı https://github.com/beyhanerden64-rgb/jarvis/tree/denetim/57.6.4-mobil-sure
+Paket kimliği 262ecaf8a55f99150dc08b8242fd2d52ffb63f3ca953b572b64d3f4ade1744e5
 Web dosya listesi SHA-256 """+web_hash+"""
 Windows yardımcı ZIP SHA-256 """+win_hash+'\n'
 launcher=r'''"""Yalnız yerel deneme. Dosyalar başlamadan önce doğrulanır."""

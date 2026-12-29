@@ -357,7 +357,7 @@
         const [m,w]=rows[i],prev=rows[i-1];
         if(m<=prev[0]||w<=prev[1]||m-prev[0]>90000||w-prev[1]>90000||Math.abs((w-prev[1])-(m-prev[0]))>5000||Math.abs((w-a[1])-(m-a[0]))>5000)valid=false;
       }
-      return {release:'231e6e3ce9be2cefea584075a26c6008549890c545aad30c0fe2a62d670e5b0f',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
+      return {release:'262ecaf8a55f99150dc08b8242fd2d52ffb63f3ca953b572b64d3f4ade1744e5',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
         current:status.current,gapsBeforeSegment:gaps,seconds:span,consistent:valid,
         reached72h:valid&&span>=259200&&rows.length>=4321,
         columns:['monotonicMs','epochMs'],rows};
@@ -428,6 +428,14 @@
   #deskPane .unit span{font-size:12px;color:#a3bed3}
   #deskPane .unit button{padding:5px 10px;min-height:32px}
   #deskPane summary+div{color:inherit}
+  #deskDurationNote{margin:0 0 4px;letter-spacing:normal}
+  #deskDuration{scroll-margin-block:80px}
+  @media(max-width:760px){
+    body:has(#drawer.open #p-system:not([hidden]) #deskPane[open]) #ultronPulse{display:none!important}
+    #drawer #deskPane{overflow:visible}
+    #drawer #deskPane[open]{scroll-margin-block-start:12px}
+    #drawer #deskDuration{min-height:48px;width:100%;touch-action:manipulation}
+  }
   #deskPane [hidden]{display:none}
   @media(min-width:790px){#deskPane[open]{resize:vertical;overflow:auto;min-height:240px;max-height:76vh}}
   @media(max-width:480px){#deskPane .twins button{min-height:46px}#deskPane .deck{padding-inline:9px}}
@@ -435,6 +443,9 @@
   </style>
   <summary>Çalışma masası · 57.6.4</summary>
   <div class="deck">
+   <button id="deskDuration" aria-describedby="deskDurationNote" type="button">Görünür süre kaydını indir</button>
+   <p class="chip" id="deskDurationNote">Yalnız açık sekmedeki son kesintisiz dönem ve zaman damgaları. Cihaz kilitlenir, sekme gizlenir veya yenilenirse süre baştan başlar. Ses, mesaj veya konum eklenmez.</p>
+
    <div class="hero"><div class="chip">SATURN　/　CANLI DURUM</div>
     <div class="unit"><b id="deskStatus"></b><span id="deskPC"></span></div>
     <canvas id="deskGraph" width="660" height="210" aria-label="Son adımlar ve mikrofonun dört frekans aralığı"></canvas>
@@ -457,8 +468,6 @@
    <label><input type="checkbox" data-pref="autoLocal">Öğrendiğim sıradaki sistem veya tarayıcı kontrolünü kendim yapayım. Öneriler ve açık panel gerekir.</label>
    <label><input type="checkbox" data-pref="longMemory">Yerel arşivi 600 yerine 2.000 konuşmaya kadar genişlet. Kapatmak eskileri silmez.</label>
    <output id="deskPrefs"></output>
-   <button id="deskDuration" type="button">Görünür süre kaydını indir</button>
-   <p>Yalnız açık sekmedeki son kesintisiz dönem ve zaman damgaları. Cihaz kilitlenir, sekme gizlenir veya yenilenirse süre baştan başlar. Ses, mesaj veya konum eklenmez.</p>
    <button id="deskObserver">Windows nöbetçisinin son ölçümünü göster</button>
    <output id="deskObservation" aria-live="polite"></output>
    <output id="deskAuto" aria-live="polite"></output>
