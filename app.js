@@ -364,7 +364,7 @@ setInterval(() => { if (timers.length && !document.hidden) renderTimers(); }, 10
 const NUM = { bir: 1, iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10, onbeş: 15, yirmi: 20, otuz: 30, kırk: 40, kırkbeş: 45, elli: 50, altmış: 60, yarım: 0.5 };
 function parseTimer(t) {
   if (sayacRet(katFold(t))) return null;
-  const m = t.match(/(\d+(?:[.,]\d+)?|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on beş|on|yirmi|otuz|kırk beş|kırk|elli|altmış|yarım)\s*(saniye|sn|dakika|dk|saat)(?:lık|lik)?\s*(?:sonra\s+)?(?:bir\s+)?(sayaç|zamanlayıcı|alarm|geri sayım|hatırlat|haber ver|uyar|söyle)/i);
+  const m = t.match(/(\d+(?:[.,]\d+)?|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on beş|on|yirmi|otuz|kırk beş|kırk|elli|altmış|yarım)\s*(saniye|sn|dakika|dk|saat)(?:lık|lik)?\s*(?:sonra\s+)?(?:bir\s+)?(sayaç|zamanlayıcı|alarm|geri sayım|hatırlatma\s+(?:kur|ekle|ayarla|yap)|hatırlat|haber ver|uyar|söyle)(?![\p{L}\p{M}])/iu);
   if (!m) return null;
   const n = Number(String(m[1]).replace(',', '.')) || NUM[m[1].replace(/\s+/g, '').toLocaleLowerCase('tr-TR')];
   if (!n) return null;
@@ -620,10 +620,10 @@ function pickTier(text, voiceTurn, hasImage) {
 }
 function localCommand(text) {
   const t = text.toLocaleLowerCase('tr-TR').replace(/[.!?,]/g, '').trim();
-  if (sayacRet(katFold(t))) return 'Tamam, sayaç başlatmıyorum.';
+  if (sayacRet(katFold(text))) return 'Sayaç ve hatırlatmalarda değişiklik yapmadım.';
   const tm = parseTimer(String(text).toLocaleLowerCase('tr-TR').trim());
   if (tm) { startTimer(tm.ms, tm.label); return `Tamam, ${tm.label.replace(/ sayacı$/, '')} için sayaç kurdum.`; }
-  if (/(?:sayac[ıi]|sayaçları|zamanlayıcıyı|alarmı)\s+(?:iptal et|kapat|durdur|sil)/.test(t)) { const n = timers.length; timers.slice().forEach(x => cancelTimer(x.id)); return n ? 'Sayaçları iptal ettim.' : 'Kurulu sayaç yok.'; }
+  if (/(?:sayac[ıi]|sayaçları|zamanlayıcıyı|alarmı)\s+(?:iptal et|kapat|durdur|sil)(?=\s*$|\s+lütfen$)/.test(t)) { const n = timers.length; timers.slice().forEach(x => cancelTimer(x.id)); return n ? 'Sayaçları iptal ettim.' : 'Kurulu sayaç yok.'; }
   let m;
   if ((m = t.match(/^(?:jarvis\s+)?(?:google'?da|internette|webde)\s+(.+?)\s+(?:ara|arat|bul)$/))) { pendingLinks.push({ url: 'https://www.google.com/search?q=' + encodeURIComponent(m[1]), title: 'Google: ' + m[1] }); return `“${m[1]}” aramasını açmak için bağlantıya dokun.`; }
   if ((m = t.match(/^(?:jarvis\s+)?youtube'?(?:da|ta)\s+(.+?)\s+(?:aç|ara|bul|oynat)$/))) { pendingLinks.push({ url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(m[1]), title: 'YouTube: ' + m[1] }); return `YouTube'da “${m[1]}” için bağlantı hazır.`; }
@@ -736,14 +736,22 @@ function yerelCoz(t) { /* 55.9.1: söylenen sayı (“beş yüz lira”, “saat
   const r2 = yerelCoz0(d); return r2.local && !/^🤔/.test(String(r2.local)) ? r2 : r;
 }
 function sayacRet(z) {
-  return /(?:^|\s)(?:sayac|sayaci|alarm|alarmi|zamanlayici|zamanlayiciyi)\b/.test(z)
-    && /(?:^|\s)(?:kurma|baslatma|ayarlama|olusturma|acma)(?:yin|yiniz|ni istemiyorum|nizi istemiyorum)?(?:[!?,.:;]|\s|$)/.test(z);
+  // Olumsuz çekim, örtüşen bir fiilin başlatma veya iptal olarak okunmasını önler.
+  z=z.replace(/[^a-z0-9]+/g,' ').trim();
+  const target=/\b(?:sayac(?:i|lar|lari)?|alarm(?:i|lar|lari)?|zamanlayici(?:yi|lar|lari)?|geri sayim(?:i)?|hatirlatma(?:yi|lari)?|hatirlatici(?:yi|lari)?)\b/.test(z);
+  const duration=/(?:\b|\d)(?:saniye|sn|dakika|dk|saat)(?:lik)?\b/.test(z);
+  if (!target && !duration) return false;
+  const refusal=/\b(?:hatirlatma|haber verme|soyleme|uyarma)(?:yin|yiniz|ni istemiyorum|nizi istemiyorum|k istemiyorum)?$/.test(z.replace(/ (?:lutfen|sakin|tamam mi)$/,''));
+  if (duration && refusal) return true;
+  if (duration && /\b(?:hatirlatma|haber verme|soyleme|uyarma)(?:yin|yiniz)? (?:lutfen|sakin|tamam mi|olur mu|bir daha|artik|bana)\b/.test(z)) return true;
+  if (!target) return false;
+  return /\b(?:kurma|baslatma|ayarlama|olusturma|acma|koyma|ekleme|kapatma|durdurma|silme|iptal etme|kaldirma)(?:yin|yiniz|ni istemiyorum|nizi istemiyorum|k istemiyorum)?\b/.test(z);
 }
 function yerelCoz0(t) {
   const z = katFold(t).replace(/\s+/g,' ').trim().replace(/[!?.,]+$/g, '').trim()
     .replace(/^(?:(?:hey )?(?:saturn|jarvis|ayse)[,:]? )?/,'').replace(/^lutfen /,'').replace(/ lutfen$/,'');
   if (sayacRet(z))
-    return {text:t,local:'Tamam, sayaç başlatmıyorum.'};
+    return {text:t,local:'Sayaç ve hatırlatmalarda değişiklik yapmadım.'};
   const frac = z.match(/^(\d{1,4}[.,]\d{1,3})\s+(saniye|dakika|saat)\s+(sayac|alarm|zamanlayici)\s+(kur|baslat|ayarla)$/);
   if (frac) {
     const ms=Math.round(Number(frac[1].replace(',','.'))*{saniye:1000,dakika:60000,saat:3600000}[frac[2]]);
