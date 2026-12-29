@@ -39,7 +39,7 @@ BASLAT.cmd yalnız ayrıca başlatılan 72 saatlik yerel ölçümdür. Web sayfa
 onu otomatik başlatmaz. Ölçümün sınırları OKU-72.txt içinde anlatılır.
 Bu pakette gerçek bir 72 saat sonucu veya bağımsız denetim raporu yoktur.
 
-Web ve yardımcı https://github.com/beyhanerden64-rgb/jarvis/tree/denetim/57.6.4-sure-kanit
+Web ve yardımcı https://github.com/beyhanerden64-rgb/jarvis/tree/denetim/57.6.4-sure-son
 Paket kimliği ef4e657b6c551f55afee8f7d129f57a18ef879c782d12199da14a6ad7a2a39d3
 Web dosya listesi SHA-256 """+web_hash+"""
 Windows yardımcı ZIP SHA-256 """+win_hash+'\n'
@@ -65,6 +65,12 @@ def load():
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def do_GET(self):
+        try:
+            self.serve_local()
+        except (ConnectionAbortedError,ConnectionResetError,BrokenPipeError):
+            self.close_connection=True
+            print('Yerel bağlantı kesildi. Dosya aktarımı yarıda kaldı.',file=sys.stderr,flush=True)
+    def serve_local(self):
         if self.headers.get('Host')!='127.0.0.1:'+str(self.server.server_port):
             return self.send_error(403)
         path=urlsplit(self.path).path
