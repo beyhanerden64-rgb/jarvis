@@ -1,0 +1,44 @@
+name: Satürn • 57.6.3 canlı dosya denetimi
+on:
+  push:
+    branches: ['denetim/57.6.3-yayin-okuma']
+permissions:
+  contents: read
+jobs:
+  dogrula:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Canlı sayfayı ve bileşenleri yayın paketi ile karşılaştır
+        run: |
+          python3 -u - <<'PY'
+          from pathlib import Path
+          import hashlib, time, urllib.request as web
+          host='https://beyhanerden64-rgb.github.io/jarvis/'
+          pending=['','sw.js','paket.json']+[s+'.js?v=57.6.3' for s in ('app','voice-engine','pusula','plus','eylem','gundelik','niyet')]
+          for turn in range(10):
+              for uri in list(pending):
+                  path=uri.split('?')[0] or 'index.html'
+                  expected=Path(path).read_bytes()
+                  try:
+                      with web.urlopen(web.Request(host+uri,headers={'Cache-Control':'no-cache'}),timeout=10) as r:
+                          assert r.status==200 and r.geturl()==host+uri
+                          body=r.read()
+                      if body==expected:
+                          print('OK',path,len(body),hashlib.sha256(body).hexdigest())
+                          pending.remove(uri)
+                      else:
+                          print('Fark',path,len(body),hashlib.sha256(body).hexdigest())
+                  except Exception as exc:
+                      print(path,type(exc).__name__)
+              if not pending: break
+              if turn<9: time.sleep(15)
+          assert not pending, pending
+          assert 'KİŞİSEL ASİSTAN · 57.6.3' in Path('index.html').read_text()
+          assert 'jarvis-app-57.6.3' in Path('sw.js').read_text()
+          print('57.6.3 doğrulandı',host)
+          PY
