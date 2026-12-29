@@ -5,7 +5,7 @@ from iliski import Order,simple
 TR='abcçdefgğhıijklmnoöprsştuüvyz'
 WORD=r'[a-zçğıöşü]{2,24}'
 CODE=r'[a-zçğıöşü]'
-END=re.compile(r"(?:[.?!] +)(?:(?:yalnız(?:ca)?|sadece) (?:rakam(?:la)?|sayı|isim|adı|harf|sonuç|evet veya hayır|ss:dd)|tek (?:kelime|sözcük)|sayıyla)(?: yaz| cevap ver)?[.!]?$")
+END=re.compile(r"(?:[.?!] +)(?:(?:yalnız(?:ca)?|sadece) (?:rakam(?:la)?|sayı|isim|adı|harf|sonuç|evet veya hayır|ss:dd)|tek (?:kelime|sözcük)|sayıyla|ss:dd)(?: yaz| cevap ver)?[.!]?$")
 def fmt(t):return f'{(t//60)%24:02d}:{t%60:02d}'
 
 class Schedule:
@@ -296,6 +296,15 @@ class RelativeAges:
         self.offset=None
 
     def step(self,s):
+        m=re.fullmatch(rf"(ablam|ağabeyim|abim|kardeşim|kuzenim|arkadaşım|eşim) benden ({N}) yaş (?:daha )?(büyük|küçük|genç|yaşlı)(?:,| ve) ben (?:de |ise )?({N}) yaşındayım",s)
+        if m and not self.ages:
+            if m[1] in ('ablam','ağabeyim','abim') and m[3] in ('küçük','genç'):return False
+            return self.step(f"ben {m[4]} yaşında") and self.step(f"{m[1]} ben'den {m[2]} yaş {m[3]}")
+        if 'ben' in self.ages:
+            s=re.sub(r"^(?:şu andan |bugünden )","",s)
+            s=re.sub(r"\b(yıl|sene) evvel ",r"\1 önce ",s)
+            s=s.replace('ikimizin yaşlarının toplamı','yaşları toplamı').replace('ikimizin yaşları toplamı','yaşları toplamı')
+            s=s.replace('ikimizin yaş farkı','yaş farkı').replace('aramızdaki yaş farkı','yaş farkı')
         # İkinci kişi aynı cümledeyse "ondan" yalnız ilk kişiye bağlanır.
         m=re.fullmatch(rf"({WORD}) (?:bugün |şimdi )?({N}) yaşında(?: ve|,) ({WORD}) ondan ({N}) yaş (?:daha )?(büyük|küçük|genç|yaşlı)",s)
         if m and not self.ages:
@@ -353,6 +362,45 @@ class Recurring:
         self.latest=None
 
     def step(self,s):
+        # Saat ve aralık açıkça verilirse sonraki kalkışı hesapla.
+        m=re.fullmatch(rf"(sabah |akşam )?(?:saat )?({N})'?(?:den|dan|ten|tan) itibaren her ({N}) dakikada bir (tren|otobüs|vapur|minibüs|servis) (?:geçiyor|kalkıyor|var)",s)
+        if m and self.step_size is None:
+            h=number(m[2])
+            if m[1]=='sabah ' and not 1<=h<12:return False
+            if m[1]=='akşam ':
+                if not 5<=h<=11:return False
+                h+=12
+            if h>=24 or not 0<number(m[3])<1440:return False
+            self.start=h*60
+            self.transport=m[4]
+            self.step_size=number(m[3])
+            return True
+        if self.start is not None:
+            m=re.fullmatch(rf"(?:saat )?([0-9]{{1,2}})[:.]([0-9]{{2}})'?(?:den|dan|ten|tan) sonraki ilk (?:{self.transport}|sefer) (?:saat )?kaçta",s)
+            if m:
+                if int(m[1])>=24 or int(m[2])>=60:return False
+                t=int(m[1])*60+int(m[2])
+                if t<self.start:return False
+                i=(t-self.start)//self.step_size+1
+                while i in self.skip:i+=1
+                self.latest=i
+                return fmt(self.start+i*self.step_size),f'Verilen tarifede {fmt(self.start)} + {i} × {self.step_size} dk'
+            if self.latest is not None:
+                if re.fullmatch(rf"(?:o|bu) (?:{self.transport}|sefer) (?:kalkmadı|iptal oldu|iptal edildi)",s):
+                    self.skip.add(self.latest)
+                    self.missed=self.latest
+                    self.latest=None
+                    return True
+                m=re.fullmatch(rf"(?:saat )?({N})'?(?:den|dan|ten|tan) (?:itibaren|beri) (?:toplam )?kaç dakika (?:beklemiş olurum|geçer|geçmiş olur)",s)
+                if m and number(m[1])*60==self.start:
+                    return str(self.latest*self.step_size),f'{self.latest} × {self.step_size} dakika'
+            if self.latest is None and getattr(self,'missed',None) is not None:
+                if re.fullmatch(r"(?:bir )?sonrakine binersem (?:saat )?kaçta (?:yola çıkarım|giderim|hareket ederim)",s):
+                    i=self.missed+1
+                    while i in self.skip:i+=1
+                    self.latest=i
+                    self.missed=None
+                    return fmt(self.start+i*self.step_size),f'Verilen tarifede {fmt(self.start)} + {i} × {self.step_size} dk'
         m=re.fullmatch(r"ilk (tren|otobüs|vapur|minibüs|servis) ([0-9]{1,2}[:.][0-9]{2})(?:'(?:da|de|ta|te))? (?:kalkar|kalkıyor|hareket ediyor), (?:sonra )?(?:her )?("+N+r") dakikada bir (?:\1|sefer) var",s)
         if m and not self.step_size:
             return self.step(f"{m[1]} her {m[3]} dakikada bir kalkıyor") and self.step("ilk sefer "+m[2])
@@ -412,6 +460,25 @@ class RelativeDates:
     def __init__(self):self.today=self.last=None
     def step(self,s):
         from mantik import D,days
+        m=re.fullmatch(rf"(bugün|dün|yarın|evvelsi gün|öbür gün) ({D})(?:ydı|ydi|ydü|tı|ti|tü|dı|di|du|dü)? (?:diyelim|olsun|varsayalım)",s)
+        if m:
+            shift={'bugün':0,'dün':-1,'yarın':1,'evvelsi gün':-2,'öbür gün':2}
+            self.anchor=days.index(m[2])
+            self.today=(self.anchor-shift[m[1]])%7
+            self.last=None
+            return True
+        if self.today is not None:
+            m=re.fullmatch(rf"(bugünden|dünden|yarından) itibaren ({N}) (gün|hafta) (?:daha )?geçsin",s)
+            if m:
+                step={'bugünden':0,'dünden':-1,'yarından':1}[m[1]]
+                self.last=(self.today+step+number(m[2])*(7 if m[3]=='hafta' else 1))%7
+                return True
+            if s in ('hangi gündeyiz','günlerden ne') and self.last is not None:
+                return days[self.last],'Tarif edilen son gün'
+            m=re.fullmatch(rf"başlangıçtaki ({D})'?(?:den|dan|ten|tan) ({N}) gün (gerisi|öncesi|sonrası|ilerisi) hangi gün",s)
+            if m and getattr(self,'anchor',None)==days.index(m[1]):
+                self.last=(self.anchor+(-1 if m[3] in ('gerisi','öncesi') else 1)*number(m[2]))%7
+                return days[self.last],f'Başlangıç {m[1]}'
         m=re.fullmatch(rf"bugünün ({D}) olduğunu (?:varsay|düşün|kabul et)",s)
         if m:
             self.today=days.index(m[1])
@@ -453,6 +520,33 @@ class Compartments:
         self.qty={}
         self.item=None
     def step(self,s):
+        m=re.fullmatch(rf"(çantada|masada|kutuda|sepette|rafta|dolapta) ({N}) ({WORD}) (?:vardı|var)(?:,| ve) (çantada|masada|kutuda|sepette|rafta|dolapta) (?:da |de )?({N})(?: (?:vardı|var))?",s)
+        if m and not self.qty and m[1]!=m[4] and simple(m[3]):
+            self.qty={m[1]:number(m[2]),m[4]:number(m[5])}
+            self.item=m[3]
+            return True
+        if self.qty and len(next(iter(self.qty)))>1:
+            place={'çantada':('çantadan','çantaya','çantayla'),'masada':('masadan','masaya','masayla'),
+                   'kutuda':('kutudan','kutuya','kutuyla'),'sepette':('sepetten','sepete','sepetle'),
+                   'rafta':('raftan','rafa','rafla'),'dolapta':('dolaptan','dolaba','dolapla')}
+            item=self.item
+            stem={'boncuk':'boncuğ','kitap':'kitab','oyuncak':'oyuncağ','top':'top'}.get(item,item)
+            owner=stem+r"(?:um|ım|im|üm|m)"
+            obj=stem+r"(?:u|ı|i|ü|yı|yi|yu|yü)"
+            for x,y in (tuple(self.qty),tuple(reversed(self.qty))):
+                if re.fullmatch(rf"(?:{place[x][2]} {y} )?toplam kaç (?:{item}|{owner}) (?:var|kaldı)",s):
+                    return str(sum(self.qty.values())),f'{x} {self.qty[x]} + {y} {self.qty[y]}'
+                m=re.fullmatch(rf"{place[x][0]} ({N}) (?:{item}|{obj}) {place[y][1]} (?:bıraktım|koydum|taşıdım|aktardım)",s)
+                if m and number(m[1])<=self.qty[x]:
+                    self.qty[x]-=number(m[1])
+                    self.qty[y]+=number(m[1])
+                    return True
+                if re.fullmatch(rf"{x}kilerin yarısını (?:arkadaşıma |birine )?(?:verdim|ayırdım)",s) and self.qty[x]%2==0:
+                    self.qty[x]//=2
+                    return True
+            if s in ('sayıları eşitlendi mi','sayıları eşit mi'):
+                return ('evet' if len(set(self.qty.values()))==1 else 'hayır'),', '.join(f'{k} {v}' for k,v in self.qty.items())
+            return False
         # Nesnenin iyelik ekini ancak adı da açıkça verilen türlerde çıkar.
         m=re.fullmatch(rf"({CODE}) (kutusunda|bölümünde|sepetinde) ({N})(?:,| ve) ({CODE}) \2 ({N}) ({WORD}) var",s)
         if m and not self.qty:

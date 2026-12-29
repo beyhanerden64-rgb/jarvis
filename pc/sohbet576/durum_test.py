@@ -160,7 +160,7 @@ from sohbet import answer_key
 from mantik import days,rank
 from durum import scenario
 class NoCall:
-    def dialogue(self,*args):raise AssertionError('Beklenmeyen model isteği')
+    def dialogue(self,*args):raise AssertionError('Beklenmeyen model isteği '+str(args[-1]))
 def flow(*steps):
     global context_count
     c=Chat(NoCall())
@@ -240,3 +240,36 @@ bad=[
  "A kutusunda 3, B kutusunda 2 kalemim var. C’den bir tane aldım. B’de kaç kalem kaldı?"]
 for q in bad:assert scenario([q]) is None,q
 print('GUNLUK',context_count-old_count,'yanıt ve',len(bad),'çekimser')
+extra_start=context_count
+for n in range(1,21):
+    flow((f"Kuzenim benden {n} yaş daha küçük, ben {n+25} yaşındayım. Kuzenim kaç yaşında?",25),
+         (f"{n} yıl evvel ikimizin yaşlarının toplamı kaçtı?",50-n),
+         ("Şu andan beş sene sonra aramızdaki yaş farkı kaç olur?",n))
+    anchor=days[n%7]
+    ending='den' if anchor in ('pazartesi','perşembe') else 'dan'
+    flow((f"Yarın {days[n%7]} diyelim. Dün günlerden neydi?",days[(n-2)%7]),
+         (f"Dünden itibaren {n} gün geçsin. Hangi gündeyiz?",days[(n-2+n)%7]),
+         (f"Başlangıçtaki {anchor}{ending} iki gün gerisi hangi gün?",days[(n-2)%7]))
+    flow((f"Akşam altıdan itibaren her {n} dakikada bir tren var. 18:30’dan sonraki ilk tren saat kaçta?",clock_minutes(18*60+((30//n)+1)*n)),
+         ("O tren iptal oldu. Sonrakine binersem kaçta giderim?",clock_minutes(18*60+((30//n)+2)*n)),
+         ("İlk trenle bu sefer arasında kaç dakika geçer?",((30//n)+2)*n))
+    flow((f"Kutuda {3*n} kitap vardı, sepette de {n}. Toplam kaç kitabım var?",4*n),
+         (f"Kutudan {n} kitabı sepete taşıdım. Sayıları eşit mi?",'evet'),
+         ("Sepettekilerin yarısını verdim. Kutuyla sepette toplam kaç kitap kaldı?",3*n))
+bad=[
+ 'Ablam benden 5 yaş küçük, ben 20 yaşındayım. Ablam kaç yaşında?',
+ 'Kardeşim benden 7 yaş küçük, ben 6 yaşındayım. Kardeşim kaç yaşında?',
+ 'Kuzenim benden iki yaş büyük, ben dokuz yaşındayım. On yıl evvel ikimizin yaşlarının toplamı kaçtı?',
+ 'Sabah yirmiden itibaren her üç dakikada bir servis var. 21:06’dan sonraki ilk servis kaçta?',
+ 'Sabah yediden itibaren her sıfır dakikada bir servis var. 09:11’den sonraki ilk servis kaçta?',
+ 'Sekizden itibaren her beş dakikada bir tren geçiyor. 07:10’dan sonraki ilk tren kaçta?',
+ 'Sabah yediden itibaren her iki dakikada bir tren var. 08:25’ten sonraki ilk otobüs kaçta?',
+ 'Dün pazardı diyelim. Başlangıçtaki cumadan iki gün gerisi hangi gün?',
+ 'Dün perşembe değildi diyelim. Yarın günlerden ne?',
+ 'Kutuda 3 bilye, sepette de 4 var. Toplam kaç bilye var?',
+ 'Kutuda 5 kalem var, sepette de 4. Kutudakilerin yarısını verdim. Toplam kaç kalem kaldı?',
+ 'Kutuda 5 kalem var, sepette de 4. Kutudan 7 kalem sepete bıraktım. Sayıları eşit mi?',
+ 'Kutuda 5 kalem var, sepette de 4. Kutudan 2 silgi sepete taşıdım. Sayıları eşit mi?',
+ 'Kutuda 5 kalem var, sepette de 4. Kutudan 2 kalem masaya taşıdım. Sayıları eşit mi?']
+for q in bad:assert scenario([q]) is None,q
+print('BUGUN',context_count-extra_start,'yanıt ve',len(bad),'çekimser')

@@ -49,3 +49,57 @@ with isolated() as pc:
     assert 'a'*240 not in str(calls[-1]) and 'b'*240 in str(calls[-1])
     assert len('\n'.join(m['content'] for m in calls[-1]['messages']))<=600
 print('PASS Tek modelden karşılaştırmaya geçişte yalnız kullanıcı soruları ve ikinci modelin kendi geçmişi')
+
+# Aynı model iki isimle listelenebilir. Yalnız bir bağımsız yanıt varsa
+# tek modeli ikinci kez çağırma. Soruyu karşılaştırma olmadan da yanıtla.
+from sohbet import Chat,verdict
+from yerel import ShortReply
+def harness(pc,tags,replies):
+    calls=[]
+    def receive(path,body=None):
+        if path=='/api/tags':
+            return {'models':[dict(name=k,digest=v,size=2000000+i) for i,(k,v) in enumerate(tags)]}
+        calls.append(body)
+        a=replies[len(calls)-1]
+        return {'model':body['model'],'done':True,'done_reason':'length' if a=='YARIM' else 'stop','message':{'role':'assistant','content':a}}
+    pc.dialogue=lambda role,h,q:dialogue(pc,role,h,q,receive)
+    return Chat(pc),calls
+with isolated() as pc:
+    pc.mem_info=lambda:(0,16,4)
+    a=('a','a'*64);b=('b','b'*64)
+    for tags in [[a],[a,('alias','a'*64)],[a,('alias','SHA256:'+'A'*64)],[a,('A','b'*64)],[a,('alias','')],[('eksik',''),b]]:
+        c,calls=harness(pc,tags,['merhaba','yeniden'])
+        rows,proof=c.respond('Selam',True)
+        assert len(calls)==len(rows)==1 and not proof and len(c.warnings)==1
+        assert c.review_history[-1][1] is None
+        c.respond('Tekrar',False)
+        assert not c.warnings and len(calls)==2
+    for tags in [[a,b],[a,('yedek','sha256:'+'A'*64),b],[a,('alias',''),b]]:
+        c,calls=harness(pc,tags,['önce','sonra'])
+        rows,proof=c.respond('Yarın ne yapalım?',True)
+        assert not c.warnings and [m['model'] for m in calls]==['a','b']
+        assert verdict(rows,proof)=='different'
+    for response in ['token','hastalık','şifre','api_key','https://ornek.invalid','a@b','123456789']:
+        c,calls=harness(pc,[a,b],[response,'ikinci'])
+        c.respond('Bir teknik sözcük yaz.')
+        assert c.history[-1][1] is None
+        c.respond('Şimdi iki renk söyle.')
+        assert len(calls)==2 and response not in str(calls[1]['messages'])
+        assert 'teknik sözcük' in str(calls[1]['messages'])
+        try:c.respond(response)
+        except ValueError:pass
+        else:raise AssertionError('Uygun olmayan yeni girdi kabul edildi')
+        assert len(calls)==2
+    for seq in [['YARIM','ok'],['ok','YARIM']]:
+        c,calls=harness(pc,[a,b],seq)
+        rows,r=c.respond('Kısa bir örnek ver.',True)
+        assert len(rows)==1 and rows[0][1]=='ok' and len(c.warnings)==1 and 'kesildi' in c.warnings[0]
+        assert 'YARIM' not in str(c.history)+str(c.review_history)
+        c.clear()
+        assert not c.warnings and not c.history and not c.review_history
+    c,calls=harness(pc,[a,b],['YARIM','YARIM'])
+    try:c.respond('Nasıl gidiyor?',True)
+    except ValueError:pass
+    else:raise AssertionError('Yarım yanıt kabul edildi')
+    assert len(c.warnings)==2 and not c.history and not c.review_history
+print('PASS 6 tekil ya da eksik kimlik, 3 çift seçim, 7 bağlam filtresi, 3 kesinti')

@@ -4,7 +4,7 @@ from pathlib import Path
 from fractions import Fraction
 from collections import deque
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from yerel import isolated, verify_code
+from yerel import isolated, verify_code, different_from, SameModel, ShortReply, shareable
 from mantik import solve
 from konum import positions
 from iliski import relation
@@ -123,9 +123,11 @@ class Chat:
         self.pc=pc
         self.history=deque(maxlen=3)
         self.review_history=deque(maxlen=3)
+        self.warnings=[]
     def clear(self):
         self.history.clear()
         self.review_history.clear()
+        self.warnings.clear()
     @staticmethod
     def checked(q):
         q=text(q)
@@ -133,6 +135,7 @@ class Chat:
             raise ValueError('1–240 karakterlik, kişisel bilgi içermeyen bir metin gerekli.')
         return q
     def respond(self,q,both=False):
+        self.warnings.clear()
         q=self.checked(q)
         recent=[u for u,_ in self.history]+[q]
         proof=solve(recent) or positions(recent) or relation(recent) or scenario(recent)
@@ -168,7 +171,8 @@ class Chat:
             memory=self.history if role=='plan' else self.review_history
             try:
                 if hasattr(self.pc,'dialogue'):
-                    r=self.pc.dialogue(role,memory,question)
+                    with different_from(out[0] if role=='check' and out else None):
+                        r=self.pc.dialogue(role,memory,question)
                 else:
                     past=[f'Soru: {u}\nYanıt: {a}\n' if a is not None else f'Önceki soru: {u}\n' for u,a in memory]
                     prompt='Türkçe ve kısa yaz. Sadece sohbet et. Araç kullanamazsın. İşlem yapmış gibi konuşma.\n'
@@ -179,12 +183,16 @@ class Chat:
                     r=self.pc.local_model(prompt,review=role)
                 row=(text(r['data']['model']),text(r['text']),r['data'].get('digest',''))
                 if not row[0] or not row[1]:raise ValueError('Eksik model yanıtı')
-            except (ValueError,TimeoutError,OSError,RuntimeError):
+            except (ValueError,TimeoutError,OSError,RuntimeError) as exc:
+                if isinstance(exc,SameModel):
+                    self.warnings.append('İkinci bir model doğrulanamadı. Tek yanıt karşılaştırma sayılmaz.')
+                elif isinstance(exc,ShortReply):
+                    self.warnings.append(('İlk' if role=='plan' else 'İkinci')+' yanıt uzunluk sınırında kesildi ve geçmişe eklenmedi.')
                 if not both:raise
                 # Geçerli cevabı koru. Yarım yanıtı diğer modele ve geçmişe aktarma.
                 continue
             out.append(row)
-            replies[role]=row[1]
+            replies[role]=row[1] if shareable(row[1]) else None
         if not out:raise ValueError('İki modelden de eksiksiz yanıt alınamadı')
         self.history.append((q,replies.get('plan')))
         self.review_history.append((q,replies.get('check')))
@@ -200,6 +208,7 @@ def cli():
         print('/iki ve ardından soru iki yerel yanıt ister. /unut bağlamı sıfırlar. /cik çıkar.')
         while True:
             try:
+                c.warnings.clear()
                 q=input('Siz > ').strip()
                 if tr(q) in ['/cik','/exit']:break
                 if tr(q)=='/unut':
@@ -210,9 +219,13 @@ def cli():
                     print('Yerel sonuç >',proof[0],' · ',proof[1])
                     if both and not rows:print('İki modelden yanıt alınamadı. Yalnızca yerel kural uygulandı.')
                 for name,ans,_ in rows:show_reply(name,ans)
-                if both and rows and not (len(rows)==1 and rows[0][0]=='Yerel hesap'):
+                for warning in c.warnings:print(warning)
+                if both and rows and not c.warnings and not (len(rows)==1 and rows[0][0]=='Yerel hesap'):
                     print(LABEL[verdict(rows,proof)])
             except (EOFError,KeyboardInterrupt):break
             except (ValueError,TimeoutError,OSError,RuntimeError):
+                if c.warnings:
+                    for warning in c.warnings:print(warning)
+                    continue
                 print('Yanıt alınamadı. Soru uzunluğunu ve içeriğini, yerel Ollama hizmetini, kurulu modeli ve belleği kontrol edin.')
 if __name__=='__main__':cli()

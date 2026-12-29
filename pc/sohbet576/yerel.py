@@ -46,13 +46,38 @@ def exchange(path, payload=None):
         raise ValueError('Yerel bağlantı hatası') from exc
     finally:conn.close()
 
+# Yalnızca mevcut /iki turuna ait model kimliği. Eşzamanlı oturumlara taşınmaz.
+from contextvars import ContextVar
+import re
+_previous=ContextVar('previous_model',default=None)
+
+class SameModel(ValueError):pass
+class ShortReply(ValueError):pass
+
+@contextmanager
+def different_from(row):
+    token=_previous.set((row[0],row[2]) if row else None)
+    try:yield
+    finally:_previous.reset(token)
+
+def shareable(value):
+    return isinstance(value,str) and not re.search(r'(?i)hast[aâ]|şifre|password|api.?key|token|[0-9]{9,}|@|https?://',value)
+
+def model_id(digest):
+    if not isinstance(digest,str):return ''
+    digest=digest.lower().removeprefix('sha256:')
+    return digest if re.fullmatch('[0-9a-f]{64}',digest) else ''
+
 def dialogue(pc,role,history,q,send=exchange):
     """Model seçimi ve içerik sınırları mevcut yardımcıdan, önceki turlar ayrı iletiler."""
     instruction='Türkçe ve kısa yanıt ver. Son soruyu yanıtlarken değişen bilgileri izle. İstenen biçimi koru. Araç kullanma.'
     # Soru metni korunurken uzun bir yanıt önceki öncülleri silemesin.
     # Tam iletiler halinde, önce en uzun kullanıcı geçmişi, sonra son yanıtlar.
     from itertools import product
-    turns=list(history)[-3:]
+    # Kullanıcının güncel iletisini değiştirme. Gizli bilgi kuralına uymayan
+    # model metnini bir sonraki isteğe koyma, kullanıcı sorusunu koru.
+    turns=[(u,a if shareable(a) else None) for u,a in list(history)[-3:]]
+    previous=_previous.get() if role=='check' else None
     rows=[{'role':'user','content':q}]
     for start in range(len(turns)):
         tail=turns[start:]
@@ -72,15 +97,27 @@ def dialogue(pc,role,history,q,send=exchange):
     rows.insert(0,{'role':'system','content':instruction})
     content='\n'.join(m['content'] for m in rows)
     def call(path,payload=None):
-        if path=='/api/tags' and payload is None:return send(path)
+        if path=='/api/tags' and payload is None:
+            tags=send(path)
+            if not previous:return tags
+            old_name,old_id=previous
+            if not model_id(old_id):raise SameModel('Birinci modelin kimliği eksik.')
+            # Aynı modeli farklı ad, büyük harf veya sha256 öneki ile yeniden seçme.
+            others=[m for m in tags.get('models',[]) if isinstance(m,dict)
+                    and str(m.get('name','')).strip().casefold()!=old_name.strip().casefold()
+                    and model_id(m.get('digest')) not in ('',model_id(old_id))]
+            if not others:raise SameModel('İkinci farklı model bulunamadı.')
+            return {**tags,'models':others}
         require(path=='/api/generate' and payload['prompt']==content,'Beklenmeyen istek')
         req={k:payload[k] for k in ['model','stream','options','keep_alive']}
         req['messages']=rows
         result=send('/api/chat',req)
+        if result.get('done_reason')=='length':raise ShortReply('Uzunluk sınırına ulaşıldı.')
         m=result.get('message')
         require(result.get('model')==req['model'] and result.get('done') is True and
                 result.get('done_reason','stop')=='stop' and isinstance(m,dict) and
                 m.get('role')=='assistant' and isinstance(m.get('content'),str)
                 and not m.get('tool_calls'),'Yerel sohbet tamamlanmadı')
         return dict(model=result['model'],done=True,response=m['content'])
-    return pc.local_model(content,call=call,review=role)
+    # İlk model listeden zaten çıkarıldı. Kalanlar arasından ilk uygun modeli al.
+    return pc.local_model(content,call=call,review='plan' if previous else role)
