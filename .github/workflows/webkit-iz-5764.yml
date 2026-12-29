@@ -1,0 +1,48 @@
+name: Satürn • WebKit süreç karşılaştırması
+on:
+  push:
+    branches: ['denetim/57.6.4-webkit-iz']
+permissions:
+  contents: read
+jobs:
+  indirme:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [standart, yazilim]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Aynı ürün ile iki geçici profil
+        env:
+          BR: webkit
+          MODE: ${{ matrix.mode }}
+        run: |
+          set -euo pipefail
+          python3 -I -B bg/paket-kimlik-5764.py
+          cd bg
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund --ignore-scripts playwright@1.56.0
+          npx playwright install --with-deps "$BR"
+          cd ..
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/yerel.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER"' EXIT
+          curl -fsS --retry 8 --retry-all-errors http://127.0.0.1:8000/ >/dev/null
+          result=0
+          if [[ "$MODE" = yazilim ]]; then export WEBKIT_DISABLE_COMPOSITING_MODE=1; fi
+          export AFTER_BOOT=1
+          df -h /dev/shm
+          for trial in denied normal pending accepted normal denied; do
+            echo "CASE $trial"
+            cat /sys/fs/cgroup/memory.events || true
+            DEBUG=pw:browser UPDATE_CASE=$trial timeout 95s node bg/ekran-kiyas-5764.cjs 2> /tmp/engine.log || result=1
+            grep -Ei 'warn|error|fatal|trap|exitCode|signal|crash|fault|memory|assert|closed|timeout|^    at ' /tmp/engine.log | head -c 2400 || true
+            echo
+          done
+          cat /sys/fs/cgroup/memory.events || true
+          exit "$result"
