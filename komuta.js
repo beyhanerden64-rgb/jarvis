@@ -199,18 +199,48 @@
     document.body.append(ifr);
     const t0 = performance.now(), gercek0 = { ...localStorage }; /* 55.8: karşılaştırma gerçek ilk hâlle yapılır (önceden değer kendisiyle kıyaslanıyordu) */
     try {
-      await new Promise((res, rej) => { const st = Date.now(); const chk = () => { try { const W2 = ifr.contentWindow; if (W2?.__IKIZ && typeof W2.localCommand === 'function' && W2.document.getElementById('feed') && W2.jarvisTarama) return res(); } catch {} if (Date.now() - st > 25000) return rej(Error('İkiz zamanında açılamadı')); setTimeout(chk, 300); }; chk(); });
+      await new Promise((res, rej) => { const st = Date.now(); const chk = () => { try { const W2 = ifr.contentWindow; if (W2?.__IKIZ && typeof W2.localCommand === 'function' && W2.document.getElementById('feed') && W2.jarvisTarama && W2.jarvisGundelik?.etkinlik && W2.jarvisMerkez && W2.document.readyState !== 'loading') return res(); } catch {} if (Date.now() - st > 60000) return rej(Error('İkiz zamanında açılamadı')); setTimeout(chk, 300); }; chk(); });
       const W2 = ifr.contentWindow, errs = []; W2.addEventListener('error', e => errs.push(e.message));
-      await new Promise(r => setTimeout(r, 1500));
-      const before = W2.jarvisTarama.safeScan(), n0 = W2.document.querySelectorAll('#feed .msg.ai').length;
-      let out; try { out = W2.localCommand(cmd); if (out == null || out === '') { W2.typedTurn(cmd, false); out = '(yapay zekâya gitti)'; } } catch (e) { out = 'HATA: ' + e.message; }
-      await new Promise(r => setTimeout(r, 7000));
-      const B = [...W2.document.querySelectorAll('#feed .msg.ai')].slice(n0).map(b => (b.querySelector('span:not(.who)') || b).textContent.trim()).filter(Boolean);
-      const after = W2.jarvisTarama.safeScan(), ch = W2.__IKIZ.changed().map(k => k.replace(/^jarvisapp\./, '')).filter(k => !/(log|Log|\.t|At|kmt|oplog|archive|tarama\.|egemen\.onbellek|history|voice|cortex\.)/.test(k));
-      const realSame = ch.every(k => { try { return (gercek0['jarvisapp.' + k] ?? null) === localStorage.getItem('jarvisapp.' + k); } catch { return true; } });
-      const L = S.get('ikiz', []); L.push({ t: NOW(), cmd: short(cmd, 80), deg: ch.length, hata: errs.length + after.errs.length }); S.set('ikiz', L.slice(-30));
-      return { text: `🧪 DİJİTAL İKİZDE DENENDİ — “${short(cmd, 80)}” (${((performance.now() - t0) / 1000).toFixed(1)} sn)\nGerçek sistem: DOKUNULMADI ✓ (ikiz, verilerinin bellekteki kopyasıydı; dışarıya mesaj/ödeme/yazma istekleri engellendi)\nSONUÇ: ${short(B.join(' | ') || (typeof out === 'string' ? out : ''), 700)}\nDEĞİŞECEK VERİLER (${ch.length}): ${ch.slice(0, 12).join(', ') || 'yok'}\nSağlık: önce ${before.ok ? '✓' : '⚠'} → sonra ${after.ok ? '✓' : '⚠'}${errs.length ? `\n⚠ İkizde hata: ${errs.slice(0, 2).join(' | ')}` : ''}${after.route.length > before.route.length ? '\n⚠ Bu değişiklik bazı komutların yönlendirmesini bozuyor.' : ''}`, buttons: realSame ? [['✓ Gerçekte uygula', () => typedTurn(cmd, false)]] : [] };
-    } finally { setTimeout(() => ifr.remove(), 200); }
+      // Tarama modülü takvimden önce yüklenir. Tam yönlendirici hazır olmadan komut verme.
+      const before = W2.jarvisTarama.safeScan();
+      const key = k => 'jarvisapp.' + k, read = k => W2.localStorage.getItem(key(k));
+      const old = { items: read('items'), ledger: read('ledger') };
+      const feed = () => [...W2.document.querySelectorAll('#feed .msg.ai')];
+      const prior = new Set(feed());
+      let out;
+      try { out = W2.localCommand(cmd); } catch (e) { errs.push(e.message); }
+      let result = String(typeof out === 'string' ? out : out?.text || '').trim();
+      if (/…$|\.\.\.$|^⏳/.test(result)) {
+        const until = performance.now() + 7000;
+        while (performance.now() < until) {
+          await new Promise(r => setTimeout(r, 100));
+          const cash = old.ledger !== read('ledger');
+          const text = feed().filter(x => !prior.has(x)).map(m => (m.querySelector('span:not(.who)') || m).textContent.trim())
+            .find(t => cash ? /^Kaydedildi\./.test(t) : /^(?:📅 )?Eklendi:/.test(t));
+          if (text && (cash || old.items !== read('items'))) {
+            result = text;
+            break;
+          }
+        }
+      }
+      // Bir kopuk veya tanınmayan isteği ikinci kez çalıştırma. Gerçek uygulamada da aynı kayıt yolu kullanılmalı.
+      const written = Object.keys(old).filter(k => old[k] !== read(k));
+      const after = W2.jarvisTarama.safeScan();
+      // Yükleme sırasında oluşan geçici kayıtlar komutun sonucu değildir.
+      const checked = Object.keys(old);
+      const ch = written.filter(k => old[k] !== read(k));
+      const same = () => [...checked].every(k => { try { return (gercek0[key(k)] ?? null) === localStorage.getItem(key(k)); } catch { return false; } });
+      const realSame = same() && checked.every(k => old[k] === (gercek0[key(k)] ?? null));
+      const verified = written.length > 0 && written.every(k => ch.includes(k)) && !!result && !/…$|\.\.\.$/.test(result) && !/^(?:⚠|⏳|🤔|❌|HATA|Yanıt alınamadı)/i.test(result) && !errs.length && !after.errs.length && after.route.length <= before.route.length;
+      let applied = false;
+      const apply = () => {
+        if (applied || !same()) return note('Kayıtları yeniden kontrol etmek için provayı tekrarla.');
+        applied = true;
+        typedTurn(cmd, false);
+      };
+      const L = S.get('ikiz', []); L.push({ t: NOW(), cmd: short(cmd, 80), deg: ch.length, hata: errs.length + after.errs.length, kayit: verified, ayni: realSame }); S.set('ikiz', L.slice(-30));
+      return { text: `🧪 DİJİTAL İKİZDE DENENDİ — “${short(cmd, 80)}” (${((performance.now() - t0) / 1000).toFixed(1)} sn)\n${realSame ? 'Ana görev ve kasa kayıtları aynı.' : '⚠ Ana kayıtlar değişti veya karşılaştırılamadı.'}\n${verified ? 'Kopyada kayıt değişti.' : 'Kayıt işlemi doğrulanamadı.'}\nSONUÇ: ${short(result || 'Yerel prova sonuç vermedi.', 700)}\nDEĞİŞECEK VERİLER · görev ve kasa (${ch.length}): ${ch.slice(0, 12).join(', ') || 'yok'}\nSağlık: önce ${before.ok ? '✓' : '⚠'} → sonra ${after.ok ? '✓' : '⚠'}${errs.length ? `\n⚠ İkizde hata: ${errs.slice(0, 2).join(' | ')}` : ''}${after.route.length > before.route.length ? '\n⚠ Bu değişiklik bazı komutların yönlendirmesini bozuyor.' : ''}`, buttons: realSame && verified ? [['✓ Gerçekte uygula', apply]] : [] };
+    } finally { ifr.remove(); }
   }
 
   /* ================= 19: VARSAYIM ÇÜRÜTME ================= */
@@ -275,8 +305,17 @@
     const f = document.getElementById('feed'); w.izle?.disconnect(); if (!f) return typedTurn(cmd, false);
     const L = el('div', { 'aria-live': 'polite' }, el('p', { class: 'muted' }, '⏳ Çalışıyor…')), n0 = new Set(f.children);
     yer.replaceChildren(el('div', { class: 'ksSonuc', style: 'margin:10px 0;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0e1a26' }, el('b', {}, ad), L)); w.body.scrollTop = 0;
+    const preview = /^(?:ikizde dene|işlemi prova et):\s*(.+)$/iu.exec(cmd);
+    const belongs = x => {
+      if (!preview) return true;
+      const text = (x.querySelector('span:not(.who)') || x).textContent.trim();
+      if (text.startsWith('🧪 DİJİTAL İKİZDE DENENDİ')) return text.includes('“' + short(preview[1].trim(), 80) + '”');
+      return /^(?:🧪 (?:Prova:|Dijital ikiz açılıyor)|⚠ İkiz)/u.test(text);
+    };
     const ciz = () => {
-      if (w.closed) return w.izle?.disconnect(); const B = [...f.children].filter(x => !n0.has(x) && /\bai\b/.test(x.className)); if (!B.length) return;
+      if (w.closed) return w.izle?.disconnect();
+      const B = [...f.children].filter(x => !n0.has(x) && /\bai\b/.test(x.className) && belongs(x));
+      if (!B.length) return;
       const son = B.length > 1 ? B.filter(b => !/…$/.test((b.querySelector('span:not(.who)')?.textContent || '').trim())) : B; /* ara “yapılıyor…” satırı cevap gelince kalkar */
       L.replaceChildren(...(son.length ? son : B.slice(-1)).slice(-3).map(b => el('div', { style: 'margin-top:8px;padding-top:8px;border-top:1px solid var(--line)' }, el('div', { style: 'white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5' }, (b.querySelector('span:not(.who)') || b).textContent), ...[...b.querySelectorAll('.tool:not(.ans) .btn, a[href^="http"]')].map(x => el('button', { type: 'button', class: 'btn', style: 'margin:6px 6px 0 0;min-height:44px', onclick: () => x.click() }, x.textContent)))));
     };
@@ -422,7 +461,7 @@
     // ---- 45.10 komutları ----
     if (has(/canli bir araca donustur|canli araca donustur|etkilesimli uygulama uret|etkilesimli arac/)) { const c = ctx(), t = colon || (c.sayfa ? c.sayfa.ad + ': ' + short(c.sayfa.text, 600) : '') || short(c.cevap, 700) || c.soru; return run('ekran yap: ' + need(t, 'canlı araca dönüştür') + ' — bu bilgiden etkileşimli, elle kullanılabilir araç'); }
     if (has(/ekranlari birlestir|tek calisma ekraninda topla|uygulamalari tek ekranda/)) { const n = M().W.filter(w => !w.closed && w.mode !== 'komuta').length; if (!n) return '🪟 Birleştirilecek açık ekran yok — önce aç (“Tarkan çal”, “sahibinden.com aç”, “kontrol paneli”).'; if (innerWidth > 760) return M().tile().replace('yan yana dizildi', 'tek çalışma ekranında birleştirildi') + ' Pencerelere dokunarak ya da sesle (“pencere 2”) yönet.'; return `🪟 ${n} ekran tek çalışma alanında — alttaki şeritten geçiş yap (telefon ekranı aynı anda tek pencere gösterir).`; }
-    if (has(/islemi prova et|prova et|sanal ortamda sonucunu goster|gercek islemden once/)) { const t = colon || lastUser(); if (!t) return 'Neyi prova edeyim? “işlemi prova et: <komut>”'; return later(() => twinTest(t), '🧪 Prova: dijital ikizde deneniyor (gerçek sistem değişmeyecek)…'); }
+    if (has(/islemi prova et|prova et|sanal ortamda sonucunu goster|gercek islemden once/)) { const t = colon || lastUser(); if (!t) return 'Neyi prova edeyim? “işlemi prova et: <komut>”'; return later(() => twinTest(t).catch(e => '⚠ İkiz provası tamamlanamadı. ' + e.message), '🧪 Prova: dijital ikizde deneniyor (gerçek sistem değişmeyecek)…'); }
     if (has(/belirsizligi azalt|eksik olan en kritik bilgi|kritik bilgiyi bul/)) { const t = target(colon); return run('eksik bilgiyle karar: ' + need(t, 'belirsizliği azalt')); }
     if (has(/bana zaman kazandir|gereksiz islem zincirlerini|zaman kazandir/)) { let a = '', n = 0; try { a = String(localCommand('sürtünme analizi') || ''); n = window.jarvisEgemen.removeFriction(); } catch {} return `${a}\n\n⏱ ${n ? n + ' gereksiz adım kaldırıldı (eş anlamlar ve tek dokunuşla devam)' : 'Kaldırılacak yeni bir zincir bulunmadı'}. Hep art arda yaptığın işleri tek tuşa indirmek için: “bu işlemi tek tuşa indir”.`; }
     if (has(/bu isi kosula bagla|kosula bagla/)) { const c2 = colon; if (!c2) return 'Hangi koşulda? “bu işi koşula bağla: pil %20’nin altına düşünce” ya da “… : eğer internet koparsa egemen modu aç”.'; let r = parseRule(c2); if (!r) { const last = HIST().filter(x => !META.test(fold(x.k))).at(-1)?.k; if (last) r = parseRule(`${c2.replace(/[.,;]+$/, '')} ${/(ise|olursa|olunca|dusunce|duserse|gelirse|gelince|acilirsa|koparsa|gecerse|takilirsa|algilanirsa)$/.test(fold(c2)) ? '' : 'olursa '}${last}`); } if (!r) return 'Koşul anlaşılmadı. Örnek: “bu işi koşula bağla: internet koparsa”, “… : kapı sensörü açılırsa”.'; const R = S.get('kurallar', []); R.push(r); S.set('kurallar', R.slice(-40)); return `⚡ KOŞULA BAĞLANDI: ${r.metin}\nEylem: “${r.eylem}”${r.onayli ? ' (kritik — önce sana sorulur)' : ''}. Liste: “kurallarım”.`; }
@@ -438,7 +477,7 @@
     if ((m = f.match(/^kurali (sil|kapat|ac)\s*:?\s*(\d+)$/))) { const R = S.get('kurallar', []), x = R[+m[2] - 1]; if (!x) return 'Böyle bir kural yok.'; if (m[1] === 'sil') R.splice(+m[2] - 1, 1); else x.acik = m[1] === 'ac'; S.set('kurallar', R); return rulesText(); }
     if (has(/en verimli (islem )?rota|optimum yontem|en iyi yontemi belirle|en verimli yontem/)) { const t = target(colon); const r = routeText(need(t, 'en verimli rotayı hesapla')); setTimeout(() => { const b = bubble('ai', r.text); b.el.append(el('div', { class: 'tool' }, ...r.buttons.map(([l, fn]) => el('button', { type: 'button', class: 'btn', onclick: fn }, l)))); }, 10); return '🧭 Rota hesaplanıyor…'; }
     if (has(/ikizde (dene|test et)/) && /^[\w.]+\s*=/.test(colon)) return _lc(t0);
-    if (has(/dijital ikizini olustur|ikizde (dene|test et)|gercek sisteme dokunmadan/)) { const t = colon || (has(/ikizde/) ? '' : ''); if (!t) return '🧪 Dijital ikiz hazır: denemek istediğin komutu yaz — “ikizde dene: refleksleri kapat”. Satürn verilerinin bellek kopyasında çalışır, gerçek sisteme dokunmaz.'; return later(() => twinTest(t), '🧪 Dijital ikiz açılıyor (gerçek sistem değişmeyecek)…'); }
+    if (has(/dijital ikizini olustur|ikizde (dene|test et)|gercek sisteme dokunmadan/)) { const t = colon || (has(/ikizde/) ? '' : ''); if (!t) return '🧪 Dijital ikiz hazır: denemek istediğin komutu yaz — “ikizde dene: refleksleri kapat”. Satürn verilerinin bellek kopyasında çalışır, gerçek sisteme dokunmaz.'; return later(() => twinTest(t).catch(e => '⚠ İkiz provası tamamlanamadı. ' + e.message), '🧪 Dijital ikiz açılıyor (gerçek sistem değişmeyecek)…'); }
     if (has(/kalici modul|tekrar kullanilabilir (bir )?arac|yetenegi kalici/)) return persist(colon);
     if (has(/varsayimlarimi curut|varsayimlarimi sorgula|dusuncelerimdeki hata/)) { const t = colon || lastUser(); return later(() => refute(need(t, 'varsayımlarımı çürüt')), '🔬 Varsayımlar çıkarılıyor, kanıtla sınanıyor…'); }
     if (has(/calisma ortamini kur|kendi calisma ortamini|dogrulanmis sonuc uret/)) { const t = target(colon); return later(() => workspace(need(t, 'çalışma ortamı kur')), '🏗 Araçlar, ajanlar ve algoritmalar organize ediliyor…'); }
