@@ -51,7 +51,28 @@
   // Tam komutu eşleştir. Sondaki “beş dakika” parçasına düşme.
   const sayacAd = '(?:bir )?(?:sayaç|sayac|zamanlayıcı|zamanlayici|geri sayım|geri sayim|alarm)(?: (?:kur|başlat|baslat|ayarla|koy|yap|aç))?';
   const sayacIsim = new RegExp('^(' + sayacAd + ') (.+)$|^(.+?) (' + sayacAd + ')$', 'u');
-  const sayacOlcu = new RegExp('^(?:(' + miktar + ') *saat (?:ve )?)?(' + miktar + ') *(saat|sa|dakika|dk|saniye|sn)(?:lık|lik)?(?: sonra)?$', 'u');
+  // Birim sırasını, tek seferde tüketilen sayıyı ve bileşen sınırlarını doğrula.
+  const parca = new RegExp('^('+miktar+') *(saat|sa|dakika|dk|saniye|sn)(?= |$)','u');
+  function saniyeOku(ifade) {
+    let rest = ifade.replace(/(?:lık|lik)?(?: sonra)?$/u,'').trim();
+    let onceki = Infinity, toplam=0;
+    while (rest) {
+      if (/^(?:(?:iki|üç|dört|beş|altı|yedi|sekiz|dokuz) )?yüz /u.test(rest))
+        rest=rest.replace(/^(?:(iki|üç|dört|beş|altı|yedi|sekiz|dokuz) )?yüz(?: (on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan))?(?: (bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz))?(?= (?:saat|sa|dakika|dk|saniye|sn)(?: |$))/u,(_,h,t,b)=>String(100*(RK[h]||1)+(RK[t]||0)+(RK[b]||0)));
+      const m = rest.match(parca);
+      if (!m) return null;
+      const katsayi = {saat:3600,sa:3600,dakika:60,dk:60,saniye:1,sn:1}[m[2]];
+      const n = deger(m[1]);
+      if (!(katsayi < onceki) || (onceki!==Infinity && n>=60)) return null;
+      toplam += n*katsayi;
+      onceki = katsayi;
+      rest = rest.slice(m[0].length).trim().replace(/^ve /,'');
+      if (rest && !Number.isInteger(n)) return null;
+    }
+    const sn=Math.round(toplam);
+    return Number.isSafeInteger(sn) && sn>0 && sn<=86400 && Math.abs(toplam-sn)<1e-8 ? sn : null;
+  }
+  window.jarvisSaniyeOku = ifade => saniyeOku(low(ifade).replace(/\s+/gu,' ').trim());
   window.jarvisSayacSuresi = t => {
     const soz = low(t).replace(/\s+/gu,' ').trim().replace(/[.!?]+$/u,'').trim()
       .replace(/^(?:hey )?(?:satürn|saturn|ayşe|ayse|jarvis)[,:]? /u,'').replace(/^lütfen | lütfen$/gu,'');
@@ -61,14 +82,12 @@
       .replace(/ (?:geri say|süre tut)$/u,' sayaç kur');
     const ad = istek.match(sayacIsim);
     if (!ad) return null;
-    const ifade = ad[2] || ad[3], m = ifade.match(sayacOlcu);
-    const hata = {hata:'Süreyi 1 ile 86400 arasında tam saniye olacak şekilde belirt.'};
-    if (!m) return /^(?:eksi |[-−+]|\d|yüz |bin )/u.test(ifade) && /(?:saat|saniye|dakika|sn|dk)(?:lık|lik)?(?: sonra)?$/u.test(ifade) ? hata : null;
-    const h = m[1] ? deger(m[1]) : 0, k = deger(m[2]);
-    const birimSn = {saat:3600,sa:3600,dakika:60,dk:60,saniye:1,sn:1}[m[3]];
-    const toplam = h * 3600 + k * birimSn, sn = Math.round(toplam);
-    if ((m[1] && (birimSn !== 60 || !Number.isInteger(h) || k >= 60)) ||
-        !Number.isSafeInteger(sn) || sn < 1 || sn > 86400 || Math.abs(toplam-sn) > 1e-8) return hata;
+    const ifade = ad[2] || ad[3], sn=saniyeOku(ifade);
+    if (!sn) {
+      // Belirsiz bir sayıyı alt katmandaki kısmi eşleşmeye bırakma.
+      return /(?:saat|sa|saniye|dakika|sn|dk)(?:lık|lik)?(?: sonra)?$/u.test(ifade)
+        ? {hata:'Süreyi 1 ile 86400 arasında tam saniye olacak şekilde belirt.'} : null;
+    }
     const sure = sn%3600 === 0 ? sn/3600+' saat' : sn%60 === 0 ? sn/60+' dakika' : sn+' saniye';
     // Önce araç adı geliyorsa köşedeki zamanlayıcı yolunu koru.
     const text = sure+' '+(ad[1] || ad[4]);

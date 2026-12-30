@@ -58,6 +58,8 @@
     let t=String(window.jarvisAd?.(raw)??raw).trim().replace(/^(?:hey\s+)?(?:ayşe|ayse|sat[uü]rn(?!\s+(?:gezegen|halka|uydu|hakkında|yörünge|belgesel|fotoğraf|resmi|videosu|ile ilgili))|jarvis)[,!.:\s]+/iu,'')
       .replace(/^(?:(?:bir zahmet|rica etsem|hemen|hadi|şimdi|lütfen)[, ]+)+/iu,'').replace(/(?:\s+lütfen)?[.!?]*$/iu,'').trim();
     let f=F(t);
+    if (/^(?:(?:bilgisayar\w*|pcde|windows\w*) )?(?:(?:film\w*|video\w*|oynatici\w*) )?(?:ses(?:i|ini)? .* (?:yapma|ayarlama|getirme)(?:ni|nizi)?|.+ (?:ileri|geri) (?:alma|sarma)(?:ni|nizi)?)(?: istemiyorum| lutfen)?$/.test(f))
+      return {kind:'invalid',value:'Medya ayarını değiştirmedim.'};
     if(/\b(?:sonra|iptal|sakin|istemiyorum|acma|yapma|kapatma|sil|gonderme|durdurma|arama|oynatma|vazgectim)\b/.test(f))return null;
     const local=value=>({kind:'local',value});
     const pc=/^(?:bilgisayar(?:im)?da(?:ki)?|pcde|windows(?:ta|da)) /.test(f);
@@ -85,6 +87,18 @@
         return {kind:'invalid',value:'Ses düzeyini değiştirmedim. 0 ile 100 arasında bir tam sayı söyle.'};
     }
     const seek=ham.match(/^(?:(?:film\w*|video\w*|oynatma\w*) )?(.+?) (saat|dakika|dk|saniye|sn) (ileri(?:ye)?|geri(?:ye)?|atla|one)(?: al| sar| don| git| atla)?$/);
+    if(seek && window.jarvisSaniyeOku && !/^(?:biraz|az)$/.test(seek[1])){
+      const value=t.replace(/\s+/gu,' ').replace(/^(?:film\p{L}*|video\p{L}*|oynatma\p{L}*) /iu,'');
+      const m=value.match(/^(.+ (?:saat|dakika|dk|saniye|sn)) /iu);
+      const sn=m && window.jarvisSaniyeOku(m[1]);
+      if(!sn)return {kind:'invalid',value:'Oynatma konumunu değiştirmedim. Tek bir süre belirt.'};
+      // Basit ifadelerin birimini koru. Birleşik veya kesirli süre tek adımda iletilir.
+      const multiple=/(?:^| )(?:saat|dakika|dk|saniye|sn) /.test(seek[1]+' ');
+      const unit=({saat:3600,dakika:60,dk:60,saniye:1,sn:1})[seek[2]];
+      const plain=!multiple&&sn%unit===0 && !/[.,]|bucuk|yarim/.test(seek[1]);
+      const amount=plain ? sn/unit+' '+(unit===3600?'saat':unit===60?'dakika':'saniye') : sn+' saniye';
+      return local((pc?'bilgisayarda ':'')+amount+(seek[3].startsWith('geri')?' geri sar':' ileri al'));
+    }
     if(seek && /[.,]|(?:^| )(?:yarim|bucuk|eksi|virgul)(?: |$)|[-−+]/.test(seek[1])){
       const raw=seek[1], half=raw.match(/^(\d+|[a-z]+(?: [a-z]+)?) bucuk$/);
       const num=raw==='yarim'?0.5:/^\d+[.,]\d+$/.test(raw)?Number(raw.replace(',','.')):

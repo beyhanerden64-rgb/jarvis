@@ -70,7 +70,10 @@ assert.equal(y.unique([{u:'https://aa.ornek.com.tr/1',t:'bir'},{u:'https://bb.or
     app.slice(app.indexOf('const katFold ='),app.indexOf('let katSoz'))+
     app.slice(app.indexOf('function sayacRet'),app.indexOf('function yerelCoz0')),clock);
   for (const [q,s] of [['yirmi beş dakika sayaç kur',1500],['bir saat otuz dakika sayaç kur',5400],
-    ['1,5 dakika sayaç kur',90],['Satürn, yarım saat zamanlayıcı başlat',1800],['sayaç kur elli beş saniye',55],
+    ['2 dakika 30 saniye sayaç kur',150],['beş dakika otuz saniye sayaç kur',330],
+    ['1 saat 30 dakika 15 saniye sayaç kur',5415],['yüz yirmi dakika sayaç kur',7200],
+    ['bir saat 15 saniye sayaç kur',3615],['iki dakika 65 saniye sayaç kur',0],
+    ['on yirmi dakika sayaç kur',0],['1,5 dakika sayaç kur',90],['Satürn, yarım saat zamanlayıcı başlat',1800],['sayaç kur elli beş saniye',55],
     ['1 saat ve 15 dakika geri sayım',4500],['yirmi dört saat sayaç kur',86400],
     ['yirmi beş dakika sonra haber ver',1500],['yirmi beş dakika sonra bana haber ver',1500],
     ['bir saat yirmi dakika sonra söyle',4800],['yirmi beş dakika sonra hatırlat',1500],
@@ -99,6 +102,8 @@ assert.equal(y.unique([{u:'https://aa.ornek.com.tr/1',t:'bir'},{u:'https://bb.or
  for(const part of [plus.slice(plus.indexOf('const trLower ='),plus.indexOf('const short =')),ad,
     plus.slice(plus.indexOf('async function pcRemoteCall('),plus.indexOf('/* ================= Home Assistant')),read('yonet.js')])vm.runInContext(part,h);
  const y=h.window.jarvisYurut,command='bilgisayarda sesi yüzde otuz yap',cancel='bekleyen komutu iptal et';
+ for(const [q,v] of [['videoyu iki dakika otuz saniye ileri al','150 saniye ileri al'],['videoyu bir saat otuz dakika geri sar','5400 saniye geri sar']])assert.equal(y.plan(q).value,v);
+ for(const q of ['videoyu on yirmi dakika ileri al','videoyu 5 dakika ileri alma','bilgisayarda sesi yüzde otuz yapmanı istemiyorum','videoyu 30 saat ileri al'])assert.equal(y.plan(q).kind,'invalid',q);
  assert.match(h.localCommand('Ayşe, komutu önizle, '+command),/%30/);
  assert.match(y.onizle('15.01.2099 09:15 Toplantı hatırlat'),/15\.01\.2099 09:15/);
  assert.match(y.onizle('yarın 24:70 bildirim hatırlat'),/uygun değil/);

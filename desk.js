@@ -419,7 +419,7 @@
         const [m,w]=rows[i],prev=rows[i-1];
         if(m<=prev[0]||w<=prev[1]||m-prev[0]>90000||w-prev[1]>90000||Math.abs((w-prev[1])-(m-prev[0]))>5000||Math.abs((w-a[1])-(m-a[0]))>5000)valid=false;
       }
-      return {release:'b5d9d9a6c39b058b239a2455254431d0c64173563e394ab18261c8581df0cf9a',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
+      return {release:'ee7a06f110559824037c068f68f09de0405262901be24493b217b71ba3b4b5fb',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
         current:status.current,gapsBeforeSegment:gaps,seconds:span,consistent:valid,
         reached24h:valid&&span>=86400&&rows.length>=1441,
         reached72h:valid&&span>=259200&&rows.length>=4321,
@@ -506,7 +506,7 @@
   @media(max-width:480px){#deskPane .twins button{min-height:46px}#deskPane .deck{padding-inline:9px}}
   body.sat-audio #orb,body.sat-audio #arkaCv,body.sat-audio .left,body.sat-audio .right{visibility:hidden!important}
   </style>
-  <summary>Çalışma masası · 58.0.5</summary>
+  <summary>Çalışma masası · 58.0.6</summary>
   <div class="deck">
    <button id="deskDuration" aria-describedby="deskDurationNote" type="button">Görünür süre kaydını indir</button>
    <p class="chip" id="deskDurationNote">Yalnız açık sekmedeki son kesintisiz dönem ve zaman damgaları. Cihaz kilitlenir, sekme gizlenir veya yenilenirse süre baştan başlar. Ses, mesaj veya konum eklenmez.</p>
