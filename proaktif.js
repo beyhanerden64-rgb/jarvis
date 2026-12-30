@@ -98,7 +98,8 @@
       const late = IT().filter(i => i.kind === 'task' && !i.done && i.due && i.due.slice(0, 10) < todayK());
       if (late.length < 2) return [];
       return [{ key: 'gec' + todayK(), icon: '⏳', text: `${late.length} görev gecikmiş (en eskisi: “${short(late.sort((a, b) => a.due.localeCompare(b.due))[0].text, 50)}”). Bugüne mi alayım, yoksa önceliğe göre yeniden planlayayım mı?`,
-        actions: [{ label: '📌 Hepsini bugüne al', main: true, run: () => { for (const i of late) saveItem({ ...i, due: todayK() + (i.due.slice(10) || 'T17:00') }); note(late.length + ' görev bugüne alındı.'); } }, { label: '🗓 Günü planla', run: () => run('gunu_planla', ['']) }] }];
+        actions: [{ label: '📌 Hepsini bugüne al', main: true, run: () => { if(!late.every(x=>items.includes(x)&&!x.done))return note('Görevler değişti. Listeyi yenile.');
+          const now=Date.now();if(persist(items.map(i=>late.includes(i)?{...i,due:todayK()+(i.due.slice(10)||'T17:00'),mt:now}:i)))note(late.length+' görev bugüne alındı.'); } }, { label: '🗓 Günü planla', run: () => run('gunu_planla', ['']) }] }];
     } },
     // 9) odak önerisi
     { id: 'odak', when: () => hour() >= 9 && hour() < 12, check() {

@@ -3,7 +3,7 @@
 (() => {
  const W=window, now=Date.now, S=store, normalize=t=>fold(String(t||'')).replace(/['’]/g,' ').replace(/[?!.:,]+/g,' ').replace(/\s+/g,' ').trim();
  const dayKey=(offset=0,t=now())=>new Date(t+10800000+offset*86400000).toISOString().split('T')[0];
- const restricted=()=>{try{return !!W.jarvisUltra?.guest?.() || document.getElementById?.('lock')?.hidden===false}catch{return true}};
+ const restricted=()=>{try{return !!W.jarvisUltra?.guest?.() || document.getElementById?.('gate')?.hidden===false || document.getElementById?.('lock')?.hidden===false}catch{return true}};
  const sensitive=t=>W.jarvisNet?.hastaVar?.(String(t||''))||/(?:api.?key|password|parola|[şs]ifre|token|bearer|sk-|AIza|ghp_|hasta\b|tc kimlik|@|\d{9,}|https?:\/\/)/iu.test(t)||!!W.jarvisHassas?.(t);
  const strip=t=>String(t||'').replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\[(?:araç|tool|görev|hafıza|kesin emir)[^\]]*\]/giu,'').slice(0,1200);
  const fail=t=>{throw Error(t)}, required=(x,msg='Veri yok')=>x||fail(msg);

@@ -73,8 +73,8 @@
       if (!new RegExp(`^(?:${GR})(?:sı|si)?\\s+(?:namaz|pazar|hutbe|selam)`, 'u').test(low(metin))) { let r = null; try { r = zaman(due.slice(11, 16) + ' ' + metin, k); } catch {} if (r && !r.hata && r.metin && r.metin !== metin && low(metin).endsWith(low(r.metin))) { metin = r.metin; due = yaz(r.at); } }
       if (metin !== i.text && new Date(due) > simdi) D.push([i, { text: i.text, due: i.due }, { text: metin, due }]);
     }
-    if (!D.length) return 0; for (const [i, , y] of D) Object.assign(i, y, { mt: Date.now() }); persist();
-    try { note(`⏰ ${D.length} eski hatırlatma söylediğin güne taşındı: ${D.map(([, , y]) => `${y.text} (${typeof dueText === 'function' ? dueText(y.due) : y.due})`).join(', ')}`, () => { for (const [i, e] of D) { const x = items.find(z => z.id === i.id); if (x) Object.assign(x, e, { mt: Date.now() }); } persist(); }); } catch {}
+    if (!D.length) return 0; const edits=new Map(D.map(([i,,y])=>[i,{...i,...y,mt:Date.now()}]));if(!persist(items.map(i=>edits.get(i)||i)))return 0;
+    try { note(`⏰ ${D.length} eski hatırlatma söylediğin güne taşındı: ${D.map(([, , y]) => `${y.text} (${typeof dueText === 'function' ? dueText(y.due) : y.due})`).join(', ')}`, () => { if(!D.every(([i])=>items.includes(edits.get(i))))return false;const undo=new Map(D.map(([i,e])=>[edits.get(i),e]));return persist(items.map(i=>undo.has(i)?{...i,...undo.get(i),mt:Date.now()}:i)); }); } catch {}
     return D.length;
   }
   setTimeout(() => { try { if (!window.jarvisUltra?.guest?.()) onar(); } catch (e) { console.warn('hatırlatma onarımı', e); } }, 3000);

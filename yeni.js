@@ -171,16 +171,22 @@
 
   /* ================= 6) MAKBUZ ================= */
   function receipt(name, amountRaw, desc, toKasa) {
-    const amt = num(amountRaw); if (!name || !(amt > 0)) throw Error('Biçim: makbuz|hasta adı|tutar|açıklama (ör. makbuz|Ayşe Yılmaz|1500|5 seans fizik tedavi)');
-    const n = (store.get('makbuzNo', 0) || 0) + 1; store.set('makbuzNo', n);
+    const amt = num(amountRaw);
+    if(!/^\s*₺?\s*(?:\d{1,3}(?:\.\d{3})+|\d+)(?:[.,]\d{1,2})?\s*(?:bin|milyon)?\s*(?:tl|lira|₺)?\s*$/i.test(String(amountRaw))||!(amt<1e12))throw Error('Makbuz tutarı geçersiz.');
+    if (!name || !(amt > 0)) throw Error('Biçim: makbuz|hasta adı|tutar|açıklama (ör. makbuz|Ayşe Yılmaz|1500|5 seans fizik tedavi)');
+    const n = (store.get('makbuzNo', 0) || 0) + 1; if(!Number.isSafeInteger(n)||n<1||!store.set('makbuzNo',n)||store.get('makbuzNo',null)!==n)throw Error('Makbuz numarası kaydedilemedi.');
     const no = `${new Date().getFullYear()}-${String(n).padStart(4, '0')}`;
     const brand = store.get('set.brandName', '') || 'FİZYOVİTA Fizik Tedavi ve Rehabilitasyon Merkezi';
     const date = new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: 'long', year: 'numeric' });
-    const words = trWords(Math.round(amt));
-    const text = `${brand}\nCizre / Şırnak\n\nÖDEME MAKBUZU   No: ${no}\nTarih: ${date}\n\nSayın ${name},\n${desc || 'Fizik tedavi ve rehabilitasyon hizmeti'} karşılığında\n${tl(amt)} (yalnız ${words} Türk lirası) tahsil edilmiştir.\n\nTeşekkür eder, sağlıklı günler dileriz.\n\nTeslim alan: ${store.get('set.ownerName', '') || 'Fzt. Beyhan Erden'}\nİmza: ____________________\n\n(Bu belge bilgilendirme amaçlı tahsilat makbuzudur; resmi fatura/serbest meslek makbuzu yerine geçmez.)`;
-    if (toKasa && TOOLS.kasa) { try { TOOLS.kasa.run(['gelir', String(amt).replace('.', ','), `Makbuz ${no} · ${name}`]); } catch {} }
-    show(`🧾 Makbuz hazır (No ${no}) — “Yazdır” ile PDF/kâğıt, “WhatsApp” ile paylaş.${toKasa ? ' Kasaya gelir olarak da yazıldı.' : ''}\n\n${text}`);
-    return `Makbuz ${no} hazırlandı: ${name}, ${tl(amt)}${toKasa ? ' (kasaya işlendi)' : ''}. Sohbetteki Yazdır düğmesiyle basılabilir.`;
+    const cents=Math.round(amt*100);
+    const words=trWords(Math.floor(cents/100))+' Türk lirası'+(cents%100?' '+trWords(cents%100)+' kuruş':'');
+    const exact=(cents/100).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' TL';
+    const text = `${brand}\nCizre / Şırnak\n\nÖDEME MAKBUZU   No: ${no}\nTarih: ${date}\n\nSayın ${name},\n${desc || 'Fizik tedavi ve rehabilitasyon hizmeti'} karşılığında\n${exact} (yalnız ${words}) tahsil edilmiştir.\n\nTeşekkür eder, sağlıklı günler dileriz.\n\nTeslim alan: ${store.get('set.ownerName', '') || 'Fzt. Beyhan Erden'}\nİmza: ____________________\n\n(Bu belge bilgilendirme amaçlı tahsilat makbuzudur; resmi fatura/serbest meslek makbuzu yerine geçmez.)`;
+    let posted=false;
+    if(toKasa&&TOOLS.kasa)try{TOOLS.kasa.run(['gelir',(cents/100).toFixed(2).replace('.',','),`Makbuz ${no} · ${name}`]);posted=true}catch{}
+    const status=!toKasa?'':posted?' Kasaya işlendi.':' Kasa kaydı doğrulanamadı. Tekrar denemeden önce kasayı kontrol et.';
+    show(`🧾 Makbuz hazır (No ${no}) — “Yazdır” ile PDF/kâğıt, “WhatsApp” ile paylaş.${status}\n\n${text}`);
+    return `Makbuz ${no} hazırlandı: ${name}, ${exact}.${status} Sohbetteki Yazdır düğmesiyle basılabilir.`;
   }
   function trWords(n) {
     if (!n) return 'sıfır';

@@ -289,15 +289,47 @@
     // Bu alanlar yerel depoda JSON olarak tutulur. Dış zarf tek başına yeterli olmaz.
     for(const [key,raw] of pairs){
       const name=key.slice('jarvisapp.'.length);
-      if(!['items','history','summary','updated'].includes(name))continue;
+      if(!['items','history','summary','updated','patients','ledger','stock','archive','oplog'].includes(name))continue;
       const v=JSON.parse(raw);
+      const day=s=>{
+        const m=typeof s==='string'&&s.match(/^(\d{4})-(\d\d)-(\d\d)$/);
+        return !!m&&Number.isFinite(Date.parse(s))&&new Date(s).getUTCDate()===Number(m[3]);
+      };
+      if(['patients','ledger','stock'].includes(name)){
+        if(!Array.isArray(v))throw Error('Liste okunamadı.');
+        const unique=new Set(),text=x=>typeof x==='string'&&x.trim().length>0;
+        for(const r of v){
+          if(!r||typeof r!=='object'||Array.isArray(r))throw Error('Hatalı liste satırı.');
+          const key=name==='stock'&&text(r.n)?r.n.trim().toLocaleLowerCase('tr-TR').normalize('NFC'):r.id;
+          if((name!=='ledger'||key!=null)&&(!text(key)||unique.has(key)))throw Error('Eksik veya tekrarlanan satır kimliği.');
+          unique.add(key);
+          if(name==='patients'){
+            if(!text(r.ad))throw Error('Hasta adı eksik.');
+            for(const k of ['seanslar','olcumler','belgeler'])if(k in r&&(!Array.isArray(r[k])||r[k].some(x=>!x||typeof x!=='object'||Array.isArray(x))))throw Error('Dosya alt listesi bozuk.');
+          }
+          if(name==='ledger'&&(!day(r.d)||!['gelir','gider'].includes(r.type)||!Number.isFinite(r.amt)))throw Error('Kasa satırı bozuk.');
+          if(name==='stock'&&(!text(r.n)||!Number.isFinite(r.q)||r.min!=null&&!Number.isFinite(r.min)))throw Error('Stok satırı bozuk.');
+        }
+      }
+      if(name==='archive'||name==='oplog'){
+        if(!Array.isArray(v))throw Error('Günlük veya arşiv okunamadı.');
+        for(const r of v){
+          if(!r||!Number.isSafeInteger(r.t)||r.t<=0||r.t>=8640000000000000)throw Error('Geçersiz günlük zamanı.');
+          if(name==='archive'&&(typeof r.q!=='string'||typeof r.a!=='string'))throw Error('Geçersiz arşiv satırı.');
+          if(name==='oplog'&&(typeof r.tool!=='string'||typeof r.status!=='string'))throw Error('Geçersiz işlem kaydı.');
+        }
+      }
       if(name==='items'){
         const ids=new Set();
         if(!Array.isArray(v))throw Error('Görev listesi bozuk');
         for(const item of v){
           if(!item || typeof item.id!=='string'||!item.id.trim()||ids.has(item.id)||
              typeof item.kind!=='string'||!item.kind.trim()||typeof item.text!=='string'||
-             (item.due!=null&&item.due!==''&&(typeof item.due!=='string'||!Number.isFinite(Date.parse(item.due)))))throw Error('Geçersiz veya yinelenen kayıt');
+             (item.done!=null&&typeof item.done!=='boolean')||
+             (item.mt!=null&&(!Number.isSafeInteger(item.mt)||item.mt<0))||
+             (item.due!=null&&item.due!==''&&(typeof item.due!=='string'||!day(item.due.slice(0,10))||
+               !/^\d{4}-\d\d-\d\d(?:[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?)?$/.test(item.due)||
+               !Number.isFinite(Date.parse(item.due)))))throw Error('Geçersiz veya yinelenen kayıt');
           ids.add(item.id);
         }
       }
@@ -387,7 +419,7 @@
         const [m,w]=rows[i],prev=rows[i-1];
         if(m<=prev[0]||w<=prev[1]||m-prev[0]>90000||w-prev[1]>90000||Math.abs((w-prev[1])-(m-prev[0]))>5000||Math.abs((w-a[1])-(m-a[0]))>5000)valid=false;
       }
-      return {release:'f02eefbf3db044c559f8531382db963ef1e8e21d5ba950d95d726a63ae1066d1',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
+      return {release:'c193cf2ee1114cc4ed8a62e8bc8820e8f9160a6f8e1833746982c98676be5666',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
         current:status.current,gapsBeforeSegment:gaps,seconds:span,consistent:valid,
         reached24h:valid&&span>=86400&&rows.length>=1441,
         reached72h:valid&&span>=259200&&rows.length>=4321,
@@ -474,7 +506,7 @@
   @media(max-width:480px){#deskPane .twins button{min-height:46px}#deskPane .deck{padding-inline:9px}}
   body.sat-audio #orb,body.sat-audio #arkaCv,body.sat-audio .left,body.sat-audio .right{visibility:hidden!important}
   </style>
-  <summary>Çalışma masası · 58.0.0</summary>
+  <summary>Çalışma masası · 58.0.1</summary>
   <div class="deck">
    <button id="deskDuration" aria-describedby="deskDurationNote" type="button">Görünür süre kaydını indir</button>
    <p class="chip" id="deskDurationNote">Yalnız açık sekmedeki son kesintisiz dönem ve zaman damgaları. Cihaz kilitlenir, sekme gizlenir veya yenilenirse süre baştan başlar. Ses, mesaj veya konum eklenmez.</p>
