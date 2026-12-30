@@ -83,3 +83,48 @@ assert.equal(y.unique([{u:'https://aa.ornek.com.tr/1',t:'bir'},{u:'https://bb.or
   assert.equal(clock.window.jarvisSayacSuresi('zamanlayıcı yirmi beş dakika').komut,'zamanlayıcı 25 dakika');
   console.log('PASS Sayaçta birleşik, kesirli, olumsuz ve sınır süreler');
 }
+
+// Tam yönlendirme, geciken bağlantı ve imza bekleyen telefon köprüsü. Dış istek yapılmaz.
+(async()=>{
+ const assert=require('node:assert/strict'),tick=()=>new Promise(r=>setImmediate(r));
+ const deferred=()=>{let done;const p=new Promise(ok=>done=ok);return {p,done}};
+ let lock=false,policy='varsayilan',calls=0,writes=0,answer,wait,prompt,sign;
+ const log=new Map(),msg=[];
+ const h={URL,AbortController,console,window:{SaturnCore:{restricted:()=>lock},jarvisPolicy:()=>policy},
+   document:{},navigator:{},opt:()=>'',localCommand:()=>{throw Error('Eski yola düşmemeli')},
+   store:{get:(k,d)=>log.get(k)??d,set:(k,v)=>log.set(k,v)},bubble:(_,s)=>{msg.push(s);return{}},
+   confirmAction:()=>prompt.p,pcPing:()=>wait.p,pcLocal:false,pcLocalCall:()=>{calls++;return answer.p},
+   sync:{ready:()=>true,sign:()=>sign.p,writeFile:()=>{writes++}},uid:()=>1,setTimeout(){},clearTimeout(){}};
+ vm.createContext(h);
+ for(const part of [plus.slice(plus.indexOf('const trLower ='),plus.indexOf('const short =')),ad,
+    plus.slice(plus.indexOf('async function pcRemoteCall('),plus.indexOf('/* ================= Home Assistant')),read('yonet.js')])vm.runInContext(part,h);
+ const y=h.window.jarvisYurut,command='bilgisayarda sesi yüzde otuz yap',cancel='bekleyen komutu iptal et';
+ assert.match(h.localCommand('Ayşe, komutu önizle, '+command),/%30/);
+ assert.match(y.onizle('yirmi beş dakika sayaç kur'),/1500 saniye/);
+ assert.match(y.onizle('bilgisayarda sesi eksi beş yap'),/değiştirmedim/);
+ for(const q of [command,'bilgisayarda example.org aç','bilgisayarda kablosuz ekran aç','internetten uzayı araştır','yirmi beş dakika sayaç kur','virgül','özel hasta numarası','filmi durdurma']){
+   assert.match(h.localCommand('Komutu önizle '+q),/İşlem başlatmadım/);
+ }
+ assert.equal(log.size,0);assert.equal(calls,0);assert.equal(writes,0);
+ wait=deferred();answer=deferred();
+ h.localCommand(command);await tick();assert.match(y.durum().text,/bağlantı bekleniyor/);
+ assert.match(h.localCommand('Windows’ta sesi %30 yap'),/Tekrar başlatmadım/);
+ assert.match(h.localCommand(cancel),/iptal ettim/);
+ wait.done(true);await tick();assert.equal(calls,0);assert.equal(y.durum().active,false);
+ wait=deferred();h.localCommand(command);await tick();policy='sor';wait.done(true);await tick();
+ assert.equal(calls,0);assert.match(y.durum().text,/engellendi/);
+ prompt=deferred();h.localCommand(command);await tick();assert.match(y.durum().text,/onay bekleniyor/);
+ h.localCommand(cancel);prompt.done(true);await tick();assert.equal(calls,0);
+ policy='varsayilan';wait=deferred();sign=deferred();
+ h.localCommand(command);await tick();wait.done(false);await tick();h.localCommand(cancel);sign.done('dummy');await tick();
+ assert.equal(writes,0);
+ h.pcLocal=true;h.localCommand(command);await tick();assert.equal(calls,1);
+ assert.match(y.durum().text,/cihaz yanıtı/);assert.match(h.localCommand(command),/Tekrar başlatmadım/);assert.equal(calls,1);
+ assert.match(h.localCommand(cancel),/Gönderim başlamıştı/);const n=msg.length;
+ answer.done({ok:true});await tick();assert.equal(msg.length,n);assert.match(y.durum().text,/doğrulanamadı/);
+ answer=deferred();h.localCommand(command);await tick();answer.done({ok:true,data:{ok:false}});await tick();assert.match(y.durum().text,/doğrulanamadı/);
+ h.pcLocal=false;wait=deferred();h.localCommand(command);await tick();lock=true;
+ assert.equal(y.durum().active,false);assert.match(y.onizle(command),/kilitli/);wait.done(true);await tick();assert.equal(calls,2);
+ lock=false;assert.doesNotMatch(JSON.stringify([...log]),/example\.org|otuz|%30/);
+ console.log('PASS Komut önizleme, durum, yinelenen istek, bekleyen onay, iptal, geç yanıt, izin değişimi, kilit ve telefon köprüsü');
+})().catch(e=>{console.error(e);process.exitCode=1});

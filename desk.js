@@ -419,7 +419,7 @@
         const [m,w]=rows[i],prev=rows[i-1];
         if(m<=prev[0]||w<=prev[1]||m-prev[0]>90000||w-prev[1]>90000||Math.abs((w-prev[1])-(m-prev[0]))>5000||Math.abs((w-a[1])-(m-a[0]))>5000)valid=false;
       }
-      return {release:'e0672c1a49c86d50afaafb50a5cc780a929974478bd04f0f7ce675158078265e',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
+      return {release:'b8152057223a2dd21b81179616f47e6014e3152adbff8416294bccbc23cd4232',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
         current:status.current,gapsBeforeSegment:gaps,seconds:span,consistent:valid,
         reached24h:valid&&span>=86400&&rows.length>=1441,
         reached72h:valid&&span>=259200&&rows.length>=4321,
@@ -506,7 +506,7 @@
   @media(max-width:480px){#deskPane .twins button{min-height:46px}#deskPane .deck{padding-inline:9px}}
   body.sat-audio #orb,body.sat-audio #arkaCv,body.sat-audio .left,body.sat-audio .right{visibility:hidden!important}
   </style>
-  <summary>Çalışma masası · 58.0.3</summary>
+  <summary>Çalışma masası · 58.0.4</summary>
   <div class="deck">
    <button id="deskDuration" aria-describedby="deskDurationNote" type="button">Görünür süre kaydını indir</button>
    <p class="chip" id="deskDurationNote">Yalnız açık sekmedeki son kesintisiz dönem ve zaman damgaları. Cihaz kilitlenir, sekme gizlenir veya yenilenirse süre baştan başlar. Ses, mesaj veya konum eklenmez.</p>
@@ -518,6 +518,17 @@
     <output id="deskProgress" aria-live="polite"></output>
     <div id="deskTiming" class="chip"></div>
    </div>
+   <details id="deskTrack" class="node"><summary>Komut takibi ve önizleme</summary>
+    <p>Bu bölümde araştırma, sayfa açma, belgesel ve Windows’a gönderilen ses, site ve ekran isteklerini takip edebilirsin.</p>
+    <output id="deskCurrent"></output>
+    <button type="button" id="deskCancelOne" disabled>Bekleyen komutu iptal et</button>
+    <p>Gönderim başladıysa yalnızca takibi durdurabilirim. Komutu yeniden vermeden önce cihazı kontrol et.</p>
+    <label for="deskPhrase">Komutu çalıştırmadan incele</label>
+    <input id="deskPhrase" autocomplete="off" spellcheck="false" maxlength="240" placeholder="Bilgisayarda sesi yüzde 30 yap">
+    <div class="twins"><button id="deskPreview" class="solid" type="button">Önizle</button><button id="deskErase" type="button">Temizle</button></div>
+    <output id="deskPlanText" aria-live="polite"></output>
+    <p>Sesle de “Komut takibi” veya “Komutu önizle, yirmi beş dakika sayaç kur” diyebilirsin.</p>
+   </details>
    <details class="node"><summary>Hangi komutları kullanabilirim?</summary>
     <p>Şu ifadeleri yazabilir veya dinleme açıkken söyleyebilirsin.</p>
     <ul>
@@ -598,6 +609,36 @@
   for(const b of pane.querySelectorAll('button'))b.type='button';
   $id('corePanel').after(pane);
   const ui=id=>$id('desk'+id);
+  function eraseDraft(){ui('Phrase').value='';ui('PlanText').textContent=''}
+  function showTrack(){
+    const btn=ui('CancelOne'),out=ui('Current');
+    if(core.restricted()||document.hidden||!ui('Track').open||!pane.open){
+      eraseDraft();btn.disabled=true;out.textContent='';return;
+    }
+    const d=W.jarvisYurut?.durum?.();
+    btn.disabled=!d?.active;
+    const text=d?.text||'Komut takibi kullanılamıyor.';
+    if(out.textContent!==text)out.textContent=text;
+  }
+  function preview(){
+    if(core.restricted()||document.hidden)return eraseDraft();
+    ui('PlanText').textContent=W.jarvisYurut?.onizle?.(ui('Phrase').value.trim())||'Önizleme kullanılamıyor.';
+  }
+  ui('Phrase').addEventListener('keydown',e=>{
+    e.stopPropagation();
+    if(e.key==='Enter'&&!e.isComposing){e.preventDefault();preview()}
+    if(e.key==='Escape')eraseDraft();
+  });
+  ui('Phrase').addEventListener('input',()=>{ui('PlanText').textContent=''});
+  ui('Preview').onclick=preview;
+  ui('Erase').onclick=eraseDraft;
+  ui('CancelOne').onclick=()=>{
+    if(core.restricted()||document.hidden)return;
+    ui('PlanText').textContent=W.jarvisYurut?.kumanda?.('bekleyen komutu iptal et')||'';
+    showTrack();
+  };
+  ui('Track').addEventListener('toggle',showTrack);
+  document.addEventListener('visibilitychange',showTrack);
   const tabs=document.querySelector('.tabs');
   tabs?.addEventListener('click',event=>{
     const tab=event.target.closest('button[data-p]');
@@ -918,6 +959,8 @@
     clearTimeout(timer);
     const locked=core.restricted();
     if(locked)duration.stop();
+    if(locked||!visible()){eraseDraft();ui('Current').textContent='';ui('CancelOne').disabled=true}
+    else if(ui('Track').open)showTrack();
     if(locked||!visible()){pollId++;ui('Observation').textContent='';ui('Prefs').textContent=''}
     if(!allowed()){if(autoKey)resetAdaptive()}
     else if(date()-tickAdvice>=30000){tickAdvice=date();scheduleAdvice()}

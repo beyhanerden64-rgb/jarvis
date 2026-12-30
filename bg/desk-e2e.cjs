@@ -40,6 +40,22 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
   const answer=await p.evaluate(()=>jarvisYerelCoz('Çalışma masasını aç').local);
   a.match(answer,/masası açıldı/);
   await p.waitForFunction(()=>document.getElementById('deskPane').open);
+  const cmds=await p.evaluate(()=>{
+    const el=n=>document.getElementById('desk'+n);
+    const rows=JSON.stringify(store.get('s61.islem',[]));
+    el('Track').open=true;
+    el('Phrase').value='bilgisayarda sesi yüzde otuz yap';
+    el('Preview').click();
+    const out=el('PlanText').textContent;
+    const local=jarvisYerelCoz('Ayşe, komutu önizle, yirmi beş dakika sayaç kur').local;
+    const status=jarvisYerelCoz('Komut takibi').local;
+    el('Erase').click();el('Track').open=false;
+    return {out,local,status,empty:!el('Phrase').value&&!el('PlanText').textContent,
+      same:rows===JSON.stringify(store.get('s61.islem',[])),active:jarvisYurut.durum().active};
+  });
+  a.match(cmds.out,/%30/);a.match(cmds.local,/1500 saniye/);a.match(cmds.status,/bekleyen komut yok/);
+  a.ok(cmds.empty&&cmds.same&&!cmds.active,JSON.stringify(cmds));
+  console.log('PASS '+BR+' · panelde ve sesli komut metninde önizleme yan etkisiz');
   await p.evaluate(()=>{document.getElementById('deskPlan').value='yerel hata ozeti';document.getElementById('deskStart').click()});
   await p.waitForFunction(()=>document.getElementById('deskOutput').textContent.includes('adım sonuç verdi'));
   a.match(await p.locator('#deskOutput').textContent(),/^3\/3/);
@@ -55,7 +71,7 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
       return JSON.parse(await file.text());
     }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click}
   });
-  a.equal(evidence.version,'58.0.3');a.equal(evidence.reached24h,false);a.equal(evidence.reached72h,false);a.ok(evidence.rows.length>0);
+  a.equal(evidence.version,'58.0.4');a.equal(evidence.reached24h,false);a.equal(evidence.reached72h,false);a.ok(evidence.rows.length>0);
   a.ok(evidence.rows.every(x=>x.length===2&&x.every(Number.isFinite)));
   a.deepEqual(Object.keys(evidence).sort(),['columns','consistent','current','gapsBeforeSegment','reached24h','reached72h','release','rows','scope','seconds','version']);
   a.match(evidence.release,/^[a-f0-9]{64}$/);

@@ -873,6 +873,7 @@ function harfDuzelt(t) {
 }
 /* think() ve testler aynı yolu kullanır: ön işle → yazım düzelt → yerel komut */
 function yerelCoz(t) { /* 55.9.1: söylenen sayı (“beş yüz lira”, “saat onda”) ilk hâliyle tanınmazsa rakamla bir kez daha */
+  const izleme = window.jarvisYurut?.kumanda?.(t); if (izleme) return {text:t,local:izleme};
   const r = yerelCoz0(t); if (!t || (r.local && !/^🤔/.test(String(r.local)))) return r; const d = window.jarvisRakam?.(t); if (!d || d === t) return r;
   const r2 = yerelCoz0(d); return r2.local && !/^🤔/.test(String(r2.local)) ? r2 : r;
 }
@@ -949,6 +950,7 @@ async function think(text, { voiceTurn = false, onDelta = () => {}, image = null
   // Menüde sabit bir veri aracı seçildiyse serbest cümle eşleştiricisi onu ezmesin.
   // komut_bul bir arama ipucudur, olağan yazı/ses yolunu değiştirmez.
   const cozTur = () => {
+    const kontrol=window.jarvisYurut?.kumanda?.(text); if(kontrol){local=kontrol;return;}
     if (pre?.length && pre.every(k => /^(?:kapalicarsi|fiyat\|ons|hava_tahmini\|Cizre\|2 gün|youtube\|durum|ajanda\|2|takvim_oku\|(?:bugün|yarın)|pc\|sistem|kripto\|(?:BTC|ETH))$/.test(k))) return;
     if (adliKomut) local = localCommand(text); else ({ local, text: izM } = yerelCoz(text)); };
   if (window.jarvisMerkez?.kip) window.jarvisMerkez.kip(voiceTurn, cozTur); else cozTur();

@@ -53,6 +53,7 @@
     if(/^(?:oynaticiyi|filmi|videoyu) (?:ikinci|diger) (?:monitore|ekrana) (?:tasi|gonder|al)$/.test(f))return 'filmi ikinci ekrana taşı';
   }
   function plan(raw) {
+    const ctl=izleme(raw);if(ctl)return ctl;
     if(typeof raw!=='string'||!raw.trim()||raw.length>240||window.jarvisUltra?.guest?.())return null;
     let t=String(window.jarvisAd?.(raw)??raw).trim().replace(/^(?:hey\s+)?(?:ayşe|ayse|sat[uü]rn(?!\s+(?:gezegen|halka|uydu|hakkında|yörünge|belgesel|fotoğraf|resmi|videosu|ile ilgili))|jarvis)[,!.:\s]+/iu,'')
       .replace(/^(?:(?:bir zahmet|rica etsem|hemen|hadi|şimdi|lütfen)[, ]+)+/iu,'').replace(/(?:\s+lütfen)?[.!?]*$/iu,'').trim();
@@ -110,23 +111,85 @@
   const izinliOkuma=calls=>calls.every(x=>/^(?:web_ara|internet_ara|arastir|haberler|vikipedi|hesapla|bilimsel_ara|makale_ara|saat|hava|doviz|piyasa)\s*(?:\||$)/i.test(x.trim()));
   const disIcerik=messages=>messages.slice(-2).some(m=>/ARAÇ SONUÇLARI|GÜNCEL VERİ/.test(m.content||'')&&/https?:\/\/|\b(?:web|ara|google|internet|sayfa|site|haber|makale|viki|arastir|posta|ekran)\w*\s*:/i.test(m.content));
   const anahtar='s61.islem';
-  const oku=()=>store.get(anahtar,[]);
+  const adlar={web:'Araştırma',resume:'Kaynak taraması',site:'Sayfa',youtube:'Belgesel',pcvolume:'Windows sesi',pcurl:'Windows tarayıcısı',miracast:'Kablosuz ekran'};
+  const pcIs=x=>['pcvolume','pcurl','miracast'].includes(x.kind);
+  const kilit=()=>!!(window.jarvisUltra?.guest?.()||window.SaturnCore?.restricted?.());
+  const engel=()=>kilit() || !!window.jarvisOmega?.stopped?.() || window.jarvisPolicy?.('pc')==='engelle' ||
+    (typeof opt==='function' && (opt('dryRun')==='1'||opt('autonomy')==='0'));
+  const oku=()=>{
+    const a=store.get(anahtar,[]);
+    return Array.isArray(a)?a.filter(x=>x && Number.isFinite(x.t)&&typeof x.is==='string'&&typeof x.durum==='string').slice(-80):[];
+  };
+  let aktif=null,bellek=null,sonucBellek=null;
   function kayit(is,durum,neden=''){
-    const r=oku(); r.push({t:Date.now(),is,durum,neden});store.set(anahtar,r.slice(-80));
+    const row={t:Date.now(),is,durum,neden};
+    sonucBellek=row;
+    try{store.set(anahtar,[...oku().slice(-79),row])}catch{}
   }
+  const satir=a=>new Date(a.t).toLocaleTimeString('tr-TR')+' · '+a.is+' · '+a.durum+(a.neden?' · '+a.neden:'');
   function rapor(){
+    if(kilit())return 'Komut takibi kilitli.';
     const l=oku().slice(-12);
-    return l.length?'Son işlemler\n'+l.map(a=>new Date(a.t).toLocaleTimeString('tr-TR')+' · '+a.is+' · '+a.durum+(a.neden?' · '+a.neden:'')).join('\n'):'Henüz doğrulanmış veya sonuçlanmış görev kaydı yok.';
+    return l.length?'Son işlemler\n'+l.map(satir).join('\n'):'Henüz doğrulanmış veya sonuçlanmış görev kaydı yok.';
   }
-  let aktif=null,bellek=null;
+  function durum(){
+    if(kilit())return {text:'Komut takibi kilitli.',active:false};
+    const saved=oku().at(-1);
+    const son=sonucBellek&&(!saved||saved.t<=sonucBellek.t)?sonucBellek:saved;
+    const suan=aktif?aktif.ad+' · '+aktif.evre+' · '+Math.max(0,Math.floor((Date.now()-aktif.t)/1000))+' sn':'Bu bölümde bekleyen komut yok.';
+    return {text:suan+(son?'\nSon sonuç · '+satir(son):''),active:!!aktif};
+  }
+  function birak(j){
+    if(!j || aktif!==j)return 'Bu bölümde bekleyen komut yok.';
+    aktif=null;j.ctl.abort();
+    if(j.w&&!j.w.closed)window.jarvisMedya?.closeWin?.(j.w);
+    kayit(j.ad,j.sent?'doğrulanamadı':'iptal',j.sent?'gönderim başladı, takip bırakıldı':'');
+    return j.sent?'Takibi durdurdum. Gönderim başlamıştı. Cihazda sonucu kontrol et.':'Bekleyen komutu iptal ettim.';
+  }
   function stop(){
     if(typeof pcRemoteCall==='function')pcRemoteCall.cancelQueued?.();
     window.jarvisSinema?.iptal?.();
-    const j=aktif;aktif=null;if(!j)return;
-    j.ctl.abort();if(j.w&&!j.w.closed)window.jarvisMedya?.closeWin(j.w);
-    kayit(j.ad,'iptal');
+    return birak(aktif);
   }
-  const gecerli=j=>j===aktif&&!j.ctl.signal.aborted&&!j.w?.closed&&!window.jarvisUltra?.guest?.();
+  const gecerli=j=>j===aktif&&!j.ctl.signal.aborted&&!j.w?.closed&&!kilit();
+  function izleme(raw){
+    const t=String(raw||'').trim().replace(/^(?:(?:hey )?(?:ayşe|ayse|satürn|saturn|jarvis)[,!.:\s]+)?(?:lütfen\s+)?/iu,'');
+    const m=t.match(/^(?:komutu\s+ön\s*izle|komut\s+önizleme|komutu\s+on\s*izle)(?:[\s,:]+([\s\S]*))?[.!?]*$/iu);
+    if(m)return {kind:'preview',value:m[1]||''};
+    const f=F(t);
+    if(/^(?:komut takibi|komut durumunu goster|bekleyen komutu goster|son komutun sonucu|son komutun sonucu ne)$/.test(f))return {kind:'status'};
+    if(/^(?:bekleyen komutu iptal et|bu komutun takibini durdur)$/.test(f))return {kind:'cancelOne'};
+    return null;
+  }
+  function onizle(s){
+    if(kilit())return 'Komut önizlemesi kilitli.';
+    const yaz=t=>'Önizleme · '+t+' İşlem başlatmadım.';
+    if(!s||s.length>240||izleme(s))return yaz('Tek bir komutu en fazla 240 karakterle yaz.');
+    if(hassas(s)||window.jarvisNet?.hastaVar?.(s))return yaz('Özel bilgi içerebilir. Ayrıntıları göstermiyorum.');
+    const sayac=window.jarvisSayacSuresi?.(s);
+    if(sayac?.hata)return yaz(sayac.hata);
+    if(sayac)return yaz('Zamanlayıcı süresi '+sayac.sn+' saniye.');
+    const x=plan(s);
+    if(!x)return yaz('Bu ifade için kesin bir işlem belirleyemedim.');
+    if(x.kind==='private')return yaz('Özel adres veya kişisel bilgi içeren istek engellenir.');
+    if(x.kind==='invalid')return yaz(x.value);
+    if(pcIs(x)){
+      const hedef=x.kind==='pcvolume'?'Windows ses hedefi %'+x.value:x.kind==='pcurl'?'Windows tarayıcısında '+new URL(x.value).hostname:'Windows kablosuz ekran seçicisi';
+      return yaz(hedef+'. '+(engel()?'Mevcut ayarlar gönderimi engelliyor.':window.jarvisPolicy?.('pc')==='sor'?'Göndermeden önce onay gerekir.':'Yardımcı bağlantısı işlem sırasında kontrol edilir.'));
+    }
+    if(x.kind==='web')return yaz('İnternetten kaynak araması. Sorgu dış hizmetlerle paylaşılır.');
+    if(x.kind==='site')return yaz('Ön ekranda '+new URL(x.value).hostname+' açılır.');
+    if(x.kind==='youtube')return yaz('YouTube’da belgesel aranır ve uygun sonuç oynatılmaya çalışılır.');
+    if(x.kind==='local')return yaz('Medya komutu · '+x.value.slice(0,100)+'.');
+    return yaz(x.kind==='resume'?'Son araştırmaya devam edilir.':'Yerel işlem raporu açılır.');
+  }
+  function kumanda(raw){
+    const x=izleme(raw);if(!x)return null;
+    if(kilit())return 'Komut takibi kilitli.';
+    if(x.kind==='preview')return onizle(x.value);
+    if(x.kind==='cancelOne')return birak(aktif);
+    return durum().text;
+  }
   function panel(j,ad){
     const m=window.jarvisMedya;
     if(!m?.openWin)return;
@@ -148,6 +211,7 @@
   async function calis(x,j){
     if(!gecerli(j))return;
     const m=window.jarvisMedya,q=x.value;
+    if(!pcIs(x))j.evre=({web:'kaynaklar aranıyor',resume:'yeni kaynaklar aranıyor',site:'sayfa kontrol ediliyor',youtube:'belgesel aranıyor'})[x.kind]||j.evre;
     if(x.kind==='web'||x.kind==='resume'){
       const prev=x.kind==='resume'?bellek:null;
       const kon=prev?.q||q;
@@ -196,16 +260,28 @@
     }
     if(x.kind==='pcurl'||x.kind==='miracast'||x.kind==='pcvolume'){
       if(typeof pcCall!=='function')throw Error('Bilgisayar yardımcısı kurulu değil');
-      if(typeof opt==='function'&& (opt('dryRun')==='1'||opt('autonomy')==='0')||window.jarvisPolicy?.('pc')==='engelle')return sonuc(j,'Bilgisayar komutu mevcut otomasyon ayarında gönderilmedi.','engellendi');
-      if(window.jarvisPolicy?.('pc')==='sor'&&!(await confirmAction('Bilgisayara '+j.ad+' komutu gönderilsin mi?')))return sonuc(j,'İptal edildi.','iptal');
+      const blocked=()=>sonuc(j,'Bilgisayar komutu mevcut otomasyon ayarında gönderilmedi.','engellendi');
+      if(engel())return blocked();
+      const izin=window.jarvisPolicy?.('pc')==='sor';
+      if(izin){
+        j.evre='onay bekleniyor';
+        const hedef=x.kind==='pcvolume'?'ses %'+q:x.kind==='pcurl'?new URL(q).hostname:j.ad;
+        if(!(await confirmAction('Bilgisayara '+hedef+' komutu gönderilsin mi?')))return sonuc(j,'İptal edildi.','iptal');
+      }
       if(!gecerli(j))return;
+      if(engel())return blocked();
+      j.evre='bağlantı bekleniyor';
+      const guard={
+        check(){if(!gecerli(j)||engel()||(!izin&&window.jarvisPolicy?.('pc')==='sor'))throw Error('Gönderim engellendi.');},
+        sending(){guard.check();j.sent=true;j.evre='cihaz yanıtı bekleniyor';}
+      };
       if(x.kind==='pcvolume'){
-        const r=await pcCall('ses_ayarla',[String(q)],false);
-        if(r?.ok!==true)throw Error('Bilgisayar yanıt vermedi');
+        const r=await pcCall('ses_ayarla',[String(q)],false,guard);
+        if(r?.ok!==true||r.data?.ok===false)throw Error('Bilgisayar yanıt vermedi');
         return sonuc(j,'Windows’a %'+q+' için ses komutu gönderildi. Son seviye doğrulanamadı.','kısmi');
       }
-      const r=await (x.kind==='pcurl'?pcCall('url',[q],false):pcCall('kisayol',['win+k'],false));
-      if(r?.ok!==true)throw Error('Bilgisayar yanıt vermedi');
+      const r=await (x.kind==='pcurl'?pcCall('url',[q],false,guard):pcCall('kisayol',['win+k'],false,guard));
+      if(r?.ok!==true||r.data?.ok===false)throw Error('Bilgisayar yanıt vermedi');
       const ok=x.kind==='pcurl'&&r.on===true;
       return sonuc(j,ok?'Windows tarayıcısı ön planda. Sayfanın içeriği ayrıca doğrulanmadı.':x.kind==='miracast'?'Kablosuz ekran seçimi istendi. Televizyon bağlantısı doğrulanmadı.':'Adres gönderildi, pencerenin ön planda olduğu doğrulanmadı.',ok?'ön planda':'kısmi');
     }
@@ -219,25 +295,37 @@
       if(aktif && /film|dizi|video|oynat/.test(F(x.value)))stop();
       return eski(x.value);
     }
+    if(aktif && aktif.kind===x.kind && aktif.value===x.value && gecerli(aktif))
+      return aktif.ad+' zaten devam ediyor. Tekrar başlatmadım.';
     if(aktif)stop();
     if(x.kind==='youtube'){window.jarvisMerkez?.videoIptal?.();window.jarvisSinema?.iptal?.();}
-    const ad=({web:'Araştırma',resume:'Kaynak taraması',site:'Sayfa',youtube:'Belgesel',pcvolume:'Windows sesi',pcurl:'Windows tarayıcısı',miracast:'Kablosuz ekran'})[x.kind];
-    const j=aktif={ad,ctl:new AbortController(),gk:window.jarvisGec?.al?.()};
+    const ad=adlar[x.kind];
+    const j=aktif={ad,kind:x.kind,value:x.value,evre:'hazırlanıyor',t:Date.now(),sent:false,ctl:new AbortController(),gk:window.jarvisGec?.al?.()};
     Promise.resolve().then(()=>calis(x,j)).catch(e=>{
       if(!gecerli(j))return;
+      if(j.sent)return sonuc(j,'Cihazda sonuç doğrulanamadı. Tekrar göndermeden önce cihazı kontrol et.','doğrulanamadı');
+      if(pcIs(x)&&e.message==='Gönderim engellendi.')return sonuc(j,'Komut gönderilmedi. İzin veya oturum değişti.','engellendi');
       const tur=window.jarvisSinema?.neden?.(e.message)?.ad||'Teknik hata';
       const msg=ad+' tamamlanamadı. '+tur+'.';yaz(j,msg);sonuc(j,msg,'başarısız',[],tur);
-    }).finally(()=>{if(aktif===j)aktif=null;});
+    }).finally(()=>{if(aktif===j){aktif=null;kayit(j.ad,j.sent?'doğrulanamadı':'iptal');}});
     return x.kind==='web'?'Araştırma için kaynak arıyorum…':x.kind==='youtube'?'Video bulunuyor…':ad+' hazırlanıyor…';
   }
   localCommand=t=>{
+    const ctrl=kumanda(t);if(ctrl)return ctrl;
     if(typeof t!=='string'||window.jarvisUltra?.guest?.())return eski(t);
     if(/^(?:(?:ayse|saturn|jarvis) )?(?:dur|iptal|iptal et|vazgectim)$/.test(F(t))){
       if(typeof pcRemoteCall==='function')pcRemoteCall.cancelQueued?.();
-      if(aktif){stop();return 'Durdurdum. Gönderilmiş cihaz işlemlerini geri alamam.';}
+      if(aktif)return stop();
     }
     const x=plan(t); if(!x)return eski(t);
     return basla(x);
   };
-  window.jarvisYurut={plan,hassas,publicUrl,unique,domain,stop,disArac,disIcerik,izinliOkuma};
+  // Kilit açıldıktan sonra eski cihaz işi yeniden geçerli hâle gelmesin.
+  if(typeof MutationObserver==='function' && typeof document!=='undefined' && document.body){
+    const kontrol=()=>{if(kilit()){bellek=null;sonucBellek=null;if(aktif)birak(aktif)}};
+    const izleyici=new MutationObserver(kontrol);
+    for(const el of [document.body,document.getElementById('lock'),document.getElementById('gate')])
+      if(el)izleyici.observe(el,{attributes:true,attributeFilter:el===document.body?['class']:['hidden','class']});
+  }
+  window.jarvisYurut={kumanda,onizle,durum,plan,hassas,publicUrl,unique,domain,stop,disArac,disIcerik,izinliOkuma};
 })();

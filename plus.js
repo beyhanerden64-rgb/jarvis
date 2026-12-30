@@ -501,10 +501,10 @@ async function pcPair() {
   })();
   try { return await pcPairJob; } finally { pcPairJob = null; }
 }
-async function pcRemoteCall(tool, args, onay) {
+async function pcRemoteCall(tool, args, onay, guard) {
   // Tek telefonun art arda verdiği komutlar birbirini ezmesin. Aynı kökenden açık sekmeler de kilidi paylaşır.
   const ep = pcRemoteCall.epoch || 0;
-  const check = () => { if ((pcRemoteCall.epoch || 0) !== ep) throw Error('Bekleyen bilgisayar komutu iptal edildi.'); };
+  const check = () => { guard?.check(); if ((pcRemoteCall.epoch || 0) !== ep) throw Error('Bekleyen bilgisayar komutu iptal edildi.'); };
   const run = async () => {
     check();
     if (!sync.ready()) throw Error('Bilgisayar yardımcısı bağlı değil. Bağlantı bölümünde eşitlemeyi kur.');
@@ -512,6 +512,7 @@ async function pcRemoteCall(tool, args, onay) {
     const sig = await sync.sign(proof), izin = !!onay;
     const sig2 = await sync.sign(JSON.stringify([id,tool,args,ts,izin]));
     check();
+    guard?.sending();
     await sync.writeFile('pc-komut.json', JSON.stringify({ komutlar: [{ id, tool, args, onay:izin, ts, sig, sig2 }] }));
     for (let i=0;i<16;i++) {
       await sleep(2500);
@@ -530,7 +531,17 @@ async function pcRemoteCall(tool, args, onay) {
   return job;
 }
 pcRemoteCall.cancelQueued=()=>{pcRemoteCall.epoch=(pcRemoteCall.epoch||0)+1;};
-async function pcCall(tool, args, onay) { return (pcLocal || await pcPing()) ? pcLocalCall(tool, args, onay) : pcRemoteCall(tool, args, onay); }
+async function pcCall(tool, args, onay, guard) {
+  // Bağlantı beklenirken iptal edilirse daha sonra hiçbir yola gönderme.
+  const ep = pcRemoteCall.epoch || 0;
+  guard?.check();
+  const local = pcLocal || await pcPing();
+  guard?.check();
+  if ((pcRemoteCall.epoch || 0) !== ep) throw Error('Bekleyen bilgisayar komutu iptal edildi.');
+  if (!local) return pcRemoteCall(tool, args, onay, guard);
+  guard?.sending();
+  return pcLocalCall(tool, args, onay);
+}
 
 /* ================= Home Assistant (isteğe bağlı) ================= */
 async function ha(path, body) {
