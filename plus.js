@@ -227,17 +227,71 @@ function renderProjects() {
 /* ================= klinik: hasta kayıtları (yalnız bu cihazda + şifreli eşitleme) ================= */
 let patients = store.get('patients', []);
 const openPats = new Set();
-const savePatients = () => { store.set('patients', patients); store.set('updated', updated = Date.now()); renderPatients(); scheduleSync(); };
+// Kimliği değişmeyen dosyalarda da önceki kalıcı görüntüyü karşılaştır.
+let patientBaseline=JSON.stringify(patients);
+function savePatients(){
+  const prefix='jarvisapp.',next=JSON.stringify(patients),stamp=Math.max(Date.now(),updated+1);
+  const writes=[['patients',patients],['updated',stamp]],old=new Map(),written=[];
+  let conflict=false,uncertain=false;
+  try{
+    if(window.__yedekYuklendi||window.jarvisUltra?.guest?.())throw Error();
+    window.SaturnDesk?.validateBackup({jarvis:'yedek',veri:{'jarvisapp.patients':next}});
+    for(const [key] of writes)old.set(key,localStorage.getItem(prefix+key));
+    if(JSON.stringify(JSON.parse(old.get('patients')??'[]'))!==patientBaseline||
+        JSON.parse(old.get('updated')??'0')!==updated){conflict=true;throw Error()}
+    for(const [key,value] of writes){
+      const name=prefix+key;
+      if(localStorage.getItem(name)!==old.get(key)){conflict=true;throw Error()}
+      if(store.set(key,value)!==true)throw Error();
+      written.push([key,JSON.stringify(value)]);
+      if(localStorage.getItem(name)!==JSON.stringify(value))throw Error();
+    }
+    for(const [key,value] of written)if(localStorage.getItem(prefix+key)!==value)throw Error();
+  }catch{
+    for(const [key,value] of written.reverse()){
+      try{
+        const name=prefix+key,current=localStorage.getItem(name);
+        if(current===old.get(key))continue;
+        if(current!==value){uncertain=true;continue}
+        if(old.get(key)===null)localStorage.removeItem(name);else localStorage.setItem(name,old.get(key));
+        if(localStorage.getItem(name)!==old.get(key))uncertain=true;
+      }catch{uncertain=true}
+    }
+    const saved=JSON.parse(patientBaseline);
+    // Formları yeniden oluşturma. Henüz gönderilmemiş alanlar ekranda kalsın.
+    const current=new Map(patients.map(x=>[x?.id,x]));
+    patients=saved.map(row=>{
+      const p=current.get(row?.id);if(!p||!row||typeof p!=='object')return row;
+      for(const k of Object.keys(p))delete p[k];for(const [k,v] of Object.entries(row))Object.defineProperty(p,k,{value:v,writable:true,enumerable:true,configurable:true});return p;
+    });
+    const msg=uncertain?'Hasta kaydı doğrulanamadı. Tekrar denemeden önce dosyayı denetleyin.':
+      conflict?'Hasta kaydı değişti. Üzerine yazılmadı. Güncel listeyi kontrol edin.':
+      'Hasta kaydedilemedi. Kayıt biçimini ve depolama alanını kontrol edin.';
+    try{note(msg)}catch{}
+    throw Error(msg);
+  }
+  updated=stamp;patientBaseline=next;
+  try{renderPatients()}catch{note('Kayıt yazıldı. Hasta listesini yenileyin.')}
+  try{scheduleSync()}catch{note('Yerel kayıt yazıldı. Eşitleme bekliyor.')}
+  return true;
+}
 const initials = n => String(n).split(/\s+/).filter(Boolean).map(w => w[0].toLocaleUpperCase('tr-TR') + '.').join('');
 const aiName = p => (opt('anonym') === '0' ? p.ad : initials(p.ad));
 /* 55.9.1 YANLIŞ HASTA: “Ali” → listedeki ilk eşleşen (hatta “Halime”) seçiliyordu; para/seans yanlış kişiye yazılabiliyordu. Artık kelime başından eşleşir; birden çok kişi uyarsa seçilmez, sorulur. */
-const findPatient = q => { const f = fold(q).replace(/\s+/g, ' ').trim(); if (!f) return undefined; const tam = patients.find(p => fold(p.ad) === f); if (tam) return tam;
+const findPatient = q => { const f = fold(q).replace(/\s+/g, ' ').trim(); if (!f) return undefined; const tam = patients.filter(p => fold(p.ad).replace(/\s+/g,' ').trim() === f);
+  if (tam.length>1){try{note('Aynı adla birden çok kayıt var. İlgili dosyayı listeden seçin.')}catch{} return undefined}
+  if (tam.length===1) return tam[0];
   let L = patients.filter(p => (' ' + fold(p.ad)).includes(' ' + f)); if (!L.length) L = patients.filter(p => { const a = fold(p.ad); return a && (' ' + f).includes(' ' + a); });
   if (L.length > 1) { if (!(Date.now() - findPatient.son < 2500)) { findPatient.son = Date.now(); setTimeout(() => { try { note(`👥 “${q}” ${L.length} hastaya uyuyor: ${L.slice(0, 5).map(p => p.ad).join(', ')}. Soyadıyla söyle; hiçbirine işlem yapmadım.`); } catch {} }, 0); } return undefined; }
   return L[0]; };
+window.jarvisValidDue=due=>/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d$/.test(due)&&
+  Number.isFinite(Date.parse(due))&&new Date(due.slice(0,10)).getUTCDate()===Number(due.slice(8,10));
+function patientNotes(p){
+  return Array.isArray(p.notlar)?p.notlar.map(x=>typeof x==='string'?x:x?.not||'').filter(Boolean).join('\n'):p.notlar||'';
+}
 function patientSummary(p, forAI = true) {
   const s = p.seanslar || [];
-  return `${forAI ? aiName(p) : p.ad}${p.yas ? ', ' + p.yas + ' yaş' : ''}; tanı/şikâyet: ${p.tani || '-'}; seans: ${s.length}` + (s.length ? `; ağrı (VAS) seyri: ${s.map(x => x.vas ?? '-').join(' → ')}; son seans ${dateTR(s.at(-1).t)}${[s.at(-1).rom && 'EHA ' + s.at(-1).rom, s.at(-1).mmt && 'kas kuvveti ' + s.at(-1).mmt, s.at(-1).egz && 'egzersiz ' + s.at(-1).egz, s.at(-1).olcek && 'ölçek ' + s.at(-1).olcek, s.at(-1).uyum && 'ev programı uyumu ' + s.at(-1).uyum, s.at(-1).not].filter(Boolean).map((x, i) => (i ? '; ' : ': ') + x).join('')}` : '') + (p.notlar ? '; not: ' + p.notlar : '') + (p.program ? '; ev programı VAR (' + dateTR(p.programT) + ')' : '; ev programı YOK');
+  return `${forAI ? aiName(p) : p.ad}${p.yas ? ', ' + p.yas + ' yaş' : ''}; tanı/şikâyet: ${p.tani || '-'}; seans: ${s.length}` + (s.length ? `; ağrı (VAS) seyri: ${s.map(x => x.vas ?? '-').join(' → ')}; son seans ${dateTR(s.at(-1).t)}${[s.at(-1).rom && 'EHA ' + s.at(-1).rom, s.at(-1).mmt && 'kas kuvveti ' + s.at(-1).mmt, s.at(-1).egz && 'egzersiz ' + s.at(-1).egz, s.at(-1).olcek && 'ölçek ' + s.at(-1).olcek, s.at(-1).uyum && 'ev programı uyumu ' + s.at(-1).uyum, s.at(-1).not].filter(Boolean).map((x, i) => (i ? '; ' : ': ') + x).join('')}` : '') + (p.notlar ? '; not: ' + patientNotes(p) : '') + (p.program ? '; ev programı VAR (' + dateTR(p.programT) + ')' : '; ev programı YOK');
 }
 function sparkline(vals) {
   const v = vals.filter(Number.isFinite); if (v.length < 2) return null;
@@ -260,14 +314,14 @@ function renderPatients() {
       el('select', { name: 'uyum', 'aria-label': 'Ev programı uyumu' }, new Option('Ev programı uyumu', ''), new Option('Tam uydu', 'tam'), new Option('Kısmen', 'kısmen'), new Option('Uymadı', 'uymadı')),
       el('input', { name: 'not', placeholder: 'Not / hasta geri bildirimi', 'aria-label': 'Seans notu' }),
       el('button', {}, 'Seans ekle'));
-    form.onsubmit = e => { e.preventDefault(); const f = new FormData(form); const vas = f.get('vas') === '' ? null : Number(f.get('vas')); (p.seanslar ||= []).push({ t: Date.now(), vas, rom: f.get('rom'), mmt: f.get('mmt'), egz: f.get('egz'), olcek: f.get('olcek'), uyum: f.get('uyum'), not: f.get('not') }); savePatients(); note('Seans kaydedildi: ' + p.ad); };
+    form.onsubmit = e => { e.preventDefault(); if(!patients.includes(p))return note('Dosya değişti. Yeniden açın.'); const f = new FormData(form); const vas = f.get('vas') === '' ? null : Number(f.get('vas')); (p.seanslar ||= []).push({ t: Date.now(), vas, rom: f.get('rom'), mmt: f.get('mmt'), egz: f.get('egz'), olcek: f.get('olcek'), uyum: f.get('uyum'), not: f.get('not') }); try{savePatients()}catch{return} note('Seans kaydedildi: ' + p.ad); };
     const ask = q2 => { $('drawer').classList.remove('open'); typedTurn(q2, false); };
     const det = el('details', { ontoggle: () => (det.open ? openPats.add(p.id) : openPats.delete(p.id)) });
     det.open = openPats.has(p.id);
     const parts = [
       el('summary', {}, el('b', {}, p.ad), el('span', { class: 'muted' }, ` · ${p.tani || 'tanı yok'} · ${s.length} seans`), sparkline(s.map(x => x.vas))),
       el('div', { class: 'muted' }, [p.tel && '☎ ' + p.tel, p.yas && p.yas + ' yaş', 'kayıt ' + dateTR(p.created)].filter(Boolean).join(' · ')),
-      p.notlar ? el('p', {}, p.notlar) : null,
+      p.notlar ? el('p', {}, patientNotes(p)) : null,
       s.length ? el('ol', { class: 'sessions' }, ...s.slice(-8).map(x => el('li', {}, `${dateTR(x.t)} · VAS ${x.vas ?? '-'}${x.rom ? ' · EHA ' + x.rom : ''}${x.mmt ? ' · KK ' + x.mmt : ''}${x.egz ? ' · ' + x.egz : ''}${x.not ? ' · ' + x.not : ''}`))) : null,
       form,
       el('div', { class: 'tool' },
@@ -275,8 +329,8 @@ function renderPatients() {
         el('button', { type: 'button', onclick: () => ask(`Şu hasta için kanıta dayalı ev egzersiz programı taslağı hazırla (set, tekrar, sıklık, ilerleme ölçütü, kırmızı bayraklar): ${patientSummary(p)}`) }, 'Egzersiz programı'),
         p.tel ? el('a', { class: 'linkchip', href: 'https://wa.me/' + p.tel.replace(/\D/g, '').replace(/^0/, '90'), target: '_blank', rel: 'noopener' }, 'WhatsApp') : null,
         p.tel ? el('a', { class: 'linkchip', href: 'tel:' + p.tel.replace(/[^\d+]/g, '') }, 'Ara') : null,
-        el('button', { type: 'button', onclick: () => { const when = prompt('Randevu zamanı (ör. 2026-11-25 14:30)'); if (when) { const due = when.replace(' ', 'T').slice(0, 16); saveItem({ kind: 'task', text: 'Randevu: ' + p.ad, due }); note('Randevu eklendi: ' + p.ad + ' · ' + dueText(due)); } } }, 'Randevu'),
-        el('button', { type: 'button', onclick: () => { if (confirm(p.ad + ' kaydı silinsin mi? Geri alınamaz.')) { patients = patients.filter(x => x !== p); savePatients(); } } }, 'Sil'))];
+        el('button', { type: 'button', onclick: () => { const when = prompt('Randevu zamanı (ör. 2026-11-25 14:30)'); if (when) { const due = when.trim().replace(' ', 'T'); if(!window.jarvisValidDue(due))return note('Randevu tarihi veya saati geçersiz.'); if(!saveItem({ kind: 'task', text: 'Randevu: ' + p.ad, due }))return; note('Randevu eklendi: ' + p.ad + ' · ' + dueText(due)); } } }, 'Randevu'),
+        el('button', { type: 'button', onclick: () => { if (confirm(p.ad + ' kaydı silinsin mi? Geri alınamaz.')) { if(!patients.includes(p))return note('Dosya değişti. Yeniden açın.'); patients = patients.filter(x => x !== p); try{savePatients()}catch{renderPatients()} } } }, 'Sil'))];
     det.append(...parts.filter(Boolean));
     return el('li', { class: 'pat' }, det);
   }));
@@ -519,7 +573,7 @@ const TOOLS = new Proxy({
   proje: { d: 'proje|ad|güncel durum ve sıradaki adım — projeyi oluşturur/günceller ve aktif yapar', run: ([n, s]) => { if (!String(n ?? '').trim()) throw Error('Projenin adını yaz.'); upsertProject(n, s); return 'Proje kaydedildi: ' + n; } },
   karar: { d: 'karar|proje|karar metni — önemli kararı tarihle kaydeder', run: ([p, k]) => { addDecision(p, k); return 'Karar kaydedildi.'; } },
   hasta_bul: { d: 'hasta_bul|ad — hasta kaydı ve seans seyri', run: ([q]) => { const p = findPatient(q); return p ? patientSummary(p) : 'Kayıt yok.'; } },
-  hasta_ekle: { d: 'hasta_ekle|ad soyad|telefon|tanı/şikâyet|yaş', run: ([ad, tel = '', tani = '', yas = '']) => { if (!ad) throw Error('Ad gerekli'); if (findPatient(ad)) return 'Bu hasta zaten kayıtlı.'; patients.push({ id: uid('p'), ad, tel, tani, yas, created: Date.now(), seanslar: [] }); savePatients(); return 'Hasta kaydedildi: ' + initials(ad); } },
+  hasta_ekle: { d: 'hasta_ekle|ad soyad|telefon|tanı/şikâyet|yaş', run: ([ad, tel = '', tani = '', yas = '']) => { if (!ad) throw Error('Ad gerekli'); if (!ad.trim()) throw Error('Ad gerekli'); if (patients.some(p=>fold(p.ad).trim().replace(/\s+/g,' ')===fold(ad).trim().replace(/\s+/g,' '))||findPatient(ad)) return 'Bu hasta zaten kayıtlı.'; patients.push({ id: uid('p'), ad, tel, tani, yas, created: Date.now(), seanslar: [] }); savePatients(); return 'Hasta kaydedildi: ' + initials(ad); } },
   seans_ekle: { d: 'seans_ekle|hasta adı|ağrı 0-10|uygulama ve not', run: ([q, vas, not = '']) => { const p = findPatient(q); if (!p) throw Error('Hasta bulunamadı: ' + q); const v = String(vas ?? '').trim(), a = v ? Number(v.replace(',', '.').replace(/\s*\/\s*10$/, '')) : null; if (v && !(a >= 0 && a <= 10)) throw Error(`Ağrı puanı 0–10 arası sayı olmalı (“${v}” geldi); seans kaydedilmedi.`); (p.seanslar ||= []).push({ t: Date.now(), vas: a, not }); savePatients(); return 'Seans kaydedildi.'; } },
   zamanlayici: { d: 'zamanlayici|dakika|etiket', run: ([m, l]) => { const ms = Number(String(m).replace(',', '.')) * 60000; if (!(ms > 0)) throw Error('Süre geçersiz'); startTimer(ms, l || m + ' dk'); return 'Sayaç kuruldu: ' + m + ' dk.'; } }
 }, { set(o, k, v) { if (!toolSwap && o[k] && o[k] !== v) { const h = TOOL_HIST[k] ||= []; h.push(o[k]); if (h.length > 3) h.shift(); } o[k] = v; return true; } });
@@ -702,7 +756,7 @@ function validateSyncRecord(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d) || !Number.isSafeInteger(d.updated) || d.updated < 0)
     throw Error('Geçersiz eşitleme zamanı.');
   const fields = { 'jarvisapp.updated': JSON.stringify(d.updated) };
-  if ('items' in d) fields['jarvisapp.items'] = JSON.stringify(d.items);
+  for(const k of ['items','patients','ledger','stock'])if(k in d)fields['jarvisapp.'+k]=JSON.stringify(d[k]);
   if ('chat' in d) {
     if (!d.chat || typeof d.chat !== 'object' || Array.isArray(d.chat)) throw Error('Geçersiz sohbet kaydı.');
     if ('messages' in d.chat) fields['jarvisapp.history'] = JSON.stringify(d.chat.messages);
@@ -820,7 +874,7 @@ window.jarvisSync = {
         try { window.jarvisKasaReload?.(); } catch {}
         throw err;
       }
-      items = next.items; patients = next.patients; archive = next.archive; opLog = next.oplog;
+      items = next.items; patients = next.patients; if(typeof patientBaseline==='string')patientBaseline=JSON.stringify(patients); archive = next.archive; opLog = next.oplog;
       chat.messages = next.history; chat.summary = next.summary; updated = next.updated;
       try { window.jarvisKasaReload?.(); } catch {}
       renderItems(); renderChat(); renderProjects(); renderPatients(); renderOps(); $('summary').textContent = chat.summary || 'Sohbetler uzadıkça eski kısımları buraya özetlerim.';
@@ -933,7 +987,7 @@ function renderLockState() { $('lockState').textContent = store.get('lockCred', 
     el('ul', { class: 'list', id: 'patList' }), el('p', { class: 'muted', id: 'patEmpty' }, 'Hasta kaydı yok.'),
     (() => {
       const f = el('form', { class: 'add pat-add' }, el('input', { name: 'ad', placeholder: 'Ad soyad', required: true, 'aria-label': 'Ad soyad' }), el('input', { name: 'tel', placeholder: 'Telefon', inputmode: 'tel', 'aria-label': 'Telefon' }), el('input', { name: 'yas', placeholder: 'Yaş', inputmode: 'numeric', 'aria-label': 'Yaş' }), el('input', { name: 'tani', placeholder: 'Tanı / şikâyet', 'aria-label': 'Tanı' }), el('input', { name: 'notlar', placeholder: 'Not', 'aria-label': 'Not' }), el('button', {}, 'Hasta ekle'));
-      f.onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(f)); patients.push({ id: uid('p'), ...d, created: Date.now(), seanslar: [] }); savePatients(); f.reset(); note('Hasta eklendi.'); };
+      f.onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(f)); patients.push({ id: uid('p'), ...d, created: Date.now(), seanslar: [] }); try{savePatients()}catch{return} f.reset(); note('Hasta eklendi.'); };
       return f;
     })(),
     el('h3', {}, 'FORMLAR (YAZDIR / PDF)'),

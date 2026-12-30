@@ -252,9 +252,11 @@ function bubble(kind, text, opts = {}) {
   return { el: d, body };
 }
 function note(text, undo) {
-  if (undo) { const fn = undo; let bitti = false; undo = () => { if (bitti) return; bitti = true; if (window.__sonGeri?.fn === undo) window.__sonGeri = null; fn(); }; window.__sonGeri = { t: Date.now(), ad: String(text), fn: undo }; } /* “geri al” sözü de aynı geri almayı çalıştırır (zeki.js) */
+  if (undo) { const fn = undo; let bitti = false; undo = () => { if (bitti) return false;
+    try{const result=fn();if(result===false||result===null)return false}catch{return false}
+    bitti=true;if(window.__sonGeri?.fn===undo)window.__sonGeri=null;return true; }; window.__sonGeri = { t: Date.now(), ad: String(text), fn: undo }; } /* “geri al” sözü de aynı geri almayı çalıştırır (zeki.js) */
   const n = bubble('note', text);
-  if (undo) { const b = document.createElement('button'); b.type = 'button'; b.className = 'undo'; b.textContent = 'Geri al'; b.onclick = () => { undo(); b.remove(); n.body.textContent += ' (geri alındı)'; }; n.el.append(b); }
+  if (undo) { const b = document.createElement('button'); b.type = 'button'; b.className = 'undo'; b.textContent = 'Geri al'; b.onclick = () => { if(!undo()){b.textContent='Geri alma doğrulanamadı';return} b.remove(); n.body.textContent += ' (geri alındı)'; }; n.el.append(b); }
 }
 function answerTools(el, text) {
   const bar = document.createElement('div'); bar.className = 'tool';
@@ -552,10 +554,14 @@ function persist(next=items,history=chat.messages,summary=chat.summary) {
 function saveItem(i) {
   const id = i.id || (i.kind[0] + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
   const clean = { id, kind: i.kind, text: String(i.text).slice(0, 4000), title: String(i.title || '').slice(0, 120), due: i.due || '', done: !!i.done, doneAt: i.done ? (i.doneAt || Date.now()) : 0, created: i.created || Date.now(), mt: Date.now(), private: !!i.private, src: String(i.src || '').slice(0, 40) };
+  if(i.kind==='memory'){
+    const prev=items.find(x=>x.kind==='memory'&&x.id===id);
+    for(const k of ['pin','arsiv','arsivNeden'])if(k in i||prev&&k in prev)clean[k]=k in i?i[k]:prev[k];
+  }
   if(!persist(items.filter(x=>x.id!==id).concat(clean)))return null;
   return id;
 }
-function removeItem(id) { return persist(items.filter(x=>x.id!==id)); }
+function removeItem(id) { return items.some(x=>x.id===id)&&persist(items.filter(x=>x.id!==id)); }
 $('addTask').onsubmit = e => { e.preventDefault(); const v = $('taskInput').value.trim(); if (!v) return; if(!saveItem({ kind: 'task', text: v, due: $('taskDue').value || '' }))return; $('taskInput').value = ''; $('taskDue').value = ''; };
 $('addMemory').onsubmit = e => { e.preventDefault(); const v = $('memoryInput').value.trim(); if (v) { if(!saveItem({ kind: 'memory', text: v, src: 'elle' }))return; $('memoryInput').value = ''; } };
 
@@ -680,7 +686,7 @@ function applyActions(text) {
       const id = saveItem({ kind: 'task', text: a, due }); if(!id)return; note('Görev: ' + a + (due ? ' · ' + dueText(due) : ek), () => removeItem(id)); }
     if (kind === 'NOT' && (a || b)) { const id = saveItem({ kind: 'note', title: a, text: b || a }); if(!id)return; note('Not kaydedildi: ' + (a || b.slice(0, 40)), () => removeItem(id)); }
     if (kind === 'TAMAM') { const it = items.find(i => i.id === a && i.kind === 'task'); if (it) { if(!saveItem({ ...it, done: true }))return; note('Tamamlandı: ' + it.text, () => saveItem({ ...it, done: false })); } }
-    if (kind === 'SIL') { const it = items.find(i => i.id === a); if (it) { if(!removeItem(a))return; note('Silindi: ' + (it.title || it.text), () => saveItem(it)); } }
+    if (kind === 'SIL') { const it = items.find(i => i.id === a); if (it) { if(!removeItem(a))return; note('Silindi: ' + (it.title || it.text), () => !items.some(x=>x.id===it.id)&&!!saveItem(it)); } }
     if (kind === 'MOD' && a in PERSONA) { $('persona').value = a; store.set('set.persona', a); note('Uzman modu: ' + $('persona').selectedOptions[0].text); sysInfo(); }
   }
 }
@@ -839,7 +845,7 @@ function yerelCoz0(t) {
   if (window.jarvisAd) t = window.jarvisAd(t);
   let text = t ? ciftHarf(onIsle(t)) : t;
   if (text && OLUMSUZ.test(katFold(text).replace(/[!?.,]+/g, '').trim())) return { text, local: '👍 Tamam, yapmıyorum.' };
-  { const g = window.__sonGeri; if (text && g && Date.now() - g.t < 3e5 && /^(?:satur?n )?(?:bunu |son islemi |son kaydi )?geri al$/.test(katFold(text).replace(/[!?.,]+/g, '').trim())) { window.__sonGeri = null; g.fn(); return { text, local: '↩ Geri alındı: ' + g.ad }; } } /* 55.9.2: az önce silinen/yazılan kayıt varken “geri al”, açık videoyu geri sarmasın */
+  { const g = window.__sonGeri; if (text && g && Date.now() - g.t < 3e5 && /^(?:satur?n )?(?:bunu |son islemi |son kaydi )?geri al$/.test(katFold(text).replace(/[!?.,]+/g, '').trim())) { if(g.fn()===false)return {text,local:'Geri alma doğrulanamadı.'}; return { text, local: '↩ Geri alındı: ' + g.ad }; } } /* 55.9.2: az önce silinen/yazılan kayıt varken “geri al”, açık videoyu geri sarmasın */
   // Tam görev eşleşmesi önce gelir. Özellikle adresler ve süreler yaklaşık sözcük düzeltmesiyle değişmemeli.
   if(t && window.jarvisYurut?.plan?.(t)){
     const direct=localCommand(t); if(direct!=null)return {text:t,local:direct};

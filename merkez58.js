@@ -44,7 +44,7 @@
  const guard=()=>{if(dlg.open&&!allowed())close()};
  D.addEventListener('visibilitychange',guard);
  const watch=new MutationObserver(guard);
- for(const e of [get('lock'),D.body])if(e)watch.observe(e,{attributes:true,attributeFilter:['class','hidden']});
+ for(const e of [get('gate'),get('lock'),D.body])if(e)watch.observe(e,{attributes:true,attributeFilter:['class','hidden']});
  areas.forEach((name,i)=>nav.append(btn(name,()=>show(i))));
  function show(i){
    cleanup();area=i;cycle=new AbortController();
@@ -161,6 +161,7 @@
    const topics=[['Yürüyüş rehabilitasyonu','gait rehabilitation'],['Egzersiz','exercise physiotherapy'],['Skolyoz','scoliosis exercise'],['İnme','stroke rehabilitation'],['Konuşma tanıma','speech recognition'],['Yapay zekâ','artificial intelligence'],['Astronomi','stellar spectroscopy']];
    for(const [label] of topics)select.append(node('option',label));
    const info='Son 365 gün · Başlık ve tarih karşılaştırması. Dizin sayısı bilimsel doğruluk ölçüsü değildir.';
+   select.onchange=()=>{list.replaceChildren();out.textContent=''};
    const search=btn('İki dizinde ara',async()=>{
      if(search.disabled||!alive(n))return;
      const [label,q]=topics[select.selectedIndex],signal=cycle.signal;
@@ -233,9 +234,9 @@
  }
  function localVoice(){
    const n=seq,out=node('output',''),tts=W.speechSynthesis;
-   let rec=null,utter=null;
+   let rec=null,utter=null,timeout;
    const stop=()=>{
-     const old=rec;rec=null;try{old?.abort()}catch{}
+     clearTimeout(timeout);listen.disabled=false;const old=rec;rec=null;try{old?.abort()}catch{}
      if(utter){utter=null;tts?.cancel()}
    };
    cycle.signal.addEventListener('abort',stop);
@@ -245,8 +246,9 @@
      const nope='Cihazda Türkçe tanıma hazır değil. Bulut tanıma başlatılmadı.';
      if(!SR?.available||phase!=='idle'||answering){out.textContent=phase!=='idle'?'Önce konuşmayı bitir.':nope;return}
      stop();listen.disabled=true;
-     try{
-       const r=rec=new SR();
+     let r;try{
+       r=rec=new SR();
+       timeout=setTimeout(()=>{if(rec===r){stop();out.textContent='Dinleme süresi doldu. Tekrar dene.'}},15000);
        if(!('processLocally' in r))throw Error();
        r.processLocally=true;r.lang='tr-TR';r.continuous=false;r.interimResults=false;
        if(r.processLocally!==true||await SR.available({langs:['tr-TR'],processLocally:true})!=='available')throw Error();
@@ -260,7 +262,7 @@
        r.onend=()=>{if(rec===r){rec=null;if(out.textContent==='Dinliyorum…')out.textContent='Dinleme bitti.'}};
        r.onerror=()=>{if(rec===r){rec=null;out.textContent='Dinleme kesildi. Yeniden deneyebilirsin.'}};
        out.textContent='Dinliyorum…';r.start();
-     }catch{rec=null;out.textContent=nope}finally{listen.disabled=false}
+     }catch{if(!r||rec===r){stop();out.textContent=nope}}finally{if(!rec||rec===r)listen.disabled=false}
    });
    card('Yerel Türkçe ses',node('small','Yedi alan adından birini söyle. Yalnız cihazda kurulu Türkçe dil desteğini kullanır.'),
     group(listen,btn('Alanları oku',()=>{

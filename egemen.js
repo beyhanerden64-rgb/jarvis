@@ -53,7 +53,7 @@
     const _save = saveItem;
     saveItem = i => {
       const fresh = i && /^(memory|note)$/.test(i.kind) && !(i.id && items.some(x => x.id === i.id)) && !String(i.id || '').startsWith('__') && !selfWrite;
-      const pool = fresh ? items.filter(x => /^(memory|note)$/.test(x.kind)) : null;
+      const pool = fresh&&!i.private ? items.filter(x => !x.private&&!x.arsiv&&/^(memory|note)$/.test(x.kind)) : null;
       const id = _save(i);
       if (id && pool && pool.length && !guest()) try {
         const R = review(i.text, pool, store.get('omega.decisions', []) || []);

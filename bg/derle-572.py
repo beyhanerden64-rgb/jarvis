@@ -1,4 +1,4 @@
-"""58.0.0: Ana sayfa depoda yayına hazır olarak yer alır. Yalnız doğrulanmış satır sonlarını normalleştir."""
+"""58.0.1: Ana sayfa depoda yayına hazır olarak yer alır. Yalnız doğrulanmış satır sonlarını normalleştir."""
 import hashlib,sys,json
 if hasattr(sys.stdout,"reconfigure"):sys.stdout.reconfigure(encoding="utf-8",errors="replace")
 from pathlib import Path
@@ -6,11 +6,11 @@ root=Path(__file__).resolve().parents[1]
 page=root/'index.html'
 raw=page.read_bytes().replace(b'\r\n',b'\n')
 sha=lambda b:hashlib.sha256(b).hexdigest()
-dst='b8a89a7a4a66accfe8a53e4568f085a532244b14d961659d1c4c88ad40b04dac'
+dst='5c291374f7012238957a429dea872ab6d565c87fadc11e77b268cd5fb06a55e4'
 if sha(raw)!=dst:
-    raise SystemExit('58.0.0 kaynak sayfası değişti. Otomatik olarak üzerine yazılmadı.')
+    raise SystemExit('58.0.1 kaynak sayfası değişti. Otomatik olarak üzerine yazılmadı.')
 if page.read_bytes()!=raw: page.write_bytes(raw)
-print('58.0.0 doğrulandı')
+print('58.0.1 doğrulandı')
 # Windows checkout yalnız satır sonlarını dönüştürdüyse ve beklenen özet eşleşiyorsa düzelt.
 for name,want in json.loads((root/'paket.json').read_text(encoding='utf8')).items():
     f=(root/name).resolve()
