@@ -137,7 +137,16 @@
     { id: 'hafiza.tekrar', once: 1, arac: 'hafıza', baglam: 1, bekl: 'Son cevap yeniden söylenir', t: f => /^(bir daha|tekrar|yeniden) (soyle|et|soyler misin|eder misin|anlat)$|^tekrarla(r misin)?$|^(ne dedin|az once ne dedin|duymadim|anlamadim tekrar et)$/.test(f) ? {} : null, is: () => { const s = sonCevap(); return s ? '🔁 ' + s.replace(/^🔁 /u, '') : '🔁 Tekrarlayacak bir cevap yok.'; } },
     { id: 'islem.iptal', once: 1, arac: 'merkez', baglam: 1, bekl: 'Süren iş durur, geri alınabiliyorsa geri alınır', t: f => /\b(onceki|son|az onceki|demin\w*|az once)\b.*\b(soyledig\w*|dedig\w*|istedig\w*|komut\w*|istegim\w*)\b.*\b(iptal|vazgec\w*|unut|bosver|geri al)\b/.test(f) ? {} : null, is: () => { const y = []; const q = window.jarvisSinema?.iptal?.(); if (q) y.push(`“${kisa(q, 40)}” araması durdu`); if (D.bekle) { D.bekle = null; y.push('beklediğim soru kapandı'); } let r = ''; try { r = String(_lc('son işlemi geri al') || ''); } catch {} if (/geri alındı/i.test(r)) y.push(r.replace(/^↩\s*/u, '').replace(/\.$/, '')); return y.length ? `↩ ${y.join('; ')}.` : '↩ İptal edilecek süren ya da geri alınabilir bir işlem yok.'; } },
     { id: 'hatirlat.kur', once: 1, arac: 'hatırlatma', eksik: 'neyin hatırlatılacağı', bekl: 'Belirtilen saatte hatırlatma kurulur', t: (f, t) => { if (!/\bhatirlatici\w*\b/.test(f) || !/\b(olustur\w*|kur\w*|ekle\w*|koy|yap)\b/.test(f)) return null; const g = zamanAl(t.replace(/(?:bir\s+)?hatırlatıcı\p{L}*|(?<!\p{L})(?:oluştur|kur|ekle|koy|yap)(?:ar mısın|sana|uver)?(?!\p{L})/giu, ' ')); return g ? { ...g } : { yok: 1 }; },
-      is: s => { if (s.yok) { D.bekle = { t: Date.now(), soru: 'hatirlat' }; return '⏰ Ne zaman, neyi hatırlatayım? Örnek: “yarın 11’de dişçi”.'; } const r = _lc(`${s.gun} ${s.saat} hatırlat: ${s.metin || 'Hatırlatma'}`); if (!s.metin && r) { D.bekle = { t: Date.now(), soru: 'hatirlatAd', id: typeof items !== 'undefined' ? items.at(-1)?.id : null }; return r + '\nNe için olduğunu söylersen adını yazarım.'; } return r; } },
+      is: s => { if (s.yok) { D.bekle = { t: Date.now(), soru: 'hatirlat' }; return '⏰ Ne zaman, neyi hatırlatayım? Örnek: “yarın 11’de dişçi”.'; }
+        if(s.metin) return _lc(`${s.gun} ${s.saat} hatırlat: ${s.metin}`);
+        // Başlıksız taslak ajandaya girmez. Son kayıt başka bir işleme ait olabilir.
+        const z = window.jarvisGunSaat?.(s.gun+' '+s.saat);
+        if (!z?.at) return '⏰ Kurmadım: '+(z?.hata || 'Gün ve saati belirtir misin?');
+        const d=z.at, pad=n=>String(n).padStart(2,'0');
+        const when=[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+        D.bekle={t:Date.now(),soru:'hatirlatAd',due:when};
+        return '⏰ HATIRLATMA · '+(typeof dueText==='function'?dueText(when):when.replace('T',' '))+' için neyi hatırlatayım? Henüz kaydetmedim.';
+      } },
     { id: 'harita.goster', once: 1, arac: 'harita', bekl: 'Yer haritada açılır', t: (f, t) => /haritada/.test(f) && /^(?:bana|bize|hadi|ya|bi)\s/i.test(t) ? { t: sade(t) } : null, k: s => s.t },
     { id: 'ara.kisi', once: 1, arac: 'telefon', bekl: 'Kliniğin numarası aranmaya hazır olur', t: f => /^klinig(i|imizi|imi)? (ara|arar misin|arasana)$/.test(f) ? {} : null, is: () => { const r = String(_lc('klinik ara') || ''); if (r && !/kayıtlı değil/.test(r)) return r; pendingLinks.push({ url: 'tel:+905301546900', title: '📞 FİZYOVİTA 0530 154 69 00' }); return '📞 FİZYOVİTA: 0530 154 69 00. Aramak için düğmeye dokun.'; } },
     { id: 'kripto.radar', once: 1, arac: 'kripto', bekl: 'Kripto Radar taraması başlar', t: f => /^kripto radar\w*( \w)? (goster\w*|baslat|calistir|tara)$/.test(f) ? {} : null, k: () => 'Kripto Radar aç' },
@@ -182,7 +191,20 @@
     }
     if (b.soru === 'arastir') return cal(`araştır: ${s}`); if (b.soru === 'rota') return cal(`${s.replace(/['’]?(?:ya|ye|a|e)$/i, m => /['’]/.test(m) ? '' : m)} yol tarifi`);
     if (b.soru === 'hatirlat') { const z = zamanAl(s); return z?.metin ? cal(`${z.gun} ${z.saat} hatırlat: ${z.metin}`) : null; }
-    if (b.soru === 'hatirlatAd') { if (_deneme(t)) return null; const i = typeof items !== 'undefined' && items.find(x => x.id === b.id); if (!i || ACRE.test(f) || /\b(kac|nasil|nedir|goster|dur|devam)\b/.test(f)) return null; if(saveItem({ ...i, text: s })==null)return 'Kayıt yapılamadı. Depolama alanını kontrol edin.'; return `✏ Hatırlatmanın adı: ${s}.`; }
+    if (b.soru === 'hatirlatAd') {
+      if (!b.due || !s || /^(?:iptal et|bos ver|istemiyorum|hatirlatma|yapma|vazgectim|kaydetme)$/.test(f))
+        return 'Hatırlatma taslağını kapattım. Kayıt eklemedim.';
+      if (_deneme(t) || ACRE.test(f) || /\b(kac|nasil|nedir|goster|dur|devam|iptal|kaldir|sil|hatirlat|kaydetme)\b/.test(f) ||
+          window.jarvisYurut?.plan?.(t) || window.jarvisIstek?.sec?.(t) || tam(t)) return null;
+      if (guest() || window.SaturnCore?.restricted?.()) return 'Kayıt eklemedim.';
+      // Başlığı komut olarak yeniden yorumlama. Sadece beklenen tarih için kayıt aç.
+      if (new Date(b.due).getTime()<=Date.now()) return 'O saat geçti. Kayıt eklemedim.';
+      const formatted = typeof dueText==='function'?dueText(b.due):b.due.replace('T',' ');
+      if (window.jarvisAyniGorev?.(s,b.due)) return '⏰ HATIRLATMA · '+formatted+' için bu kayıt zaten var. İkinci kez kaydetmedim.';
+      if(typeof saveItem!=='function' || saveItem({kind:'task',text:s,due:b.due})==null)
+        return 'Kayıt yapılamadı. Depolama alanını kontrol edin.';
+      return '⏰ Hatırlatma kuruldu: '+s+' · '+formatted;
+    }
     return null;
   }
   /* bilgi sorusu (“rüzgâr nasıl oluşur”, “altın nasıl çıkarılır”): içinde komut sözcüğü geçse de iş değil, sorudur → yapay zekâ cevaplar */

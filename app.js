@@ -898,8 +898,11 @@ function sayacRet(z) {
 function yerelCoz0(t) {
   const z = katFold(t).replace(/\s+/g,' ').trim().replace(/[!?.,]+$/g, '').trim()
     .replace(/^(?:(?:hey )?(?:saturn|jarvis|ayse)[,:]? )?/,'').replace(/^lutfen /,'').replace(/ lutfen$/,'');
-  if (sayacRet(z))
+  if (sayacRet(z)) {
+    const d=window.jarvisMerkez?.D;
+    if(d?.bekle?.soru==='hatirlatAd'||d?.bekle?.soru==='hatirlat')d.bekle=null;
     return {text:t,local:'Sayaç ve hatırlatmalarda değişiklik yapmadım.'};
+  }
   const sayac = window.jarvisSayacSuresi?.(t);
   if (sayac?.hata) return {text:t,local:sayac.hata};
   if (sayac) t = sayac.komut;
