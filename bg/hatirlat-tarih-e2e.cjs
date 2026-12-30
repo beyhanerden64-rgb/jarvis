@@ -46,7 +46,7 @@ for(const [n,day] of [['yirmi beş gün sonra','2027-01-21'],['bir hafta iki gü
 const DUZ = ['Saat 5 gibi gelirim', 'Beş dakika sonra ararım', 'Yarın 9’da işe gidiyorum', 'Salı 14:00 maç var', 'Resim yapmayı severim', 'Resim çizmek zor mu', 'Video izlemekten gözüm ağrıdı', 'Video çekmek istiyorum', 'Video oyunları zararlı mı', 'Rota değiştirdik hayatta', 'Göster kendini', 'Göster bakalım marifetini', 'Kamera korkum var', 'Yapay zeka işimizi alacak mı', 'Dur bakalım ne olacak', 'Pencere açık kalmış'];
 const KOM = [['resim yap kedi', /çiziyorum/], ['görsel oluştur: deniz kenarında kedi', /çiziyorum/], ['video yap: diz ağrısında 3 egzersiz', /./], ['video kedi yavrusu', /./], ['rota cizre', /rota haritada/], ['göster ayasofya', /görsellerini/], ['10 dakika sonra kamerayı aç', /Tamam/], ['yarın 9’da hava durumunu söyle', /Tamam/], ['5 dakika sonra durum raporu', /Tamam/], ['geçen ay gelir', /Kasım 2026/], ['bu ay geliri', /Aralık 2026/], ['geçen ayki gider', /Kasım 2026/]];
 (async () => {
-  const H = await open({ extra: { 'set.autoListen': '0', 'set.speakOn': '0' }, setup: async (c, p) => { await p.addInitScript(t => { const D = Date, f = t - D.now(); class X extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + f); } static now() { return D.now() + f; } } window.Date = X; }, Date.parse('2026-12-27T09:00:00Z')); } });
+  const H = await open({ extra: { 'set.autoListen': '0', 'set.speakOn': '0' }, setup: async (c, p) => { await p.addInitScript(t => { const D = Date; class X extends D { constructor(...a) { a.length ? super(...a) : super(t); } static now() { return t; } } window.Date = X; }, Date.parse('2026-12-27T09:00:00Z')); } });
   await H.p.waitForTimeout(3500);
   const R = await H.p.evaluate(async ([T, DUZ, KOM]) => {
     window.open = () => null; const coz = async q => { items.splice(0, items.length); store.set('jobs', []); const j0 = jarvisJobs?.().length ?? 0; let c; try { c = jarvisYerelCoz(q).local; if (c?.then) c = await c; } catch (e) { c = '!!' + e.message; } await new Promise(r => setTimeout(r, 60)); document.getElementById('teklif')?.remove(); return { c: c == null ? null : String(c?.text || c), it: items.map(i => [i.due, i.text]), j: (jarvisJobs?.().length ?? 0) - j0 }; };
@@ -78,12 +78,12 @@ const KOM = [['resim yap kedi', /çiziyorum/], ['görsel oluştur: deniz kenarı
       verify(tail+' eşleşme yok',!rows().length);
       await act('yarın 09:15 dişçi hatırlat');await act(q);
       verify(tail+' onay öncesi',rows().length===1&&window.jarvisConfirmAnswer('hayır'));
-      await Promise.resolve();verify(tail+' ret',rows().length===1);
+      await new Promise(r=>setTimeout(r,0));verify(tail+' ret',rows().length===1);
       await act(q);verify(tail+' onay',window.jarvisConfirmAnswer('evet'));
-      await Promise.resolve();verify(tail+' kalıcı silme',!rows().length);
+      await new Promise(r=>setTimeout(r,0));verify(tail+' kalıcı silme',!rows().length);
     }
     reset();await act('yarın 09:15 dişçi hatırlat');await act('yarın 09:15 dişçi hatırlatmasını sil');
-    items[0].mt++;window.jarvisConfirmAnswer('evet');await Promise.resolve();
+    items[0].mt++;window.jarvisConfirmAnswer('evet');await new Promise(r=>setTimeout(r,0));
     verify('eski onay geçersiz',rows().length===1);
     reset();await act('yarın 11’e hatırlatıcı oluştur');await act('yarın 12:00 olsun');
     verify('düzeltme başlık sayılmadı',!rows().length);
@@ -139,7 +139,7 @@ const KOM = [['resim yap kedi', /çiziyorum/], ['görsel oluştur: deniz kenarı
   for (const [n, v] of Object.entries(R.arac)) if (!/^vas/.test(n)) ok(`${n}: boş/bozuk girdi kaydedilmez, anlaşılır neden`, !/undefined|NaN|kaydedildi|Cannot/.test(v), v);
   ok('ağrı puanı sayı değilse NaN yazılmaz, 4,5 okunur', !R.vas.some(v => Number.isNaN(v) || v === 'NaN') && R.vas.includes(4.5) && !R.vas.includes(null), R.vas); ok('stok 12,5 okunur', /Eldiven: 12.5/.test(R.stok) && !/NaN/.test(R.stok), R.stok);
   /* ay sonu: 31 Ocak’ta 3 aylık tahmin Şubat-Mart-Nisan olmalı */
-  const H2 = await open({ extra: { 'set.autoListen': '0', 'set.speakOn': '0', ledger: [{ d: '2026-12-10', type: 'gelir', amt: 1000 }] }, setup: async (c, p) => { await p.addInitScript(t => { const D = Date, f = t - D.now(); class X extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + f); } static now() { return D.now() + f; } } window.Date = X; }, Date.parse('2027-01-31T09:00:00Z')); } });
+  const H2 = await open({ extra: { 'set.autoListen': '0', 'set.speakOn': '0', ledger: [{ d: '2026-12-10', type: 'gelir', amt: 1000 }] }, setup: async (c, p) => { await p.addInitScript(t => { const D = Date; class X extends D { constructor(...a) { a.length ? super(...a) : super(t); } static now() { return t; } } window.Date = X; }, Date.parse('2027-01-31T09:00:00Z')); } });
   await H2.p.waitForTimeout(2500); const na = await H2.p.evaluate(async () => String(await TOOLS.nakit_akisi.run([]))); ok('nakit akışı ay sonunda ay atlamaz', /2027-02[\s\S]*2027-03[\s\S]*2027-04/.test(na) && !/2027-05/.test(na), na);
   ok('sayfa hatası yok', !H.errs.length, H.errs.slice(0, 3)); console.log(`\n${F ? F + ' HATA' : 'TÜMÜ GEÇTİ'}`); process.exit(F ? 1 : 0);
 })();
