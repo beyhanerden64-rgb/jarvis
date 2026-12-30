@@ -29,7 +29,7 @@ test('kurulumda okunamayan depo açık görünmez',async()=>{
  assert.notEqual(c.nodes.syncState.textContent,'açık');assert(!c.chips.includes(true));
 });
 test('kurulumda bekleyen gönderim yeşile dönmez',async()=>{
- const c=rig();c.data.set('sync.pending',3);await c.nodes.syncSetup.onclick();assert(!c.chips.includes(true));
+ const c=rig();c.data.set('sync.pending',3);c.s.push=async()=>false;await c.nodes.syncSetup.onclick();assert(!c.chips.includes(true));
 });
 test('günlük yedek beklerken tarih ve başarı kaydı yok',async()=>{
  const c=rig();c.s.push=async()=>false;await c.backupGuard();assert(!c.data.has('k2.lastCloud'));assert(!c.ops.includes('başarılı'));
@@ -228,9 +228,9 @@ async function transport(){
  for(const c of [a,b]){
   Object.assign(c,{crypto:require('node:crypto').webcrypto,TextEncoder,TextDecoder,atob,btoa});
   c.opt=k=>k==='syncPass'?'yerel-yapay-deneme':k==='ghToken'?'sanal':'';
-  c.data.set('gistId','sanal');
+  c.data.set('gistId','abcdef1234567890');
   c.fetch=async(url,opts={})=>{
-   assert.equal(url,'https://api.github.com/gists/sanal');
+   assert.equal(url,'https://api.github.com/gists/abcdef1234567890');
    if(opts.method==='PATCH'){
     const record=JSON.parse(opts.body).files['jarvis.enc'].content;
     if(box.accept)box.payload=record;
@@ -278,4 +278,72 @@ test('Elle başarılı eşitleme bekleyen zamanlayıcıyı siler',async()=>{
  const {c,timers,cleared}=retryRig();c.s.retryLater();
  assert.equal(timers.length,1);assert.equal(await c.s.push(),true);
  assert.deepEqual(cleared,[1]);assert.equal(c.data.get('sync.pending'),0);
+});
+
+// 58.0.2 · Hesap ve Gist seçimi, erişim reddi, gerçek WebCrypto ve anahtar rotasyonu.
+async function setupRig({old='',wrong=false,broken=false,denied=0}={}){
+ const c=rig(),first='abcdef1234567890',second='fedcba0123456789';
+ const state={requests:[],patches:0,created:0,rows:[
+  {id:first,description:'JARVIS-SYNC (şifreli)',public:false,updated_at:'2026-12-16T00:00:00Z'},
+  {id:second,description:'JARVIS-SYNC (şifreli)',public:false,updated_at:'2026-12-20T00:00:00Z'}
+ ],remote:{}};
+ let pass='yapay-kurulum-parolasi';
+ Object.assign(c,{crypto:require('node:crypto').webcrypto,TextEncoder,TextDecoder,atob,btoa,URL});
+ c.opt=k=>k==='syncPass'?pass:k==='ghToken'?'yapay-token':'';
+ if(old)c.data.set('gistId',old);
+ c.fetch=async(url,o={})=>{
+  state.requests.push([String(url),o.method||'GET']);
+  if(url.includes('?per_page=100'))return {ok:true,status:200,json:async()=>state.rows};
+  if(o.method==='POST'){state.created++;throw Error('beklenmeyen oluşturma');}
+  if(o.method==='PATCH'){state.patches++;throw Error('beklenmeyen yazma');}
+  const id=url.split('/').pop();
+  if(denied||!state.remote[id])return {ok:false,status:denied||404};
+  return {ok:true,status:200,json:async()=>({files:{'jarvis.enc':{content:state.remote[id]}}})};
+ };
+ c.sync=vm.runInContext('(()=>{'+cut('plus',"const GH = 'https://api.github.com'",'const snapshot = () => ({ items')+';return sync})()',c);
+ state.remote[first]=await c.sync.encrypt(broken?{updated:'bozuk'}:{updated:1});
+ state.remote[second]=await c.sync.encrypt({updated:2});
+ if(wrong){pass='baska-parola';c.sync.key=null;}
+ return {c,state,first,second};
+}
+test('Aynı isimli iki Gist: mevcut kimlik korunur',async()=>{
+ const {c,state,first}=await setupRig({old:'abcdef1234567890'});
+ await c.sync.setup();assert.equal(c.sync.gistId,first);assert.equal(state.patches+state.created,0);
+});
+test('İlk kurulumda en yakın güncellenen Gist seçilir',async()=>{
+ const {c,state,second}=await setupRig();
+ await c.sync.setup();assert.equal(c.sync.gistId,second);assert.equal(state.patches+state.created,0);
+});
+test('Mevcut Gist listede yoksa başka kayıt seçilmez',async()=>{
+ const {c,state}=await setupRig({old:'aaaaa'});
+ await assert.rejects(c.sync.setup(),/bulunamadı/);assert.equal(c.sync.gistId,'aaaaa');assert.equal(state.patches+state.created,0);
+});
+test('Yanlış şifreyle eşleşme ve veri değişmez',async()=>{
+ const {c,state}=await setupRig({wrong:true});
+ await assert.rejects(c.sync.setup(),/Şifreli kayıt açılamadı/);assert.equal(c.sync.gistId,'');assert(!c.data.has('gistId'));assert.equal(state.patches+state.created,0);
+});
+test('Bozuk uzak şema eşleşmeden önce reddedilir',async()=>{
+ const {c,state}=await setupRig({old:'abcdef1234567890',broken:true});
+ await assert.rejects(c.sync.setup(),/Geçersiz/);assert.equal(state.patches+state.created,0);
+});
+for(const code of [401,403,404,429]){
+ test('GitHub okuma hata kodu korunur '+code,async()=>{
+  const {c,state}=await setupRig({denied:code});await assert.rejects(c.sync.setup(),new RegExp(String(code)));assert(!c.data.has('gistId'));assert.equal(state.patches+state.created,0);
+ });
+}
+test('Elle eşitleme bekleyen veriyi güvenli kuyruğa alır',async()=>{
+ const c=rig({updated:1});c.data.set('sync.pending',7);assert.equal(await c.pullSync(true),true);assert.equal(c.data.get('sync.pending'),0);assert.equal(c.writes.length,1);assert.equal(c.nodes.syncState.textContent,'açık');
+});
+test('Elle eşitleme hata nedenini gösterir ve veriyi korur',async()=>{
+ const c=rig();c.data.set('sync.pending',7);c.sync.readFile=async()=>{throw Error('Gist okuma (403)')};
+ assert.equal(await c.pullSync(true),false);assert.equal(c.data.get('sync.pending'),7);assert.equal(c.nodes.syncState.textContent,'hata');assert.match(c.notes.at(-1),/403/);
+});
+test('Windows köprüsünde anahtar rotasyonu gerçek 2xx onayı gerektirir',async()=>{
+ const {c}=await setupRig();let token='birinci-yapay',calls=0,accept=true;
+ c.sync.gistId='abcdef1234567890';c.opt=k=>({ghToken:token,pcToken:'pc-sanal',syncPass:'yapay-kurulum-parolasi',ntfyTopic:''})[k]||'';
+ c.PC='http://127.0.0.1:9999';c.fetch=async(url,o)=>{assert(url.endsWith('/eslestir'));assert.equal(JSON.parse(o.body).token,token);calls++;return {ok:accept,json:async()=>({ok:accept})}};
+ vm.runInContext(cut('plus','let pcPairJob = null;','async function pcRemoteCall('),c);
+ assert.equal(await c.pcPair(),true);const saved=c.data.get('pcPaired');assert.match(saved,/^v2:[a-f0-9]{64}$/);assert.equal(await c.pcPair(),true);assert.equal(calls,1);
+ token='ikinci-yapay';accept=false;assert.equal(await c.pcPair(),false);assert.equal(c.data.get('pcPaired'),saved);
+ accept=true;assert.equal(await c.pcPair(),true);assert.equal(calls,3);assert.notEqual(c.data.get('pcPaired'),saved);
 });

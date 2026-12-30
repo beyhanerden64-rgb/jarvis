@@ -631,15 +631,24 @@ async function pushSync() {
   } catch { chip('cMem', 'Hafıza: eşitlenemedi', false); return false; }
   finally { syncing = false; if (updated !== stamp) scheduleSync(); }
 }
-async function pullSync() {
+async function pullSync(manual = false) {
   if (window.jarvisSync?.enabled()) {
     if (answering) { chip('cMem','Hafıza: konuşma sürüyor',false); return false; }
     try {
-      const result = await window.jarvisSync.pull();
-      const done = result !== 'pending' && !store.get('sync.pending',0);
+      // Elle denemede bekleyen gönderimi güvenli okuma/birleştirme kuyruğundan geçir.
+      const done = manual === true && store.get('sync.pending',0)
+        ? await window.jarvisSync.push()
+        : (await window.jarvisSync.pull()) !== 'pending' && !store.get('sync.pending',0);
       chip('cMem',done?'Hafıza: eşitlendi':'Hafıza: yeni kayıt bekliyor',done);
+      if($('syncState')) $('syncState').textContent=done?'açık':'doğrulanamadı';
+      if (manual === true && done) { try { pcPing(); } catch {} }
       return done;
-    } catch { chip('cMem','Hafıza: eşitlenemedi',false); return false; }
+    } catch(e) {
+      chip('cMem','Hafıza: eşitlenemedi',false);
+      if($('syncState')) $('syncState').textContent='hata';
+      if(manual === true) note('Eşitleme doğrulanamadı: '+(e?.message||'Bağlantı hatası'));
+      return false;
+    }
   }
   if (!server.sync || answering || syncing) return;
   const stamp = updated;

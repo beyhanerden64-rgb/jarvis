@@ -479,9 +479,27 @@ async function pcPing() {
   catch { if(ping!==pcEpoch)return pcLocal;++inboxAttempt;lastInbox=0;pcLocal = false; $('pcState').textContent = sync.ready() ? 'bu cihazdan doğrudan yok · telefon köprüsü ile denenir' : 'bağlı değil'; }
   return pcLocal;
 }
-async function pcPair() { // give the helper the sync settings so the phone can send commands through the gist
-  if (!sync.ready() || store.get('pcPaired', '') === sync.gistId + '|' + opt('pcToken') + '|' + opt('ntfyTopic')) return;
-  try { await fetch(PC + '/eslestir', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jarvis-Token': opt('pcToken') || '' }, body: JSON.stringify({ token: opt('ghToken'), gist: sync.gistId, anahtar: await sync.hmacKeyHex(), ntfy: opt('ntfyTopic') || undefined }) }); store.set('pcPaired', sync.gistId + '|' + opt('pcToken') + '|' + opt('ntfyTopic')); note('Bilgisayar yardımcısı telefon köprüsüne bağlandı.'); } catch {}
+let pcPairJob = null;
+async function pcPair() {
+  // Anahtar veya parola değişince aynı Gist kullanılsa bile yardımcı yeniden eşleşir.
+  if (!sync.ready() || !opt('pcToken')) return false;
+  if (pcPairJob) return pcPairJob;
+  pcPairJob = (async () => {
+    try {
+      const gist = sync.gistId, token = opt('ghToken'), pc = opt('pcToken'), ntfy = opt('ntfyTopic') || '', password = opt('syncPass');
+      const key = await sync.hmacKeyHex();
+      const unchanged = () => gist === sync.gistId && token === opt('ghToken') && pc === opt('pcToken') && ntfy === (opt('ntfyTopic') || '') && password === opt('syncPass');
+      if (!unchanged()) return false;
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([gist,token,pc,ntfy,key])));
+      const mark = 'v2:' + Array.from(new Uint8Array(digest), b=>b.toString(16).padStart(2,'0')).join('');
+      if (store.get('pcPaired','') === mark) return true;
+      const r = await fetch(PC + '/eslestir', {method:'POST', headers:{'Content-Type':'application/json','X-Jarvis-Token':pc},body:JSON.stringify({token,gist,anahtar:key,ntfy:ntfy || undefined})});
+      if (!r.ok || (await r.json())?.ok !== true || !unchanged() || store.set('pcPaired',mark) === false) return false;
+      note('Bilgisayar yardımcısı telefon köprüsüne bağlandı.');
+      return true;
+    } catch { return false; }
+  })();
+  try { return await pcPairJob; } finally { pcPairJob = null; }
 }
 async function pcRemoteCall(tool, args, onay) {
   // Tek telefonun art arda verdiği komutlar birbirini ezmesin. Aynı kökenden açık sekmeler de kilidi paylaşır.
@@ -732,23 +750,70 @@ const sync = {
   async sign(text) { await this.keys(); const s = await crypto.subtle.sign('HMAC', this.hkey, new TextEncoder().encode(text)); return [...new Uint8Array(s)].map(b => b.toString(16).padStart(2, '0')).join(''); },
   async encrypt(obj) { await this.keys(); const iv = crypto.getRandomValues(new Uint8Array(12)); const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, new TextEncoder().encode(JSON.stringify(obj)))); const all = new Uint8Array(12 + c.length); all.set(iv); all.set(c, 12); let s = ''; for (const b of all) s += String.fromCharCode(b); return btoa(s); },
   async decrypt(b64) { await this.keys(); const all = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, this.key, all.slice(12)); return JSON.parse(new TextDecoder().decode(p)); },
+  fail(action,r) {
+    const code=Number(r?.status)||0;
+    const reason=code===401?'GitHub anahtarı geçersiz':code===403?'GitHub izni veya istek sınırı (Gists okuma ve yazma iznini kontrol et)':code===404?'Şifreli kayıt bu anahtarla bulunamadı':code===429?'GitHub istek sınırı, daha sonra tekrar dene':'GitHub isteği başarısız';
+    return Error(action+' · '+reason+' ('+code+')');
+  },
   async setup() {
     if (!opt('ghToken') || !opt('syncPass')) throw Error('GitHub anahtarı ve eşitleme şifresi gerekli');
     this.key = null;
-    const r = await fetch(GH + '/gists?per_page=100', { headers: this.headers() });
-    if (r.status === 401) throw Error('GitHub anahtarı geçersiz');
-    if (!r.ok) throw Error('GitHub yanıt vermedi (' + r.status + ')');
-    const g = (await r.json()).find(x => x.description === 'JARVIS-SYNC (şifreli)');
-    if (g) this.gistId = g.id;
-    else {
-      const c = await fetch(GH + '/gists', { method: 'POST', headers: this.headers(), body: JSON.stringify({ description: 'JARVIS-SYNC (şifreli)', public: false, files: { 'jarvis.enc': { content: await this.encrypt({ updated: 0 }) }, 'pc-komut.json': { content: '{}' }, 'pc-sonuc.json': { content: '{}' } } }) });
-      if (!c.ok) throw Error('Gist oluşturulamadı (' + c.status + '); anahtarda “gist” izni olmalı');
-      this.gistId = (await c.json()).id;
+    const old=this.gistId, candidates=[];
+    // 100'den fazla Gist varsa diğer sayfaları da kontrol et; eski kaydın yerine boş bir kayıt açma.
+    for(let page=1;page<=20;page++){
+      const r=await fetch(GH+'/gists?per_page=100&page='+page,{headers:this.headers(),cache:'no-store'});
+      if(!r.ok)throw this.fail('Gist listesi',r);
+      const rows=await r.json();
+      if(!Array.isArray(rows))throw Error('GitHub Gist listesi geçersiz.');
+      for(const x of rows)if(x?.description==='JARVIS-SYNC (şifreli)'&&typeof x.id==='string'&&/^[a-f0-9]{5,64}$/i.test(x.id)&&x.public!==true)candidates.push(x);
+      if(rows.length<100)break;
+      if(page===20)throw Error('Gist listesi tamamlanamadı; mevcut kayıt korunuyor.');
     }
-    store.set('gistId', this.gistId);
+    let id;
+    if(old){
+      // Birden fazla aynı adlı kayıt varsa mevcut eşleşmeyi koru.
+      if(!candidates.some(x=>x.id===old))throw Error('Mevcut şifreli Gist bu hesapta bulunamadı; kayıtlar değiştirilmedi.');
+      id=old;
+    }else if(candidates.length){
+      // GitHub listesi güncellenme sırasındadır. İlk kurulumda en güncel kaydı seç.
+      id=candidates.slice().sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')))[0].id;
+    }else{
+      const c=await fetch(GH+'/gists',{method:'POST',headers:{...this.headers(),'Content-Type':'application/json'},body:JSON.stringify({description:'JARVIS-SYNC (şifreli)',public:false,files:{'jarvis.enc':{content:await this.encrypt({updated:0})},'pc-komut.json':{content:'{}'},'pc-sonuc.json':{content:'{}'}}})});
+      if(!c.ok)throw this.fail('Gist oluşturma',c);
+      id=(await c.json())?.id;
+    }
+    if(typeof id!=='string'||!/^[a-f0-9]{5,64}$/i.test(id))throw Error('Geçersiz Gist kimliği.');
+    // Önce şifreyi, dosyayı ve veri şemasını doğrula. Başarısızsa kayıt veya eşleşme değiştirme.
+    const raw=await this.readFile('jarvis.enc',id);
+    if(!raw)throw Error('Şifreli eşitleme dosyası bulunamadı.');
+    let record;
+    try{record=await this.decrypt(raw)}catch{throw Error('Şifreli kayıt açılamadı; eski eşitleme şifresini ve kayıt bütünlüğünü kontrol et.')}
+    validateSyncRecord(record);
+    if(store.set('gistId',id)===false)throw Error('Gist eşleşmesi kaydedilemedi.');
+    this.gistId=id;
+    return true;
   },
-  async readFile(name) { const r = await fetch(GH + '/gists/' + this.gistId, { headers: this.headers(), cache: 'no-store' }); if (!r.ok) throw Error('Gist okunamadı'); const f = (await r.json()).files[name]; if (!f) return ''; if (f.truncated) { const data=await fetch(f.raw_url,{cache:'no-store',credentials:'omit'});if(!data.ok)throw Error('Eşitleme kaydı alınamadı');return data.text(); } return f.content; },
-  async writeFile(name, content) { const r = await fetch(GH + '/gists/' + this.gistId, { method: 'PATCH', headers: this.headers(), body: JSON.stringify({ files: { [name]: { content } } }) }); if (!r.ok) throw Error('Gist yazılamadı (' + r.status + ')'); }
+  async readFile(name,id=this.gistId) {
+    if(typeof id!=='string'||!/^[a-f0-9]{5,64}$/i.test(id))throw Error('Geçerli Gist eşleşmesi bulunmuyor.');
+    const r=await fetch(GH+'/gists/'+id,{headers:this.headers(),cache:'no-store'});
+    if(!r.ok)throw this.fail('Gist okuma',r);
+    const f=(await r.json())?.files?.[name];if(!f)return '';
+    if(f.truncated){
+      let url;
+      try{url=new URL(f.raw_url)}catch{throw Error('Gist dosyasının indirme adresi geçersiz.')}
+      if(url.protocol!=='https:'||!['gist.githubusercontent.com','raw.githubusercontent.com'].includes(url.hostname)||url.username||url.password)throw Error('Güvenli olmayan Gist dosya adresi reddedildi.');
+      const data=await fetch(url.href,{cache:'no-store',credentials:'omit',redirect:'error'});
+      if(!data.ok)throw this.fail('Gist dosyasını indirme',data);
+      return data.text();
+    }
+    if(typeof f.content!=='string')throw Error('Gist dosyası geçersiz.');
+    return f.content;
+  },
+  async writeFile(name,content) {
+    if(typeof this.gistId!=='string'||!/^[a-f0-9]{5,64}$/i.test(this.gistId))throw Error('Geçerli Gist eşleşmesi bulunmuyor.');
+    const r=await fetch(GH+'/gists/'+this.gistId,{method:'PATCH',headers:{...this.headers(),'Content-Type':'application/json'},body:JSON.stringify({files:{[name]:{content}}})});
+    if(!r.ok)throw this.fail('Gist yazma',r);
+  }
 };
 const snapshot = () => ({ items, chat: { messages: chat.messages.slice(-28), summary: chat.summary }, archive: archive.slice(-400), patients, oplog: opLog.slice(-100), activeProject: store.get('activeProject', ''), ledger: store.get('ledger', []), stock: store.get('stock', []), updated }); // kasa ve stok da yedeğe girer
 // Modüller kısmi bir görüntü gönderebilir. Mevcut alanları birleştirmeden önce denetle.
@@ -1018,8 +1083,8 @@ function renderLockState() { $('lockState').textContent = store.get('lockCred', 
     el('div', { class: 'row' }, el('a', { class: 'btn', href: 'https://github.com/settings/tokens/new?scopes=gist&description=SATÜRN%20esitleme', target: '_blank', rel: 'noopener' }, 'GitHub anahtarı oluştur')),
     field('ghToken', 'GitHub anahtarı (yalnız bu cihazda saklanır)', txt('ghToken', 'ghp_…', 'password')),
     field('syncPass', 'Eşitleme şifresi (tüm cihazlarda aynı)', txt('syncPass', 'en az 8 karakter', 'password')),
-    el('div', { class: 'row' }, el('button', { type: 'button', class: 'btn', id: 'syncSetup' }, 'Eşitlemeyi başlat'), el('button', { type: 'button', class: 'btn', onclick: () => pullSync() }, 'Şimdi eşitle')),
-    el('div', { class: 'kvs' }, el('span', {}, 'Eşitleme'), el('b', { id: 'syncState' }, sync.ready() ? 'açık' : 'kapalı')),
+    el('div', { class: 'row' }, el('button', { type: 'button', class: 'btn', id: 'syncSetup' }, 'Eşitlemeyi başlat'), el('button', { type: 'button', class: 'btn', onclick: () => pullSync(true) }, 'Şimdi eşitle')),
+    el('div', { class: 'kvs' }, el('span', {}, 'Eşitleme'), el('b', { id: 'syncState' }, sync.ready() ? 'doğrulama bekliyor' : 'kapalı')),
     el('h3', {}, 'İPHONE KESTİRMELERİ'),
     el('p', { class: 'muted' }, 'Kestirmeler uygulamasında bir kestirme oluştur (ör. adı “Işıkları aç”, “Alarm 7”, “Odak”); sonra “Jarvis, Işıkları aç kestirmesini çalıştır” de. Siri’ye “Hey Siri, Jarvis” ile açtırmak için: Kestirmeler → yeni kestirme → “URL’yi Aç” → bu sitenin adresi → adını “Jarvis” koy.'),
     el('h3', {}, 'DOĞAL SES (ELEVENLABS, AYLIK ÜCRETSİZ KOTA)'),
@@ -1043,14 +1108,19 @@ function renderLockState() { $('lockState').textContent = store.get('lockCred', 
   for (const id of ['pcToken', 'ghToken', 'syncPass', 'elevenKey', 'elevenVoice', 'haUrl', 'haToken', 'anonym', 'bargeIn', 'theme', 'pitch']) {
     const v = store.get('set.' + id, null), n = $(id);
     if (v !== null) n.value = v;
-    n.addEventListener('change', () => { store.set('set.' + id, n.value.trim()); if (id === 'syncPass' || id === 'ghToken') { sync.key = null; } if (id === 'theme') applyTheme(); if (id === 'elevenKey') note('Doğal ses anahtarı kaydedildi; uygulamayı yeniden açınca etkin olur.'); sysInfo(); });
+    n.addEventListener('change', () => { store.set('set.' + id, n.value.trim()); if (id === 'syncPass' || id === 'ghToken') { sync.key = null; store.set('pcPaired',''); } if (id === 'theme') applyTheme(); if (id === 'elevenKey') note('Doğal ses anahtarı kaydedildi; uygulamayı yeniden açınca etkin olur.'); sysInfo(); });
   }
   $('syncSetup').onclick = async () => {
     try {
       $('syncState').textContent = 'kuruluyor…';
+      // Gerçek kullanıcı girişini cihazın anahtar kasasına kalıcı olarak yaz ve bitmesini bekle.
+      if (typeof window.jarvisKasa?.flush === 'function') {
+        for (const id of ['ghToken','syncPass']) { const value=opt(id).trim(); $(id).value=value; if (store.set('set.'+id,value) === false) throw Error('Anahtar ayarı kaydedilemedi.'); }
+        await window.jarvisKasa.flush();
+      }
       await sync.setup();
-      if (await pullSync() !== true) {
-        $('syncState').textContent = 'doğrulanamadı';
+      if (await pullSync(true) !== true) {
+        if ($('syncState').textContent !== 'hata') $('syncState').textContent = 'doğrulanamadı';
         note('Ayarlar kaydedildi. Eşitleme henüz doğrulanamadı. Şimdi eşitle ile yeniden dene.');
         return;
       }
