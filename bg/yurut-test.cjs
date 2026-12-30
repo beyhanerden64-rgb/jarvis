@@ -100,6 +100,13 @@ assert.equal(y.unique([{u:'https://aa.ornek.com.tr/1',t:'bir'},{u:'https://bb.or
     plus.slice(plus.indexOf('async function pcRemoteCall('),plus.indexOf('/* ================= Home Assistant')),read('yonet.js')])vm.runInContext(part,h);
  const y=h.window.jarvisYurut,command='bilgisayarda sesi yüzde otuz yap',cancel='bekleyen komutu iptal et';
  assert.match(h.localCommand('Ayşe, komutu önizle, '+command),/%30/);
+ assert.match(y.onizle('15.01.2099 09:15 Toplantı hatırlat'),/15\.01\.2099 09:15/);
+ assert.match(y.onizle('yarın 24:70 bildirim hatırlat'),/uygun değil/);
+ assert.match(y.onizle('on beş dakika sonra hatırlat'),/konu eksik/);
+ assert.match(y.onizle('her cuma 09:15 toplantıyı hatırlat'),/tek seferlik/);
+ assert.match(y.onizle('10 dakika sonra toplantıyı hatırlat'),/Hatırlatma · /);
+ assert.doesNotMatch(y.onizle('10 dakika sonra toplantıyı hatırlat'),/toplantıyı/);
+ assert.doesNotMatch(y.onizle('10 dakika sonra toplantıyı hatırlatma'),/Hatırlatma · /);
  assert.match(y.onizle('yirmi beş dakika sayaç kur'),/1500 saniye/);
  assert.match(y.onizle('bilgisayarda sesi eksi beş yap'),/değiştirmedim/);
  for(const q of [command,'bilgisayarda example.org aç','bilgisayarda kablosuz ekran aç','internetten uzayı araştır','yirmi beş dakika sayaç kur','virgül','özel hasta numarası','filmi durdurma']){

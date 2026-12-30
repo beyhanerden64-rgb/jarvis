@@ -169,6 +169,18 @@
     const sayac=window.jarvisSayacSuresi?.(s);
     if(sayac?.hata)return yaz(sayac.hata);
     if(sayac)return yaz('Zamanlayıcı süresi '+sayac.sn+' saniye.');
+    // Yalnız tek seferlik, açık hatırlatma emirlerini aynı tarih çözücüsüyle incele.
+    const f=F(s);
+    if (/(?:^| )hatirlat(?:ir misin)?$/.test(f)||/^hatirlat /.test(f)) {
+      if(/(?:^| )(?:her|tekrarla|sil|iptal|kaldir|vazgec|istemiyorum|sakin)(?: |$)/.test(f))
+        return yaz('Yalnızca tek seferlik yeni hatırlatmaları önizleyebilirim.');
+      const z=window.jarvisGunSaat?.(s);
+      if(z?.hata)return yaz('Tarih veya saat uygun değil. İleri bir gün ve geçerli bir saat belirt.');
+      if(!z?.at||!Number.isFinite(z.at.getTime()))return yaz('Hatırlatma için gün ve saati netleştir.');
+      if(!z.metin)return yaz('Hatırlatılacak konu eksik.');
+      const d=z.at,iki=x=>String(x).padStart(2,'0');
+      return yaz('Hatırlatma · '+iki(d.getDate())+'.'+iki(d.getMonth()+1)+'.'+d.getFullYear()+' '+iki(d.getHours())+':'+iki(d.getMinutes())+' (bu cihazın saati).');
+    }
     const x=plan(s);
     if(!x)return yaz('Bu ifade için kesin bir işlem belirleyemedim.');
     if(x.kind==='private')return yaz('Özel adres veya kişisel bilgi içeren istek engellenir.');

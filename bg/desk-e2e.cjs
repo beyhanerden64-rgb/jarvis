@@ -48,11 +48,15 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
     el('Preview').click();
     const out=el('PlanText').textContent;
     const local=jarvisYerelCoz('Ayşe, komutu önizle, yirmi beş dakika sayaç kur').local;
+    const before=items.length;
+    const reminder=jarvisYerelCoz('Komutu önizle, yarın 09:15 toplantıyı hatırlat').local;
+    const untouched=items.length===before;
     const status=jarvisYerelCoz('Komut takibi').local;
     el('Erase').click();el('Track').open=false;
-    return {out,local,status,empty:!el('Phrase').value&&!el('PlanText').textContent,
+    return {out,local,status,reminder,untouched,empty:!el('Phrase').value&&!el('PlanText').textContent,
       same:rows===JSON.stringify(store.get('s61.islem',[])),active:jarvisYurut.durum().active};
   });
+  a.ok(cmds.untouched);a.match(cmds.reminder,/09:15/);a.doesNotMatch(cmds.reminder,/toplantıyı/);
   a.match(cmds.out,/%30/);a.match(cmds.local,/1500 saniye/);a.match(cmds.status,/bekleyen komut yok/);
   a.ok(cmds.empty&&cmds.same&&!cmds.active,JSON.stringify(cmds));
   console.log('PASS '+BR+' · panelde ve sesli komut metninde önizleme yan etkisiz');

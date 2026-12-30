@@ -419,7 +419,7 @@
         const [m,w]=rows[i],prev=rows[i-1];
         if(m<=prev[0]||w<=prev[1]||m-prev[0]>90000||w-prev[1]>90000||Math.abs((w-prev[1])-(m-prev[0]))>5000||Math.abs((w-a[1])-(m-a[0]))>5000)valid=false;
       }
-      return {release:'b8152057223a2dd21b81179616f47e6014e3152adbff8416294bccbc23cd4232',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
+      return {release:'eabd20bac0082b71149ef99dae97aac23a7b99920eb600f5507df63a6c81501f',scope:'Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.',
         current:status.current,gapsBeforeSegment:gaps,seconds:span,consistent:valid,
         reached24h:valid&&span>=86400&&rows.length>=1441,
         reached72h:valid&&span>=259200&&rows.length>=4321,
@@ -527,7 +527,7 @@
     <input id="deskPhrase" autocomplete="off" spellcheck="false" maxlength="240" placeholder="Bilgisayarda sesi yüzde 30 yap">
     <div class="twins"><button id="deskPreview" class="solid" type="button">Önizle</button><button id="deskErase" type="button">Temizle</button></div>
     <output id="deskPlanText" aria-live="polite"></output>
-    <p>Sesle de “Komut takibi” veya “Komutu önizle, yirmi beş dakika sayaç kur” diyebilirsin.</p>
+    <p>“Komutu önizle, yarın 09:15 toplantıyı hatırlat” diyerek tarihi ve saati kontrol edebilirsin. Tek seferlik hatırlatmalar, sayaçlar ve medya komutları da önizlenebilir.</p>
    </details>
    <details class="node"><summary>Hangi komutları kullanabilirim?</summary>
     <p>Şu ifadeleri yazabilir veya dinleme açıkken söyleyebilirsin.</p>
