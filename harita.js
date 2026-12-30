@@ -148,7 +148,7 @@
     document.body.append(d); P.el = d; P.map = new MiniMap(d.querySelector('#navMap'));
     d.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { const i = +b.dataset.z; if (i === 0) P.map.zoom(1); else if (i === 1) P.map.zoom(-1); else { P.map.follow = true; if (P.me) P.map.view(P.me.lat, P.me.lon, Math.max(P.map.z, 16)); } });
     d.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { if (P.dest) planTo(P.dest, b.dataset.p).catch(e => sub('⚠ ' + e.message)); });
-    d.querySelector('#navGo').onclick = () => P.watch != null ? stopNav() : startNav();
+    d.querySelector('#navGo').onclick = () => P.watch != null ? stopNav() : startNav().then(t=>{if(t)sub(t)}).catch(e=>sub('⚠ '+e.message));
     d.querySelector('#navSteps').onclick = () => { const l = d.querySelector('#navList'); l.style.display = l.style.display === 'none' ? 'block' : 'none'; };
     d.querySelector('#navMute').onclick = e => { S.set('sessiz', !S.get('sessiz', false)); e.target.textContent = S.get('sessiz', false) ? '🔇' : '🔊'; };
     d.querySelector('#navG').onclick = () => { const B = P.dest, m = { arac: 'driving', yaya: 'walking', bisiklet: 'bicycling' }[P.prof]; window.open(B ? `https://www.google.com/maps/dir/?api=1&destination=${B.lat},${B.lon}&travelmode=${m}` : `https://www.google.com/maps/@${P.map.c[0]},${P.map.c[1]},${P.map.z}z`, '_blank', 'noopener'); };
@@ -159,47 +159,94 @@
     return d;
   }
   const $p = s => P.el?.querySelector(s), sub = t => { const e = $p('#navSub'); if (e) e.textContent = t; };
-  function closePanel() { stopNav(); P.el?.remove(); P.el = null; }
+  let navId=0, requestId=0;
+  function clearPlan() {
+    ++requestId;
+    stopNav();
+    P.dest=null; P.from=null; P.routes=[]; P.sel=0;
+    if(P.map){P.map.layers.route=[];P.map.layers.alt=[];}
+  }
+  function closePanel() { clearPlan(); P.el?.remove(); P.el=null; }
   function marks() { P.map.layers.marks = [...P.places.map((x, i) => ({ lat: x.lat, lon: x.lon, t: String(i + 1), col: '#c5221f' })), ...(P.dest ? [{ lat: P.dest.lat, lon: P.dest.lon, t: '', col: '#d93025' }] : []), ...(P.me ? [{ lat: P.me.lat, lon: P.me.lon, me: true, acc: P.me.acc, hd: P.me.hd }] : [])]; P.map.draw(); }
   function showRoutes() {
     const r = P.routes[P.sel]; P.map.layers.route = r.coords; P.map.layers.alt = P.routes.filter((_, i) => i !== P.sel).map(x => x.coords); marks();
     $p('#navSum').textContent = `${PROF[r.prof][1]} ${fmtT(r.dur)} · ${fmtD(r.dist)} · varış ≈ ${clock(NOW() + r.dur * 1000)}`;
     sub(`${P.from?.ad || 'Konumun'} → ${P.dest.ad} · trafiksiz tahmin${CAR(r.prof) ? ' (trafik verisi yok)' : ''}${r.prof === 'ekonomik' ? ` · ${r.gise ? 'gişeli yol VAR' : 'gişesiz'}${r.otoyol ? ', otoyol kısmen' : ', otoyolsuz'} (Valhalla)` : ''}`);
     $p('#navAlt').innerHTML = P.routes.length > 1 ? P.routes.map((x, i) => `<button type="button" data-a="${i}" style="padding:6px 10px;border-radius:14px;border:1px solid ${i === P.sel ? '#1a73e8' : '#2a3340'};background:${i === P.sel ? '#1a73e8' : '#18202a'};color:#fff">${i ? 'Alternatif ' + i : 'En hızlı'}: ${fmtT(x.dur)} · ${fmtD(x.dist)}</button>`).join('') : '';
-    $p('#navAlt').querySelectorAll('[data-a]').forEach(b => b.onclick = () => { P.sel = +b.dataset.a; showRoutes(); });
+    $p('#navAlt').querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const i=+b.dataset.a; if(P.routes[i]){stopNav(); P.sel=i; showRoutes();} });
     const E = window.jarvisSafe?.esc || (x => String(x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])));
     $p('#navList').innerHTML = r.steps.map(s => `<li>${E(s.ok)} ${E(s.tx)}${s.len > 0 ? ` <span style="opacity:.6">· ${fmtD(s.len)}</span>` : ''}</li>`).join('');
     P.el.querySelectorAll('[data-p]').forEach(b => { b.style.background = b.dataset.p === r.prof ? '#1a73e8' : '#18202a'; });
     P.map.follow = false; P.map.fit(r.coords);
   }
   async function planTo(B, prof = P.prof, from = null) {
-    panel(); P.dest = B; P.prof = prof; P.places = []; sub('Rota hesaplanıyor…');
-    const A = from || await here(); P.from = from || null; if (!from) P.me = { lat: A.lat, lon: A.lon, acc: A.acc };
-    P.routes = await routeFetch(A, B, prof); P.sel = 0; showRoutes(); const r = P.routes[0];
+    panel(); clearPlan(); const id=navId; P.dest = B; P.prof = prof; P.places = []; sub('Rota hesaplanıyor…');
+    const A = from || await here(); if(id!==navId)return null; P.from = from || null; if (!from) P.me = { lat: A.lat, lon: A.lon, acc: A.acc };
+    const routes=await routeFetch(A,B,prof); if(id!==navId)return null; P.routes=routes; P.sel = 0; showRoutes(); const r = P.routes[0];
     S.set('sonRota', { dest: B, prof, t: NOW() });
     return `${PROF[prof][1]} ${B.ad} — ${fmtT(r.dur)} · ${fmtD(r.dist)} · varış ≈ ${clock(NOW() + r.dur * 1000)}${P.routes.length > 1 ? ` · ${P.routes.length - 1} alternatif` : ''}\nİlk adım: ${r.steps[0]?.tx}${r.steps[1] ? ` → ${r.steps[1].tx}` : ''}\nHaritada “▶ Başlat”a dokun ya da “navigasyonu başlat” de: adım adım SESLİ yönlendiririm. (Trafiksiz tahmin.)`;
   }
+  const navAllowed=()=>!guest()&&!window.SaturnCore?.restricted?.()&&window.document?.getElementById('lock')?.hidden!==false;
+  const waiting='🗺 Haritada navigasyon için konum bekleniyor.';
   async function startNav() {
-    if (!P.routes.length) throw Error('Önce bir hedef söyle (ör. “Mardin’e götür”).');
-    if (P.from) { P.from = null; const B = P.dest; await planTo(B, P.prof); }
-    const r = P.routes[P.sel]; P.nav = new Nav(r); P.reroute = 0; inc('navigasyon');
-    $p('#navTop').style.display = 'flex'; $p('#navGo').textContent = '■ Durdur'; P.map.follow = true; P.map.view(P.me?.lat ?? r.coords[0][0], P.me?.lon ?? r.coords[0][1], CAR(P.prof) ? 17 : 18);
-    try { P.wake = await navigator.wakeLock?.request('screen'); } catch {}
-    P.watch = navigator.geolocation.watchPosition(p => onFix(p.coords), e => sub('⚠ Konum: ' + (e.code === 1 ? 'izin yok' : 'alınamıyor')), { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
-    return 'Navigasyon başladı.';
+    if (!navAllowed()) throw Error('Harita erişimi kapalı.');
+    if (!P.el || !P.dest || !P.routes[P.sel]) throw Error('Önce bir hedef söyle.');
+    if (P.watch!=null) return P.nav?'🗺 Haritada navigasyon zaten açık.':waiting;
+    if (P.from && !(await planTo(P.dest,P.prof))) return null;
+    if (!navAllowed()) throw Error('Harita erişimi kapalı.');
+    const geo=navigator.geolocation;
+    if (!geo?.watchPosition || !geo.clearWatch) throw Error('Bu cihazda konum takibi kullanılamıyor.');
+    const id=++navId, r=P.routes[P.sel];
+    const current=()=>id===navId && !!P.el;
+    const failed=e=>{
+      if(!current())return;
+      stopNav();
+      const msg=e?.code===1?'Konum izni yok. Navigasyon kapalı.':'Konum alınamadı. Navigasyon kapalı.';
+      sub(msg); try{bubble('ai','🗺 '+msg);}catch{}
+    };
+    const fix=p=>{
+      if(!current())return;
+      if(!navAllowed()){stopNav();return;}
+      const c=p?.coords;
+      if(!Number.isFinite(c?.latitude)||Math.abs(c.latitude)>90||!Number.isFinite(c.longitude)||Math.abs(c.longitude)>180){failed();return;}
+      if(!P.nav){
+        P.nav=new Nav(r); P.reroute=0; inc('navigasyon');
+        $p('#navTop').style.display='flex'; P.map.follow=true;
+        P.map.view(c.latitude,c.longitude,CAR(P.prof)?17:18);
+        sub('Navigasyon başladı.');
+        Promise.resolve().then(()=>current()?navigator.wakeLock?.request('screen'):null).then(w=>{
+          if(!w)return;
+          if(current())P.wake=w;else return w.release();
+        }).catch(()=>{});
+      }
+      onFix(c).catch(failed);
+    };
+    try {
+      const watch=geo.watchPosition(p=>Promise.resolve().then(()=>fix(p)).catch(failed),e=>Promise.resolve().then(()=>failed(e)),{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+      if(!Number.isInteger(watch)||watch<0)throw Error('Konum takibi başlatılamadı.');
+      P.watch=watch; $p('#navGo').textContent='■ Durdur'; sub(waiting);
+      return waiting;
+    } catch(e) { stopNav(); throw Error('Konum takibi başlatılamadı.'); }
   }
-  function stopNav() { if (P.watch != null) navigator.geolocation.clearWatch(P.watch); P.watch = null; P.nav = null; try { P.wake?.release?.(); } catch {} P.wake = null; if (P.el) { $p('#navTop').style.display = 'none'; $p('#navGo').textContent = '▶ Başlat'; } }
+  function stopNav() {
+    ++navId;
+    if(P.watch!=null)try{navigator.geolocation.clearWatch(P.watch);}catch{}
+    P.watch=null; P.nav=null; P.lastFix=null;
+    try{P.wake?.release?.().catch?.(()=>{});}catch{} P.wake=null;
+    if(P.el){$p('#navTop').style.display='none';$p('#navGo').textContent='▶ Başlat';sub('Navigasyon kapalı.');}
+  }
   let rerouting = false;
   async function onFix(c) {
+    const id=navId;
     const hd = c.heading != null && !isNaN(c.heading) && c.speed > 0.8 ? c.heading : (P.lastFix && hav(P.lastFix, [c.latitude, c.longitude]) > 4 ? bearing(P.lastFix, [c.latitude, c.longitude]) : P.me?.hd);
     P.lastFix = [c.latitude, c.longitude]; P.me = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, hd }; S.set('son', { lat: c.latitude, lon: c.longitude, t: NOW() });
     if (!P.nav) return; const u = P.nav.update(c.latitude, c.longitude, c.accuracy);
-    if (u.offRoute && !rerouting && NOW() - P.reroute > 8000) { rerouting = true; P.reroute = NOW(); inc('yenidenRota'); speak('Rotadan çıktınız, yeni rota hesaplanıyor.'); try { P.routes = await routeFetch({ lat: c.latitude, lon: c.longitude }, P.dest, P.prof); P.sel = 0; P.map.layers.route = P.routes[0].coords; P.map.layers.alt = []; P.nav = new Nav(P.routes[0]); P.nav.said.add('bas'); } catch (e) { sub('⚠ Yeni rota: ' + e.message); } rerouting = false; return; }
+    if (u.offRoute && !rerouting && NOW() - P.reroute > 8000) { rerouting = true; P.reroute = NOW(); inc('yenidenRota'); speak('Rotadan çıktınız, yeni rota hesaplanıyor.'); try { const routes=await routeFetch({ lat: c.latitude, lon: c.longitude }, P.dest, P.prof); if(id!==navId)return; P.routes=routes; P.sel = 0; P.map.layers.route = P.routes[0].coords; P.map.layers.alt = []; P.nav = new Nav(P.routes[0]); P.nav.said.add('bas'); } catch (e) { if(id===navId)sub('⚠ Yeni rota: ' + e.message); } finally { rerouting=false; } return; }
     $p('#navArw').textContent = u.arrived ? '🏁' : u.next.ok; $p('#navDist').textContent = u.arrived ? 'Vardınız' : fmtD(u.toNext); $p('#navTx').textContent = u.next.tx;
     $p('#navSum').textContent = `${fmtT(u.rem / P.nav.r.toplam * P.nav.r.dur)} · ${fmtD(u.rem)} · varış ${clock(u.eta)}`; S.set('eta', { t: u.eta, dest: P.dest.ad, rem: u.rem });
     if (P.map.follow) P.map.c = [c.latitude, c.longitude]; marks();
     if (u.say) speak(u.say);
-    if (u.arrived) { inc('varis'); setTimeout(() => { stopNav(); try { bubble('ai', `🏁 ${P.dest.ad} — vardın.`); } catch {} }, 1500); }
+    if (u.arrived) { inc('varis'); setTimeout(() => { if(id!==navId)return; stopNav(); try { bubble('ai', `🏁 ${P.dest.ad} — vardın.`); } catch {} }, 1500); }
   }
 
   /* ================= YAKINDAKİ YERLER (Overpass) ================= */
@@ -214,7 +261,7 @@
     if (!d) { /* 7 Ara gerçek sınama: Overpass 35 sn’ye kadar gecikti → hızlı yedek: Photon (komoot, OSM verisi; saat/telefon bilgisi yok) */ try { const [k, v] = C[3].split(':'), j = await getJ(`https://photon.komoot.io/api/?q=${encodeURIComponent(v.replace(/_/g, ' '))}&lat=${me.lat}&lon=${me.lon}&osm_tag=${k}:${v}&limit=20&lang=default`, 12000, 'yedek yer servisi geç yanıt verdi'); d = { elements: (j.features || []).filter(f => f.geometry?.coordinates).map(f => ({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], tags: { name: f.properties.name } })).filter(e => hav([me.lat, me.lon], [e.lat, e.lon]) <= rad0 * 2.5) }; kaynak = 'OpenStreetMap/Photon (yedek)'; } catch {} }
     if (!d) throw Error('Yer servisleri (Overpass ve Photon) şu an yanıt vermiyor — biraz sonra tekrar dene.'); inc('yakin');
     const L = parsePlaces(d, me).slice(0, 8); if (!L.length) return `📍 ${rad0 / 1000} km içinde kayıtlı ${C[2]} bulunamadı (OpenStreetMap verisi eksik olabilir).`;
-    panel(); P.dest = null; P.routes = []; P.places = L; P.me = { lat: me.lat, lon: me.lon, acc: me.acc }; P.map.layers.route = []; P.map.layers.alt = []; marks(); P.map.fit([[me.lat, me.lon], ...L.map(x => [x.lat, x.lon])]);
+    panel(); clearPlan(); P.places = L; P.me = { lat: me.lat, lon: me.lon, acc: me.acc }; P.map.layers.route = []; P.map.layers.alt = []; marks(); P.map.fit([[me.lat, me.lon], ...L.map(x => [x.lat, x.lon])]);
     $p('#navSum').textContent = `📍 Yakındaki ${C[2]} (${L.length})`; sub('Bir yere dokun → yol tarifi');
     $p('#navAlt').innerHTML = ''; const ol = $p('#navList'); ol.style.display = 'block'; ol.innerHTML = L.map((x, i) => `<li><button type="button" data-i="${i}" style="background:none;border:0;color:#8ab4f8;text-align:left;padding:2px 0;font:inherit">${x.ad}</button> · ${fmtD(x.d)}${x.saat ? ` · ${x.saat}` : ''}</li>`).join('');
     ol.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const x = L[+b.dataset.i]; planTo({ lat: x.lat, lon: x.lon, ad: x.ad }, /yaya/.test(P.prof) ? 'yaya' : (x.d < 1200 ? 'yaya' : 'arac')).catch(e => sub('⚠ ' + e.message)); });
@@ -265,10 +312,14 @@
     try {
       let prof = 'arac', r2 = raw; const pm = r2.match(/^(yürüyerek|yuruyerek|yaya|bisikletle|arabayla|araçla|aracla|gişesiz yoldan|gisesiz yoldan|gişesiz|gisesiz|ekonomik yoldan|ekonomik rota(?:yla)?|en kısa yoldan|en kisa yoldan|otoyolsuz|ücretsiz yoldan|ucretsiz yoldan)\s*[,:]?\s+/i); if (pm) { prof = /yür|yur|yaya/i.test(pm[1]) ? 'yaya' : /bisik/i.test(pm[1]) ? 'bisiklet' : /gi[sş]e|ekonomik|k[ıi]sa|otoyol|[uü]cretsiz/i.test(pm[1]) ? 'ekonomik' : 'arac'; r2 = r2.slice(pm[0].length); }
       const f2 = fold(r2).replace(/['’]/g, '').trim();
-      if (/^(harita|haritayi ac|haritami ac|haritada beni goster|haritada neredeyim|harita ac)$/.test(f2)) return later(async () => { const me = await here(); panel(); P.dest = null; P.routes = []; P.places = []; P.me = { lat: me.lat, lon: me.lon, acc: me.acc }; P.map.layers.route = []; P.map.layers.alt = []; P.map.view(me.lat, me.lon, 16); marks(); $p('#navSum').textContent = '📍 Konumun'; sub(`±${Math.round(me.acc || 0)} m doğruluk · hedef söyle: “X’e götür”`); return `🗺 Harita açıldı — konumun ±${Math.round(me.acc || 0)} m.`; }, '🗺 Konumun alınıyor…');
-      if ((m = r2.match(/^(.{2,40}?)(?:['’](?:n[ıiuü]n|[ıiuü]n))?\s+haritas[ıi](?:n[ıi])?\s+(?:aç|göster|getir)$/i)) && !/\b(?:dunya|gokyuzu|yildiz|deprem|afet|sicaklik|hava|yagis|radar|ucus|uydu|zihin|kavram|risk|trafik|yetenek|bilgi|agri|dermatom|miyotom|beyin|kas|sinir|site|isi|ses|konum|el|kure|ruzgar|yangin|nufus|goc|tarih|eski|fiziki|siyasi)(?:n?in|lari|larin|larinin|si)?$/.test(fold(m[1]))) { const yer = m[1].trim(); return later(async () => { const g = await geocode(yer, true).catch(() => geocode(yer)); /* şehir adı önce dünyada aranır: “Berlin” Mersin’de bir sokağı açıyordu */ try { window.jarvisStage?.close?.(); } catch {} panel(); P.dest = null; P.routes = []; P.places = [{ lat: g.lat, lon: g.lon, ad: yer }]; P.map.layers.route = []; P.map.layers.alt = []; P.map.view(g.lat, g.lon, 13); if (g.kutu?.length === 4 && g.kutu.every(isFinite) && Math.max(g.kutu[1] - g.kutu[0], g.kutu[3] - g.kutu[2]) > 0.25) P.map.fit([[g.kutu[0], g.kutu[2]], [g.kutu[1], g.kutu[3]]]); /* il/ülke: tamamı görünsün */ marks(); $p('#navSum').textContent = '📍 ' + yer; sub(String(g.ad || yer).slice(0, 90)); return `🗺 ${yer} haritada açık. “${yer} yol tarifi” dersen rotayı çizerim.`; }, `🗺 ${yer} haritası açılıyor…`); }
-      if (/^(navigasyonu baslat|yonlendirmeyi baslat|basla|navigasyon baslat|yola cik)$/.test(f2) && P.routes.length) return later(startNav, '🧭 Başlatılıyor…');
-      if (/^(navigasyonu durdur|navigasyonu bitir|yonlendirmeyi durdur|haritayi kapat)$/.test(f2)) { if (!P.el) return f2 === 'haritayi kapat' ? '🗺 Şu an açık harita yok.' : '🧭 Şu an açık bir navigasyon yok.'; closePanel(); return f2 === 'haritayi kapat' ? '🗺 Harita kapatıldı.' : '🧭 Navigasyon kapatıldı.'; }
+      if (/^(harita|haritayi ac|haritami ac|haritada beni goster|haritada neredeyim|harita ac)$/.test(f2)) return later(async () => { const me = await here(); panel(); clearPlan(); P.places = []; P.me = { lat: me.lat, lon: me.lon, acc: me.acc }; P.map.layers.route = []; P.map.layers.alt = []; P.map.view(me.lat, me.lon, 16); marks(); $p('#navSum').textContent = '📍 Konumun'; sub(`±${Math.round(me.acc || 0)} m doğruluk · hedef söyle: “X’e götür”`); return `🗺 Harita açıldı — konumun ±${Math.round(me.acc || 0)} m.`; }, '🗺 Konumun alınıyor…');
+      if ((m = r2.match(/^(.{2,40}?)(?:['’](?:n[ıiuü]n|[ıiuü]n))?\s+haritas[ıi](?:n[ıi])?\s+(?:aç|göster|getir)$/i)) && !/\b(?:dunya|gokyuzu|yildiz|deprem|afet|sicaklik|hava|yagis|radar|ucus|uydu|zihin|kavram|risk|trafik|yetenek|bilgi|agri|dermatom|miyotom|beyin|kas|sinir|site|isi|ses|konum|el|kure|ruzgar|yangin|nufus|goc|tarih|eski|fiziki|siyasi)(?:n?in|lari|larin|larinin|si)?$/.test(fold(m[1]))) { const yer = m[1].trim(); return later(async () => { const g = await geocode(yer, true).catch(() => geocode(yer)); /* şehir adı önce dünyada aranır: “Berlin” Mersin’de bir sokağı açıyordu */ try { window.jarvisStage?.close?.(); } catch {} panel(); clearPlan(); P.places = [{ lat: g.lat, lon: g.lon, ad: yer }]; P.map.layers.route = []; P.map.layers.alt = []; P.map.view(g.lat, g.lon, 13); if (g.kutu?.length === 4 && g.kutu.every(isFinite) && Math.max(g.kutu[1] - g.kutu[0], g.kutu[3] - g.kutu[2]) > 0.25) P.map.fit([[g.kutu[0], g.kutu[2]], [g.kutu[1], g.kutu[3]]]); /* il/ülke: tamamı görünsün */ marks(); $p('#navSum').textContent = '📍 ' + yer; sub(String(g.ad || yer).slice(0, 90)); return `🗺 ${yer} haritada açık. “${yer} yol tarifi” dersen rotayı çizerim.`; }, `🗺 ${yer} haritası açılıyor…`); }
+      if (/^(navigasyonu baslat|yonlendirmeyi baslat|basla|navigasyon baslat|yola cik)$/.test(f2) && P.routes.length) {
+        const id=navId;
+        if(P.watch!=null)return P.nav?'🗺 Haritada navigasyon zaten açık.':waiting;
+        return later(()=>id===navId?startNav():null,'🗺 Haritada navigasyon için konum kontrol ediliyor…');
+      }
+      if (/^(navigasyonu durdur|navigasyonu bitir|yonlendirmeyi durdur|haritayi kapat)$/.test(f2)) { if (!P.el) {++requestId;return f2 === 'haritayi kapat' ? '🗺 Şu an açık harita yok.' : '🧭 Şu an açık bir navigasyon yok.';} closePanel(); return f2 === 'haritayi kapat' ? '🗺 Harita kapatıldı.' : '🧭 Navigasyon kapatıldı.'; }
       if (/^(ne kadar kaldi|varisa ne kadar var|kac km kaldi|ne zaman varirim)$/.test(f2) && P.nav) { const e = S.get('eta', null); return e ? `🧭 ${e.dest}: ${fmtD(e.rem)} kaldı · varış ≈ ${clock(e.t)}` : null; }
       if (/^(sonraki donus|sonraki talimat|simdi ne yapacagim|tekrar soyle)$/.test(f2) && P.nav) { const t = S.get('sonSoz', ''); if (t) speak(t); return '🧭 ' + (t || 'Henüz talimat yok.'); }
       if (/^(konumumu paylas|konum paylas|nerede oldugumu paylas)$/.test(f2)) return later(() => shareLoc(false), '📤 Konum alınıyor…');
@@ -283,7 +334,7 @@
       if ((m = r2.match(/^(?:navigasyon|yol göster|yol goster|rota çiz|rota ciz|beni götür|beni gotur|yol tarifi|haritada yol tarifi|götür|gotur)\s*[:,]\s*(.{2,80})$/i))) dest = m[1];
       else if ((m = r2.match(/^(.{2,60}?)['’]?(?:dan|den|tan|ten)\s+(.{2,60}?)['’]?(?:ya|ye|a|e|na|ne)\s+(?:yol tarifi|nasıl giderim|nasil giderim|rota|götür|gotur)$/i))) { from = m[1]; dest = m[2]; }
       else if ((m = r2.match(/^(?:beni\s+)?(.{2,60})\s+(?:götür|gotur|beni götür|beni gotur|yol tarifi|yol tarifi ver|nasıl giderim|nasil giderim|yol göster|yol goster|navigasyon|navigasyonu başlat|navigasyonu baslat)$/i)) && /(ya|ye|a|e)$/i.test(m[1]) && !/^(bana|sana|ona|bize|size|onlara|kendime|hayata|doğruya|dogruya|başa|basa)$/i.test(m[1].trim())) { const w = m[1]; dest = /['’]/.test(w) ? [w.slice(0, w.search(/['’][^'’]*$/))] : [w.replace(/(ya|ye|a|e)$/i, ''), w.replace(/(na|ne|ya|ye)$/i, ''), w.replace(/(nına|nine|sına|sine)$/i, 'sı')].filter((x, i, A) => x.length > 1 && A.indexOf(x) === i); }
-            if (dest) { const C0 = (Array.isArray(dest) ? dest : [dest]).map(x => ALIAS[fold(x).replace(/['’]/g, '').trim()] || x), d0 = C0[0]; const autoStart = /baslat|götür|gotur/i.test(raw); return later(async () => { let B = null, err; for (const c of C0) { try { B = await geocode(c); break; } catch (e) { err = e; } } if (!B) throw err; const A = from ? await geocode(from) : null; const t = await planTo(B, prof, A); if (autoStart && !A) { try { await startNav(); } catch {} return t.replace(/\nHaritada “▶ Başlat”a dokun.*$/s, '\n🧭 Navigasyon BAŞLADI — sesli yönlendiriyorum. Durdurmak: “navigasyonu durdur”.'); } return t; }, `${PROF[prof][1]} ${d0} için rota hesaplanıyor…`); }
+            if (dest) { const request=++requestId; const C0 = (Array.isArray(dest) ? dest : [dest]).map(x => ALIAS[fold(x).replace(/['’]/g, '').trim()] || x), d0 = C0[0]; const autoStart = /baslat|götür|gotur/i.test(raw); return later(async () => { let B = null, err; for (const c of C0) { if(request!==requestId)return null; try { B = await geocode(c); break; } catch (e) { err = e; } } if(request!==requestId)return null; if (!B) throw err; const A = from ? await geocode(from) : null; if(request!==requestId||!navAllowed())return null; const t = await planTo(B, prof, A); if(!t)return null; if (autoStart && !A) { const status=await startNav(); return status?t.replace(/\nHaritada “▶ Başlat”a dokun.*$/s,'\n'+status):null; } return t; }, `${PROF[prof][1]} ${d0} için rota hesaplanıyor…`); }
       if (/^(harita testi|navigasyon testi)$/.test(f2)) return later(async () => (await selfTest()).text, '🗺 Sınanıyor…');
     } catch (e) { return '⚠ ' + e.message; }
     return _lc(t0);

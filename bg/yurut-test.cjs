@@ -140,3 +140,46 @@ assert.equal(y.unique([{u:'https://aa.ornek.com.tr/1',t:'bir'},{u:'https://bb.or
  lock=false;assert.doesNotMatch(JSON.stringify([...log]),/example\.org|otuz|%30/);
  console.log('PASS Komut önizleme, durum, yinelenen istek, bekleyen onay, iptal, geç yanıt, izin değişimi, kilit ve telefon köprüsü');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// Gerçek GPS, ekran, tarayıcı izni veya ağ olmadan navigasyon oturumunun ömrü.
+(async()=>{
+ const timers=[],callbacks=[],cleared=[],out=[],cache=new Map(),ui={};
+ let locked=false,resolveWake,released=0;
+ const ctx={window:{SaturnCore:{restricted:()=>locked}},localCommand:()=>null,TOOLS:{},TOOL_GROUPS:[],
+   fold:t=>t.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/\p{M}/gu,'').replace(/ı/g,'i'),
+   store:{get:(k,d)=>cache.get(k)??d,set:(k,v)=>cache.set(k,v)},bubble:(_,v)=>out.push(v),
+   setTimeout:f=>timers.push(f),navigator:{wakeLock:{request:()=>new Promise(r=>resolveWake=r)}}};
+ vm.runInNewContext(read('harita.js'),ctx);
+ const H=ctx.window.jarvisHarita,P=H.P,route=H.buildRoute(H.synthRoute().raw,'arac');
+ const gps={watchPosition:(ok,no)=>callbacks.push({ok,no})-1,clearWatch:i=>cleared.push(i)};
+ function plan(){
+   P.map={layers:{},view(){},draw(){}};P.dest={ad:'Deneme'};P.routes=[route];P.sel=0;
+   P.el={querySelector:k=>ui[k]??={style:{}},remove(){}};
+ }
+ plan();
+ await assert.rejects(H.startNav(),/kullanılamıyor/);assert.equal(P.nav,null);
+ ctx.navigator.geolocation=gps;
+ locked=true;await assert.rejects(H.startNav(),/kapalı/);locked=false;
+ const cmd='navigasyonu başlat';
+ assert.match(ctx.localCommand(cmd),/Haritada navigasyon/);
+ H.closePanel();await timers.shift()();assert.equal(callbacks.length,0);
+ assert.equal(P.routes.length,0);assert.equal(P.dest,null);
+ plan();assert.match(await H.startNav(),/bekleniyor/);assert.equal(P.nav,null);
+ await H.startNav();assert.equal(callbacks.length,1);
+ await callbacks[0].no({code:1});assert.match(out.at(-1),/izin|izni/);
+ assert.deepEqual(cleared,[0]);assert.equal(P.watch,null);assert.equal(P.nav,null);
+ const [latitude,longitude]=route.coords[0],fix={coords:{latitude,longitude,accuracy:8}};
+ await callbacks[0].ok(fix);assert(!cache.has('harita.son'));
+ await H.startNav();await callbacks[1].ok(fix);assert(P.nav);
+ assert.match(await H.startNav(),/zaten açık/);assert.equal(callbacks.length,2);
+ H.stopNav();resolveWake({release:()=>{released++}});await new Promise(r=>setImmediate(r));
+ assert.equal(released,1);assert.equal(P.wake,null);
+ const before=cache.get('harita.son');await callbacks[1].ok(fix);assert.equal(cache.get('harita.son'),before);
+ await H.startNav();await callbacks[2].ok({coords:{latitude:100,longitude:0}});
+ assert.equal(P.watch,null);assert.equal(P.nav,null);
+ await H.startNav();locked=true;await callbacks[3].ok(fix);
+ assert.equal(P.nav,null);assert.deepEqual(cleared,[0,1,2,3]);
+ locked=false;ctx.navigator.geolocation={...gps,watchPosition:()=>{throw Error('kapalı')}};
+ await assert.rejects(H.startNav(),/başlatılamadı/);assert.equal(P.watch,null);
+ console.log('PASS Harita konum bekleme, tek izleme, izin reddi, geç yanıt, durdurma, konum hatası ve kilit');
+})().catch(e=>{console.error(e);process.exitCode=1});

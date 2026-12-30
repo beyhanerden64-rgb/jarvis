@@ -1,9 +1,9 @@
-"""Satürn 58.0.9 görünür sekme ölçümü. Salt okuma, yalnız yerel dosya."""
+"""Satürn 58.0.10 görünür sekme ölçümü. Salt okuma, yalnız yerel dosya."""
 from pathlib import Path
 import json, math, sys, time
 def check(ok,message):
     if not ok:raise ValueError(message)
-RELEASE='0fc2cb7322a3a7b8d6b4dbf2e3c89b695c7cd8646ff805c240be91d09dfde48e'
+RELEASE='94878d01fd0e2303bfdd7464199f2ceed585043b0c74aada1253069095050fdb'
 def unique(pairs):
     obj={}
     for key,value in pairs:
@@ -17,7 +17,7 @@ def validate(data):
     keys={'scope','current','gapsBeforeSegment','seconds','consistent','reached24h','reached72h','columns','rows','version'}
     check(type(data) is dict and set(data)==keys|{'release'},'Dosya biçimi farklı.')
     check(data['release']==RELEASE,'Farklı paket kimliği.')
-    check(data['version']=='58.0.9' and data['columns']==['monotonicMs','epochMs'],'Farklı sürüm veya sütunlar.')
+    check(data['version']=='58.0.10' and data['columns']==['monotonicMs','epochMs'],'Farklı sürüm veya sütunlar.')
     check(data['scope']=='Yalnız görünür sekme. Ses, cihaz kimliği ve arka plan doğrulanmaz.','Ölçüm kapsamı farklı.')
     check(data['current'] is True and data['consistent'] is True,'Ölçüm güncel ve tutarlı değildi.')
     check(type(data['gapsBeforeSegment']) is int and data['gapsBeforeSegment']>=0,'Kesinti sayısı geçersiz.')
@@ -44,7 +44,7 @@ def validate(data):
 def main():
     sys.stdout.reconfigure(encoding='utf8',errors='replace')
     try:
-        check(len(sys.argv)==2,'Saturn-Sure-58.0.9 dosyasını seçin.')
+        check(len(sys.argv)==2,'Saturn-Sure-58.0.10 dosyasını seçin.')
         p=Path(sys.argv[1])
         check(p.stat().st_size<=3000000,'Dosya boyutu sınırı aşıldı.')
         r=read_file(p)
