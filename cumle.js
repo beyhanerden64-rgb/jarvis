@@ -10,11 +10,26 @@
   const GR = 'pazartesi|cumartesi|salı|çarşamba|perşembe|cuma|pazar', DIL = 'sabah|öğleden sonra|öğlen|öğle|akşam|gece';
   const gunBasi = (d, k) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + k);
   /* tarih kalıpları: ilk uyan alınır (“yarın pazar alışverişi”: yarın, güne baskın). f(eşleşme, şimdi) → { g: gün başı, ileri?: saat geçmişse kaç gün ekle, dil? } ya da { hata } */
+  const birler = 'bir iki üç dört beş altı yedi sekiz dokuz'.split(' ');
+  const onlar = 'on yirmi otuz kırk elli altmış yetmiş seksen doksan'.split(' ');
+  const birim = '(?:' + birler.join('|') + ')';
+  const miktar = '(?:yarım|(?:\\d+(?:[.,]\\d+)?|(?:' + onlar.join('|') + ')(?:\\s+' + birim + ')?|' + birim + '|sıfır)(?:\\s+buçuk)?)';
+  // Günleri saatler için kullanılan 1–12 kalıbına göre parçalama.
+  const adet = '(?:\\d{1,3}|(?:' + onlar.join('|') + ')(?:\\s+' + birim + ')?|' + birim + ')';
+  const takvim = re('(?:(20\\d{2})-(\\d{1,2})-(\\d{1,2})|(\\d{1,2})([./-])(\\d{1,2})\\5(20\\d{2}))' + EK);
+  const takvimGun = m => {
+    const ay = Number(m[2] ?? m[6]);
+    if (ay < 1 || ay > 12) return {hata:'“'+m[0].trim()+'” diye bir tarih yok.'};
+    return m[1] ? tam(+m[1],+m[2]-1,+m[3],m[0]) : tam(+m[7],+m[6]-1,+m[4],m[0]);
+  };
+  const haftaGun = re('('+adet+')\\s+hafta\\s+(?:ve\\s+)?('+adet+')\\s+gün\\s+sonra(?:ya|sına|sı)?');
+  const tekGun = re('('+adet+')\\s+(gün|hafta|ay)\\s+sonra(?:ya|sına|sı)?');
   const TARIH = [
-    [re('(\\d{1,2})[./](\\d{1,2})[./](20\\d{2})' + EK), (m) => tam(+m[3], +m[2] - 1, +m[1], m[0])],
+    [takvim, takvimGun],
     [re(`(\\d{1,2})\\s+(${AY.join('|')})(?:\\s+(20\\d{2}))?(?:\\s+günü)?` + EK), (m, s) => { const a = AY.indexOf(m[2]); if (m[3]) return tam(+m[3], a, +m[1], m[0]); for (const y of [0, 1, 2, 3, 4]) { const r = tam(s.getFullYear() + y, a, +m[1], m[0]); if (!r.hata && r.g >= gunBasi(s, 0)) return { ...r, yil: true }; } return { hata: `“${m[0].trim()}” diye bir tarih yok.` }; }],
     [re('(?:bu\\s+|her\\s+)?ayın\\s+(\\d{1,2})(?:\\s?’?\\s?(?:s?[iıuü](?:n?d[ae])?|[iıuü]n[ae]))?(?:\\s+günü)?'), (m, s) => { for (let a = 0; a < 4; a++) { const r = tam(s.getFullYear(), s.getMonth() + a, +m[1], m[0]); if (!r.hata && r.g >= gunBasi(s, 0)) return { ...r, ay: true }; } return { hata: `“${m[0].trim()}” diye bir gün yok.` }; }],
-    [re(`(\\d{1,3}|${SR})\\s+(gün|hafta|ay)\\s+sonra(?:ya|sına|sı)?`), (m, s) => { const k = n(m[1]); if (m[2] !== 'ay') return { g: gunBasi(s, k * (m[2] === 'hafta' ? 7 : 1)) }; const son = new Date(s.getFullYear(), s.getMonth() + k + 1, 0).getDate(); return { g: new Date(s.getFullYear(), s.getMonth() + k, Math.min(s.getDate(), son)) }; }],
+    [haftaGun, (m,s) => ({g:gunBasi(s,7*deger(m[1])+deger(m[2]))})],
+    [tekGun, (m, s) => { const k = deger(m[1]); if (m[2] !== 'ay') return { g: gunBasi(s, k * (m[2] === 'hafta' ? 7 : 1)) }; const son = new Date(s.getFullYear(), s.getMonth() + k + 1, 0).getDate(); return { g: new Date(s.getFullYear(), s.getMonth() + k, Math.min(s.getDate(), son)) }; }],
     [re('haftaya\\s+bugün'), (m, s) => ({ g: gunBasi(s, 7) })],
     [re('(?:öbür|ertesi)\\s+gün|yarından sonra'), (m, s) => ({ g: gunBasi(s, /ertesi/.test(m[0]) ? 1 : 2) })], [re('yarın'), (m, s) => ({ g: gunBasi(s, 1) })],
     [re('bu\\s+(akşam|gece|sabah)'), (m, s) => ({ g: gunBasi(s, 0), dil: m[1], ileri: m[1] === 'gece' ? 1 : 0, bugun: true })], [re('bugün'), (m, s) => ({ g: gunBasi(s, 0), bugun: true })],
@@ -26,10 +41,6 @@
   ];
   const tam = (y, a, g, soz) => { const d = new Date(y, a, g); return g < 1 || d.getDate() !== g ? { hata: `“${soz.trim()}” diye bir tarih yok.` } : { g: d }; };
   // Tek bir süre ifadesini tüket. “Yirmi beş”in son sözcüğünü ayrı süre sayma.
-  const birler = 'bir iki üç dört beş altı yedi sekiz dokuz'.split(' ');
-  const onlar = 'on yirmi otuz kırk elli altmış yetmiş seksen doksan'.split(' ');
-  const birim = '(?:' + birler.join('|') + ')';
-  const miktar = '(?:yarım|(?:\\d+(?:[.,]\\d+)?|(?:' + onlar.join('|') + ')(?:\\s+' + birim + ')?|' + birim + '|sıfır)(?:\\s+buçuk)?)';
   const goreli = re('(?:(' + miktar + ')\\s*saat\\s+(?:ve\\s+)?)?(' + miktar + ')\\s*(dakika|dk|saat)\\s+(?:sonra|içinde)');
   function deger(soz) {
     if (soz === 'yarım') return 0.5;
@@ -76,15 +87,22 @@
     return {m, dakika: Math.round(dakika)};
   }
   function saatHatasi(l) {
-    const tarih = l.match(re('(\\d{1,2})[./](\\d{1,2})[./](20\\d{2})' + EK));
+    const tarih = l.match(takvim);
     if (tarih) {
-      const [,g,a,y] = tarih;
-      if (+a < 1 || +a > 12 || tam(+y,+a-1,+g,tarih[0]).hata) return '“' + tarih[0] + '” diye bir tarih yok.';
+      const d = takvimGun(tarih);
+      if (d.hata) return d.hata;
       l = l.replace(tarih[0], ' ');
     }
-    const hm = l.replace(/\b\d+\.\d+\s*(?:saat|dakika|dk)\s+(?:sonra|içinde)/gu,' ').match(/(?:^|\s)(\d{1,2}):(\d+)(?!\d)|(?:^|\s)(\d{1,2})\.(\d{2})(?![\d./])/u);
+    if (/(?:^|\s)\d{1,4}[./-]\d{1,2}[./-]\d{1,4}(?!\d)/u.test(l))
+      return 'Tek bir tarih belirt. Örneğin 15.01.2027.';
+    const gun = l.match(haftaGun) || l.match(tekGun);
+    if (gun && (tarih || /(?:[-−+]|\d[.,]|(?:^|\s)(?:eksi|yüz|bin|buçuk|yarım|hafta|gün|ay|\d+|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan))\s*$/u.test(l.slice(0,gun.index))))
+      return 'Gün sayısını netleştirir misin?';
+    const clocks = l.replace(/\b\d+[.,]\d+\s*(?:saat|dakika|dk)\s+(?:sonra|içinde)/gu,' ');
+    const hm = clocks.match(/(?:^|\s)(\d{1,2})[:.](\d+)(?!\d)/u);
+    if (!hm && /(?:^|\s)saat\s+\d{1,2}(?!\d)/u.test(clocks) && +clocks.match(/(?:^|\s)saat\s+(\d{1,2})(?!\d)/u)[1]>23 && !sureAl(l)) return 'Geçersiz saat.';
     if (hm) {
-      const hh = hm[1] ?? hm[3], mm = hm[2] ?? hm[4];
+      const [, hh, mm] = hm;
       if (+hh > 23 || +mm > 59 || mm.length !== 2) return 'Geçersiz saat. 00:00 ile 23:59 arasında bir saat söyle.';
     }
     return '';

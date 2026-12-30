@@ -54,7 +54,14 @@ jobs:
           deps=()
           if [[ "$BR" == webkit ]]; then deps=(--with-deps); fi
           kur() { timeout 400 npx playwright install "${deps[@]}" "$BR" > /tmp/kur.log 2>&1; }   # indirme takılırsa yeniden dener; tarayıcı yoksa testler yanlışlıkla “ürün hatası” gibi görünmesin
-          kur || { sleep 15; kur; } || { sleep 30; kur; } || { tail -30 /tmp/kur.log; echo "TARAYICI KURULAMADI ($BR)"; exit 1; }
+          # Paket yöneticisi meşgulse kilidi kaldırmadan bekle.
+          bekle() {
+            if grep -Eq 'Could not get lock|Unable to acquire.*lock' /tmp/kur.log; then
+              sleep 90
+            fi
+            sleep "$1"
+          }
+          kur || { bekle 15; kur; } || { bekle 30; kur; } || { tail -30 /tmp/kur.log; echo "TARAYICI KURULAMADI ($BR)"; exit 1; }
           node kos.cjs ${{ matrix.L }}
   windows:   # bilgisayar yardımcısı GERÇEK Windows'ta: pencere öne alma, medya oturumu, sarma, tam ekran tuşu
     name: windows

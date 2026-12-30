@@ -70,6 +70,14 @@
     // İşaret ve kesir, noktalama temizliğinde kaybolmadan önce doğrulanır.
     const ham=fold(t).replace(/[’']/g,'').replace(/\s+/g,' ').trim();
     if (/^(?:(?:film\w*|video\w*|oynatici\w*|bilgisayar\w*) )?ses(?:ini|i)? .*(?:getir|yap|ayarla|indir|cikar)$/.test(ham) || (pc && /^ses(?:ini|i)? .* olsun$/.test(ham))) {
+      const istek=ham.match(/^(?:(?:film\w*|video\w*|oynatici\w*|bilgisayar\w*) )?ses(?:ini|i)? (?:yuzde |% *)?(.+?) (?:getir|yap|ayarla|indir|cikar|olsun)$/);
+      if(istek){
+        const deger=istek[1], bir='(?:bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz)';
+        const tam=new RegExp('^(?:[0-9]{1,3}|sifir|yuz|'+bir+'|(?:on|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan)(?: '+bir+')?)(?:ye|ya|e|a)?$');
+        if((/\d|\byuzde\b|%|\b(?:sifir|bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan|yuz)\b/.test(ham)) &&
+            !tam.test(deger) && !/^(?:yariya|yarisina)$/.test(deger))
+          return {kind:'invalid',value:'Ses düzeyini değiştirmedim. Tek bir tam sayı söyle.'};
+      }
       const sayilar=ham.match(/\d+/g)||[];
       if (/(?:[-−+]|(?:^| )(?:eksi|virgul|bucuk|arti)(?: |$)|\d[.,]\d)/.test(ham) ||
           sayilar.length>1 || (sayilar.length && Number(sayilar[0])>100) ||

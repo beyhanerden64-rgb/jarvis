@@ -21,7 +21,7 @@ assert(y.publicUrl('https://www.example.org/foo'));
 for(const q of ['videoyu bir buçuk dakika ileri al','videoyu 1,5 dakika ileri al','videoyu 1.5 dakika ileri al'])
   assert.equal(c.localCommand(q),'90 saniye ileri al',q);
 assert.equal(c.localCommand('videoyu yarım dakika geri sar'),'30 saniye geri sar');
-for(const n of ['eksi beş','-5','−5','25,5','25.5','yüz bir','101','5 7']){
+for(const n of ['eksi beş','-5','−5','25,5','25.5','yüz bir','101','5 7','beş on','otuz elli','yirmi 5','on yirmi','25 beş','yirmi değil kırk']){
   const q='bilgisayarda sesi yüzde '+n+' yap';
   assert.equal(y.plan(q)?.kind,'invalid',q);
   assert.match(c.localCommand(q),/değiştirmedim/,q);

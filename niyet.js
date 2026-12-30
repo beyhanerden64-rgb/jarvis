@@ -106,6 +106,9 @@
       if (z) {
         const at = z.at, txt = z.metin; if (!txt) return '⏰ Neyi hatırlatayım? Örnek: “yarın 9’da toplantıyı hatırlat”.';
         const due = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
+        const norm = a => String(a).normalize('NFC').toLocaleLowerCase('tr-TR').trim().replace(/\s+/g,' ');
+        if(typeof items!=='undefined' && Array.isArray(items) && items.some(i=>i.kind==='task' && !i.done && i.due===due && norm(i.text)===norm(txt)))
+          return '⏰ Aynı saatte bu hatırlatma zaten var. İkinci kez kaydetmedim.';
         if(saveItem({ kind: 'task', text: txt, due })==null)return 'Kayıt yapılamadı. Depolama alanını kontrol edin.';
         return `⏰ Hatırlatma kuruldu: ${txt} · ${typeof dueText === 'function' ? dueText(due) : due.replace('T', ' ')}`;
       }

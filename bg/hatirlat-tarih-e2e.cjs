@@ -20,6 +20,8 @@ for(let i=1;i<60;i++){
 }
 for (const ifade of ['1,5 saat','1.5 saat','1 saat 30 dakika','bir saat otuz dakika','bir saat ve otuz dakika','90 dakika'])
   T.push([ifade+' sonra toplantıyı hatırlat','2026-12-27T13:30','toplantıyı']);
+for(const [n,day] of [['yirmi beş gün sonra','2027-01-21'],['bir hafta iki gün sonra','2027-01-05'],['15-01-2027','2027-01-15'],['2027-01-15','2027-01-15']])
+  T.push([n+' saat 09:15 toplantıyı hatırlat',day+'T09:15','toplantıyı']);
 const DUZ = ['Saat 5 gibi gelirim', 'Beş dakika sonra ararım', 'Yarın 9’da işe gidiyorum', 'Salı 14:00 maç var', 'Resim yapmayı severim', 'Resim çizmek zor mu', 'Video izlemekten gözüm ağrıdı', 'Video çekmek istiyorum', 'Video oyunları zararlı mı', 'Rota değiştirdik hayatta', 'Göster kendini', 'Göster bakalım marifetini', 'Kamera korkum var', 'Yapay zeka işimizi alacak mı', 'Dur bakalım ne olacak', 'Pencere açık kalmış'];
 const KOM = [['resim yap kedi', /çiziyorum/], ['görsel oluştur: deniz kenarında kedi', /çiziyorum/], ['video yap: diz ağrısında 3 egzersiz', /./], ['video kedi yavrusu', /./], ['rota cizre', /rota haritada/], ['göster ayasofya', /görsellerini/], ['10 dakika sonra kamerayı aç', /Tamam/], ['yarın 9’da hava durumunu söyle', /Tamam/], ['5 dakika sonra durum raporu', /Tamam/], ['geçen ay gelir', /Kasım 2026/], ['bu ay geliri', /Aralık 2026/], ['geçen ayki gider', /Kasım 2026/]];
 (async () => {
@@ -28,8 +30,16 @@ const KOM = [['resim yap kedi', /çiziyorum/], ['görsel oluştur: deniz kenarı
   const R = await H.p.evaluate(async ([T, DUZ, KOM]) => {
     window.open = () => null; const coz = async q => { items.splice(0, items.length); store.set('jobs', []); const j0 = jarvisJobs?.().length ?? 0; let c; try { c = jarvisYerelCoz(q).local; if (c?.then) c = await c; } catch (e) { c = '!!' + e.message; } await new Promise(r => setTimeout(r, 60)); document.getElementById('teklif')?.remove(); return { c: c == null ? null : String(c?.text || c), it: items.map(i => [i.due, i.text]), j: (jarvisJobs?.().length ?? 0) - j0 }; };
     window.jarvisJobs ||= () => []; const o = { t: [], d: [], k: [] }; for (const x of T) o.t.push(await coz(x[0])); for (const x of DUZ) o.d.push(await coz(x)); for (const x of KOM) o.k.push(await coz(x[0]));
+    o.noWrite = [];
+    for(const t of ['yarın saat 09:00','20 dakika sonra','yarın 09:00'])
+      for(const v of ['hatırlatma','hatırlatma lütfen','hatırlatma sakın','hatırlatmanı istemiyorum','hatırlatmayın','hatırlatmayı iptal et','hatırlatmayı bırak','hatırlat demedim','hatırlatma yapma','hatırlatmanı istemem']){
+        const q=t+' toplantıyı '+v; o.noWrite.push([q,await coz(q)]);
+      }
+    const q='yarın saat 09:15 toplantıyı hatırlat';
+    await coz(q);
+    o.duplicate=[jarvisYerelCoz(q).local,items.length,store.get('items',[]).length];
     o.invalid = [];
-    for (const q of ['yarın saat 14:75','yarın saat 24:15','01.13.2027 saat 10:00','eksi beş dakika sonra','1 saat 70 dakika sonra'])
+    for (const q of ['yarın saat 9.7','yarın saat 9:7','2027-02-29 saat 09:15','yarın saat 14:75','yarın saat 24:15','01.13.2027 saat 10:00','eksi beş dakika sonra','1 saat 70 dakika sonra'])
       o.invalid.push([q,await coz(q+' toplantıyı hatırlat')]);
     o.duz = ['parca modu', 'haftanın özeti', 'bu hafta nasıl geçti', 'ustbilis testi', 'ne yapabiliyorsun', 'bugünkü randevularım', 'kamerayı açar mısın'].filter(q => jarvisDuzCumle(q));
     o.gec = await coz('bugün 09:00 geçmiş iş hatırlat'); o.yok = await coz('30 şubat 10:00 kira hatırlat');
@@ -40,6 +50,8 @@ const KOM = [['resim yap kedi', /çiziyorum/], ['görsel oluştur: deniz kenarı
   }, [T, DUZ, KOM]);
   ok('ad tamlaması ve SATÜRN’e sorulan söz anlatma sayılmaz', !R.duz.length, R.duz);
   T.forEach((x, i) => { const r = R.t[i], t = s => String(s || '').toLocaleLowerCase('tr-TR'); ok(`“${x[0]}” → ${x[1]}`, r.it.length === 1 && r.it[0][0] === x[1] && t(r.it[0][1]) === x[2], r); });
+  for(const [q,r] of R.noWrite) ok('ret yeni görev kurmadı '+q,/değişiklik yapmadım/.test(r.c)&&!r.it.length&&!r.j,r);
+  ok('aynı etkin hatırlatma ikinci kez yazılmadı',/zaten var/.test(R.duplicate[0])&&R.duplicate[1]===1&&R.duplicate[2]===1,R.duplicate);
   for(const [q,r] of R.invalid)ok('geçersiz zaman reddedildi '+q,!r.it.length&&!r.j&&/Kurmadım/.test(r.c||''),r);
   ok('geçmiş saat sessizce yarına atılmaz, söylenir', !R.gec.it.length && /geçmiş|geçti/.test(R.gec.c || ''), R.gec); ok('olmayan tarih kurulmaz, söylenir', !R.yok.it.length && /tarih yok/.test(R.yok.c || ''), R.yok);
   DUZ.forEach((q, i) => ok(`sohbet cümlesi komut sayılmaz: “${q}”`, R.d[i].c === null && !R.d[i].it.length, R.d[i]));

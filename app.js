@@ -882,6 +882,12 @@ function sayacRet(z) {
   z=z.replace(/[^a-z0-9]+/g,' ').trim();
   const target=/\b(?:sayac(?:i|lar|lari)?|alarm(?:i|lar|lari)?|zamanlayici(?:yi|lar|lari)?|geri sayim(?:i)?|hatirlatma(?:yi|lari)?|hatirlatici(?:yi|lari)?)\b/.test(z);
   const duration=/(?:\b|\d)(?:saniye|sn|dakika|dk|saat)(?:lik)?\b/.test(z);
+  // “Hatırlatmayı iptal et” yeni bir istek değildir. Açık kayıt silme
+  // komutlarını normal silme/onay akışına bırak.
+  if (/\bhatirlat/.test(z) && !/^(?:bir )?hatirlatma$/.test(z) && (
+    /\bhatirlat(?:ma(?:yin|yiniz)?|mani istem(?:iyorum|em)|manizi istem(?:iyorum|em)|mayi (?:iptal et|birak|durdur)|ma yapma| demedim)(?: (?:lutfen|sakin|artik|bir daha|tamam mi|olur mu))*$/.test(z) ||
+    /\b(?:sakin .*hatirlatma|hatirlatma(?:ni|nizi)? (?:istemiyorum|istemem)|hatirlat(?:ma)? (?:deme|dedim mi|yapma))\b/.test(z)
+  )) return true;
   if (!target && !duration) return false;
   const refusal=/\b(?:hatirlatma|haber verme|soyleme|uyarma)(?:yin|yiniz|ni istemiyorum|nizi istemiyorum|k istemiyorum)?$/.test(z.replace(/ (?:lutfen|sakin|tamam mi)$/,''));
   if (duration && refusal) return true;

@@ -12,7 +12,7 @@ for f,expected in files.items():
     shutil.copy(src,out/f)
 for f in ['paket.json','baslat.py','bg/deneme572.py','deney/takip.py']:
     shutil.copy(root/f,out/Path(f).name)
-(out/'BASLA.txt').write_text("""SATURN 58.0.4 · Yerel deneme
+(out/'BASLA.txt').write_text("""SATURN 58.0.5 · Yerel deneme
 
 Bu paket test içindir. Mevcut kurulumun üzerine kopyalamayın.
 Arşivi ayrı bir klasöre çıkarın. Python 3.10 veya üstü ile bu klasörde

@@ -212,7 +212,15 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
   function sahneSil() { hedef = null; kimlik = ''; bagKur(); kat.classList.remove('sahne'); document.body.classList.remove('sekilSahne'); }
   function kapat() { cancelAnimationFrame(raf); raf = 0; bosta = 0; sabit = 0; soz = null; sahneSil(); ilk = true; onay = false; gorev = null; kat.classList.remove('acik', 'onay'); document.body.classList.remove('sekilSahne', 'sekilSoz'); setTimeout(() => { if (!raf) { sozEl.replaceChildren(); rakYaz(''); basEl.textContent = ''; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); } }, 460); }
 
-  let ilk = true, gorev = null, sesBitis = 0, sonSesTuru = null;
+  let ilk = true, gorev = null, sonSesTuru = null;
+  // Bir sonraki ilgisiz ses, önceki onay sorusunun yankı süresini uzatmamalı.
+  let okumalar = [];
+  const sadeSes = t => ' ' + duz(String(t || '')).replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim() + ' ';
+  function yankiMi(f) {
+    const simdi = performance.now();
+    okumalar = okumalar.filter(x=>x.bitis>simdi);
+    return okumalar.some(x=>x.soz.includes(' '+f+' '));
+  }
   function ekranAc() { const e = document.querySelector('.center > .caption'); if (S.get('soz', true) && !e?.querySelector('.src')) { document.body.classList.add('sekilSoz'); } if (!kat.classList.contains('acik')) { kat.classList.add('acik'); yerles(); } }
   function konusma(metin, sure) {
     try {
@@ -290,9 +298,11 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
   if (_cv) window.jarvisConfirmAnswer = t => {
     const f = duz(t).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
     /* YANKI: Satürn soruyu/ayrıntıyı okurken hoparlörden duyulan söz onay sayılmaz (ret her zaman geçer). Okuma bitince “evet” ve düğmeler her an çalışır. */
-    if (onaySoz && f && performance.now() < sesBitis && ` ${onaySoz.okunan.replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ')} `.includes(` ${f} `) && !/(^| )(hayir|iptal|vazgec|dur|yapma|istemiyorum|onaylama)( |$)/.test(f)) return false;
+    if (f && document.querySelector('.confirmbar') && yankiMi(f) && !/(^| )(hayir|iptal|vazgec|dur|yapma|istemiyorum|onaylama)( |$)/.test(f)) return false;
     if (_cv(t)) return true; if (onaySoz && document.querySelector('.confirmbar') && /^(ayrinti|detay|neden|ne yapacaksin|acikla|anlat)/.test(f)) { ayrinti(); return true; } return false; };
-  addEventListener('jarvis-speech', e => { const s = +window.jarvisSesSure || 0; sesBitis = performance.now() + (s || String(e.detail).length * 0.085) * 1000 + 1200; window.jarvisSesSure = 0; konusma(e.detail, s); });
+  addEventListener('jarvis-speech', e => { const s = +window.jarvisSesSure || 0; const simdi=performance.now();
+    okumalar=okumalar.filter(x=>x.bitis>simdi);
+    okumalar.push({soz:sadeSes(e.detail),bitis:simdi+(s>0 && Number.isFinite(s) ? s : String(e.detail).length*0.085)*1000+1200}); window.jarvisSesSure = 0; konusma(e.detail, s); });
 
   const _lc = localCommand;
   localCommand = t => {
