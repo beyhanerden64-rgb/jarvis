@@ -12,7 +12,7 @@ function series(step=30000,offset=()=>0,n=steps){
 const end=steps*30000,read=(c,t=end,shift=0)=>c.evidence(t,wall+t+shift);
 const ok=read(series());
 a.equal(ok.reached72h,true);a.equal(ok.seconds,259200);a.equal(ok.rows.length,8641);a.match(ok.release,/^[a-f0-9]{64}$/);
-if(process.argv[2]==='--test-json'){process.stdout.write(JSON.stringify({version:'58.0.2',...ok}));process.exitCode=0}
+if(process.argv[2]==='--test-json'){process.stdout.write(JSON.stringify({version:'58.0.3',...ok}));process.exitCode=0}
 else{
  a.equal(read(series(30000,()=>0,steps-1),end-30000).reached72h,false);
  a.equal(read(series(60000,()=>0,4320)).reached72h,true);

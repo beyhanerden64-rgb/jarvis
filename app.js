@@ -847,7 +847,7 @@ const OLUMSUZ = /\p{L}*(?:y?[ıiuü]|n[ıiuü])\s+(sil|ac|kapat|gonder|ara|cal|b
 /* 54.5 — TEK HARF YAZIM HATASI: eksik / fazla / yer değiştirmiş / yanlış harf (“taarımı”, “önmli”, “kıas”, “valrıklarım”).
  * Yalnız hiçbir komut eşleşmediğinde; kelime kayıtlı komut sözlüğünde yoksa ve sözlükte TEK aday varsa düzeltilir. Soru cümlelerine dokunmaz. */
 let katSay = null;
-const EK_SOZ = 'nasil saat kac muzik hava yagmur yagacak alarm sarki film haber haberler dolar euro altin borsa kamera kamerayi fotograf takvim hatirlat goster ac kapat cal durdur baslat sesi ekran harita eczane deprem namaz liste ekle video youtube instagram whatsapp egzersiz anatomi hasta randevu bugun yarin hatirlatma zamanlayici radyo turku hakkinda bilgi anlat nedir'.split(' ');
+const EK_SOZ = 'elli nasil saat kac muzik hava yagmur yagacak alarm sarki film haber haberler dolar euro altin borsa kamera kamerayi fotograf takvim hatirlat goster ac kapat cal durdur baslat sesi ekran harita eczane deprem namaz liste ekle video youtube instagram whatsapp egzersiz anatomi hasta randevu bugun yarin hatirlatma zamanlayici radyo turku hakkinda bilgi anlat nedir'.split(' ');
 /* düzeltmeyi özgün kelimeye uygula: Türkçe harfler korunur (“calı” → “canlı”, “canli” değil) */
 function uygula(w, f, c) {
   const W = [...w], m = f.length, n = c.length; let i = 0; while (i < m && i < n && f[i] === c[i]) i++;
@@ -890,6 +890,8 @@ function yerelCoz0(t) {
     .replace(/^(?:(?:hey )?(?:saturn|jarvis|ayse)[,:]? )?/,'').replace(/^lutfen /,'').replace(/ lutfen$/,'');
   if (sayacRet(z))
     return {text:t,local:'Sayaç ve hatırlatmalarda değişiklik yapmadım.'};
+  const zamanHatasi = window.jarvisZamanKontrol?.(t);
+  if (zamanHatasi) return {text:t, local:'⏰ Kurmadım: ' + zamanHatasi};
   const frac = z.match(/^(\d{1,4}[.,]\d{1,3})\s+(saniye|dakika|saat)\s+(sayac|alarm|zamanlayici)\s+(kur|baslat|ayarla)$/);
   if (frac) {
     const ms=Math.round(Number(frac[1].replace(',','.'))*{saniye:1000,dakika:60000,saat:3600000}[frac[2]]);

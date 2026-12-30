@@ -25,13 +25,60 @@
     [re('haftaya|gelecek hafta'), (m, s) => ({ g: gunBasi(s, 7) })]
   ];
   const tam = (y, a, g, soz) => { const d = new Date(y, a, g); return g < 1 || d.getDate() !== g ? { hata: `“${soz.trim()}” diye bir tarih yok.` } : { g: d }; };
+  // Tek bir süre ifadesini tüket. “Yirmi beş”in son sözcüğünü ayrı süre sayma.
+  const birler = 'bir iki üç dört beş altı yedi sekiz dokuz'.split(' ');
+  const onlar = 'on yirmi otuz kırk elli altmış yetmiş seksen doksan'.split(' ');
+  const birim = '(?:' + birler.join('|') + ')';
+  const miktar = '(?:yarım|(?:\\d+(?:[.,]\\d+)?|(?:' + onlar.join('|') + ')(?:\\s+' + birim + ')?|' + birim + '|sıfır)(?:\\s+buçuk)?)';
+  const goreli = re('(?:(' + miktar + ')\\s*saat\\s+(?:ve\\s+)?)?(' + miktar + ')\\s*(dakika|dk|saat)\\s+(?:sonra|içinde)');
+  function deger(soz) {
+    if (soz === 'yarım') return 0.5;
+    const a = soz.split(/\s+/), ek = a.at(-1) === 'buçuk' ? (a.pop(), 0.5) : 0;
+    if (/^\d/.test(a[0])) return Number(a[0].replace(',', '.')) + ek;
+    return a.reduce((sum, w) => sum + RK[w], ek);
+  }
+  function sureAl(l) {
+    const m = l.match(goreli);
+    if (!m) return null;
+    const once = l.slice(0,m.index), h = m[1] ? deger(m[1]) : 0, k = deger(m[2]);
+    const dakika = h * 60 + k * (m[3] === 'saat' ? 60 : 1);
+    if (/(?:[-−+]|(?:^|\s)(?:eksi|yüz|bin|virgül)|\d[.,])\s*$/u.test(once) ||
+        (m[1] && (m[3] === 'saat' || !Number.isInteger(h) || k >= 60)) ||
+        !Number.isSafeInteger(Math.round(dakika * 60000)) || dakika <= 0 || dakika > 999 * 60 ||
+        Math.abs(dakika - Math.round(dakika)) > 1e-8)
+      return {hata:'Süreyi tam dakika olarak belirtir misin?'};
+    return {m, dakika: Math.round(dakika)};
+  }
+  function saatHatasi(l) {
+    const tarih = l.match(re('(\\d{1,2})[./](\\d{1,2})[./](20\\d{2})' + EK));
+    if (tarih) {
+      const [,g,a,y] = tarih;
+      if (+a < 1 || +a > 12 || tam(+y,+a-1,+g,tarih[0]).hata) return '“' + tarih[0] + '” diye bir tarih yok.';
+      l = l.replace(tarih[0], ' ');
+    }
+    const hm = l.replace(/\b\d+\.\d+\s*(?:saat|dakika|dk)\s+(?:sonra|içinde)/gu,' ').match(/(?:^|\s)(\d{1,2}):(\d+)(?!\d)|(?:^|\s)(\d{1,2})\.(\d{2})(?![\d./])/u);
+    if (hm) {
+      const hh = hm[1] ?? hm[3], mm = hm[2] ?? hm[4];
+      if (+hh > 23 || +mm > 59 || mm.length !== 2) return 'Geçersiz saat. 00:00 ile 23:59 arasında bir saat söyle.';
+    }
+    return '';
+  }
+  window.jarvisZamanKontrol = t => {
+    const l = low(t);
+    if (!/(?:hat[ıi]rlat|alarm|uyandır|unutturma)/u.test(l)) return '';
+    return sureAl(l)?.hata || saatHatasi(l);
+  };
   function zaman(soz, simdi = new Date()) {
     const ham = String(soz || '').trim(); let l = low(ham), h = ham; if (l.length !== ham.length) h = l;
     const at = m => { h = h.slice(0, m.index) + ' ' + h.slice(m.index + m[0].length); l = l.slice(0, m.index) + ' ' + l.slice(m.index + m[0].length); };
     let m, d = null, z = null;
-    /* “bir buçuk saat sonra”, “2 saat sonra”, “yarım saat sonra” */
-    if ((m = l.match(re(`(yarım|(\\d{1,3}|${SR}|yirmi|otuz|kırk|kırk beş|elli)(\\s+buçuk)?)\\s+(dakika|dk|saat)\\s+(?:sonra|içinde)`)))) {
-      const k = m[1] === 'yarım' ? 0.5 : ({ yirmi: 20, otuz: 30, kırk: 40, 'kırk beş': 45, elli: 50 }[m[2]] ?? n(m[2])) + (m[3] ? 0.5 : 0); at(m); z = new Date(simdi.getTime() + k * (m[4] === 'saat' ? 36e5 : 6e4)); return { at: z, metin: temiz(h) };
+    const rel = sureAl(l);
+    if (rel?.hata) return rel;
+    const hata = saatHatasi(l);
+    if (hata) return {hata};
+    if (rel) {
+      at(rel.m);
+      return {at: new Date(simdi.getTime() + rel.dakika * 60000), metin: temiz(h)};
     }
     for (const [r, f] of TARIH) if ((m = l.match(r))) { d = f(m, simdi); if (d.hata) return d; at(m); break; }
     /* saat: güçlü biçimden zayıfa. Zayıf biçim (“yarın 9 toplantı”) yalnız gün ya da gün dilimi söylendiyse sayılır. */

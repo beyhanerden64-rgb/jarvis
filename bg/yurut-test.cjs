@@ -18,6 +18,18 @@ for(const [t,s] of require('./ifadeler.cjs')){
 for(const q of ['filmi durdurma','filmi kapatma','nasıl film açarım','sil ve oynat','Ayşe Yılmaz için randevu','altyazı nasıl hazırlanır','kredi kartımı gönder','filmi kapat sonra videoyu aç','ses yüzde 180 olsun']) assert.equal(c.localCommand(q),q,q);
 for(const u of ['file:///a','https://127.0.0.1','https://host.local','https://u:p@example.org','https://example.org/?token=abc','javascript:alert(1)','http://192.168.0.1','https://[::1]/']) assert(!y.publicUrl(u));
 assert(y.publicUrl('https://www.example.org/foo'));
+for(const q of ['videoyu bir buçuk dakika ileri al','videoyu 1,5 dakika ileri al','videoyu 1.5 dakika ileri al'])
+  assert.equal(c.localCommand(q),'90 saniye ileri al',q);
+assert.equal(c.localCommand('videoyu yarım dakika geri sar'),'30 saniye geri sar');
+for(const n of ['eksi beş','-5','−5','25,5','25.5','yüz bir','101','5 7']){
+  const q='bilgisayarda sesi yüzde '+n+' yap';
+  assert.equal(y.plan(q)?.kind,'invalid',q);
+  assert.match(c.localCommand(q),/değiştirmedim/,q);
+}
+assert.equal(y.plan('bilgisayarda sesi yüzde yirmi beşe getir').value,25);
+assert.equal(y.plan('bilgisayarda sesi %100 yap').value,100);
+assert.equal(y.plan('bilgisayarda sesi yüzde sıfır yap').value,0);
+console.log('PASS kesirli oynatma süresi, geçersiz ses düzeyi ve sınır değerleri');
 assert.equal(y.plan('example.org aç'),null);
 assert.equal(y.plan('example.org ön ekranda aç').kind,'site');
 assert.equal(y.plan('Windows’ta sesi yüzde elliye getir').kind,'pcvolume');

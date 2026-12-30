@@ -66,6 +66,25 @@
       // Kısa alan adı + aç isteğinde yer imleri ve mevcut doğrudan açma işleyicisi korunur.
       if(!pc&&!/^https:/i.test(m[1])&&!/on ekran/.test(f)&&/ ac$/.test(f))return null;
       return {kind:pc?'pcurl':'site',value:u};}
+    // İşaret ve kesir, noktalama temizliğinde kaybolmadan önce doğrulanır.
+    const ham=fold(t).replace(/[’']/g,'').replace(/\s+/g,' ').trim();
+    if (/^(?:(?:film\w*|video\w*|oynatici\w*|bilgisayar\w*) )?ses(?:ini|i)? .*(?:getir|yap|ayarla|indir|cikar)$/.test(ham) || (pc && /^ses(?:ini|i)? .* olsun$/.test(ham))) {
+      const sayilar=ham.match(/\d+/g)||[];
+      if (/(?:[-−+]|(?:^| )(?:eksi|virgul|bucuk|arti)(?: |$)|\d[.,]\d)/.test(ham) ||
+          sayilar.length>1 || (sayilar.length && Number(sayilar[0])>100) ||
+          /\byuz (?:bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan)\w*\b/.test(ham))
+        return {kind:'invalid',value:'Ses düzeyini değiştirmedim. 0 ile 100 arasında bir tam sayı söyle.'};
+    }
+    const seek=ham.match(/^(?:(?:film\w*|video\w*|oynatma\w*) )?(.+?) (saat|dakika|dk|saniye|sn) (ileri(?:ye)?|geri(?:ye)?|atla|one)(?: al| sar| don| git| atla)?$/);
+    if(seek && /[.,]|(?:^| )(?:yarim|bucuk|eksi|virgul)(?: |$)|[-−+]/.test(seek[1])){
+      const raw=seek[1], half=raw.match(/^(\d+|[a-z]+(?: [a-z]+)?) bucuk$/);
+      const num=raw==='yarim'?0.5:/^\d+[.,]\d+$/.test(raw)?Number(raw.replace(',','.')):
+        half && !/eksi|virgul/.test(raw) ? (sayi(half[1])??NaN)+0.5 : NaN;
+      const sec=num*({saat:3600,dakika:60,dk:60,saniye:1,sn:1}[seek[2]]);
+      if(!Number.isInteger(sec)||sec<=0||sec>86400)
+        return {kind:'invalid',value:'Oynatma konumunu değiştirmedim. Süreyi tam saniye olarak söyle.'};
+      return local((pc?'bilgisayarda ':'')+sec+' saniye '+(seek[3].startsWith('geri')?'geri sar':'ileri al'));
+    }
     const kontrol=medya(f);
     if(pc&&kontrol?.startsWith('sesi '))return {kind:'pcvolume',value:Number(kontrol.split(' ')[1])};
     if(kontrol)return local((pc?'bilgisayarda ':'')+kontrol);
@@ -192,6 +211,7 @@
     }
   }
   function basla(x){
+    if(x.kind==='invalid')return x.value;
     if(x.kind==='private')return 'Beyhan, kişisel bilgi veya özel ağ adresi içeren isteği dışarı göndermedim.';
     if(x.kind==='report')return rapor();
     if(x.kind==='resume'&&(!bellek||Date.now()-bellek.t>1800000))return eski('araştırmaya devam et')||'Hangi araştırmayı sürdüreyim?';
