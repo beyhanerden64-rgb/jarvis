@@ -895,7 +895,7 @@ function yerelCoz0(t) {
     return {text:t,local:'Sayaç ve hatırlatmalarda değişiklik yapmadım.'};
   const sayac = window.jarvisSayacSuresi?.(t);
   if (sayac?.hata) return {text:t,local:sayac.hata};
-  if (sayac) t = sayac.text;
+  if (sayac) t = sayac.komut;
   const zamanHatasi = window.jarvisZamanKontrol?.(t);
   if (zamanHatasi) return {text:t, local:'⏰ Kurmadım: ' + zamanHatasi};
   const frac = !sayac && z.match(/^(\d{1,4}[.,]\d{1,3})\s+(saniye|dakika|saat)\s+(sayac|alarm|zamanlayici)\s+(kur|baslat|ayarla)$/);

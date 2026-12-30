@@ -59,7 +59,9 @@
     if ((m[1] && (birimSn !== 60 || !Number.isInteger(h) || k >= 60)) ||
         !Number.isSafeInteger(sn) || sn < 1 || sn > 86400 || Math.abs(toplam-sn) > 1e-8) return hata;
     const sure = sn%3600 === 0 ? sn/3600+' saat' : sn%60 === 0 ? sn/60+' dakika' : sn+' saniye';
-    return {sn, text:sure+' '+(ad[1] || ad[4])};
+    // Önce araç adı geliyorsa köşedeki zamanlayıcı yolunu koru.
+    const text = sure+' '+(ad[1] || ad[4]);
+    return {sn, text, komut:ad[1] ? ad[1]+' '+sure : text};
   };
   function sureAl(l) {
     const m = l.match(goreli);

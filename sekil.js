@@ -212,11 +212,18 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
   function sahneSil() { hedef = null; kimlik = ''; bagKur(); kat.classList.remove('sahne'); document.body.classList.remove('sekilSahne'); }
   function kapat() { cancelAnimationFrame(raf); raf = 0; bosta = 0; sabit = 0; soz = null; sahneSil(); ilk = true; onay = false; gorev = null; kat.classList.remove('acik', 'onay'); document.body.classList.remove('sekilSahne', 'sekilSoz'); setTimeout(() => { if (!raf) { sozEl.replaceChildren(); rakYaz(''); basEl.textContent = ''; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); } }, 460); }
 
-  let ilk = true, gorev = null, sesBitis = 0;
+  let ilk = true, gorev = null, sesBitis = 0, sonSesTuru = null;
   function ekranAc() { const e = document.querySelector('.center > .caption'); if (S.get('soz', true) && !e?.querySelector('.src')) { document.body.classList.add('sekilSoz'); } if (!kat.classList.contains('acik')) { kat.classList.add('acik'); yerles(); } }
   function konusma(metin, sure) {
     try {
       if (onay || document.querySelector('.confirmbar')) return; const F = document.getElementById('feed'), son1 = q => [...(F?.querySelectorAll(q) || [])].at(-1)?.querySelector('span:not(.who)')?.textContent || '';
+      // Yeni okuma önceki konuyu devralmasın. Aynı okumanın parçaları birlikte kalır.
+      const tur = typeof voiceSession === 'undefined' ? null : voiceSession?.generation;
+      if (tur != null && tur !== sonSesTuru) {
+        sonSesTuru = tur;
+        if (soz || hedef) { soz = null; sahneSil(); basEl.textContent = ''; rakYaz(''); sozEl.replaceChildren(); }
+        ilk = true;
+      }
       const ai = son1('.msg.ai'), ilkMi = ilk; ilk = false; bosta = 0; cYeni = true; if (hedef && /^(gorev|soru|tik|iptal)$/.test(hedef.ad)) { sahneSil(); basEl.textContent = ''; rakYaz(''); } gorev = null;
       const kendi = ilkMi && duz(ai).includes(duz(metin).slice(0, 12)), k = kendi && /^\s*(⚠|❌)/.test(ai) ? { ad: 'uyari' } : kendi && bitti(ai) ? { ad: 'tik' } : ilkMi ? konu(son1('.msg.me')) : null;
       sozBasla(metin, sure, k); const sahne = kat.classList.contains('sahne') || (S.get('on', true) && soz.T.length), linkli = !!document.querySelector('.center > .caption .src');

@@ -79,5 +79,7 @@ assert.equal(y.unique([{u:'https://aa.ornek.com.tr/1',t:'bir'},{u:'https://bb.or
     ['eksi beş dakika sayaç kur',0],['-15 dakika sayaç kur',0],['0,5 saniye sayaç kur',0],
     ['bir saat 65 dakika sayaç kur',0],['25 saat sayaç kur',0],['on beş dakika sayaç kurma',0]])
     assert.equal(clock.parseTimer(q)?.ms ?? 0,s*1000,q);
+  assert.equal(clock.window.jarvisSayacSuresi('zamanlayıcı 5 dakika').komut,'zamanlayıcı 5 dakika');
+  assert.equal(clock.window.jarvisSayacSuresi('zamanlayıcı yirmi beş dakika').komut,'zamanlayıcı 25 dakika');
   console.log('PASS Sayaçta birleşik, kesirli, olumsuz ve sınır süreler');
 }
