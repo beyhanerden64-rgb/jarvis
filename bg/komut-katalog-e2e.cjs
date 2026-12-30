@@ -35,7 +35,16 @@ async function esitMi(k, v) {
       if (neden && !(neden === 'TANINMADI' && BIL.taninmaz.includes(k)) && !(/BAŞKA İŞ/.test(neden) && BIL.durumlu.includes(k))) { kotu.push(k); console.log(`FAIL “${k}” (${m}) → ${neden}`); } else say.ok++;
       if (say.toplam % 100 === 0) console.log('BİLGİ', say.toplam);
       i++; if (r.kop || BIL.yenileyen.includes(k)) break; }
-    { const bz = await sinirli(p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('jarvisapp.bozuk.')))).catch(e => {if (e.message==='sayfa dondu' && tekrar!==i) {kotu.push('kayıt denetimi');console.log('FAIL kayıt denetimi zaman aşımı')} return []}); if (bz.length) { kotu.push('kayıt türü'); console.log('FAIL kayıt türü çelişkisi (varsayılan ile saklanan tür farklı) → ' + bz.join(', ')); } } /* 55.9 */
+    { const bz = await sinirli(p.evaluate(async () => {
+      // 46. tatbikatın oluşturduğu geçici karantina kaydının silinmesini bekle.
+      // Kalıcı tatbikat artığı ve normal bozuk kayıtlar yine hata sayılır.
+      const oku = () => Object.keys(localStorage).filter(k => k.startsWith('jarvisapp.bozuk.'));
+      let keys = oku();
+      for (let n=0; n<40 && keys.length && keys.every(k => /^jarvisapp\.bozuk\.__tatbikat_kayit\.\d+$/.test(k)); n++) {
+        await new Promise(r => setTimeout(r,50)); keys = oku();
+      }
+      return keys;
+    })).catch(e => {if (e.message==='sayfa dondu' && tekrar!==i) {kotu.push('kayıt denetimi');console.log('FAIL kayıt denetimi zaman aşımı')} return []}); if (bz.length) { kotu.push('kayıt türü'); console.log('FAIL kayıt türü çelişkisi (varsayılan ile saklanan tür farklı) → ' + bz.join(', ')); } } /* 55.9 */
     await H.b.close();
   }
   console.log(`${kotu.length ? '' : 'PASS '}katalog: ${say.ok}/${say.toplam} komut sağlam`);

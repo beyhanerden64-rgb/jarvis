@@ -414,6 +414,9 @@ setInterval(() => { if (timers.length && !document.hidden) renderTimers(); }, 10
 const NUM = { bir: 1, iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10, onbeş: 15, yirmi: 20, otuz: 30, kırk: 40, kırkbeş: 45, elli: 50, altmış: 60, yarım: 0.5 };
 function parseTimer(t) {
   if (sayacRet(katFold(t))) return null;
+  const sayac = globalThis.window?.jarvisSayacSuresi?.(t);
+  if (sayac?.hata) return null;
+  if (sayac) t = sayac.text;
   const m = t.match(/(\d+(?:[.,]\d+)?|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on beş|on|yirmi|otuz|kırk beş|kırk|elli|altmış|yarım)\s*(saniye|sn|dakika|dk|saat)(?:lık|lik)?\s*(?:sonra\s+)?(?:bir\s+)?(sayaç|zamanlayıcı|alarm|geri sayım|hatırlatma\s+(?:kur|ekle|ayarla|yap)|hatırlat|haber ver|uyar|söyle)(?![\p{L}\p{M}])/iu);
   if (!m) return null;
   const n = Number(String(m[1]).replace(',', '.')) || NUM[m[1].replace(/\s+/g, '').toLocaleLowerCase('tr-TR')];
@@ -890,15 +893,18 @@ function yerelCoz0(t) {
     .replace(/^(?:(?:hey )?(?:saturn|jarvis|ayse)[,:]? )?/,'').replace(/^lutfen /,'').replace(/ lutfen$/,'');
   if (sayacRet(z))
     return {text:t,local:'Sayaç ve hatırlatmalarda değişiklik yapmadım.'};
+  const sayac = window.jarvisSayacSuresi?.(t);
+  if (sayac?.hata) return {text:t,local:sayac.hata};
+  if (sayac) t = sayac.text;
   const zamanHatasi = window.jarvisZamanKontrol?.(t);
   if (zamanHatasi) return {text:t, local:'⏰ Kurmadım: ' + zamanHatasi};
-  const frac = z.match(/^(\d{1,4}[.,]\d{1,3})\s+(saniye|dakika|saat)\s+(sayac|alarm|zamanlayici)\s+(kur|baslat|ayarla)$/);
+  const frac = !sayac && z.match(/^(\d{1,4}[.,]\d{1,3})\s+(saniye|dakika|saat)\s+(sayac|alarm|zamanlayici)\s+(kur|baslat|ayarla)$/);
   if (frac) {
     const ms=Math.round(Number(frac[1].replace(',','.'))*{saniye:1000,dakika:60000,saat:3600000}[frac[2]]);
     if(ms<1000||ms>86400000||ms%1000) return {text:t,local:'Süreyi 1 ile 86400 arasında tam saniye olarak belirt.'};
     t=(ms%3600000===0 ? ms/3600000+' saat' : ms%60000===0 ? ms/60000+' dakika' : ms/1000+' saniye')+' sayaç kur';
   }
-  if (!frac && /\d[.,]\d+\s+(saniye|dakika|saat)\b.*\b(sayac|alarm|zamanlayici)\b/.test(z))
+  if (!sayac && !frac && /\d[.,]\d+\s+(saniye|dakika|saat)\b.*\b(sayac|alarm|zamanlayici)\b/.test(z))
     return {text:t,local:'Kesirli süreyi netleştirir misin? Örneğin “1,5 dakika sayaç kur”.'};
   const fast = window.SaturnCore?.route?.(t);
   if (fast) return { text:t, local:fast };

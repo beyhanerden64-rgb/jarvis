@@ -62,3 +62,18 @@ assert.equal(y.unique([{u:'https://aa.ornek.com.tr/1',t:'bir'},{u:'https://bb.or
  c.localCommand('İnternetten bilimsel araştırma ara');c.localCommand('dur');await delay();assert.equal(say,n);
  console.log('PASS Sahte ağda iki alan adı, talimat ayıklama, iptal, sürdürme, özel veri ve bilgisayar teyidi');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+  const app=read('app.js'), clock={window:{},setTimeout(){}};
+  vm.runInNewContext(read('cumle.js'),clock);
+  vm.runInNewContext(app.slice(app.indexOf('const NUM ='),app.indexOf('\n}\n',app.indexOf('function parseTimer(t)'))+3)+
+    app.slice(app.indexOf('const katFold ='),app.indexOf('let katSoz'))+
+    app.slice(app.indexOf('function sayacRet'),app.indexOf('function yerelCoz0')),clock);
+  for (const [q,s] of [['yirmi beş dakika sayaç kur',1500],['bir saat otuz dakika sayaç kur',5400],
+    ['1,5 dakika sayaç kur',90],['Satürn, yarım saat zamanlayıcı başlat',1800],['sayaç kur elli beş saniye',55],
+    ['1 saat ve 15 dakika geri sayım',4500],['yirmi dört saat sayaç kur',86400],
+    ['eksi beş dakika sayaç kur',0],['-15 dakika sayaç kur',0],['0,5 saniye sayaç kur',0],
+    ['bir saat 65 dakika sayaç kur',0],['25 saat sayaç kur',0],['on beş dakika sayaç kurma',0]])
+    assert.equal(clock.parseTimer(q)?.ms ?? 0,s*1000,q);
+  console.log('PASS Sayaçta birleşik, kesirli, olumsuz ve sınır süreler');
+}

@@ -31,7 +31,7 @@ const {open,BR}=require('./ortak.cjs');
  console.log('PASS '+BR+' beş sahte yanıt, her biri bir kez ses kuyruğunda');
  const test=await p.evaluate(async()=>{
  let rows=[];
- for(const q of ['1,5 dakika sayaç kur','1.5 dakika sayaç kur','yarım saat sayaç kur','10 dakika sayaç kur','bir buçuk saat sayaç kur','25 dakika sayaç kur','on beş dakika sayaç kur','bir dakika sonra hatırlat','15 saniye sayaç kur','7 dakika sayaç kurma']){
+ for(const q of ['1,5 dakika sayaç kur','1.5 dakika sayaç kur','yarım saat sayaç kur','10 dakika sayaç kur','bir buçuk saat sayaç kur','25 dakika sayaç kur','on beş dakika sayaç kur','bir dakika sonra hatırlat','15 saniye sayaç kur','7 dakika sayaç kurma','yirmi beş dakika sayaç kur','bir saat otuz dakika sayaç kur','eksi beş dakika sayaç kur','-5 dakika sayaç kur']){
  const m=timers.length; window.__lastUserMsg=Date.now();
  await Promise.race([typedTurn(q,false),new Promise(r=>setTimeout(r,2600))]);
  rows.push([q,timers.length-m,timers.slice(m).map(t=>Math.round((t.end-Date.now())/1000))]);timers.slice(m).forEach(t=>cancelTimer(t.id));
@@ -53,22 +53,22 @@ const {open,BR}=require('./ortak.cjs');
    if(n!==null){const m=msg.match(/= ([-0-9,]+)/);a(m && Math.abs(Number(m[1].replace(',','.'))-n)<1e-6,q)}
    else a(msg.includes('Sonlu bir sayısal sonuç alınamadı'),q);
  }
- for(const [i,s] of [90,90,1800,600,5400,1500,900,null,15,0].entries()){
+ for(const [i,s] of [90,90,1800,600,5400,1500,900,null,15,0,1500,5400,0,0].entries()){
    if(s===null)continue;
    a.equal(test[i][1],s?1:0,test[i][0]);if(s)a(Math.abs(test[i][2][0]-s)<=3,test[i][0]);
  }
  const voice=await p.evaluate(()=>{
   const trials=[];
-  for(const q of ['7 dakika sayaç kurma','sayaç kurmayın','10 dakika alarm başlatma','2 saat zamanlayıcı ayarlama','1,5 dakika sayaç kur','1.5 dakika sayaç kur']){
+  for(const q of ['7 dakika sayaç kurma','sayaç kurmayın','10 dakika alarm başlatma','2 saat zamanlayıcı ayarlama','1,5 dakika sayaç kur','1.5 dakika sayaç kur','yirmi beş dakika sayaç kur','bir saat otuz dakika sayaç kur','eksi beş dakika sayaç kur']){
    const m=timers.length; const msg=jarvisMerkez.canli(q);
    trials.push([timers.length-m,Math.round((timers[m]?.end-Date.now())/1000)||0,!!msg]);
    timers.slice(m).forEach(t=>cancelTimer(t.id));
   }return trials;
  });
  for(const [i,[n,sec,reply]] of voice.entries()){
-   a.equal(n,i<4?0:1);a(reply);if(n)a(Math.abs(sec-90)<2);
+   const expected=[0,0,0,0,90,90,1500,5400,0][i];a.equal(n,expected?1:0);a(reply);if(n)a(Math.abs(sec-expected)<2);
  }
- console.log('PASS '+BR+' sesli komut metni, 4 olumsuz komut ve 2 kesirli süre');
+ console.log('PASS '+BR+' sesli komut metni, olumsuz komutlar, kesirli ve birleşik süreler');
  const rescue=await p.evaluate(async()=>{
    const old=window.fetch;let calls=0,models=0,aborts=0;
    window.fetch=(u,opt={})=>{
