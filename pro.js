@@ -239,25 +239,44 @@
 
   /* ================= 7) GÜNLÜK NOT + GECE HAFIZA BİRLEŞTİRME ("rüya") ================= */
   async function dream(force) {
+    const permitted=()=>!document.hidden&&!store.get('guest',false)&&!window.SaturnCore?.restricted?.()&&!window.SaturnCore?.privateOff?.();
+    if(!permitted())return;
     const today = local(Date.now()).toISOString().slice(0, 10);
     if (!force && (opt('dream') === '0' || store.get('dreamDay', '') === today)) return;
     const y0 = Date.parse(today + 'T00:00:00Z') - OFF - DAY, y1 = y0 + DAY;
-    const turns = archive.filter(x => x.t >= (force ? Date.now() - DAY : y0) && x.t < (force ? Date.now() : y1));
+    const turns = archive.filter(x => !x.private&&!x.incognito&&!x.hidden&&!x.deleted&&x.t >= (force ? Date.now() - DAY : y0) && x.t < (force ? Date.now() : y1));
     store.set('dreamDay', today);
     if (turns.length < 2) return;
     const convo = turns.map(x => `B: ${short(x.q, 300)}\nJ: ${short(x.a, 400)}`).join('\n').slice(-12000);
-    const known = items.filter(i => i.kind === 'memory').map(i => '- ' + short(i.text, 120)).join('\n').slice(0, 4000);
+    const known = items.filter(i => i.kind === 'memory'&&!i.private&&!i.arsiv&&!i.archived&&!i.hidden&&!i.incognito).map(i => '- ' + short(i.text, 120)).join('\n').slice(0, 4000);
     const sys = 'Sen SATÜRN’ün gece hafıza birleştirme ajanısın. Konuşmalardan günlük bir not çıkar ve yalnızca Beyhan’ın açıkça söylediği, kalıcı ve yeni bilgileri seç (tercihler, kişiler, işler, kararlar). Sağlık, kimlik, şifre ve para hesap bilgisi yazma. Zaten bilinenleri tekrar etme. YALNIZCA JSON: {"gunluk":"3-5 kısa madde, \\n ile","kalici":["en fazla 3 kısa bilgi"]}';
     const r = await api('/api/chat', { method: 'POST', body: JSON.stringify({ tier: 'quick', system: sys, messages: [{ role: 'user', content: `BİLİNENLER:\n${known || '-'}\n\nKONUŞMALAR (${today} öncesi gün):\n${convo}` }] }) });
     if (!r.ok) throw Error('rüya ajanı yanıt alamadı');
     const j = JSON.parse(((await r.text()).match(/\{[\s\S]*\}/) || ['{}'])[0]);
     const d = new Date(y0 + OFF).toISOString().slice(0, 10);
-    if (j.gunluk) saveItem({ kind: 'note', title: 'Günlük · ' + d, text: String(j.gunluk).slice(0, 1500), src: 'rüya' });
-    const have = items.filter(i => i.kind === 'memory').map(i => fold(i.text));
-    const added = [];
-    for (const f of (j.kalici || []).slice(0, 3)) { const ff = fold(f); if (f && f.length > 5 && !have.some(h => h.includes(ff) || ff.includes(h))) { saveItem({ kind: 'memory', text: String(f).slice(0, 300), src: 'rüya' }); added.push(f); } }
-    logOp('rüya', [d], 'başarılı', `günlük not${added.length ? ' + ' + added.length + ' yeni bilgi' : ''}`);
-    note(`Dünün günlüğünü yazdım${added.length ? ' ve ' + added.length + ' yeni şey öğrendim: ' + added.join('; ') : ''}. (HAFIZA / notlar)`, added.length ? () => { items = items.filter(i => !(i.kind === 'memory' && i.src === 'rüya' && added.includes(i.text))); persist(); } : undefined);
+    if(!permitted())return;
+    const title=force?'Günlük · Son 24 saat':'Günlük · '+d;
+    const journal=typeof j.gunluk==='string'&&j.gunluk.trim();
+    const ids=[];
+    if(journal){
+      const id=saveItem({kind:'note',title,text:journal.slice(0,1500),src:'rüya'});
+      if(!id)throw Error('Günlük kaydedilemedi.');
+      ids.push(id);
+    }
+    const have=items.filter(i=>i.kind==='memory').map(i=>fold(i.text));
+    for(const f of (Array.isArray(j.kalici)?j.kalici:[]).slice(0,3)){
+      if(typeof f!=='string'||f.trim().length<6)continue;
+      const ff=fold(f);
+      if(have.some(h=>h.includes(ff)||ff.includes(h)))continue;
+      const id=saveItem({kind:'memory',text:f.slice(0,300),src:'rüya'});
+      if(!id)throw Error(ids.length?'Kısmi kayıt. Son bilgi kaydedilemedi.':'Bilgi kaydedilemedi.');
+      ids.push(id);have.push(ff);
+    }
+    if(!ids.length)return;
+    const created=items.filter(x=>ids.includes(x.id));
+    const result=(journal?'Günlük kaydedildi. ':'')+(ids.length-Number(!!journal))+' yeni bilgi kaydedildi.';
+    logOp('rüya',[d],'başarılı',result);
+    note(result,()=>permitted()&&created.length===ids.length&&created.every(x=>items.includes(x))&&persist(items.filter(x=>!created.includes(x))));
   }
   setInterval(() => { if (phase === 'idle' && !answering) dream().catch(onerr); }, 10 * MIN); setTimeout(() => { if (phase === 'idle' && !answering) dream().catch(onerr); }, 45000);
 

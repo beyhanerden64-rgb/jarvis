@@ -15,7 +15,7 @@
   const todayK = () => isoLocal(now()).slice(0, 10);
   const tl = v => (Math.round(v * 100) / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + ' TL';
   const nm = p => (typeof aiName === 'function' ? aiName(p) : p.ad);
-  const runTool = async (line, show = true) => { const r = await window.jarvisRunTools([line], { voiceTurn: false, say: () => {} }); const t = r.text.replace(/^[a-z_]+(?:\|[^\n:]*)?: (?:BAŞARILI|BAŞARISIZ) — /gm, ''); if (show) bubble('ai', t); return t; };
+  const runTool = async (line, show = true) => { const r = await window.jarvisRunTools([line], { voiceTurn: false, say: () => {} }); if(!r?.text||/BAŞARISIZ|İPTAL —|KAYDEDİLEMEDİ/.test(r.text))throw Error(r?.text||'İşlem doğrulanamadı.');const t = r.text.replace(/^[a-z_]+(?:\|[^\n:]*)?: (?:BAŞARILI|BAŞARISIZ) — /gm, ''); if (show) bubble('ai', t); return t; };
   const amount = s => { const m = String(s).match(/(\d{1,3}(?:[.\s]\d{3})+|\d+)(?:[,.](\d{1,2}))?\s*(?:(bin|k)(?![a-zçğıöşü]))?/i); /* 55.0: “1500 kartla” → 1.500.000 oluyordu */ if (!m) return NaN; let v = Number(m[1].replace(/[.\s]/g, '') + (m[2] ? '.' + m[2] : '')); if (m[3]) v *= 1000; return v; };
 
   /* ================= 1) KOMUT PALETİ ================= */
@@ -83,7 +83,7 @@
   document.body.append(el('button', { id: 'satBolt', type: 'button', title: 'Gelişmiş arama (Ctrl+Shift+K)', 'aria-label': 'Komut paleti', onclick: () => palette() }, '⚡'));
 
   /* ================= 2) AKILLI HIZLI KAYIT ================= */
-  const patientIn = t => { const f = fold(t), L = []; for (const p of P()) { const full = fold(p.ad), firstN = full.split(' ')[0]; if ((' ' + f).includes(' ' + full)) return p; if (firstN.length >= 3 && new RegExp('(^|\\s)' + firstN + "('|’)?\\w{0,4}(\\s|$)").test(f)) L.push(p); } patientIn.cok = L.length > 1 ? L : null; return L.length === 1 ? L[0] : null; }; /* 55.9.1: aynı adlı iki hasta varsa seçmez, sorar */
+  const patientIn = t => { const f = fold(t), L = [], exact=[]; for (const p of P()) { const full = fold(p.ad), firstN = full.split(' ')[0]; if ((' ' + f).includes(' ' + full)){exact.push(p);continue} if (firstN.length >= 3 && new RegExp('(^|\\s)' + firstN + "('|’)?\\w{0,4}(\\s|$)").test(f)) L.push(p); } if(exact.length){const best=Math.max(...exact.map(x=>x.ad.length)),rows=exact.filter(x=>x.ad.length===best);patientIn.cok=rows.length>1?rows:null;return rows.length===1?rows[0]:null} patientIn.cok = L.length > 1 ? L : null; return L.length === 1 ? L[0] : null; }; /* 55.9.1: aynı adlı iki hasta varsa seçmez, sorar */
   function quickCapture(t0) {
     const t = String(t0 || '').trim(), f = fold(t);
     if (t.length > 120 || /\?$/.test(t)) return null;
@@ -91,7 +91,7 @@
     if (!p && patientIn.cok && /(odedi|verdi|yatirdi|borclu|borcu var|veresiye|odemedi|seans (yapildi|yaptik|bitti)|seansi (yapildi|bitti))/.test(f)) return `👥 Hangisi? ${patientIn.cok.map(x => x.ad).join(' mı, ')} mı? Soyadıyla tekrar söyle; henüz hiçbir şey yazmadım.`;
     // hasta ödemesi
     if (p && a > 0 && /(odedi|verdi|yatirdi|getirdi|tahsil|nakit|kartla|eft|havale)/.test(f)) {
-      setTimeout(async () => { try { const amt = String(a).replace('.', ','); const R = store.get('receivables', []).filter(r => fold(r.ad) === fold(p.ad) && r.tutar - (r.odenen || []).reduce((s, x) => s + x.amt, 0) > 0); const txt = await runTool(R.length ? `alacak|ode|${p.ad}|${amt}` : `kasa|gelir|${amt}|${p.ad} ödeme`, false); bubble('ai', `⚡ ${nm(p)} → ${tl(a)} kasaya gelir yazıldı${R.length ? ' ve açık alacağından düşüldü' : ''}.\n${txt}`); } catch (e) { note(e.message); } }, 5);
+      setTimeout(async () => { try { const amt = String(a).replace('.', ','); const R = store.get('receivables', []).filter(r => fold(r.ad) === fold(p.ad) && r.tutar - (r.odenen || []).reduce((s, x) => s + x.amt, 0) > 0); const txt = await runTool(R.length ? `alacak|ode|${p.ad}|${amt}` : `kasa|gelir|${amt}|${p.ad} ödeme`, false); bubble('ai', `⚡ ${nm(p)} · ${tl(a)}\n${txt}`); } catch (e) { note(e.message); } }, 5);
       return `⚡ ${nm(p)} ödemesi kaydediliyor (${tl(a)})…`;
     }
     // hasta borcu
@@ -102,14 +102,16 @@
     // gider
     if (!p && a > 0 && (m = f.match(/^(.{2,40}?)\s+(?:icin\s+)?[\d.,]+\s*(?:bin|k)?\s*(?:tl|lira)?\s*(odedim|harcadim|verdim|aldim|odendi)$/)) && !(/aldim$/.test(f) && /gelir|maas|ucret|kazanc|tahsil/.test(f))) { setTimeout(() => runTool(`kasa|gider|${String(a).replace('.', ',')}|${m[1]}`).catch(e => note(e.message)), 5); return `⚡ Gider kaydediliyor: ${m[1]} ${tl(a)}…`; }
     // hasta notu
-    if (p && (m = t.match(/^\S+(?:\s+\S+)?\s+(?:hakkında|için)?\s*not[:\s]+(.{4,})$/i))) { window.jarvisZeki?.snap('not: ' + p.ad); p.notlar = [...(p.notlar || []), { t: Date.now(), not: m[1] }].slice(-50); if (typeof savePatients === 'function') savePatients(); return `📝 ${nm(p)} dosyasına not eklendi.`; }
+    if (p && (m = t.match(/^\S+(?:\s+\S+)?\s+(?:hakkında|için)?\s*not[:\s]+(.{4,})$/i))) { window.jarvisZeki?.snap('not: ' + p.ad); p.notlar = Array.isArray(p.notlar)?[...p.notlar,{t:Date.now(),not:m[1]}]:(p.notlar?p.notlar+'\n':'')+m[1]; if (typeof savePatients === 'function') savePatients(); return `📝 ${nm(p)} dosyasına not eklendi.`; }
     return null;
   }
 
   /* ================= 3) SEANS SERİSİ PLANLAYICI ================= */
   const DAYSET = { 1: [3], 2: [2, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6] };
   function planSeries(pq, nRaw, perWeekRaw, timeRaw, startRaw) {
-    const p = P().find(x => fold(x.ad) === fold(pq)) || (typeof findPatient === 'function' ? findPatient(pq) : null);
+    const matching=P().filter(x=>fold(x.ad)===fold(pq));
+    if(matching.length>1)throw Error('Birden fazla dosya eşleşti.');
+    const p = matching[0] || (typeof findPatient === 'function' ? findPatient(pq) : null);
     const N = Math.max(1, Math.min(40, parseInt(nRaw, 10) || 10)), W = Math.max(1, Math.min(6, parseInt(perWeekRaw, 10) || 3));
     const tm = (String(timeRaw || '').match(/(\d{1,2})[:.]?(\d{2})?/) || []); let H = tm[1] ? +tm[1] : 14, M = tm[2] ? +tm[2] : 0, learned = false;
     if (!tm[1] && p?.seanslar?.length >= 2) { const c = {}; for (const x of p.seanslar) { const h = new Date(x.t).getHours(); if (h >= 8 && h <= 19) c[h] = (c[h] || 0) + 1; } const best = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; if (best && best[1] >= 2) { H = +best[0]; M = 0; learned = true; } }
@@ -130,7 +132,19 @@
     return { name, p, out, N, W, learned, H };
   }
   function planText(r) { const fmt = s => new Date(s).toLocaleString('tr-TR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); return `📆 ${r.name}: ${r.out.length} seans, haftada ${r.W} (pazar ve resmi tatiller atlandı, mevcut randevularla çakışma yok${r.learned ? `; saat, hastanın her zamanki saati ${String(r.H).padStart(2, '0')}:00` : ''})\n${r.out.map((s, i) => `${i + 1}. ${fmt(s)}`).join('\n')}`; }
-  function planCommit(r) { window.jarvisZeki?.snap('seans serisi: ' + r.name); r.out.forEach((s, i) => saveItem({ kind: 'task', text: `Seans: ${r.name} (${i + 1}/${r.out.length})`, due: s })); if (r.p) { r.p.paket = r.out.length; r.p.paketBas = Date.now(); if (typeof savePatients === 'function') savePatients(); } return `✓ ${r.out.length} seans takvime eklendi${r.p ? ' ve ' + r.out.length + ' seanslık paket başlatıldı' : ''}.`; }
+  function planCommit(r) { window.jarvisZeki?.snap('seans serisi: ' + r.name); if(!r.out.length||r.p&&!P().includes(r.p)||r.out.some(s=>!window.jarvisValidDue(s)||IT().some(x=>x.kind==='task'&&!x.done&&x.due===s)))return 'Takvim veya dosya değişti. Planı yeniden oluşturun.';
+    const ids=[];
+    for(const [i,due] of r.out.entries()){
+      const id=saveItem({kind:'task',text:`Seans: ${r.name} (${i+1}/${r.out.length})`,due});
+      if(!id){
+        if(ids.length&&!persist(IT().filter(x=>!ids.includes(x.id))))return 'Seanslar kısmen eklendi. Takvimi kontrol edin.';
+        return 'Seri kaydedilemedi. Paket başlatılmadı.';
+      }
+      ids.push(id);
+    }
+     if (r.p) { r.p.paket = r.out.length; r.p.paketBas = Date.now();try{savePatients()}catch{
+      return persist(IT().filter(x=>!ids.includes(x.id)))?'Paket kaydedilemedi. Yeni takvim kayıtları geri alındı.':'Kayıt kısmi. Dosya ve takvimi kontrol edin.';
+    } } return `✓ ${r.out.length} seans takvime eklendi${r.p ? ' ve ' + r.out.length + ' seanslık paket başlatıldı' : ''}.`; }
   function planCard(r) { const b = bubble('ai', planText(r)); b.el.append(el('div', { class: 'tool' }, el('button', { type: 'button', class: 'yes', onclick: ev => { ev.target.disabled = true; note(planCommit(r)); } }, '✓ Takvime ekle'), r.p?.tel ? el('button', { type: 'button', onclick: () => window.open(`https://wa.me/${String(r.p.tel).replace(/\D/g, '').replace(/^0/, '90')}?text=${encodeURIComponent(`Merhaba ${r.name.split(' ')[0]}, seans programınız:\n` + r.out.map((s, i) => `${i + 1}) ${new Date(s).toLocaleString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`).join('\n') + '\nFİZYOVİTA')}`, '_blank', 'noopener') }, '💬 Hastaya gönder') : null)); }
 
   /* ================= 4) AYLIK GELİR HEDEFİ ================= */

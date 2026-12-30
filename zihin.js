@@ -127,10 +127,22 @@
     return top;
   };
   function consolidate() {
-    const M = mem().filter(i => !i.arsiv).sort((a, b) => (b.created || 0) - (a.created || 0)); let n = 0;
-    for (let i = 0; i < M.length; i++) for (let j = i + 1; j < M.length; j++) { if (M[j].arsiv || M[i].arsiv) continue; if (jac(M[i].text, M[j].text) >= 0.8) { M[j].arsiv = true; M[j].arsivNeden = 'kopya: ' + short(M[i].text, 60); n++; } }
-    if (n) { persist(); log('hafıza', `${n} kopya anıyı birleştirdim (arşive aldım, silinmedi)`, 'aynı bilgiyi iki kez taşımak yanıtları şişiriyor'); }
-    S.set('consDay', ymd()); return n;
+    if(guest()||window.SaturnCore?.restricted?.()||window.SaturnCore?.privateOff?.())return 0;
+    // Benzer cümleler farklı tarihler ve olumsuz ifadeler içerebilir. Yalnız birebir tekrarları arşivle.
+    const seen=new Map(),edits=new Map();
+    const M=mem().filter(i=>!i.private&&!i.pin&&!i.arsiv&&!i.archived&&!i.deleted&&!i.hidden&&!i.incognito)
+      .sort((a,b)=>(b.created||0)-(a.created||0));
+    for(const i of M){
+      const k=String(i.text||'').normalize('NFC').trim().replace(/\s+/g,' ');
+      if(!k)continue;
+      if(!seen.has(k)){seen.set(k,i);continue}
+      edits.set(i,{...i,arsiv:true,arsivNeden:'kopya: '+short(k,60),mt:Math.max(Date.now(),(i.mt||0)+1)});
+    }
+    if(edits.size){
+      if(!persist(IT().map(i=>edits.get(i)||i)))return -1;
+      log('hafıza',edits.size+' aynı kaydı arşivledim','Özel ve sabit kayıtlar korundu.');
+    }
+    S.set('consDay',ymd());return edits.size;
   }
   setTimeout(() => { if (S.get('consDay') !== ymd()) try { consolidate(); } catch {} }, 120000);
   // konuşmadan öğrenme (bütçeli) + çelişki yakalama
@@ -138,15 +150,18 @@
   const _rem = remember;
   remember = async (q, a) => { const r = await _rem(q, a); if (r === false) return false; try { if (!guest() && opt('zihinLearn') !== '0' && ++turns % 6 === 0) setTimeout(() => learnFromChat().catch(() => {}), 4000); } catch {} return r; };
   async function learnFromChat(force) {
+    const allowed=()=>!guest()&&!window.SaturnCore?.restricted?.()&&!window.SaturnCore?.privateOff?.()&&!document.hidden;
+    if(!allowed())return 0;
     const d = S.get('learnDay', {}); const n = d.k === ymd() ? d.n : 0; if (!force && n >= 5) return;
     S.set('learnDay', { k: ymd(), n: n + 1 });
     const last = chat.messages.slice(-12).map(m => (m.role === 'user' ? 'Beyhan: ' : 'SATÜRN: ') + short(m.content, 500)).join('\n');
-    const known = mem().filter(i => !i.arsiv).slice(-80).map(i => `[${i.id}] ${short(i.text, 140)}`).join('\n');
+    const known = mem().filter(i => !i.arsiv&&!i.private&&!i.archived&&!i.hidden&&!i.incognito).slice(-80).map(i => `[${i.id}] ${short(i.text, 140)}`).join('\n');
     const sys = 'Kişisel asistanın hafıza yöneticisisin. YALNIZ JSON döndür. Sadece Beyhan’ın KENDİSİNİN açıkça söylediği, kalıcı ve ileride işe yarayacak bilgileri seç (kim olduğu, işleri, tercihleri, kişiler, düzenli alışkanlıklar, kararlar). Geçici şeyleri, senin önerilerini, internetten gelen bilgileri, tahminleri ALMA. Hiçbiri yoksa boş dizi.\nBiçim: {"yeni":["kısa üçüncü şahıs cümle", en fazla 3],"celiski":[{"id":"eski kayıt id","yeni":"güncel doğru bilgi"}],"amac":["Beyhan’ın açıkça söylediği uzun vadeli amaç (yoksa boş)"]}';
     let j = {}; try { j = JSON.parse(((await window.jarvisResearch.ask(sys, `BİLİNENLER:\n${known || '(yok)'}\n\nSON KONUŞMA:\n${last}`, 'quick')).match(/\{[\s\S]*\}/) || ['{}'])[0]) || {}; } catch { j = {}; }
+    if(!allowed())return 0;
     const have = mem().map(i => i.text); let added = 0;
-    for (const f of (j.yeni || []).slice(0, 3)) { const t = String(f).trim(); if (t.length < 8 || have.some(h => jac(h, t) >= 0.6)) continue; saveItem({ kind: 'memory', text: t.slice(0, 300), src: 'öğrendim' }); added++; log('hafıza', 'Öğrendim: ' + t, 'konuşmada söyledin'); }
-    for (const c of (j.celiski || []).slice(0, 2)) { const old = mem().find(i => i.id === c.id); if (!old || !c.yeni) continue; const b = bubble('ai', `🧠 Bir çelişki fark ettim:\nEskiden bildiğim: “${old.text}”\nŞimdi anladığım: “${c.yeni}”\nGüncelleyeyim mi?`); b.el.append(el('div', { class: 'tool' }, el('button', { type: 'button', class: 'yes', onclick: () => { old.text = String(c.yeni).slice(0, 300); old.created = Date.now(); persist(); log('hafıza', 'Güncelledim: ' + c.yeni, 'çelişkiyi Beyhan onayladı'); b.el.querySelectorAll('button').forEach(x => x.disabled = true); } }, 'Evet, güncelle'), el('button', { type: 'button', onclick: () => b.el.querySelectorAll('button').forEach(x => x.disabled = true) }, 'Hayır, eskisi doğru'))); }
+    for (const f of (j.yeni || []).slice(0, 3)) { const t = String(f).trim(); if (t.length < 8 || have.some(h => jac(h, t) >= 0.6)) continue; if(!saveItem({ kind: 'memory', text: t.slice(0, 300), src: 'öğrendim' }))throw Error('Yeni bilgi kaydedilemedi.');have.push(t);added++; log('hafıza', 'Öğrendim: ' + t, 'konuşmada söyledin'); }
+    for (const c of (j.celiski || []).slice(0, 2)) { const old = mem().find(i => i.id === c.id&&!i.private&&!i.arsiv); if (!old || !c.yeni) continue; const b = bubble('ai', `🧠 Bir çelişki fark ettim:\nEskiden bildiğim: “${old.text}”\nŞimdi anladığım: “${c.yeni}”\nGüncelleyeyim mi?`); b.el.append(el('div', { class: 'tool' }, el('button', { type: 'button', class: 'yes', onclick: () => { if(!allowed()||!IT().includes(old)||!saveItem({...old,text:String(c.yeni).slice(0,300)}))return note('Hafıza güncellenemedi.'); log('hafıza', 'Güncelledim: ' + c.yeni, 'çelişkiyi Beyhan onayladı'); b.el.querySelectorAll('button').forEach(x => x.disabled = true); } }, 'Evet, güncelle'), el('button', { type: 'button', onclick: () => b.el.querySelectorAll('button').forEach(x => x.disabled = true) }, 'Hayır, eskisi doğru'))); }
     for (const g of (j.amac || []).slice(0, 1)) { const t = String(g).trim(); if (t.length < 6 || goals().some(x => jac(x.text, t) >= 0.5)) continue; const b = bubble('ai', `🎯 Konuşmamızdan bir amaç çıkardım: “${t}”. Uzun vadeli amaçlarına ekleyeyim mi? Eklersem kararlarımda bunu gözetirim.`); b.el.append(el('div', { class: 'tool' }, el('button', { type: 'button', class: 'yes', onclick: () => { note(addGoal(t)); b.el.querySelectorAll('button').forEach(x => x.disabled = true); } }, 'Ekle'), el('button', { type: 'button', onclick: () => b.el.querySelectorAll('button').forEach(x => x.disabled = true) }, 'Hayır'))); }
     return added;
   }
@@ -157,8 +172,10 @@
     const pins = M.filter(i => i.pin).length, arch = mem().filter(i => i.arsiv).length;
     return `🧠 SENİN HAKKINDA BİLDİKLERİM (${M.length} kayıt${pins ? `, ${pins} sabitlenmiş` : ''}${arch ? `, ${arch} arşivde` : ''})\n` + Object.entries(by).map(([k, v]) => `\n${k}\n` + v.slice(0, 12).map(i => `• ${i.pin ? '📌 ' : ''}${short(i.text, 160)}`).join('\n') + (v.length > 12 ? `\n… +${v.length - 12}` : '')).join('\n') + (goals().length ? `\n\n🎯 Amaçların\n${goals().map(g => '• ' + g.text).join('\n')}` : '') + '\n\nYanlış olan varsa “unut: …”, önemli olanı “sabitle: …” de.';
   }
-  function forget(q) { const f = fold(q).trim(); if (f.length < 3) return 'Neyi unutayım? “unut: …”'; const hit = mem().filter(i => fold(i.text).includes(f)); if (!hit.length) return `“${q}” geçen bir hafıza kaydı bulamadım.`; confirmAction(`${hit.length} hafıza kaydı silinsin mi?\n${hit.slice(0, 5).map(i => '• ' + short(i.text, 90)).join('\n')}`).then(ok => { if (!ok) return note('Vazgeçildi.'); const ids = new Set(hit.map(i => i.id)); items = IT().filter(i => !ids.has(i.id)); persist(); log('hafıza', `${hit.length} kaydı unuttum: “${q}”`, 'Beyhan istedi'); note(`✓ ${hit.length} kayıt silindi.`); }); return `🗑 “${q}” geçen ${hit.length} kayıt bulundu — onaylarsan silerim.`; }
-  function pin(q) { const f = fold(q); const hit = mem().find(i => fold(i.text).includes(f)); if (!hit) return 'Böyle bir kayıt bulamadım.'; hit.pin = !hit.pin; persist(); return hit.pin ? `📌 Sabitlendi — her yanıtta dikkate alacağım: “${short(hit.text, 100)}”` : 'Sabitleme kaldırıldı.'; }
+  function forget(q) { const f = fold(q).trim(); if (f.length < 3) return 'Neyi unutayım? “unut: …”'; const hit = mem().filter(i => !i.private&&fold(i.text).includes(f)); if (!hit.length) return `“${q}” geçen bir hafıza kaydı bulamadım.`; confirmAction(`${hit.length} hafıza kaydı silinsin mi?\n${hit.slice(0, 5).map(i => '• ' + short(i.text, 90)).join('\n')}`).then(ok => { if (!ok) return note('Vazgeçildi.'); const ids = new Set(hit.map(i => i.id)); if(guest()||window.SaturnCore?.restricted?.()||!hit.every(i=>IT().includes(i))||!persist(IT().filter(i=>!ids.has(i.id))))return note('Silme doğrulanamadı.'); log('hafıza', `${hit.length} kaydı unuttum: “${q}”`, 'Beyhan istedi'); note(`✓ ${hit.length} kayıt silindi.`); }); return `🗑 “${q}” geçen ${hit.length} kayıt bulundu — onaylarsan silerim.`; }
+  function pin(q) { const f=fold(q).trim();if(!f||guest()||window.SaturnCore?.restricted?.())return 'Hafıza kullanılamıyor.';const hit=mem().find(i=>!i.private&&!i.arsiv&&fold(i.text).includes(f)); if (!hit) return 'Böyle bir kayıt bulamadım.'; const pinned=!hit.pin;
+    if(!persist(IT().map(i=>i===hit?{...i,pin:pinned,mt:Math.max(Date.now(),(i.mt||0)+1)}:i)))return 'Sabitleme kaydedilemedi.';
+    return pinned ? `📌 Sabitlendi — her yanıtta dikkate alacağım: “${short(hit.text, 100)}”` : 'Sabitleme kaldırıldı.'; }
 
   /* ================= KENDİNİ TANI (gerçek durumdan) ================= */
   function selfModel() {
@@ -213,7 +230,7 @@
     if (/^(kendini tanit|nasilsin satürn|nasilsin saturn|durumun ne|oz durum|kendin hakkinda)$/.test(f)) return selfModel();
     if ((m = f.match(/^(?:irade|otonomi|zihin) seviyesi\s*([012])$|^(?:irade|zihin)\s*([012])$/))) { const v = m[1] || m[2]; store.set('set.zihin', v); renderPanel(); log('ayar', 'İrade seviyesi → ' + v, 'Beyhan değiştirdi'); return ['🔕 İrade kapalı: yalnız sorduğunda çalışırım.', '🧭 Öneri modu: kendi gündemimden işler önerir, onayınla yaparım.', '🤖 Özerk mod: boştayken (09–21 arası, günde en çok ' + budget() + ' kez) güvenli işleri kendim yaparım; mesaj gönderme, para kaydı, silme, bilgisayar değişikliği yine onayınla.'][+v]; }
     if (/^(kendi karar ver|simdi bir karar ver|kendin bir is sec|inisiyatif al|ne yapmak istersin)$/.test(f)) { tick(true).catch(e => note(e.message)); return '🧭 Gündemime bakıyorum…'; }
-    if (/^(hafizayi duzenle|hafizayi temizle|kopyalari birlestir)$/.test(f)) { const n = consolidate(); return n ? `🧠 ${n} kopya anıyı birleştirdim (arşivde, silinmedi).` : '🧠 Hafıza zaten düzenli; kopya yok.'; }
+    if (/^(hafizayi duzenle|hafizayi temizle|kopyalari birlestir)$/.test(f)) { const n = consolidate(); if(n<0)return 'Arşivleme kaydedilemedi.';return n ? `🧠 ${n} kopya anıyı birleştirdim (arşivde, silinmedi).` : '🧠 Hafıza zaten düzenli; kopya yok.'; }
     if (/^(konusmadan ogren|bunu ogren|ogren bunlari)$/.test(f)) { learnFromChat(true).then(n => note(n ? `🧠 ${n} yeni şey öğrendim.` : '🧠 Yeni kalıcı bilgi çıkmadı.')).catch(e => note(e.message)); return '🧠 Son konuşmamızdan öğreniyorum…'; }
     return _lc(t0);
   };
