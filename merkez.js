@@ -190,6 +190,64 @@
     const due=[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
     return {due,metin:z.metin.replace(/^(?:için)(?:\s|$)|\siçin$/giu,' ').replace(/\s+/g,' ').trim()};
   }
+  const kilitli = () => guest() || window.SaturnCore?.restricted?.() || document.getElementById('lock')?.hidden===false;
+  function iptalHatirlat(raw) {
+    const z=taslakZamani(raw);
+    if(!z.due||!z.metin||kilitli())return 'Günü, saati ve adı doğrulayamadım. Kayıt değişmedi.';
+    const ad=x=>x.normalize('NFC').toLocaleLowerCase('tr-TR').trim().replace(/\s+/g,' ');
+    const eslesen=()=>items.filter(i=>i.kind==='task'&&!i.done&&!i.private&&i.due===z.due&&ad(i.text)===ad(z.metin));
+    const rows=eslesen();
+    if(rows.length!==1||typeof confirmAction!=='function')
+      return 'Tek bir eşleşme doğrulanamadı. Hiçbir hatırlatmayı değiştirmedim.';
+    const row=rows[0],{id,mt,text}=row,epoch=window.jarvisGec?.ep?.(),start=Date.now();
+    const gecerli=()=>!kilitli()&&epoch===window.jarvisGec?.ep?.()&&Date.now()>=start&&Date.now()-start<90000;
+    const label='“'+text+'” · '+z.due.replace('T',' ');
+    (async()=>{
+      if(!gecerli())return;
+      const ok=await confirmAction(label+' hatırlatması silinsin mi?',()=>{});
+      if(!gecerli())return;
+      const now=eslesen();
+      if(!ok||now.length!==1||now[0]!==row||row.id!==id||row.mt!==mt||row.text!==text)
+        return note('Hatırlatmayı silmedim.');
+      note(persist(items.filter(i=>i!==row))?'Hatırlatmayı sildim.':'Silme kaydedilemedi.');
+    })().catch(()=>note('Silme işlemi doğrulanamadı.'));
+    return 'Hatırlatmayı silmek için onay bekliyorum. '+label;
+  }
+  function ozelHatirlat(t) {
+    const s=sade(t),f=F(s);
+    if(!/\bhatirlat/.test(f)||/\b(?:onizle|onizleme|deneme modu)\b/.test(f))return null;
+    const sil=s.match(/^(.+?)\s+hat[ıi]rlat(?:[ıi]c[ıi]s[ıi]n[ıi]|mas[ıi]n[ıi])\s+(?:iptal et|sil|kald[ıi]r)$/iu);
+    if(sil){D.bekle=null;return iptalHatirlat(sil[1]);}
+    if(/\bhatirlat(?:icisini|masini)\b.*\b(?:sil\w*|iptal|kaldir\w*)\b/.test(f)){
+      D.bekle=null;return 'İptal isteği belirsiz. Kayıt değişmedi.';
+    }
+    const times=s.match(/(?<![\d.])\d{1,2}[:.]\d{2}(?!\d|\.\d)/g);
+    if(!times||times.length<2)return null;
+    D.bekle=null;
+    const ask='Gün, saat ve başlığı tek tek belirtir misin? Kayıt eklemedim.';
+    if(kilitli()||times.length!==2)return ask;
+    const m=s.match(/^(?:bana\s+)?(bugün|yarın|öbür gün)?\s*(?:saat\s+)?(\d{1,2}[:.]\d{2})\s+(ve|ile|değil)\s+(?:(bugün|yarın|öbür gün)\s+)?(?:saat\s+)?(\d{1,2}[:.]\d{2})\s+(arasında\s+)?(.+?)\s+hatırlat$/iu);
+    if(!m||/\b(?:sil|iptal|hatirlat\w*|degil|her gun)\b/.test(F(m[7])))return ask;
+    const [,day='',a,op,day2,b,range,title]=m;
+    const parse=(d,h)=>taslakZamani((d+' '+h.replace('.',':')).trim()).due;
+    const first=parse(day,a),second=parse(day2||day,b);
+    if(!second)return ask;
+    if(F(op)==='degil'&&!range)return baslikKaydet(title,second);
+    if(!first||first===second||[first,second].some(x=>!(new Date(x)>new Date(Date.now()))))return ask;
+    if(range||F(op)==='ile'){
+      if(first>second||first.slice(0,10)!==second.slice(0,10))return ask;
+      D.bekle={t:Date.now(),soru:'hatirlat',ad:title,range:[first,second]};
+      return first.slice(11)+' ile '+second.slice(11)+' arasında tam olarak saat kaçta hatırlatayım? Henüz kaydetmedim.';
+    }
+    const dates=[first,second].filter(x=>!window.jarvisAyniGorev?.(title,x));
+    if(!dates.length)return 'İki hatırlatma da zaten kayıtlı.';
+    if(!hatirlatGrubu(title,dates))return 'Hatırlatmaları kaydedemedim.';
+    return dates.length+' yeni hatırlatma kaydettim. '+title+' · '+dates.map(x=>x.replace('T',' ')).join(' ve ');
+  }
+  function taslakSaat(s,due) {
+    const m=s.match(/^(?:hayır[ ,]+)?(?:(bugün|yarın|öbür gün)\s+)?(?:saat(?:i)?\s+)?(\d{1,2}[:.]\d{2})(?:['’]?(?:de|te|da|ta))?(?:\s+(?:olsun|yap|olarak değiştir))?$/iu);
+    return m&&taslakZamani((m[1]||due.slice(0,10))+' '+m[2].replace('.',':'));
+  }
   function taslakAc(s) {
     D.bekle=null;
     if(s.hata)return '⏰ Kurmadım: '+s.hata;
@@ -225,6 +283,12 @@
     if (b.soru === 'arastir') return cal(`araştır: ${s}`); if (b.soru === 'rota') return cal(`${s.replace(/['’]?(?:ya|ye|a|e)$/i, m => /['’]/.test(m) ? '' : m)} yol tarifi`);
     if (b.soru === 'hatirlat') {
       if (/^(?:iptal et|bos ver|istemiyorum|hatirlatma|yapma|vazgectim|kaydetme)$/.test(f))return 'Hatırlatma taslağını kapattım. Kayıt eklemedim.';
+      if(b.range&&!/hatirlat/.test(f)){
+        const [lo,hi]=b.range,z=taslakSaat(s,lo);
+        if(z?.due&&z.due>=lo&&z.due<=hi)return baslikKaydet(b.ad,z.due);
+        if(/\d[:.]\d/.test(s)){D.bekle=b;return 'Aralık içinde bir saat seç. Henüz kaydetmedim.';}
+        return null;
+      }
       if (_deneme(t) || ACRE.test(f) || /\b(?:kac|goster|sil|iptal|hatirlat\w*)\b/.test(f) || tam(t))return null;
       const z=taslakZamani(s);
       if(z.yok && (!z.ad || b.ad || URET.test(f) || BUL.test(f) || window.jarvisYurut?.plan?.(t) || window.jarvisIstek?.sec?.(t)))return null;
@@ -234,6 +298,9 @@
     if (b.soru === 'hatirlatAd') {
       if (!b.due || !s || /^(?:iptal et|bos ver|istemiyorum|hatirlatma|yapma|vazgectim|kaydetme)$/.test(f))
         return 'Hatırlatma taslağını kapattım. Kayıt eklemedim.';
+      const yeni=taslakSaat(s,b.due);
+      if(yeni?.due)return taslakAc({due:yeni.due});
+      if(yeni||(/\d[:.]\d{2}/.test(s)&&!/hatirlat/.test(f))){D.bekle=b;return 'Saati doğrulayamadım. Kayıt eklemedim.';}
       if (_deneme(t) || ACRE.test(f) || /\b(kac|nasil|nedir|goster|dur|devam|iptal|kaldir|sil|hatirlat|kaydetme)\b/.test(f) ||
           window.jarvisYurut?.plan?.(t) || window.jarvisIstek?.sec?.(t) || tam(t)) return null;
       return baslikKaydet(s,b.due);
@@ -345,7 +412,7 @@ const anlati = ANLATI(f) && !tam(t); /* “dün video izledim”, “müzik dinl
 
   /* yapay zekâya da aynı bağlam: “bu/diğeri” ne demek bilsin */
   try { const _i = instructions; instructions = v => { const s = _i(v); if (guest()) return s; const w = oynatici(), e = [D.liste && Date.now() - D.liste.t < 40 * 6e4 ? `Son video listesi: ${D.liste.L.slice(0, 3).map((x, i) => `${i + 1}) ${kisa(x.title, 50)}`).join(' ')}` : '', w ? `Açık oynatıcı: ${kisa(w.title, 60)}` : ''].filter(Boolean); return e.length ? s + '\nGÜNCEL BAĞLAM: ' + e.join('. ') + '.' : s; }; } catch {}
-  window.jarvisMerkez = { videoIptal, kip(v, fn) {
+  window.jarvisMerkez = { ozelHatirlat, videoIptal, kip(v, fn) {
     const onceki = sesli; try { sesli = !!v; return fn(); } finally { sesli = onceki; }
   }, onar, sesli: v => { sesli = !!v; }, tam, gecBul, dugmeler, dugmeBul, TEHLIKE, DOSYA, K, D, canli, yazim, sade, konu, F, zamanAl, yetenekler, sayilar, DURUM, coz: t => { const f = F(sade(yazim(t))); for (const o of [true, false]) for (const r of K) if (!!r.once === o) { let s = null; try { s = r.t(f, yazim(t)); } catch {} if (s) return { ...karar(r, s), arguments: { komut: r.k?.(s) || '' } }; } return null; } };
 })();

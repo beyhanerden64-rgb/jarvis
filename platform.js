@@ -102,12 +102,21 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
     return { id: rnd(8), tur, zaman: z || { tip: 'surekli' }, metin: short(metin, 200), url, sehir: (fold(text).match(/\b([a-z]+)(?:'?(?:da|de|ta|te)) hava/) || [])[1] || 'cizre', t: Date.now() };
   }
   async function pushCloud() { const G = S.get('bulut', []); if (!syncOn() || typeof sync === 'undefined') return false; await sync.writeFile('bulut-gorev.enc', await sync.encrypt({ gorevler: G, t: Date.now(), tz: 'Europe/Istanbul' })); S.set('bulutT', Date.now()); return true; }
-  async function addCloud(text) { const g = cloudTask(text), G = S.get('bulut', []); G.push(g); S.set('bulut', G.slice(-40)); let ok = false; try { ok = await pushCloud(); } catch {} return { g, ok }; }
-  const whenTxt = z => z.tip === 'surekli' ? '10 dakikada bir' : `${{ gunluk: 'her gün', hafta_ici: 'hafta içi her gün', hafta_sonu: 'hafta sonları', tek: z.tarih }[z.tip]} ${z.saat}`;
-  async function cloudStatus() { try { const r = await fetch('https://api.github.com/repos/beyhanerden64-rgb/jarvis/actions/runs?per_page=1', { cache: 'no-store' }); const j = await r.json(); const x = j.workflow_runs?.[0]; return x ? { t: Date.parse(x.updated_at), ok: x.conclusion === 'success', ad: x.name } : null; } catch { return null; } }
+  async function addCloud(text) { const g = cloudTask(text), G = S.get('bulut', []); G.push(g); if(G.length>40)throw Error('40 görev sınırı dolu.'); S.set('bulut', G);if(!S.get('bulut',[]).some(x=>x.id===g.id))throw Error('Görev kaydedilemedi.'); let ok = false; try { ok = await pushCloud(); } catch {} return { g, ok }; }
+  const whenTxt = z => z.tip === 'surekli' ? '30 dakikalık dönemlerde' : `${{ gunluk: 'her gün', hafta_ici: 'hafta içi her gün', hafta_sonu: 'hafta sonları', tek: z.tarih }[z.tip]} ${z.saat}`;
+  async function cloudStatus() {
+    try{
+      const r=await fetch('https://api.github.com/repos/beyhanerden64-rgb/jarvis/actions/workflows/saturn-watch.yml/runs?event=schedule&per_page=10',{cache:'no-store'});
+      if(!r.ok)return null;
+      const x=(await r.json()).workflow_runs?.find(v=>v.event==='schedule'&&v.path==='.github/workflows/saturn-watch.yml');
+      if(!x||!Number.isFinite(Date.parse(x.updated_at)))return null;
+      const state=x.status!=='completed'?'sürüyor':x.conclusion==='success'?'iş akışı tamamlandı':'başarı doğrulanamadı';
+      return {t:Date.parse(x.updated_at),state};
+    }catch{return null;}
+  }
   async function cloudText() {
     const G = S.get('bulut', []), st = await cloudStatus();
-    return `☁ 7/24 BULUT ZEKÂSI — telefon ve bilgisayar KAPALIYKEN de çalışan ${G.length} görev\n${G.map((g, i) => `${i + 1}. [${g.tur}] ${whenTxt(g.zaman)} — ${g.metin || g.url}`).join('\n') || '• Henüz görev yok — “bulut görevi: her sabah 08:00 ilaçlarımı hatırlat”'}\nBulut çalıştırıcısı (GitHub Actions, 10 dakikada bir): ${st ? `son çalışma ${new Date(st.t).toLocaleString('tr-TR')} ${st.ok ? '✓' : '⚠'}` : 'durum alınamadı'}\nŞifreli görev listesi: ${syncOn() ? (S.get('bulutT', 0) ? '✓ ' + new Date(S.get('bulutT', 0)).toLocaleString('tr-TR') + ' eşitlendi' : 'henüz gönderilmedi') : '✗ eşitleme kapalı (Ayarlar → Bağlantı: GitHub anahtarı + eşitleme şifresi)'}\nBir kez kurulum: “bulut kurulumu”. Sil: “bulut görevini sil: 1”.`;
+    return `☁ BULUT GÖREVLERİ · bu cihazdaki listede ${G.length} görev\n${G.map((g, i) => `${i + 1}. [${g.tur}] ${whenTxt(g.zaman)} — ${g.metin || g.url}`).join('\n') || '• Henüz görev yok — “bulut görevi: her sabah 08:00 ilaçlarımı hatırlat”'}\nGitHub zamanlayıcısı: ${st ? `son çalışma ${new Date(st.t).toLocaleString('tr-TR')} ${st.state}` : 'durum alınamadı'}\nKişisel görevin yürütülmesi ve telefona teslimi doğrulanmadı.\nŞifreli listenin son yüklemesi: ${syncOn() ? (S.get('bulutT', 0) ? new Date(S.get('bulutT', 0)).toLocaleString('tr-TR') + ' tarihinde kabul edildi' : 'henüz gönderilmedi') : '✗ eşitleme kapalı (Ayarlar → Bağlantı: GitHub anahtarı + eşitleme şifresi)'}\nBir kez kurulum: “bulut kurulumu”. Sil: “bulut görevini sil: 1”.`;
   }
   const cloudSetup = () => `☁ BULUT KURULUMU (bir kez, 3 dk — anahtarları SEN girersin)\n1. GitHub → beyhanerden64-rgb/jarvis → Settings → Secrets and variables → Actions → New repository secret:\n   • SATURN_SYNC_PASS = Satürn’deki eşitleme şifren (Ayarlar → Bağlantı)\n   • SATURN_GIST_ID = ${store.get('gistId', '') || '(eşitleme açılınca burada görünür)'}\n   • SATURN_NTFY = Ayarlar → Telefon bildirimi → “Bildirim kanalı” kutusundaki ad\n2. Telefona ntfy uygulamasını kur ve aynı kanala abone ol (zaten kuruluysa geç).\nBundan sonra bulut her 10 dakikada şifreli listeyi açar, zamanı gelen görevi yapar ve sana bildirir. Görev listesi ve bildirimler şifre/kanal olmadan okunamaz.`;
 
@@ -216,8 +225,8 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
   async function schedule(t) {
     const z = parseWhen(t); const tur = kindOf(t); const cmd = t.replace(/^(her\s+)?(sabah(?:ları|lari)?|öğlen?|ogle(?:n)?|akşam(?:ları|lari)?|aksam(?:lari)?|gece|gün|gun|hafta içi)\s*/i, '').replace(/^(saat\s*)?\d{1,2}([:.]\d{2})?\s*['’]?(?:de|da|te|ta)?\s*/i, '').trim();
     const out = [], cloudable = tur !== 'site' && /hatirlat|hava|dolar|euro|kur|altin|bitcoin|soyle|bildir/.test(fold(t));
-    if (cloudable && syncOn()) { try { const { g, ok } = await addCloud(t); if (ok) { out.push(`☁ Bulutta kuruldu: ${whenTxt(g.zaman)} [${g.tur}] “${g.metin}” — telefon ve bilgisayar KAPALIYKEN de bildirim gelir.`); return out.join('\n'); } } catch (e) { out.push('☁ Bulut: ' + e.message); } }
-    if (TOOLS.otomasyon) { const r = await window.jarvisRunTools([`otomasyon|ekle|${z.tip === 'hafta_ici' ? 'hafta içi' : 'her gün'} ${z.saat} ${cmd}`], {}); out.push(`📅 Kuruldu: ${z.tip === 'hafta_ici' ? 'hafta içi' : 'her gün'} ${z.saat} “${cmd}” (${/BAŞARILI/.test(r?.text || '') ? 'uygulamada' : short(r?.text, 120)})`); }
+    if (cloudable && syncOn()) { try { const { g, ok } = await addCloud(t); if (ok) { out.push(`☁ Şifreli liste yüklendi. ${whenTxt(g.zaman)} [${g.tur}] “${g.metin}” · Çalışma ve teslim doğrulanmadı.`); return out.join('\n'); } } catch (e) { out.push('☁ Bulut: ' + e.message); } }
+    if (TOOLS.otomasyon) { const r = await window.jarvisRunTools([`otomasyon|ekle|${z.tip === 'hafta_ici' ? 'hafta içi' : 'her gün'} ${z.saat} ${cmd}`], {}); out.push(`📅 ${/BAŞARILI/.test(r?.text||'')?'Kuruldu':'Kurulum doğrulanamadı'} · ${z.tip === 'hafta_ici' ? 'hafta içi' : 'her gün'} ${z.saat} “${cmd}” (${/BAŞARILI/.test(r?.text || '') ? 'uygulamada' : short(r?.text, 120)})`); }
     if (cloudable && !syncOn()) out.push('ℹ Uygulama kapalıyken de çalışması için eşitlemeyi aç ve “bulut kurulumu” yap.');
     return out.join('\n');
   }
@@ -229,7 +238,7 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
     const L = [`🌙 ARKA PLAN — bu cihaz: ${ad()}${p.pwa ? ' (ana ekran uygulaması)' : ''}`];
     if (p.ios) L.push('• iPhone kuralı: web uygulamaları kapalıyken kod çalıştıramaz (Apple). Bu yüzden arka plan işleri: telefona BİLDİRİM (ntfy, uygulama kapalıyken de gelir) + BULUT görevleri + Kestirmeler otomasyonu (“Saat 08:00’de Satürn’ü çalıştır” gibi) ile yapılır.');
     if (p.windows || p.mac) L.push(`• Bilgisayar yardımcısı: ${H ? `ÇALIŞIYOR (${H.pc}, sürüm ${H.version})${H.uyandirma ? ` · uyandırma: ${H.uyandirma}` : ''}${H.tepsi ? ` · tepsi: ${H.tepsi}` : ''}${H.kanal ? ` · Siri kanalı: ${H.kanal}` : ''}` : 'bu tarayıcıdan ulaşılamadı (kurulu değil ya da erişim kodu girilmedi)'}`);
-    L.push(`• Telefona bildirim: ${pushOn ? 'açık' : 'kapalı'} · 7/24 bulut: ${st ? `son çalışma ${new Date(st.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} ${st.ok ? '✓' : '⚠'}` : '?'} (${S.get('bulut', []).length} görev) · ortak hafıza: ${syncOn() ? 'açık' : 'kapalı'}`);
+    L.push(`• Telefona bildirim: ${pushOn ? 'açık' : 'kapalı'} · GitHub zamanlayıcısı (teslim bilgisi yok): ${st ? `son çalışma ${new Date(st.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} ${st.state}` : '?'} (${S.get('bulut', []).length} görev) · ortak hafıza: ${syncOn() ? 'açık' : 'kapalı'}`);
     L.push(`• Uygulama açıkken: otomasyonlar, nöbetçiler, refleksler, rüya, tarama, önbellek, duyusal ağ (Satürn’ün kendi arka plan işleri)`);
     return L.join('\n');
   }
@@ -238,11 +247,11 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
   async function audit(platform = ad()) {
     const iOS = platform === 'iPhone', R = [];
     const C = async (no, ad0, fn) => { try { const r = await fn(); R.push({ no, ad: ad0, ok: !!r.ok, k: r.k, ios: r.ios, win: r.win }); } catch (e) { R.push({ no, ad: ad0, ok: false, k: 'hata: ' + e.message }); } };
-    await C(1, 'Arka plan sistemi', async () => ({ ok: typeof window.jarvisPushPhone === 'function' && typeof cloudStatus === 'function', k: 'bildirim + bulut + yardımcı', ios: 'bildirim + bulut + Kestirme otomasyonu (Apple kapalı uygulamada kod çalıştırtmaz)', win: 'yardımcı başlangıçta görünmez açılır, nöbetçiler 7/24' }));
+    await C(1, 'Arka plan sistemi', async () => ({ ok: typeof window.jarvisPushPhone === 'function' && typeof cloudStatus === 'function', k: 'bildirim ve durum işlevleri mevcut', ios: 'bildirim + bulut + Kestirme otomasyonu (Apple kapalı uygulamada kod çalıştırtmaz)', win: 'yardımcı başlangıçta görünmez açılır, nöbetçiler 7/24' }));
     await C(2, 'Sesli uyandırma', async () => ({ ok: typeof (document.getElementById('mic') || {}).click === 'function' && /dinle/.test(siriText()), k: '?dinle=1 girişi hazır', ios: '“Hey Siri, Satürn” kestirmesi', win: 'yardımcı 9.1: “Hey Jarvis / Hey Satürn” (Windows konuşma tanıma)' }));
     await C(3, 'Siri entegrasyonu', async () => { const { k, p } = channel(); return { ok: /^saturn-k-/.test(k) && /^\d{6}$/.test(p) && /ntfy\.sh/.test(siriText()), k: 'Kestirmeler + uygulamasız şifreli kanal', ios: 'Kestirmeler (App Intents yerel uygulama ister)', win: '—' }; });
     await C(4, 'Windows entegrasyonu', async () => ({ ok: true, k: 'başlangıç (VBS) + tepsi (9.1)', ios: '—', win: 'otomatik başlar, sistem tepsisinde' }));
-    await C(5, '7/24 bulut zekâsı', async () => { const g = cloudTask('her sabah 08:00 ilaçlarımı hatırlat'); return { ok: g.zaman.saat === '08:00' && g.tur === 'hatirlat' && cloudTask('akşam 7’de dolar kurunu söyle').zaman.saat === '19:00', k: 'görev ayrıştırma + şifreli liste + Actions', ios: 'kapalıyken bildirim', win: 'kapalıyken bildirim' }; });
+    await C(5, '7/24 bulut zekâsı', async () => { const g = cloudTask('her sabah 08:00 ilaçlarımı hatırlat'); return { ok: g.zaman.saat === '08:00' && g.tur === 'hatirlat' && cloudTask('akşam 7’de dolar kurunu söyle').zaman.saat === '19:00', k: 'örnek görev metni ve saat ayrıştırma', ios: 'kapalıyken bildirim', win: 'kapalıyken bildirim' }; });
     await C(6, 'Web kontrolü', async () => { const a = intent('sahibinden.com aç'), b = intent('trendyol sitesini aç'), c = intent('e-devlet aç'); return { ok: a?.arg === 'https://sahibinden.com' && b?.arg === 'https://trendyol.com/' && /turkiye\.gov\.tr/.test(c?.arg || ''), k: 'alan adı + bilinen siteler' }; });
     await C(7, 'Akıllı araştırma', async () => ({ ok: !!(TOOLS.web_arastir && TOOLS.derin_arastirma) && intent('yapay zekâ hakkında araştır ve anlat')?.tur === 'arastir', k: 'çok kaynak + güven + sesli anlatım' }));
     await C(8, 'PDF üretimi', async () => { const r = window.jarvisBelge.pdf({ baslik: 'Deneme ğüşıöç', bolumler: [{ baslik: 'A', paragraflar: ['İçerik'] }] }); return { ok: (await r.blob.text()).startsWith('%PDF'), k: 'Türkçe karakterli, indirilebilir' }; });
@@ -259,7 +268,7 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
     await C(19, 'Ortak dosya merkezi', async () => { const r = await window.jarvisBelge.selfTest(); return { ok: r.R.find(x => x.ad === 'Dosya merkezi')?.ok, k: 'IndexedDB + şifreli eşitleme' }; });
     await C(20, 'Doğal dil motoru', async () => { const X = ['kliniğin excel gider tablosu için bir excel tablosu hazırla', 'annemi ara', 'trendyol sitesini aç', 'bilgisayarda müziği aç', 'her akşam 9’da ilacımı hatırlat']; const got = X.map(x => intent(x)?.tur || (/excel|pdf|word|sunum/i.test(x) ? 'belge' : null)); return { ok: got.every(Boolean), k: got.join(' · ') }; });
     const ok = R.filter(r => r.ok).length; S.set('denetim', { t: Date.now(), ok, n: R.length, platform });
-    return { R, ok, n: R.length, text: `📱💻 PLATFORM TESTİ (${platform}): ${ok}/${R.length}\n` + R.map(r => `${r.ok ? '✓' : '✗'} ${r.no}. ${r.ad} — ${r.k}${iOS && r.ios ? ' · iPhone: ' + r.ios : !iOS && r.win ? ' · Windows: ' + r.win : ''}`).join('\n') };
+    return { R, ok, n: R.length, text: `📱💻 PLATFORM TESTİ · YEREL KONTROLLER (${platform}): ${ok}/${R.length}\nGerçek cihaz, bildirim teslimi ve kesintisiz süre bu sayıya dahil değildir.\n` + R.map(r => `${r.ok ? '✓' : '✗'} ${r.no}. ${r.ad} — ${r.k}${iOS && r.ios ? ' · iPhone: ' + r.ios : !iOS && r.win ? ' · Windows: ' + r.win : ''}`).join('\n') };
   }
 
   /* ================= ZAMANLAYICI / BAŞLANGIÇ ================= */
@@ -271,7 +280,7 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
     siteyi_ac: { d: 'siteyi_ac|alan adı ya da site adı — internet sitesini doğrudan açar (sahibinden.com, e-devlet, trendyol…)', run: a => { const u = siteOf(String(a?.[0] ?? '')) || (/^https?:/.test(a?.[0]) ? a[0] : null); if (!u) throw Error('Site anlaşılamadı'); openUrl(u, '🌐 ' + u); return `🌐 ${u} açılıyor (açılmazsa bağlantıya dokun).`; } },
     telefonla_ara: { d: 'telefonla_ara|kişi adı ya da numara — kayıtlı kişiyi işletim sistemi onayıyla arar', run: a => call(String(a?.[0] ?? '')) },
     arastir_anlat: { d: 'arastir_anlat|konu — çok kaynaklı araştırma, güven düzeyi ve sesli kısa anlatım', run: async a => (await researchSpeak(String(a?.[0] ?? ''))).text },
-    bulut_gorevi: { d: 'bulut_gorevi|zaman ve iş ("her sabah 08:00 ilacımı hatırlat") — telefon/bilgisayar kapalıyken de bulutta çalışan görev', run: async a => { const { g, ok } = await addCloud(String(a?.[0] ?? '')); return `☁ ${whenTxt(g.zaman)} [${g.tur}] ${g.metin} — ${ok ? 'bulutta' : 'eşitleme kapalı'}`; } },
+    bulut_gorevi: { d: 'bulut_gorevi|zaman ve iş ("her sabah 08:00 ilacımı hatırlat") — telefon/bilgisayar kapalıyken de bulutta çalışan görev', run: async a => { const { g, ok } = await addCloud(String(a?.[0] ?? '')); return `☁ ${whenTxt(g.zaman)} [${g.tur}] ${g.metin} — ${ok ? 'liste yüklendi, teslim doğrulanmadı' : 'buluta yükleme doğrulanamadı'}`; } },
     bilgisayara_gonder: { d: 'bilgisayara_gonder|komut — telefondan verilen komutu bilgisayardaki Satürn’de çalıştırır', run: async a => { await sendChannel('bilgisayarda: ' + String(a?.[0] ?? '')); return 'Komut bilgisayara gönderildi.'; } },
     platform_testi: { d: 'platform_testi — iPhone/Windows 20 maddelik platform denetimi', run: async () => (await audit()).text }
   });
@@ -287,7 +296,9 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
     if (/^(arka plan durumu|arka plan|hey jarvis|uyandirma durumu|windows durumu|tepsi durumu)$/.test(f)) return later(() => bgText(), '🌙 Kontrol ediliyor…');
     if (/^(bulut gorevleri|bulut zekasi|7\/24 bulut)$/.test(f)) return later(() => cloudText(), '☁ Bulut kontrol ediliyor…');
     if (/^bulut kurulumu$/.test(f)) return cloudSetup();
-    if ((m = f.match(/^bulut gorevini sil\s*:?\s*(\d+)$/))) { const G = S.get('bulut', []), x = G.splice(+m[1] - 1, 1)[0]; if (!x) return 'Böyle bir bulut görevi yok.'; S.set('bulut', G); pushCloud().catch(() => {}); return `☁ Silindi: ${x.metin || x.url}`; }
+    if ((m = f.match(/^bulut gorevini sil\s*:?\s*(\d+)$/))) { const G = S.get('bulut', []), x = G.splice(+m[1] - 1, 1)[0]; if (!x) return 'Böyle bir bulut görevi yok.'; if(+m[1]<1)return 'Geçersiz sıra.'; S.set('bulut', G);
+      if(S.get('bulut',[]).some(i=>i.id===x.id))return 'Yerel silme kaydedilemedi.';
+      return later(async()=>await pushCloud().catch(()=>false)?'Yerel kayıt silindi ve liste yüklendi.':'Yerel kayıt silindi. Bulut silme doğrulanamadı.', 'Liste güncelleniyor…'); }
     if (/^(baglanti durumu|baglanti kurtarma)$/.test(f)) return netText();
     if ((m = raw.match(/^rehbere ekle\s*:\s*(.+?)\s+(\+?[\d][\d\s()-]{8,})$/i))) { const R = S.get('rehber', []); R.push({ ad: m[1].trim(), tel: m[2].trim() }); S.set('rehber', R.slice(-300)); return `📇 ${m[1].trim()} rehbere eklendi.`; }
     if (/^(devam et|devam|kaldigin yerden devam et|kaldigin yerden devam|okumaya devam et)$/.test(f) && resumable()) return resume();
@@ -297,7 +308,7 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
     if (I?.tur === 'uygulama') { const r = _lc(t0); if (r != null && r !== '') return r; if (!I.arg) return `${I.ad} için bağlantı yok.`; pendingLinks.push({ url: I.arg, title: '📱 ' + I.ad }); return `📱 ${I.ad} hazır — dokun, uygulama yüklüyse uygulamada açılır.`; }
     if (I?.tur === 'ara') { const r = call(I.arg); const L = S.get('arama', []); L.push({ t: Date.now(), kim: short(I.arg, 40) }); S.set('arama', L.slice(-30)); return r; }
     if (I?.tur === 'arastir') { pending = { t: Date.now(), label: 'araştırma: ' + short(I.arg, 40) }; return later(() => researchSpeak(I.arg), `🔎 “${short(I.arg, 60)}” araştırılıyor, kaynaklar doğrulanıyor… (20-60 sn)`); }
-    if (I?.tur === 'bulut') return later(async () => { const { g, ok } = await addCloud(I.arg); return `☁ Bulut görevi: ${whenTxt(g.zaman)} [${g.tur}] ${g.metin || g.url}\n${ok ? '✓ Şifreli olarak buluta gönderildi — telefon ve bilgisayar kapalıyken de çalışır.' : '⚠ Eşitleme kapalı olduğu için yalnız bu cihazda kaydedildi. Açınca otomatik gönderirim (“bulut kurulumu”).'}`; }, '☁ Bulut görevi kuruluyor…');
+    if (I?.tur === 'bulut') return later(async () => { const { g, ok } = await addCloud(I.arg); return `☁ Bulut görevi: ${whenTxt(g.zaman)} [${g.tur}] ${g.metin || g.url}\n${ok ? 'Şifreli liste yüklendi. Görevin çalışması ve bildirim teslimi doğrulanmadı.' : 'Buluta yükleme doğrulanamadı. Eşitlemeyi kontrol et.'}`; }, '☁ Bulut görevi kuruluyor…');
     if (I?.tur === 'zamanla') return later(() => schedule(I.arg), '📅 Zamanlanıyor…');
     if (I?.tur === 'cihazlar') {
       { const r0 = _lc(t0); if (r0 != null && r0 !== '') return r0; }

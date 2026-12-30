@@ -613,6 +613,15 @@ function saveItem(i) {
   if(!persist(items.filter(x=>x.id!==id).concat(clean)))return null;
   return id;
 }
+function hatirlatGrubu(text,dates) {
+  const now=Date.now();
+  const rows=dates.map(due=>({id:'t'+now.toString(36)+Math.random().toString(36).slice(2,6),
+    kind:'task',text,title:'',due,done:false,doneAt:0,created:now,mt:now,private:false,src:'komut'}));
+  if(new Set(rows.map(i=>i.id)).size!==rows.length||rows.some(r=>items.some(i=>i.id===r.id)))return false;
+  try{window.SaturnDesk.validateBackup({jarvis:'yedek',veri:{'jarvisapp.items':JSON.stringify(rows)}});}
+  catch{return false;}
+  return persist(items.concat(rows));
+}
 function removeItem(id) { return items.some(x=>x.id===id)&&persist(items.filter(x=>x.id!==id)); }
 $('addTask').onsubmit = e => { e.preventDefault(); const v = $('taskInput').value.trim(); if (!v) return; if(!saveItem({ kind: 'task', text: v, due: $('taskDue').value || '' }))return; $('taskInput').value = ''; $('taskDue').value = ''; };
 $('addMemory').onsubmit = e => { e.preventDefault(); const v = $('memoryInput').value.trim(); if (v) { if(!saveItem({ kind: 'memory', text: v, src: 'elle' }))return; $('memoryInput').value = ''; } };
@@ -917,6 +926,8 @@ function yerelCoz0(t) {
   if (sayac) t = sayac.komut;
   const zamanHatasi = window.jarvisZamanKontrol?.(t);
   if (zamanHatasi) { taslagiKapat(); return {text:t, local:'⏰ Kurmadım: ' + zamanHatasi}; }
+  const ozel=window.jarvisMerkez?.ozelHatirlat?.(t);
+  if(ozel)return {text:t,local:ozel};
   const frac = !sayac && z.match(/^(\d{1,4}[.,]\d{1,3})\s+(saniye|dakika|saat)\s+(sayac|alarm|zamanlayici)\s+(kur|baslat|ayarla)$/);
   if (frac) {
     const ms=Math.round(Number(frac[1].replace(',','.'))*{saniye:1000,dakika:60000,saat:3600000}[frac[2]]);

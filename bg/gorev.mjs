@@ -1,6 +1,6 @@
-// SATÜRN 7/24 BULUT GÖREVLERİ — GitHub Actions'ta 10 dakikada bir, telefon ve bilgisayar KAPALIYKEN de.
+// SATÜRN 7/24 BULUT GÖREVLERİ — GitHub Actions'ta zamanlayıcı tetiklediğinde, telefon ve bilgisayar KAPALIYKEN de.
 // Görev listesi uygulamada eşitleme şifresiyle AES-GCM ŞİFRELİ olarak gizli gist'e yazılır (bulut-gorev.enc).
-// Burada yalnız depo sırları ile açılır: SATURN_SYNC_PASS, SATURN_GIST_ID, SATURN_NTFY. Sırlar yoksa sessizce çıkar.
+// Burada yalnız depo sırları ile açılır: SATURN_SYNC_PASS, SATURN_GIST_ID, SATURN_NTFY. Eksik yapılandırma başarısız sayılır.
 // Yapabildikleri YALNIZ okuma + bildirim: hatırlatma, hava, kur, site değişikliği. Mesaj göndermez, para/silme yapmaz.
 import { webcrypto as crypto, createHash } from 'node:crypto';
 
@@ -42,7 +42,14 @@ export function due(g, now = Date.now()) {
 
 export async function recentTags(f, topic, hours = 48) {
   const m = new Set();
-  try { const r = await f(`${NTFY}/${topic}/json?poll=1&since=${hours}h`); if (!r.ok) return m; for (const line of (await r.text()).split('\n')) { try { for (const t of JSON.parse(line).tags || []) m.add(t); } catch {} } } catch {}
+  const r=await f(NTFY+'/'+topic+'/json?poll=1&since='+hours+'h');
+  if(!r.ok)throw Error('Bildirim geçmişi okunamadı.');
+  for(const line of (await r.text()).split('\n')){
+    if(!line.trim())continue;
+    const data=JSON.parse(line);
+    if(!data.id||data.event!=='message'||(data.tags&&!Array.isArray(data.tags)))throw Error('Bildirim geçmişi doğrulanamadı.');
+    for(const tag of data.tags||[])m.add(tag);
+  }
   return m;
 }
 
@@ -62,12 +69,26 @@ async function rates(f) {
 async function siteHash(f, url) { const r = await f(url, { headers: { 'User-Agent': 'Mozilla/5.0 SATURN-bulut' } }); if (!r.ok) throw Error('HTTP ' + r.status); const t = (await r.text()).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>|\s+/g, ' ').trim(); return createHash('sha256').update(t).digest('hex').slice(0, 12); }
 
 export async function runTasks({ f = fetch, pass, gist, topic, now = Date.now(), log = console.log, dry = false } = {}) {
-  if (!pass || !gist || !topic) { log('Bulut görevleri: sırlar tanımlı değil (SATURN_SYNC_PASS / SATURN_GIST_ID / SATURN_NTFY) — atlandı.'); return { sent: [], skipped: 'sır yok' }; }
-  const gj = await (await f(`https://api.github.com/gists/${gist}`, { headers: { Accept: 'application/vnd.github+json', ...(process.env.GH_TOKEN ? { Authorization: 'Bearer ' + process.env.GH_TOKEN } : {}) } })).json();
-  let file = gj.files?.['bulut-gorev.enc']; if (!file) { log('Görev listesi yok.'); return { sent: [] }; }
-  let raw = file.content; if (file.truncated) raw = await (await f(file.raw_url)).text();
-  const P = await decryptPayload(raw.trim(), pass), G = P.gorevler || [];
-  const tags = await recentTags(f, topic), sent = [];
+  if(![pass,gist,topic].every(x=>typeof x==='string'&&x.trim())){
+    log('::error::Bulut görevleri çalışmadı. Eşitleme veya bildirim yapılandırması eksik.');
+    return {sent:[],skipped:'eksik yapılandırma'};
+  }
+  if(!/^[a-f0-9]{5,64}$/i.test(gist)||!/^[a-z0-9_-]{1,64}$/i.test(topic))throw Error('Yapılandırma geçersiz.');
+  const res=await f('https://api.github.com/gists/'+gist,{headers:{Accept:'application/vnd.github+json',...(process.env.GH_TOKEN?{Authorization:'Bearer '+process.env.GH_TOKEN}:{})}});
+  if(!res.ok)throw Error('Görev listesi okunamadı.');
+  const file=(await res.json()).files?.['bulut-gorev.enc'];
+  if(!file)throw Error('Şifreli görev dosyası eksik.');
+  let raw=file.content;
+  if(file.truncated){
+    const url=new URL(file.raw_url);
+    if(url.origin!=='https://gist.githubusercontent.com')throw Error('Adres geçersiz.');
+    const r=await f(url);if(!r.ok)throw Error('Görev listesi tamamlanamadı.');raw=await r.text();
+  }
+  const G=(await decryptPayload(raw.trim(),pass)).gorevler;
+  if(!Array.isArray(G)||G.some(g=>!g?.id||!['site','hatirlat','kur','hava'].includes(g.tur)||!['gunluk','hafta_ici','hafta_sonu','tek','surekli'].includes(g.zaman?.tip)||
+     (g.zaman.tip!=='surekli'&&!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(g.zaman.saat))))throw Error('Görev biçimi geçersiz.');
+  const tags=G.length?await recentTags(f,topic):new Set(),sent=[],preview=[];
+  let failed=0;
   for (const g of G) {
     const d = due(g, now); if (!d) continue;
     const k = `k_${g.id}_${d.stamp}`; if (tags.has(k)) continue;
@@ -77,13 +98,21 @@ export async function runTasks({ f = fetch, pass, gist, topic, now = Date.now(),
       else if (g.tur === 'kur') { title = '💱 Piyasa'; msg = await rates(f); }
       else if (g.tur === 'site') { const h = await siteHash(f, g.url), prev = [...tags].find(t => t.startsWith(`h_${g.id}_`)); extra.push(`h_${g.id}_${h}`); if (prev === `h_${g.id}_${h}`) continue; title = '🔎 Site izleme'; msg = prev ? `Sayfa değişti: ${g.url}` : `İzleme başladı: ${g.url}`; }
       else { title = '⏰ Hatırlatma'; msg = g.metin || 'Hatırlatma'; }
-    } catch (e) { msg = `(${g.tur} alınamadı: ${e.message})`; }
-    if (!dry) await f(`${NTFY}/`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic, title, message: msg, tags: [k, ...extra, 'cloud'], click: 'https://beyhanerden64-rgb.github.io/jarvis/' }) });
-    sent.push({ id: g.id, title, msg }); log(`gönderildi: ${title} — ${msg.slice(0, 60)}`);
+      if(dry){preview.push(g.id);continue;}
+      const r=await f(NTFY+'/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic,title,message:msg,tags:[k,...extra,'cloud'],click:'https://beyhanerden64-rgb.github.io/jarvis/'})});
+      if(!r.ok)throw Error();
+      const receipt=await r.json();
+      if(!receipt?.id||receipt.event!=='message'||receipt.topic!==topic||!Array.isArray(receipt.tags)||!receipt.tags.includes(k))throw Error();
+      tags.add(k);sent.push({id:g.id,title,msg});
+    }catch{failed++;log('::error::Görev verisi veya bildirim kabulü doğrulanamadı.');}
   }
-  return { sent, n: G.length };
+  log('Görev sayısı '+G.length+' · servis kabulü '+sent.length+' · başarısız '+failed+' · cihaz teslimi ölçülmedi.');
+  return {sent,preview,failed,n:G.length};
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  runTasks({ pass: process.env.SATURN_SYNC_PASS, gist: process.env.SATURN_GIST_ID, topic: process.env.SATURN_NTFY }).catch(e => { console.log('Bulut görevleri hatası:', e.message); });
+import { pathToFileURL } from 'node:url';
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  runTasks({pass:process.env.SATURN_SYNC_PASS,gist:process.env.SATURN_GIST_ID,topic:process.env.SATURN_NTFY})
+    .then(r=>{if(r.skipped||r.failed)process.exitCode=1;})
+    .catch(()=>{console.error('::error::Bulut görevleri doğrulanamadı. Eşitlemeyi, dosyayı ve bildirim kanalını kontrol edin.');process.exitCode=1;});
 }

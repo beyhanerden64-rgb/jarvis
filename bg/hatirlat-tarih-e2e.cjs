@@ -1,3 +1,24 @@
+// Yalıtılmış deneme. Ağ ve gerçek kullanıcı hesabı kullanılmaz.
+require('node:child_process').execFileSync(process.execPath,['--input-type=module','-e',`
+  import assert from 'node:assert/strict';
+  import {runTasks,encryptPayload} from './gorev.mjs';
+  const pass='mock',gist='abcde',topic='dry',logs=[],now=Date.parse('2026-12-27T09:00:00Z');
+  const raw=await encryptPayload({gorevler:[{tur:'hatirlat',id:'demo',zaman:{tip:'gunluk',saat:'12:00'},metin:'ornek_metin'}]},pass);
+  let calls=0,posts=0;
+  const trial=(mode,override={})=>runTasks({now,pass,gist,topic,log:s=>logs.push(s),...override,f:async(u,o)=>{
+    calls++;
+    if(u.includes('github.com'))return Response.json(mode==='missing'?{}:{files:{'bulut-gorev.enc':{content:raw}}},{status:mode==='auth'?403:200});
+    if(o?.method!=='POST')return new Response(mode==='invalid'?'bad':mode==='repeat'?JSON.stringify({id:'a',event:'message',tags:['k_demo_202612271200']}):'',{status:mode==='history'?503:200});
+    posts++;return Response.json(mode==='empty'?{}:{id:'a',topic,event:'message',tags:JSON.parse(o.body).tags},{status:mode==='reject'?429:200});
+  }});
+  assert.ok((await trial('',{pass:''})).skipped);assert.equal(calls,0);
+  for(const mode of ['auth','missing','history','invalid'])await assert.rejects(trial(mode));
+  assert.equal((await trial('repeat')).sent.length,0);
+  const dry=await trial('',{dry:true});assert.equal(dry.preview.length,1);assert.equal(dry.sent.length,0);assert.equal(posts,0);
+  for(const mode of ['reject','empty']){const result=await trial(mode);assert.equal(result.failed,1);assert.equal(result.sent.length,0);}
+  assert.equal((await trial('ok')).sent.length,1);assert.equal(posts,3);assert.ok(!logs.join('').includes('ornek_metin'));
+  console.log('PASS Bulut görevleri · 10 çevrimdışı senaryo, gerçek gönderim yok');
+`],{stdio:'inherit',cwd:__dirname});
 // CI (55.8.0): HATIRLATMA TARİHİ + DÜZ CÜMLE. Saat sabit: 27 Aralık 2026 Pazar 12:00 (İstanbul). Söylenen gün/saat ile KAYDEDİLEN gün/saat aynı olmalı; sohbet cümlesi iş kurmamalı/komut çalıştırmamalı. Dış ağ yok.
 const { open } = require('./ortak.cjs');
 let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' → ' + String(typeof x === 'string' ? x : JSON.stringify(x)).slice(0, 400))); };
@@ -46,6 +67,40 @@ const KOM = [['resim yap kedi', /çiziyorum/], ['görsel oluştur: deniz kenarı
       for(const q of questions)steps.push(await coz(q));
       o.dialogs.push([questions,expected,steps]);
     }
+    o.proof=[];
+    const verify=(label,yes)=>o.proof.push([label,!!yes]);
+    const act=async q=>{await window.jarvisYerelCoz(q).local;await new Promise(r=>setTimeout(r,20));};
+    const reset=()=>{items=[];store.set('items',[]);window.jarvisMerkez.D.bekle=null;};
+    const rows=()=>store.get('items',[]).map(i=>i.text+' '+i.due);
+    for(const tail of ['hatırlatıcısını iptal et','hatırlatmasını sil']){
+      const q='yarın 09:15 dişçi '+tail;
+      reset();await act(q);
+      verify(tail+' eşleşme yok',!rows().length);
+      await act('yarın 09:15 dişçi hatırlat');await act(q);
+      verify(tail+' onay öncesi',rows().length===1&&window.jarvisConfirmAnswer('hayır'));
+      await Promise.resolve();verify(tail+' ret',rows().length===1);
+      await act(q);verify(tail+' onay',window.jarvisConfirmAnswer('evet'));
+      await Promise.resolve();verify(tail+' kalıcı silme',!rows().length);
+    }
+    reset();await act('yarın 09:15 dişçi hatırlat');await act('yarın 09:15 dişçi hatırlatmasını sil');
+    items[0].mt++;window.jarvisConfirmAnswer('evet');await Promise.resolve();
+    verify('eski onay geçersiz',rows().length===1);
+    reset();await act('yarın 11’e hatırlatıcı oluştur');await act('yarın 12:00 olsun');
+    verify('düzeltme başlık sayılmadı',!rows().length);
+    await act('dişçi');verify('düzeltilen saat',rows().join()==='dişçi 2026-12-28T12:00');
+    reset();const pair='bugün 15:30 ve yarın 16:30 toplantı hatırlat';
+    await act(pair);await act(pair);
+    verify('iki saat ve tekrar',rows().join()==='toplantı 2026-12-27T15:30,toplantı 2026-12-28T16:30');
+    reset();await act('yarın 09:00 ile 10:00 arasında dişçi hatırlat');await act('11:00');
+    verify('aralık dışı',!rows().length);await act('09:35');verify('aralık içi',rows().join()==='dişçi 2026-12-28T09:35');reset();
+    const original=window.fetch;
+    try{
+      window.fetch=async()=>Response.json({workflow_runs:[{path:'.github/workflows/saturn-kapi.yml',event:'push',conclusion:'success'}]});
+      verify('başka test kişisel bulut kanıtı sayılmaz',(await jarvisPlatform.cloudText()).includes('durum alınamadı'));
+      window.fetch=async()=>Response.json({workflow_runs:[{path:'.github/workflows/saturn-watch.yml',event:'schedule',status:'completed',updated_at:new Date().toISOString(),conclusion:'success'}]});
+      const status=await jarvisPlatform.cloudText();
+      verify('zamanlayıcı teslim kanıtı sayılmaz',status.includes('iş akışı tamamlandı')&&status.includes('teslimi doğrulanmadı'));
+    }finally{window.fetch=original;}
     o.noWrite = [];
     for(const v of ['oluşturmanı istemem','kur demedim','yapma','istemiyorum','kurmayın','kurmamı ister misin','kurmak istemiyorum','kurma lütfen']){
       const q='yarın 09:00 doktor hatırlatıcı '+v; o.noWrite.push([q,await coz(q)]);
@@ -67,6 +122,7 @@ const KOM = [['resim yap kedi', /çiziyorum/], ['görsel oluştur: deniz kenarı
     patients.push({ id: 'zzt', ad: 'Zeki Deneme', seanslar: [] }); o.arac.vas = await dene('seans_ekle', ['Zeki Deneme', 'abc', 'x']); o.arac.vas2 = await dene('seans_ekle', ['Zeki Deneme', '4,5', 'x']); o.vas = patients.find(x => x.id === 'zzt').seanslar.map(s => s.vas); patients.splice(patients.findIndex(x => x.id === 'zzt'), 1);
     await dene('envanter', ['Eldiven', '12,5']); o.stok = await dene('envanter', []); return o;
   }, [T, DUZ, KOM]);
+  for(const [name,pass] of R.proof)ok(name,pass);
   ok('ad tamlaması ve SATÜRN’e sorulan söz anlatma sayılmaz', !R.duz.length, R.duz);
   T.forEach((x, i) => { const r = R.t[i], t = s => String(s || '').toLocaleLowerCase('tr-TR'); ok(`“${x[0]}” → ${x[1]}`, r.it.length === 1 && r.it[0][0] === x[1] && t(r.it[0][1]) === x[2], r); });
   for(const [questions,expected,steps] of R.dialogs){

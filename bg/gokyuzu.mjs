@@ -9,7 +9,9 @@ const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 function sunVec(d) { const n = d.getTime() / 864e5 + 2440587.5 - 2451545, L = (280.46 + 0.9856474 * n) % 360, g = (357.528 + 0.9856003 * n) * D2R, lam = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * D2R, eps = 23.439 * D2R; return [Math.cos(lam), Math.cos(eps) * Math.sin(lam), Math.sin(eps) * Math.sin(lam)]; }
 function sunAlt(d) { const s = sunVec(d), ra = Math.atan2(s[1], s[0]), dec = Math.asin(s[2]), gm = sat.gstime(d), H = gm + LON * D2R - ra; return Math.asin(Math.sin(LAT * D2R) * Math.sin(dec) + Math.cos(LAT * D2R) * Math.cos(dec) * Math.cos(H)) * R2D; }
 async function seenKeys() { if (!topic) return ''; try { return await (await fetch(`https://ntfy.sh/${topic}/json?poll=1&since=24h&sched=1`)).text(); } catch { return ''; } }
-async function push(title, body, key, pr = 3, tags = 'satellite', at = 0) { if (!topic) { console.log('BİLDİRİM (kanal yok):', title, body, at ? '@' + new Date(at * 1000).toISOString() : ''); return; } const h = { Title: title, Tags: tags + ',' + key, Priority: String(pr) }; if (at) h.At = String(at); const r = await fetch('https://ntfy.sh/' + topic, { method: 'POST', headers: h, body }); console.log(r.ok ? 'bildirildi:' : 'BİLDİRİM HATASI ' + r.status + ':', title, at ? '(zamanlı ' + new Date(at * 1000).toISOString() + ')' : ''); }
+async function push(title, body, key, pr = 3, tags = 'satellite', at = 0) { if (!topic) return; const h = { Title: title, Tags: tags + ',' + key, Priority: String(pr) }; if (at) h.At = String(at); const r = await fetch('https://ntfy.sh/' + topic, { method: 'POST', headers: h, body }); if(!r.ok||!(await r.json()).id)throw Error('Bildirim kabul edilmedi.');
+  console.log('Bildirim servisi kabul etti. Cihaz teslimi ölçülmedi.'); }
+if(!topic)console.warn('::warning::Gökyüzü bildirim kanalı eksik. Gönderim yapılamaz.');
 const out = []; const seen = await seenKeys();
 // ISS
 try {
@@ -26,3 +28,5 @@ try { const j = await (await fetch('https://services.swpc.noaa.gov/products/noaa
 // X sınıfı patlama
 try { const fl = await (await fetch('https://services.swpc.noaa.gov/json/goes/primary/xray-flares-7-day.json')).json(); const x = fl.filter(f => /^X/.test(f.max_class || '') && Date.now() - Date.parse(f.max_time || f.begin_time) < 3 * 3600e3); out.push(`son 3 saatte X patlaması: ${x.length}`); for (const f of x) { const key = 'xf' + String(f.max_time).replace(/\D/g, '').slice(0, 12); if (!seen.includes(key)) await push(`Güneş’te ${f.max_class} patlaması`, `NOAA GOES: ${f.max_class} sınıfı patlama (${String(f.max_time).replace('T', ' ').slice(0, 16)} UTC). Kısa dalga radyo kesintisi olabilir.`, key, 3, 'sunny'); } } catch (e) { out.push('patlama hatası: ' + e.message); }
 console.log('gökyüzü bekçisi: ' + out.join(' · '));
+
+if(out.some(x=>x.includes('hatası'))){console.error('::error::Gökyüzü kontrolü eksik.');process.exitCode=1;}

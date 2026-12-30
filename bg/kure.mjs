@@ -55,7 +55,7 @@ async function test() {
   console.log('\n===ORNEKLER===\n' + JSON.stringify(Object.fromEntries(out.filter(r => r.ornek).map(r => [r.ad, r.ornek]))));
 }
 async function watchQuakes() {
-  const topic = process.env.SATURN_NTFY; if (!topic) { console.log('kişisel bildirim kanalı tanımlı değil — deprem bekçisi yalnız günlüğe yazar'); }
+  const topic = process.env.SATURN_NTFY; if (!topic) { console.log('::warning::Kişisel bildirim kanalı tanımlı değil — deprem bekçisi yalnız günlüğe yazar'); }
   const since = new Date(Date.now() - 3 * 3600e3).toISOString();
   const [u, e] = await Promise.all([
     fetch(`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=${LAT}&longitude=${LON}&maxradiuskm=${KM}&minmagnitude=${MINM - 0.3}&starttime=${since}`).then(r => r.json()).catch(() => null),
@@ -66,6 +66,7 @@ async function watchQuakes() {
   if (!topic || !hits.length) return;
   let seen = ''; try { seen = await (await fetch(`https://ntfy.sh/${topic}/json?poll=1&since=6h`)).text(); } catch {}
   for (const x of hits) { const key = 'dq' + Math.round(x.t / 1000); if (seen.includes(key)) continue; const km = Math.round(hav(LAT, LON, x.lat, x.lon));
-    await fetch('https://ntfy.sh/' + topic, { method: 'POST', headers: { Title: `Deprem M${x.m.toFixed(1)} — ${km} km uzakta`, Tags: 'deprem,' + key, Priority: x.m >= 5 ? '4' : '3' }, body: `${x.yer} · ${new Date(x.t).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })} · ${x.src.size >= 2 ? 'USGS + EMSC doğruladı' : 'tek kaynak (' + [...x.src][0] + '), doğrulanmadı'}` }); }
+    const r=await fetch('https://ntfy.sh/' + topic, { method: 'POST', headers: { Title: `Deprem M${x.m.toFixed(1)} — ${km} km uzakta`, Tags: 'deprem,' + key, Priority: x.m >= 5 ? '4' : '3' }, body: `${x.yer} · ${new Date(x.t).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })} · ${x.src.size >= 2 ? 'USGS + EMSC doğruladı' : 'tek kaynak (' + [...x.src][0] + '), doğrulanmadı'}` });
+    if(!r.ok||!(await r.json()).id)throw Error('Bildirim kabul edilmedi.'); }
 }
-(process.env.KURE_TEST === '1' ? test() : watchQuakes()).catch(e => { console.error(e.message); process.exitCode = 0; });
+(process.env.KURE_TEST === '1' ? test() : watchQuakes()).catch(e => { console.error('::error::Küresel veri veya bildirim doğrulanamadı.'); process.exitCode = 1; });
