@@ -13,6 +13,21 @@ def expect(f,expected):
     except ValueError:result='rejected'
     assert result==expected,(result,expected)
     n+=1
+from unittest.mock import patch
+from types import SimpleNamespace
+zero=izle.cpu_counters('cpu 0 0 0 0 0 0 0 0 0 0')
+for raw,want in [('cpu 15 5 10 50 10 5 5 0 10 2',40),('cpu 100 0 0 0 0 0 0 0',100),('cpu 0 0 0 99 1 0 0 0',0),
+                 ('cpu 0 0 0 0 0 0 0 0','rejected'),('cpu 1 2','rejected'),('cpu0 1 2 3 4 5 6 7 8','rejected'),('cpu 0 1 2 -1 4 5 6 7','rejected')]:
+    expect(lambda:izle.cpu_percent(zero,izle.cpu_counters(raw)),want)
+expect(lambda:izle.cpu_percent((1,)*8,(0,2,3,4,5,6,7,8)),'rejected')
+helper=SimpleNamespace(mem_info=lambda:(20,100,20),cpu_load=lambda:51)
+with patch.object(izle,'trial_cpu',return_value=97),patch.object(sys,'platform','linux'):
+    expect(lambda:izle.metrics(helper)[1]['cpu_percent'],97)
+    expect(lambda:izle.metrics(helper)[0][1]['durum'],'sorun')
+with patch.object(sys,'platform','win32'):
+    expect(lambda:izle.metrics(helper)[1]['cpu_percent'],51)
+    helper.cpu_load=lambda:108
+    expect(lambda:izle.metrics(helper),'rejected')
 data=json.loads(subprocess.check_output(['node',str(root/'bg/sekme-sure-5764.cjs'),'--test-json']))
 assert data['release']==sk.RELEASE==izle.RELEASE
 for sec in (0,86370,86400,259170,259200):

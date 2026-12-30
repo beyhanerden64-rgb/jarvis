@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parent
 SHA='024ed621c0a3e59c2040a7dc0da230ac8650ca70924ea14a81f610afe8bbba16'
 DIGEST='076b7ac8c728e5ca6c9b4bd650533e73d2f581b31ef5f1af9962d1bf1098c9ea'
 CHAT='024ed621c0a3e59c2040a7dc0da230ac8650ca70924ea14a81f610afe8bbba16'
-RELEASE='8a688164fd59b76221b517e3eaa963b2427ee44a62e437483287bcf824c55a10'
+RELEASE='0fc2cb7322a3a7b8d6b4dbf2e3c89b695c7cd8646ff805c240be91d09dfde48e'
 GOAL=72*3600
 PERIOD=60
 def require(ok,label):
@@ -64,9 +64,32 @@ def isolated():
         require(helper.VERSION=='9.8.5','sürüm')
         yield helper
 
+def cpu_counters(line):
+    # Linux toplam CPU zamanı. guest ve guest_nice ilk iki alana zaten dahildir.
+    fields=line.split()
+    require(len(fields)>=9 and fields[0]=='cpu' and all(x.isdecimal() for x in fields[1:9]),'CPU sayaçları okunamadı')
+    return tuple(map(int,fields[1:9]))
+
+def cpu_percent(before,after):
+    delta=[b-a for a,b in zip(before,after)]
+    total=sum(delta)
+    require(len(delta)==8 and min(delta)>=0 and total>0,'CPU ölçüm aralığı geçersiz')
+    idle=delta[3]+delta[4]
+    return 100*(total-idle)/total
+
+def trial_cpu():
+    def read():
+        with open('/proc/stat',encoding='ascii') as f:
+            return cpu_counters(f.readline())
+    first=read()
+    time.sleep(0.25)
+    return cpu_percent(first,read())
+
 def metrics(h):
     mem,total,used=h.mem_info()
-    cpu=h.cpu_load()
+    # Linux yalnız prova içindir. Yük ortalaması bir kullanım yüzdesi değildir.
+    cpu=trial_cpu() if sys.platform.startswith('linux') else h.cpu_load()
+    require(type(cpu) in (float,int) and 0<=cpu<=100,'CPU değeri geçersiz')
     disk=shutil.disk_usage(ROOT)
     require(total>0 and 0<=used<=total and disk.total>0 and cpu>=0,'ölçüm alınamadı')
     values=[int(mem),cpu,round(100*disk.used/disk.total,2)]

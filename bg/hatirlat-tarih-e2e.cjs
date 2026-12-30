@@ -30,7 +30,26 @@ const KOM = [['resim yap kedi', /çiziyorum/], ['görsel oluştur: deniz kenarı
   const R = await H.p.evaluate(async ([T, DUZ, KOM]) => {
     window.open = () => null; const coz = async q => { items.splice(0, items.length); store.set('jobs', []); const j0 = jarvisJobs?.().length ?? 0; let c; try { c = jarvisYerelCoz(q).local; if (c?.then) c = await c; } catch (e) { c = '!!' + e.message; } await new Promise(r => setTimeout(r, 60)); document.getElementById('teklif')?.remove(); return { c: c == null ? null : String(c?.text || c), it: items.map(i => [i.due, i.text]), j: (jarvisJobs?.().length ?? 0) - j0 }; };
     window.jarvisJobs ||= () => []; const o = { t: [], d: [], k: [] }; for (const x of T) o.t.push(await coz(x[0])); for (const x of DUZ) o.d.push(await coz(x)); for (const x of KOM) o.k.push(await coz(x[0]));
+    o.dialogs=[];
+    for(const [questions,expected] of [
+      [['25 gün sonra saat 09:15 hatırlatıcı oluştur','dişçi'],'2027-01-21T09:15'],
+      [['2 gün sonra saat 09:15 hatırlatıcı oluştur','dişçi'],'2026-12-29T09:15'],
+      [['yarın saat 03.15’e hatırlatıcı oluştur','dişçi'],'2026-12-28T03:15'],
+      [['1 Ocak 2027 saat 10:00 hatırlatıcı oluştur','dişçi'],'2027-01-01T10:00'],
+      [['haftaya salı 15:10 hatırlatıcı oluştur','dişçi'],'2026-12-29T15:10'],
+      [['hatırlatıcı kur','dişçi','25 gün sonra saat 09:15'],'2027-01-21T09:15'],
+      [['dişçi için hatırlatıcı kur','yarın saat 03:15'],'2026-12-28T03:15'],
+      [['hatırlatıcı kur','dişçi','iptal et','yarın saat 09:00'],null],
+      [['yarın saat 11’e hatırlatıcı oluştur','yarın saat 24:30 hatırlatıcı oluştur','dişçi'],null]
+    ]) {
+      const steps=[];
+      for(const q of questions)steps.push(await coz(q));
+      o.dialogs.push([questions,expected,steps]);
+    }
     o.noWrite = [];
+    for(const v of ['oluşturmanı istemem','kur demedim','yapma','istemiyorum','kurmayın','kurmamı ister misin','kurmak istemiyorum','kurma lütfen']){
+      const q='yarın 09:00 doktor hatırlatıcı '+v; o.noWrite.push([q,await coz(q)]);
+    }
     for(const t of ['yarın saat 09:00','20 dakika sonra','yarın 09:00'])
       for(const v of ['hatırlatma','hatırlatma lütfen','hatırlatma sakın','hatırlatmanı istemiyorum','hatırlatmayın','hatırlatmayı iptal et','hatırlatmayı bırak','hatırlat demedim','hatırlatma yapma','hatırlatmanı istemem']){
         const q=t+' toplantıyı '+v; o.noWrite.push([q,await coz(q)]);
@@ -50,6 +69,11 @@ const KOM = [['resim yap kedi', /çiziyorum/], ['görsel oluştur: deniz kenarı
   }, [T, DUZ, KOM]);
   ok('ad tamlaması ve SATÜRN’e sorulan söz anlatma sayılmaz', !R.duz.length, R.duz);
   T.forEach((x, i) => { const r = R.t[i], t = s => String(s || '').toLocaleLowerCase('tr-TR'); ok(`“${x[0]}” → ${x[1]}`, r.it.length === 1 && r.it[0][0] === x[1] && t(r.it[0][1]) === x[2], r); });
+  for(const [questions,expected,steps] of R.dialogs){
+    const final=steps.at(-1).it;
+    ok('taslak '+questions.join(' → '),steps.every(x=>!x.j)&&steps.slice(0,-1).every(x=>!x.it.length)&&
+      (expected?final.length===1&&final[0][0]===expected&&final[0][1]==='dişçi':!final.length),steps);
+  }
   for(const [q,r] of R.noWrite) ok('ret yeni görev kurmadı '+q,/değişiklik yapmadım/.test(r.c)&&!r.it.length&&!r.j,r);
   ok('aynı etkin hatırlatma ikinci kez yazılmadı',/zaten var/.test(R.duplicate[0])&&/09:15/.test(R.duplicate[0])&&R.duplicate[1]===1&&R.duplicate[2]===1,R.duplicate);
   for(const [q,r] of R.invalid)ok('geçersiz zaman reddedildi '+q,!r.it.length&&!r.j&&/Kurmadım/.test(r.c||''),r);

@@ -888,6 +888,12 @@ function sayacRet(z) {
     /\bhatirlat(?:ma(?:yin|yiniz)?|mani istem(?:iyorum|em)|manizi istem(?:iyorum|em)|mayi (?:iptal et|birak|durdur)|ma yapma| demedim)(?: (?:lutfen|sakin|artik|bir daha|tamam mi|olur mu))*$/.test(z) ||
     /\b(?:sakin .*hatirlatma|hatirlatma(?:ni|nizi)? (?:istemiyorum|istemem)|hatirlat(?:ma)? (?:deme|dedim mi|yapma))\b/.test(z)
   )) return true;
+  // Ret ve alıntı, saat ve bir başlık içerse de yeni bir komut değildir.
+  if (target && (
+    /\b(?:hatirlatici(?:yi|lari)?|hatirlatma(?:yi|lari)?|alarm|sayac|zamanlayici) (?:istemiyorum|istemem|yapma(?:yin|yiniz)?|olmasin|gerek yok)\b/.test(z) ||
+    /\b(?:kur|olustur|ekle|ayarla|koy|yap|baslat|ac) (?:demedim|diye bir sey demedim|deme|dedim mi)\b/.test(z) ||
+    /\b(?:kur|olustur|ekle|ayarla|koy|yap|baslat|ac)m[ae](?:ni|nizi|yi|k|sini|mi|mizi) (?:istemem|istemiyorum|ister misin|ister misiniz)\b/.test(z)
+  )) return true;
   if (!target && !duration) return false;
   const refusal=/\b(?:hatirlatma|haber verme|soyleme|uyarma)(?:yin|yiniz|ni istemiyorum|nizi istemiyorum|k istemiyorum)?$/.test(z.replace(/ (?:lutfen|sakin|tamam mi)$/,''));
   if (duration && refusal) return true;
@@ -898,16 +904,19 @@ function sayacRet(z) {
 function yerelCoz0(t) {
   const z = katFold(t).replace(/\s+/g,' ').trim().replace(/[!?.,]+$/g, '').trim()
     .replace(/^(?:(?:hey )?(?:saturn|jarvis|ayse)[,:]? )?/,'').replace(/^lutfen /,'').replace(/ lutfen$/,'');
-  if (sayacRet(z)) {
+  function taslagiKapat() {
     const d=window.jarvisMerkez?.D;
     if(d?.bekle?.soru==='hatirlatAd'||d?.bekle?.soru==='hatirlat')d.bekle=null;
+  }
+  if (sayacRet(z)) {
+    taslagiKapat();
     return {text:t,local:'Sayaç ve hatırlatmalarda değişiklik yapmadım.'};
   }
   const sayac = window.jarvisSayacSuresi?.(t);
   if (sayac?.hata) return {text:t,local:sayac.hata};
   if (sayac) t = sayac.komut;
   const zamanHatasi = window.jarvisZamanKontrol?.(t);
-  if (zamanHatasi) return {text:t, local:'⏰ Kurmadım: ' + zamanHatasi};
+  if (zamanHatasi) { taslagiKapat(); return {text:t, local:'⏰ Kurmadım: ' + zamanHatasi}; }
   const frac = !sayac && z.match(/^(\d{1,4}[.,]\d{1,3})\s+(saniye|dakika|saat)\s+(sayac|alarm|zamanlayici)\s+(kur|baslat|ayarla)$/);
   if (frac) {
     const ms=Math.round(Number(frac[1].replace(',','.'))*{saniye:1000,dakika:60000,saat:3600000}[frac[2]]);

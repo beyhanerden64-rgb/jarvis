@@ -175,9 +175,10 @@
           if(f==='belgelerimi goster')return _lc('dosya merkezi')||'Dosya merkezi şu an kullanılamıyor.';
           const directory=m[1].startsWith('masaustu')?'Desktop':m[1].startsWith('belge')?'Documents':'Downloads';
           const title=({Desktop:'Masaüstü',Documents:'Belgeler',Downloads:'İndirilenler'})[directory];
-          if((typeof pcLocal==='undefined'||!pcLocal)&&!(typeof sync!=='undefined'&&sync.ready?.()))return 'Bilgisayar yardımcısı bağlı değil. '+title+' klasörü okunmadı.';
-          // Yalnız açıkça klasör açma isteğinde pencere iste. Listeleme ayrı kalır.
+          // Açma da listeleme de bağlı bir yardımcı ve onay gerektirir.
           const openFolder=/\b(?:klasorunu|klasoru) ac$/.test(f);
+          if((typeof pcLocal==='undefined'||!pcLocal)&&!(typeof sync!=='undefined'&&sync.ready?.()))
+            return '💻 '+title+' klasörü '+(openFolder?'açılamadı.':'listelenemedi.')+' Bilgisayar yardımcısı bağlı değil. Bağlantı panelini kontrol et.';
           const ticket=window.jarvisGec?.ep?.();
           const current=()=>!locked()&&ticket===window.jarvisGec?.ep?.();
           setTimeout(async()=>{

@@ -55,7 +55,7 @@ def main():
     with ThreadingHTTPServer(('127.0.0.1',port),App) as srv:
         srv.files=files
         url='http://127.0.0.1:'+str(port)+'/?surum=son'
-        print('Satürn 58.0.8 deneme sürümü',url,flush=True)
+        print('Satürn 58.0.9 deneme sürümü',url,flush=True)
         print('Kapatmak için Ctrl+C tuşlarına basın. Bu pencere açık kalmalıdır.')
         webbrowser.open(url)
         try:srv.serve_forever()

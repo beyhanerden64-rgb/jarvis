@@ -33,6 +33,10 @@ async function probe(q,config={}){
  const q='İndirilenler klasörünü aç';
  for(const [name,dir] of [['İndirilenler','Downloads'],['Masaüstü','Desktop'],['Belgeler','Documents']]){
    for(const action of ['aç','göster','listele']){
+    const offline=await probe(name+' klasörünü '+action,{off:true});
+    a.ok(offline.reply.includes(name+' klasörü '+(action==='aç'?'açılamadı':'listelenemedi')));
+    a.match(offline.reply,/bağlı değil.*Bağlantı/);
+    a.equal(offline.prompts.length+offline.calls.length+offline.ops.length,0);
     const x=await probe(name+' klasörünü '+action);
     a.equal(x.prompts.length,1);a.equal(x.calls.length,1,JSON.stringify(x));
     a.deepEqual(x.calls,[[action==='aç'?'klasor_ac':'klasor_listele','~/'+dir]]);
