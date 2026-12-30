@@ -217,7 +217,14 @@
     const s=sade(t),f=F(s);
     if(!/\bhatirlat/.test(f)||/\b(?:onizle|onizleme|deneme modu)\b/.test(f))return null;
     const sil=s.match(/^(.+?)\s+hat[ıi]rlat(?:[ıi]c[ıi]s[ıi]n[ıi]|mas[ıi]n[ıi])\s+(?:iptal et|sil|kald[ıi]r)$/iu);
-    if(sil){D.bekle=null;return iptalHatirlat(sil[1]);}
+    if(sil){
+      D.bekle=null;
+      // Yalnız başlık veya yalnız saat için var olan liste, seçim ve geri alma yolları.
+      const hedef=F(sil[1]);
+      if(/^(?:saat\s*)?\d{1,2}[:. ]\d{2}(?:'?(?:de|da|te|ta|deki|daki|teki|taki))?$/.test(hedef)&&/hatirlatmasini/.test(f))return null;
+      if(!/\d/.test(hedef)&&!/\b(?:bugun|yarin|obur gun|saat|sabah|aksam)\b/.test(hedef))return null;
+      return iptalHatirlat(sil[1]);
+    }
     if(/\bhatirlat(?:icisini|masini)\b.*\b(?:sil\w*|iptal|kaldir\w*)\b/.test(f)){
       D.bekle=null;return 'İptal isteği belirsiz. Kayıt değişmedi.';
     }

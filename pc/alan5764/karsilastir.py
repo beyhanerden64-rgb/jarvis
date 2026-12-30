@@ -1,4 +1,4 @@
-"""Satürn 58.0.11 Windows örneği ve görünür sekme kaydını ayrı değerlendirir."""
+"""Satürn 58.0.12 Windows örneği ve görünür sekme kaydını ayrı değerlendirir."""
 from pathlib import Path
 import sys,json
 sys.path.insert(0,str(Path(__file__).resolve().parent))

@@ -93,6 +93,11 @@ const KOM = [['resim yap kedi', /çiziyorum/], ['görsel oluştur: deniz kenarı
     verify('iki saat ve tekrar',rows().join()==='toplantı 2026-12-27T15:30,toplantı 2026-12-28T16:30');
     reset();await act('yarın 09:00 ile 10:00 arasında dişçi hatırlat');await act('11:00');
     verify('aralık dışı',!rows().length);await act('09:35');verify('aralık içi',rows().join()==='dişçi 2026-12-28T09:35');reset();
+    reset();await act('yarın 10:00 toplantı hatırlat');await act('yarın 17:00 su iç hatırlat');
+    await act('toplantı hatırlatmasını sil');
+    verify('başlıkla silme diğerini korur',rows().join()==='su iç 2026-12-28T17:00');
+    await act('saat 17:00 hatırlatmasını sil');
+    verify('tek saatle silme',!rows().length);reset();
     const original=window.fetch;
     try{
       window.fetch=async()=>Response.json({workflow_runs:[{path:'.github/workflows/saturn-kapi.yml',event:'push',conclusion:'success'}]});
