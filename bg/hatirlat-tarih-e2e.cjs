@@ -51,7 +51,7 @@ const KOM = [['resim yap kedi', /çiziyorum/], ['görsel oluştur: deniz kenarı
   ok('ad tamlaması ve SATÜRN’e sorulan söz anlatma sayılmaz', !R.duz.length, R.duz);
   T.forEach((x, i) => { const r = R.t[i], t = s => String(s || '').toLocaleLowerCase('tr-TR'); ok(`“${x[0]}” → ${x[1]}`, r.it.length === 1 && r.it[0][0] === x[1] && t(r.it[0][1]) === x[2], r); });
   for(const [q,r] of R.noWrite) ok('ret yeni görev kurmadı '+q,/değişiklik yapmadım/.test(r.c)&&!r.it.length&&!r.j,r);
-  ok('aynı etkin hatırlatma ikinci kez yazılmadı',/zaten var/.test(R.duplicate[0])&&R.duplicate[1]===1&&R.duplicate[2]===1,R.duplicate);
+  ok('aynı etkin hatırlatma ikinci kez yazılmadı',/zaten var/.test(R.duplicate[0])&&/09:15/.test(R.duplicate[0])&&R.duplicate[1]===1&&R.duplicate[2]===1,R.duplicate);
   for(const [q,r] of R.invalid)ok('geçersiz zaman reddedildi '+q,!r.it.length&&!r.j&&/Kurmadım/.test(r.c||''),r);
   ok('geçmiş saat sessizce yarına atılmaz, söylenir', !R.gec.it.length && /geçmiş|geçti/.test(R.gec.c || ''), R.gec); ok('olmayan tarih kurulmaz, söylenir', !R.yok.it.length && /tarih yok/.test(R.yok.c || ''), R.yok);
   DUZ.forEach((q, i) => ok(`sohbet cümlesi komut sayılmaz: “${q}”`, R.d[i].c === null && !R.d[i].it.length, R.d[i]));
