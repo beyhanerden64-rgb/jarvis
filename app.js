@@ -414,7 +414,7 @@ setInterval(() => { if (timers.length && !document.hidden) renderTimers(); }, 10
 const NUM = { bir: 1, iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10, onbeş: 15, yirmi: 20, otuz: 30, kırk: 40, kırkbeş: 45, elli: 50, altmış: 60, yarım: 0.5 };
 function parseTimer(t) {
   if (sayacRet(katFold(t))) return null;
-  const sayac = globalThis.window?.jarvisSayacSuresi?.(t);
+  const sayac = globalThis.window?.jarvisSayacSuresi?.(t.replace(/ sonra (?:bana )?hatırlat[.!?]*$/u,' sayaç kur'));
   if (sayac?.hata) return null;
   if (sayac) t = sayac.text;
   const m = t.match(/(\d+(?:[.,]\d+)?|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on beş|on|yirmi|otuz|kırk beş|kırk|elli|altmış|yarım)\s*(saniye|sn|dakika|dk|saat)(?:lık|lik)?\s*(?:sonra\s+)?(?:bir\s+)?(sayaç|zamanlayıcı|alarm|geri sayım|hatırlatma\s+(?:kur|ekle|ayarla|yap)|hatırlat|haber ver|uyar|söyle)(?![\p{L}\p{M}])/iu);

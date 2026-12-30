@@ -31,7 +31,7 @@ const {open,BR}=require('./ortak.cjs');
  console.log('PASS '+BR+' beş sahte yanıt, her biri bir kez ses kuyruğunda');
  const test=await p.evaluate(async()=>{
  let rows=[];
- for(const q of ['1,5 dakika sayaç kur','1.5 dakika sayaç kur','yarım saat sayaç kur','10 dakika sayaç kur','bir buçuk saat sayaç kur','25 dakika sayaç kur','on beş dakika sayaç kur','bir dakika sonra hatırlat','15 saniye sayaç kur','7 dakika sayaç kurma','yirmi beş dakika sayaç kur','bir saat otuz dakika sayaç kur','eksi beş dakika sayaç kur','-5 dakika sayaç kur']){
+ for(const q of ['1,5 dakika sayaç kur','1.5 dakika sayaç kur','yarım saat sayaç kur','10 dakika sayaç kur','bir buçuk saat sayaç kur','25 dakika sayaç kur','on beş dakika sayaç kur','bir dakika sonra hatırlat','15 saniye sayaç kur','7 dakika sayaç kurma','yirmi beş dakika sayaç kur','bir saat otuz dakika sayaç kur','eksi beş dakika sayaç kur','-5 dakika sayaç kur','yirmi beş dakika sonra haber ver','eksi beş dakika sonra haber ver','bana yirmi beş dakikalık bir sayaç başlat']){
  const m=timers.length; window.__lastUserMsg=Date.now();
  await Promise.race([typedTurn(q,false),new Promise(r=>setTimeout(r,2600))]);
  rows.push([q,timers.length-m,timers.slice(m).map(t=>Math.round((t.end-Date.now())/1000))]);timers.slice(m).forEach(t=>cancelTimer(t.id));
@@ -53,7 +53,7 @@ const {open,BR}=require('./ortak.cjs');
    if(n!==null){const m=msg.match(/= ([-0-9,]+)/);a(m && Math.abs(Number(m[1].replace(',','.'))-n)<1e-6,q)}
    else a(msg.includes('Sonlu bir sayısal sonuç alınamadı'),q);
  }
- for(const [i,s] of [90,90,1800,600,5400,1500,900,null,15,0,1500,5400,0,0].entries()){
+ for(const [i,s] of [90,90,1800,600,5400,1500,900,null,15,0,1500,5400,0,0,1500,0,1500].entries()){
    if(s===null)continue;
    a.equal(test[i][1],s?1:0,test[i][0]);if(s)a(Math.abs(test[i][2][0]-s)<=3,test[i][0]);
  }

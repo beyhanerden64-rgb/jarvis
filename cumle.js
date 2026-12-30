@@ -44,7 +44,11 @@
   window.jarvisSayacSuresi = t => {
     const soz = low(t).replace(/\s+/gu,' ').trim().replace(/[.!?]+$/u,'').trim()
       .replace(/^(?:hey )?(?:satürn|saturn|ayşe|ayse|jarvis)[,:]? /u,'').replace(/^lütfen | lütfen$/gu,'');
-    const ad = soz.match(sayacIsim);
+    const istek = soz.replace(/^(?:(?:bana|benim için|lütfen) ){1,3}/u,'')
+      .replace(/ (?:kurar|başlatır|ayarlar|kurabilir|başlatabilir|ayarlayabilir) m[ıi]s[ıi]n(?:[ıi]z)?$/u,' kur')
+      .replace(/ sonra (?:bana |beni )?(?:haber ver|uyar|söyle)$/u,' sayaç kur')
+      .replace(/ (?:geri say|süre tut)$/u,' sayaç kur');
+    const ad = istek.match(sayacIsim);
     if (!ad) return null;
     const ifade = ad[2] || ad[3], m = ifade.match(sayacOlcu);
     const hata = {hata:'Süreyi 1 ile 86400 arasında tam saniye olacak şekilde belirt.'};

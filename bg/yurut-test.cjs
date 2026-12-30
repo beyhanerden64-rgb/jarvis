@@ -72,6 +72,10 @@ assert.equal(y.unique([{u:'https://aa.ornek.com.tr/1',t:'bir'},{u:'https://bb.or
   for (const [q,s] of [['yirmi beş dakika sayaç kur',1500],['bir saat otuz dakika sayaç kur',5400],
     ['1,5 dakika sayaç kur',90],['Satürn, yarım saat zamanlayıcı başlat',1800],['sayaç kur elli beş saniye',55],
     ['1 saat ve 15 dakika geri sayım',4500],['yirmi dört saat sayaç kur',86400],
+    ['yirmi beş dakika sonra haber ver',1500],['yirmi beş dakika sonra bana haber ver',1500],
+    ['bir saat yirmi dakika sonra söyle',4800],['yirmi beş dakika sonra hatırlat',1500],
+    ['bana yirmi beş dakikalık bir sayaç başlat',1500],['yirmi beş dakika sayaç kurar mısın?',1500],
+    ['eksi beş dakika sonra haber ver',0],['on beş dakika sonra haber verme',0],
     ['eksi beş dakika sayaç kur',0],['-15 dakika sayaç kur',0],['0,5 saniye sayaç kur',0],
     ['bir saat 65 dakika sayaç kur',0],['25 saat sayaç kur',0],['on beş dakika sayaç kurma',0]])
     assert.equal(clock.parseTimer(q)?.ms ?? 0,s*1000,q);
