@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<link rel="icon" href="../icon-192.png">
+<link rel="stylesheet" href="r2/panel.css">
+<title>Satürn • Çekirdek denetimi</title>
+<script defer src="r2/durum.js"></script>
+<script defer src="r2/panel.js"></script>
+</head>
+<body>
+<header><div class="layout top">
+<a class="brand" href="../"><img width="38" height="38" src="../icon-192.png" alt="">SATÜRN</a>
+<a class="back" href="../">Uygulamaya dön</a>
+</div></header>
+<main class="layout">
+<div class="intro"><p class="version">Satürn 58.0.12 <span> / </span> Denetim r2</p>
+<h1>Çekirdek denetimi</h1>
+<p>Ölçüm kaydını incele veya tarayıcının aldığı uygulama dosyalarını doğrula.</p></div>
+<noscript>Denetim ve indirme için JavaScript gerekiyor.</noscript>
+<section class="record" aria-labelledby="heading">
+<div class="column"><h2 id="heading">Süre kaydını incele</h2>
+<p><code>runtime</code> klasöründen tek bir <code>core-24-…</code> veya <code>core-72-…</code> dosyası seç. Kayıt cihazında incelenir ve sunucuya gönderilmez.</p></div>
+<div class="action"><input id="file" type="file" accept=".jsonl,application/x-ndjson,application/json,text/plain"><label class="button primary" for="file">JSONL dosyası seç</label><button class="link" id="clear" hidden>Sonucu kaldır</button></div>
+<div class="wide" id="report" role="status" aria-live="polite" hidden></div>
+</section>
+<div class="grid">
+<section><div><h2>Uygulama dosyaları</h2>
+<p>236 dosyanın içeriğini 58.0.12 sürümüyle karşılaştır. Yaklaşık 33 MB veri okunur. Tarayıcı önbelleği kullanılabilir.</p></div>
+<div><button class="button" id="verify">Dosyaları kontrol et</button>
+<progress id="progress" max="236" value="0" aria-label="Kontrol edilen dosyalar" hidden></progress><div role="status" id="result"></div>
+<details id="issues" hidden><summary>Kontrol edilemeyen dosyalar</summary><ul></ul></details></div></section>
+<section><div><h2>Yerel ölçüm paketi</h2>
+<p>Windows ve Linux için kısa prova, komut testleri ve 72 saatlik çekirdek ölçümü. Node.js 22 veya üzeri gerekir.</p></div>
+<div><button class="button" id="zip">Paketi indir · 15,9 MB</button>
+<div role="status" id="delivery"></div><a class="button" id="save" hidden>Doğrulanmış ZIP’i kaydet</a></div></section>
+</div>
+<details class="notes"><summary>Ölçüm nasıl başlatılır?</summary>
+<p>Devam eden bir ölçüm varsa ikinci bir oturum başlatma. Arşivi yeni, boş bir klasöre çıkar.</p>
+<p><strong>Windows</strong> üzerinde önce <code>0-KISA-PROVA.cmd</code>, prova başarılı olursa <code>1-CEKIRDEK-BASLAT.cmd</code> dosyasını aç.</p>
+<p><strong>Linux</strong> üzerinde paketin klasöründe önce <code>node paket/bg/continuous-local.cjs 72 --prova</code>, ardından <code>node paket/bg/continuous-local.cjs 72</code> komutunu çalıştır.</p>
+<p>Ölçüm boyunca bilgisayarı uyanık ve komut penceresini açık tut. Sonucu <code>node DURUM.cjs</code> ile veya yukarıdaki dosya seçiciden incele. Bu sayfayı kapatabilirsin.</p>
+</details>
+<details class="notes"><summary>Hangi kayıtlar geçerli?</summary>
+<p>Aynı sürüm ve tek oturum içinde dakikalık örnekler arasındaki aralık 105 saniyeden kısa olmalı. Kesilen oturumların süreleri birleştirilmez.</p>
+<p>24 saat için en az 1.441 örnek, 86.400 saniye ve 24 saat işareti gerekir. 72 saat için en az 4.321 örnek, 259.200 saniye ve başarılı bitiş de aranır.</p>
+<p>Kayıt tutarlılığı denetlenir. Bu araç kaynağın kimliğini doğrulamaz. Benzetimli çekirdek ölçümü fiziksel cihaz, görünür sekme veya mikrofon testi yerine geçmez.</p>
+<p>ZIP SHA-256 <code>530b8be466fb679883d218da7d7f08eff36677a6533f5feebda291f4ea3bed0f</code></p>
+</details>
+</main>
+</body>
+</html>
