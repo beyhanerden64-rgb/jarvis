@@ -7,7 +7,7 @@
  *   99 TEK KOMUTLA MEDYA — “Tarkan çal”, “Interstellar filmini aç”, “lo-fi müzik aç”, “X’in klibini oynat”: kaynak (YouTube/Spotify/YouTube Music) seçilebilir;
  *      bilgisayar bağlıysa doğrudan orada açar, değilse tek dokunuşluk bağlantı.
  *  100 EŞİTLEME DURUMU — son eşitleme zamanı, cihazlar arası görev/hafıza sayısı, “şimdi eşitle”.
- *  “cihaz testi” — 91–100'ün her biri GERÇEK bağlantıyla sınanır; ayarlı olmayanı dürüstçe “kurulmamış” der ve nasıl kurulacağını söyler. */
+ *  “cihaz testi” — güncel okuma yanıtı, hazır kod ve eksik bağlantıyı ayrı raporlar; fiziksel cihaz eylemini varsaymaz. */
 (() => {
   const guest = () => !!window.jarvisUltra?.guest?.();
   const S = { get: (k, d) => store.get('cihaz.' + k, d), set: (k, v) => store.set('cihaz.' + k, v) };
@@ -83,27 +83,62 @@
 
   /* ---------------- cihaz testi 91–100 ---------------- */
   async function deviceTest() {
-    const R = [], T = async (no, ad, fn) => { try { const r = await fn(); R.push({ no, ad, ok: r.ok, kur: !!r.kur, k: r.k }); } catch (e) { R.push({ no, ad, ok: false, k: 'hata: ' + e.message }); } };
-    const pcOn = await pcReady();
-    await T(91, 'Windows bilgisayar', async () => { if (!opt('pcToken')) return { ok: true, kur: true, k: 'kurulmamış → Ayarlar → Bağlantı → “Bilgisayar yardımcısı” (ücretsiz, tek dosya)' }; if (!pcOn) return { ok: true, kur: true, k: 'yardımcı şu an ulaşılamıyor (bilgisayar kapalı ya da yardımcı çalışmıyor)' }; const d = await withTimeout(pcCall('durum', [], false), 15000, 'bilgisayar'); return { ok: true, k: 'bağlı ✓ ' + String(d.text || '').slice(0, 60) }; });
-    await T(92, 'iPhone', async () => { const ok = !!TOOLS.iphone && !!TOOLS.kestirme; return { ok, k: `Kestirmeler ile: fener, ses, parlaklık, odak, alarm, mesaj, arama, müzik, Wi-Fi, hatırlatıcı, takvim${/iphone|ipad/i.test(navigator.userAgent) ? ' · bu cihaz iPhone ✓' : ''} · “Hey Siri, Satürn” kestirmesi` }; });
-    await T(93, 'Home Assistant', async () => { if (!opt('haUrl') || !opt('haToken')) return { ok: true, kur: true, k: 'kurulmamış → Ayarlar → Bağlantı → Akıllı ev (Home Assistant adresi + uzun ömürlü erişim anahtarı)' }; const r = await withTimeout(ha(''), 8000, 'Home Assistant'); return { ok: true, k: 'bağlı ✓ ' + (r?.message || 'API çalışıyor') }; });
-    await T(94, 'Akıllı ev yönetimi', async () => { if (!opt('haUrl') || !opt('haToken')) return { ok: !!TOOLS.ev, kur: true, k: 'ışık/klima/priz komutları hazır; Home Assistant kurulunca çalışır (“salon ışığını aç”)' }; const st = await withTimeout(ha('states'), 10000, 'Home Assistant'); const n = Array.isArray(st) ? st.length : 0; const dom = Array.isArray(st) ? [...new Set(st.map(s => s.entity_id.split('.')[0]))].filter(d => /light|switch|climate|cover|media_player|fan|lock/.test(d)) : []; return { ok: n > 0, k: `${n} cihaz/varlık görüldü · kontrol edilebilir türler: ${dom.join(', ') || '—'}` }; });
-    await T(95, 'Tarayıcı kontrolü', async () => ({ ok: true, kur: !pcOn, k: pcOn ? 'bilgisayar tarayıcısı: aç/ara/sekme/geri/ileri/yenile/kaydır/tam ekran ✓' : 'adres açma/arama her cihazda ✓ · sekme/kaydırma kontrolü için bilgisayar yardımcısı gerekir' }));
-    await T(96, 'Dosya ve klasör yönetimi', async () => { if (!pcOn) return { ok: true, kur: true, k: 'bilgisayarda: dosya ara/oku/oluştur/taşı/kopyala, klasör listele, İndirilenler’i düzenle (yardımcı çalışırken; silme ve taşıma onay ister)' }; const d = await withTimeout(pcCall('son_dosyalar', [], false), 15000, 'bilgisayar'); return { ok: true, k: 'bağlı ✓ son dosyalar okunabildi (' + String(d.text || '').split('\n').length + ' satır)' }; });
-    await T(97, 'WhatsApp / sosyal medya (yetkili API)', async () => { const wa = !!(opt('waPhoneId') && opt('waToken')); return { ok: !!TOOLS.whatsapp_gonder, kur: !wa, k: wa ? 'WhatsApp Cloud API ayarlı ✓ (göndermeden önce onay)' : 'WhatsApp: resmî Cloud API anahtarı yok → mesaj taslağı + wa.me bağlantısı (sen gönderirsin) · Instagram API’si senin kararınla kapalı' }; });
-    await T(98, 'E-posta ve takvim', async () => { const ical = !!(opt('icsUrl')); return { ok: !!TOOLS.eposta && !!TOOLS.takvim, kur: !ical, k: `e-posta: taslak hazırlar, “gönder”e sen basarsın · takvim: etkinlik ekleme ✓ · okuma: ${ical ? 'iCal bağlı ✓' : 'iCal adresi bağlanınca (OTOMASYON → Takvim)'} · iPhone takvimi Kestirmeyle` }; });
-    await T(99, 'Tek komutla medya', async () => { const m = mediaUrl('Tarkan Kuzu Kuzu', 'muzik', 'youtube'), f = mediaUrl('Interstellar', 'film'); return { ok: /youtube\.com\/results\?search_query=Tarkan/.test(m.url) && /Interstellar%20film%20fragman/.test(f.url), k: `“Tarkan çal”, “Interstellar filmini aç”, “lo-fi müzik aç” → ${SRC() === 'spotify' ? 'Spotify' : SRC() === 'ytmusic' ? 'YouTube Music' : 'YouTube'}${pcOn ? ' · bilgisayarda doğrudan açar' : ''}` }; });
-    await T(100, 'Cihazlar arası ortak hafıza/görev', async () => { const on = !!window.jarvisSync?.enabled?.(); return { ok: typeof window.jarvisSync?.push === 'function', kur: !on, k: on ? 'şifreli eşitleme açık ✓ (görev, hafıza, not, hasta, kasa, sohbet)' : 'kurulmamış → Ayarlar → Bağlantı → Eşitleme (ücretsiz, uçtan uca şifreli)' }; });
-    const ok = R.filter(r => r.ok).length, kur = R.filter(r => r.kur).length; S.set('test', { t: Date.now(), ok, n: R.length, kur });
-    return { R, ok, n: R.length, kur, text: `🖥 CİHAZ KONTROLÜ TESTİ: ${ok}/${R.length} çalışıyor${kur ? ` · ${kur} madde senin kurulumunu bekliyor (◌)` : ''}\n` + R.map(r => `${!r.ok ? '✗' : r.kur ? '◌' : '✓'} ${r.no}. ${r.ad} — ${r.k}`).join('\n') + '\n(◌ = kod hazır, bağlantı/anahtar senin tarafında kurulunca çalışır; anahtarları ben girmem.)' };
+    // Only a successful current read is "ok"; configured code, a URL, user agent or
+    // a queued/failed request is not an observed device action or physical identity.
+    const R=[], T=async(no,ad,fn)=>{
+      let r;
+      try { r=await fn(); } catch { r={durum:'hata',k:'Okuma yanıtı alınamadı; cihaz veya işlem doğrulanmadı.'}; }
+      if(!['okuma','hazir','kurulum','bekliyor','hata'].includes(r?.durum))r={durum:'hata',k:'Denetim sonucu geçersiz.'};
+      R.push({no,ad,ok:r.durum==='okuma',kur:r.durum==='kurulum',durum:r.durum,k:r.k});
+    };
+    const pcOn=await pcReady();
+    const reply=d=>d?.ok===true&&d.data?.ok!==false&&(typeof d.text==='string'&&d.text.trim().length>0||d.data&&typeof d.data==='object'&&Object.keys(d.data).length>0);
+    await T(91,'Windows bilgisayar',async()=>{
+      if(!opt('pcToken'))return {durum:'kurulum',k:'Bilgisayar yardımcısı erişim kodu kayıtlı değil.'};
+      if(!pcOn)return {durum:'bekliyor',k:'Yardımcı şu an ulaşılamıyor.'};
+      const d=await withTimeout(pcCall('durum',[],false),45000,'bilgisayar');
+      return reply(d)?{durum:'okuma',k:'Yardımcı durum yanıtı alındı. Fiziksel ofis cihazı kimliği ve komut teslimi ayrıca doğrulanmalı.'}:{durum:'hata',k:'Geçerli durum yanıtı alınamadı.'};
+    });
+    const pcVerified=R[0].ok;
+    await T(92,'iPhone',async()=>TOOLS.iphone&&TOOLS.kestirme?{durum:'hazir',k:'Kestirme komutları tanımlı; gerçek iPhone, mikrofon, Siri ve teslim doğrulanmadı.'}:{durum:'hata',k:'Kestirme komut kodu bulunamadı.'});
+    await T(93,'Home Assistant',async()=>{
+      if(!opt('haUrl')||!opt('haToken'))return {durum:'kurulum',k:'Akıllı ev bağlantısı ayarlı değil.'};
+      const r=await withTimeout(ha(''),8000,'Home Assistant');
+      return typeof r?.message==='string'&&r.message.trim()?{durum:'okuma',k:'API durum yanıtı alındı; fiziksel cihaz denetlenmedi.'}:{durum:'hata',k:'API durum yanıtı geçersiz.'};
+    });
+    await T(94,'Akıllı ev yönetimi',async()=>{
+      if(!opt('haUrl')||!opt('haToken'))return {durum:'kurulum',k:'Akıllı ev bağlantısı ayarlı değil.'};
+      if(!R[2].ok)return {durum:'bekliyor',k:'Önce API durum okuması doğrulanmalı.'};
+      const st=await withTimeout(ha('states'),10000,'Home Assistant');
+      if(!Array.isArray(st)||!st.every(s=>typeof s?.entity_id==='string'&&s.entity_id.includes('.')))return {durum:'hata',k:'Varlık listesi geçersiz.'};
+      return st.length?{durum:'okuma',k:st.length+' varlık okundu. Hiçbir ışık/klima/priz komutu veya fiziksel eylem denenmedi.'}:{durum:'bekliyor',k:'API yanıt verdi, ancak varlık yok.'};
+    });
+    await T(95,'Tarayıcı kontrolü',async()=>({durum:'hazir',k:pcVerified?'Yardımcı yanıtı alındı; tarayıcı komutu ve ekranda gerçekleşmesi denenmedi.':'Adres açma ve arama kodu hazır; gerçek tarayıcı kontrolü doğrulanmadı.'}));
+    await T(96,'Dosya ve klasör yönetimi',async()=>{
+      if(!opt('pcToken'))return {durum:'kurulum',k:'Bilgisayar yardımcısı ayarlı değil.'};
+      if(!pcVerified)return {durum:'bekliyor',k:'Yardımcı durum yanıtı yok; yeni istek gönderilmedi.'};
+      const d=await withTimeout(pcCall('son_dosyalar',[],false),45000,'bilgisayar');
+      return reply(d)?{durum:'okuma',k:'Son dosyalar okuma yanıtı alındı; oluşturma, taşıma, silme denenmedi.'}:{durum:'hata',k:'Geçerli okuma yanıtı alınamadı.'};
+    });
+    await T(97,'WhatsApp / sosyal medya (yetkili API)',async()=>!TOOLS.whatsapp_gonder?{durum:'hata',k:'Mesaj komut kodu bulunamadı.'}:opt('waPhoneId')&&opt('waToken')?{durum:'hazir',k:'API ayarı var; gönderim ve teslim denenmedi.'}:{durum:'kurulum',k:'API ayarlı değil; yalnız taslak/bağlantı hazırlanabilir.'});
+    await T(98,'E-posta ve takvim',async()=>TOOLS.eposta&&TOOLS.takvim?{durum:'hazir',k:'Taslak ve takvim komutları tanımlı; '+(opt('icsUrl')?'takvim adresi kayıtlı. ':'takvim okuma adresi kayıtlı değil. ')+'Okuma, gönderim ve teslim denenmedi.'}:{durum:'hata',k:'E-posta veya takvim komut kodu bulunamadı.'});
+    await T(99,'Tek komutla medya',async()=>{
+      const m=mediaUrl('Örnek arama','muzik','youtube'),f=mediaUrl('Örnek film','film');
+      return /^https:\/\/www\.youtube\.com\/results\?search_query=/.test(m.url)&&f.url.includes('fragman')?{durum:'hazir',k:'Arama bağlantısı oluşturuldu; video/ses açılması ve oynatma denenmedi.'}:{durum:'hata',k:'Arama bağlantısı oluşturulamadı.'};
+    });
+    await T(100,'Cihazlar arası ortak hafıza/görev',async()=>typeof window.jarvisSync?.push!=='function'?{durum:'hata',k:'Eşitleme komut kodu bulunamadı.'}:window.jarvisSync?.enabled?.()?{durum:'hazir',k:'Şifreli eşitleme ayarı açık; veri aktarımı ve diğer cihazda teslim denenmedi.'}:{durum:'kurulum',k:'Şifreli eşitleme ayarlı değil.'});
+    const count=state=>R.filter(r=>r.durum===state).length;
+    const ok=count('okuma'),kur=count('kurulum'),hazir=count('hazir'),bekliyor=count('bekliyor'),hata=count('hata');
+    S.set('test',{t:Date.now(),ok,n:R.length,kur,hazir,bekliyor,hata});
+    const mark={okuma:'✓',hazir:'◇',kurulum:'◌',bekliyor:'?',hata:'✗'};
+    return {R,ok,n:R.length,kur,hazir,bekliyor,hata,text:`🖥 CİHAZ KONTROLÜ: ${ok}/${R.length} güncel okuma yanıtı · ${hazir} kod/ayar hazır · ${kur} kurulum eksik · ${bekliyor} doğrulanamadı · ${hata} hata\n`+R.map(r=>`${mark[r.durum]} ${r.no}. ${r.ad} — ${r.k}`).join('\n')+'\n(✓ yalnız okuma yanıtıdır; fiziksel cihaz, eylem veya teslim kanıtı değildir. ◇ kod/ayar hazır, ◌ kurulum eksik, ? doğrulanamadı, ✗ hata.)'};
   }
 
   Object.assign(TOOLS, {
     tarayici: { d: 'tarayici|komut|adres/arama|pc/tel — tarayıcı kontrolü: ac (adres/site adı), ara (Google), yeni_sekme, sekme_kapat, geri, ileri, yenile, asagi, yukari, sonraki_sekme, onceki_sekme, tam_ekran, kapatilan_sekme', kisisel: true, run: ([a, q = '', w = '']) => browser(a, q, fold(w)) },
     medya_ac: { d: 'medya_ac|ne (şarkı/sanatçı/film/dizi)|tür: muzik/film/dizi/video|pc/tel — tek komutla müzik/video/film açar (YouTube/Spotify)', run: ([q, k = 'muzik', w = '']) => playMedia(q, fold(k) || 'muzik', fold(w)) },
     esitleme_durumu: { d: 'esitleme_durumu|simdi — cihazlar arası şifreli eşitleme durumu; “simdi” ile hemen eşitler', run: ([n]) => syncText(/simdi|şimdi/.test(n || '')) },
-    cihaz_testi: { d: 'cihaz_testi — 91–100 cihaz kontrolü maddelerini gerçek bağlantılarla sınar', run: async () => (await deviceTest()).text }
+    cihaz_testi: { d: 'cihaz_testi — okuma yanıtını, komut kodunu ve doğrulanmamış bağlantıyı ayırır; gerçek eylem kanıtı değildir', run: async () => (await deviceTest()).text }
   });
   WRITE_TOOLS.add('tarayici');
   TOOL_GROUPS.push([/tarayıcı|sekme|sayfayı|google|çal|oynat|film|dizi|şarkı|müzik|klip|izle|eşitle|senkron|cihaz/i, /^(tarayici|medya_ac|esitleme_durumu|cihaz_testi)$/]);

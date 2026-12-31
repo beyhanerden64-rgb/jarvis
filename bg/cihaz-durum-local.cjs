@@ -1,0 +1,23 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),test=require('node:test'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..'),file=process.env.SATURN_CIHAZ_TEST_SOURCE||path.join(root,'cihaz.js');
+const source=fs.readFileSync(file,'utf8');
+function setup(o={}){
+ const calls=[],states=[],window={jarvisSync:{push(){throw Error('Must not sync')},enabled:()=>!!o.syncEnabled}};
+ const ctx=vm.createContext({window,store:{get:(_,v)=>v,set:(k,v)=>states.push([k,v])},opt:k=>o.options?.[k]||'',navigator:{userAgent:o.ua||'iPhone'},
+  TOOLS:{iphone:{},kestirme:{},whatsapp_gonder:{},eposta:{},takvim:{},...o.tools},WRITE_TOOLS:new Set(),TOOL_GROUPS:[],toolsPrompt:()=>'',localCommand:()=>'',pcLocal:!!o.local,
+  pcPing:async()=>!!o.ping,sync:{ready:()=>!!o.remote},pcCall:async(name,args,approval)=>{calls.push(['pc',name,args,approval]);if(o.pcError===name)throw Error('sensitive fake credential');return o.pc?.[name]??{ok:true,text:'local response'}},
+  ha:async name=>{calls.push(['ha',name]);if(o.haError===name)throw Error('sensitive fake credential');return o.ha?.[name]??(name==='states'?[{entity_id:'light.test'}]:{message:'API'})},
+  withTimeout:async p=>p,encodeURIComponent,Date,URL});
+ vm.runInContext(source,ctx);return {calls,states,run:()=>window.jarvisCihaz.deviceTest()};
+}
+const row=(r,no)=>r.R.find(x=>x.no===no);
+test('missing integrations cannot be counted as working',async()=>{let h=setup(),r=await h.run();assert.equal(r.ok,0);assert.equal(r.kur,6);assert.equal(r.hazir,4);assert.equal(r.bekliyor,0);assert.equal(r.hata,0);assert.equal(h.calls.length,0);assert.match(r.text,/0\/10 güncel okuma yanıtı/);assert.equal(h.states[0][1].ok,0)});
+test('configured iPhone, messaging, calendar, media, sync do not verify physical delivery',async()=>{let h=setup({options:{waToken:'test',waPhoneId:'test',icsUrl:'test'},syncEnabled:true}),r=await h.run();for(let n of [92,95,97,98,99,100])assert.equal(row(r,n).durum,'hazir');assert.equal(r.ok,0);assert.equal(h.calls.length,0)});
+test('unreachable configured PC is not ready and sends no further request',async()=>{let h=setup({options:{pcToken:'test'}}),r=await h.run();assert.equal(row(r,91).durum,'bekliyor');assert.equal(row(r,96).durum,'bekliyor');assert.equal(h.calls.length,0)});
+test('failed PC status prevents a second request and does not leak raw error',async()=>{let h=setup({options:{pcToken:'test'},local:true,pcError:'durum'}),r=await h.run();assert.equal(row(r,91).durum,'hata');assert.equal(row(r,96).durum,'bekliyor');assert.equal(h.calls.length,1);assert.doesNotMatch(r.text,/sensitive fake credential/)});
+test('empty or negative PC reply is not current proof',async()=>{for(let reply of [{}, {ok:true,text:''},{ok:true,data:{ok:false}},{ok:false,text:'bad'}]){let h=setup({options:{pcToken:'test'},remote:true,pc:{durum:reply}}),r=await h.run();assert.equal(row(r,91).durum,'hata');assert.equal(row(r,96).durum,'bekliyor');assert.equal(h.calls.length,1)}});
+test('successful PC reads do not imply browser actions; no real or destructive call',async()=>{let h=setup({options:{pcToken:'test'},local:true}),r=await h.run();assert.equal(r.ok,2);assert.equal(row(r,91).durum,'okuma');assert.equal(row(r,96).durum,'okuma');assert.equal(row(r,95).durum,'hazir');assert.deepEqual(h.calls.map(x=>[x[0],x[1],x[3]]),[['pc','durum',false],['pc','son_dosyalar',false]]);assert.match(r.text,/fiziksel cihaz, eylem veya teslim kanıtı değildir/i)});
+test('HA missing or malformed response prevents further reads',async()=>{for(let resp of [null,{}, {message:''}]){let h=setup({options:{haUrl:'test',haToken:'test'},ha:{'':resp===null?{}:resp}}),r=await h.run();assert.equal(row(r,93).durum,'hata');assert.equal(row(r,94).durum,'bekliyor');assert.deepEqual(h.calls,[['ha','']])}});
+test('HA valid status and read list show reads only; empty list is unverified',async()=>{let h=setup({options:{haUrl:'test',haToken:'test'}}),r=await h.run();assert.equal(r.ok,2);assert.equal(row(r,93).durum,'okuma');assert.equal(row(r,94).durum,'okuma');assert.match(row(r,94).k,/komutu veya fiziksel eylem denenmedi/);let e=setup({options:{haUrl:'test',haToken:'test'},ha:{states:[]}});assert.equal(row(await e.run(),94).durum,'bekliyor')});
+test('all counts partition ten rows; zero device actions tested',async()=>{let h=setup({options:{pcToken:'test',haUrl:'test',haToken:'test',waToken:'test',waPhoneId:'test',icsUrl:'test'},local:true,syncEnabled:true}),r=await h.run();assert.equal(r.ok,4);assert.equal(r.hazir,6);assert.equal(r.ok+r.hazir+r.kur+r.bekliyor+r.hata,10);assert.equal(h.calls.length,4);assert.equal(r.R.filter(x=>x.ok).length,4)});
