@@ -3,7 +3,7 @@
  *  “derin tarama” / “sistemi tara ve aktif et” → 1) modül varlığı  2) her modülün komutu doğru yere gidiyor mu (çakışma)  3) bütün motor/bölüm/özellik testleri (23 paket)
  *                            4) çalışma hataları (bekçi kaydı)  5) istem boyutları  6) depolama  7) arka plan işlerinin son çalışması → tek rapor, hatalar ayıklanmış
  *  “sistemi aktif et”      → arka plan özelliklerini açar (bildirim filtresi, hazır kartlar, yazarken öneri, rüya yetkileri) ve güvenli ilk işleri hemen çalıştırır
- *  Arka planda günde bir kez YALNIZ güvenli tarama (1,2,4,5,6,7) — test paketleri arka planda çalışmaz (onay/acil durdurmayı geçici değiştirenler var). */
+ *  Arka planda günde bir kere YALNIZ pasif envanter ve hata kaydı okuması — test paketleri arka planda çalışmaz (onay/acil durdurmayı geçici değiştirenler var). */
 (() => {
   const guest = () => !!window.jarvisUltra?.guest?.();
   const S = { get: (k, d) => store.get('tarama.' + k, d ?? null), set: (k, v) => store.set('tarama.' + k, v) };
@@ -21,44 +21,75 @@
   const dormant = () => FLAGS.filter(([k, , def]) => String(store.get(k, null) ?? def ?? '1') === '0' || store.get(k, null) === false).map(f => f[1]);
   function scripts() { const E = performance.getEntriesByType('resource').filter(x => x.initiatorType === 'script' && /\.js(\?|$)/.test(x.name)); return { n: document.scripts.length, bad: E.filter(x => x.responseStatus >= 400).map(x => x.name.split('/').pop().split('?')[0]) }; }
   function safeScan() {
-    const out = { t: Date.now(), mods: [], route: [], errs: [], bg: [], warn: [] };
-    for (const [ad, w] of MODS) if (!window[w]) out.mods.push(ad);
-    for (const w of CENSUS) if (!window[w]) out.mods.push(w.replace(/^jarvis/, ''));
-    try { const sc = scripts(); out.scripts = sc.n; for (const b of sc.bad) out.mods.push('dosya yüklenemedi: ' + b); } catch {}
-    out.dormant = dormant();
-    for (const [q, re] of ROUTES) { if (!re) continue; let a; try { a = localCommand(q); } catch (e) { a = 'HATA ' + e.message; } if (!re.test(String(a ?? ''))) out.route.push(`“${q}” → ${short(String(a ?? '∅').replace(/\s+/g, ' '), 60)}`); }
-    out.errs = (window.jarvisGuardian?.errors?.() || []).filter(e => Date.now() - e.last < 3 * DAY).map(e => `${e.mod}: ${short(e.msg, 90)} (${e.n}×, ${ago(e.last)})`);
-    try { window.jarvisCurText = ''; out.live = instructions(true).length; if (out.live > 44000) out.warn.push(`Sesli konuşma istemi sınıra yakın (${out.live}/46000)`); } catch {}
-    let ls = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); ls += k.length + (localStorage.getItem(k) || '').length; } out.ls = ls; if (ls > 4e6) out.warn.push(`Tarayıcı depolaması %${Math.round(ls / 5e4)} dolu — “yedek al” + eski kayıt temizliği önerilir`);
-    out.tools = Object.keys(TOOLS).length;
-    out.bg = BG.map(([ad, f]) => { let t = 0; try { t = f() || 0; } catch {} return { ad, t }; });
-    out.ok = !out.mods.length && !out.route.length && !out.errs.length;
-    S.set('son', { t: out.t, ok: out.ok, mods: out.mods.length, route: out.route.length, errs: out.errs.length });
+    // Passive inventory: no localCommand, model, device call, option write or prompt mutation.
+    // Routes are proven by the separate isolated GitHub gate, not by an inventory count.
+    const out={t:Date.now(),mods:[],route:[],routeChecked:0,routePending:ROUTES.filter(r=>r[1]).length,errs:[],bg:[],warn:[],missingScripts:[],scriptsObserved:false,errorsObserved:false,flagsUnknown:[]};
+    for(const [ad,w] of MODS)if(!window[w])out.mods.push(ad);
+    for(const w of CENSUS)if(!window[w])out.mods.push(w.replace(/^jarvis/,''));
+    try{const sc=scripts();out.scripts=sc.n;out.missingScripts=sc.bad;out.scriptsObserved=true}catch{out.warn.push('Betik yükleme bilgisi okunamadı')}
+    out.dormant=dormant();
+    out.flagsUnknown=FLAGS.filter(([k,,def])=>store.get(k,null)==null&&def===undefined).map(f=>f[1]);
+    try{
+      if(typeof window.jarvisGuardian?.errors!=='function')throw Error('Kaynak yok');
+      const log=window.jarvisGuardian.errors();if(!Array.isArray(log))throw Error('Kayıt yok');
+      out.errorsObserved=true;
+      out.errs=log.filter(e=>Number.isFinite(e?.last)&&e.last>0&&e.last<=out.t&&out.t-e.last<3*DAY).map(e=>`${e.mod}: ${short(e.msg,90)} (${e.n}×, ${ago(e.last)})`);
+    }catch{out.warn.push('Bekçi hata kaydı okunamadı')}
+    // Do not clear window.jarvisCurText or build an active conversation prompt during a passive scan.
+    out.live=null;
+    try{
+      let ls=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k!==null)ls+=k.length+(localStorage.getItem(k)||'').length}out.ls=ls;
+      if(ls>4e6)out.warn.push('Tarayıcı depolaması yüksek; mevcut veriler değiştirilmedi.');
+    }catch{out.ls=null;out.warn.push('Depolama ölçüsü okunamadı')}
+    out.tools=Object.keys(TOOLS).length;
+    out.bg=BG.map(([ad,f])=>{let t=0;try{const v=f();if(Number.isFinite(v)&&v>0&&v<=out.t)t=v}catch{}return {ad,t}});
+    out.ok=!out.mods.length&&out.scriptsObserved&&!out.missingScripts.length&&out.errorsObserved&&!out.errs.length;
+    S.set('son',{t:out.t,ok:out.ok,mods:out.mods.length,route:0,routeChecked:0,routePending:out.routePending,errs:out.errs.length,scope:'pasif-envanter'});
     return out;
   }
-  const safeText = o => `🩺 GÜVENLİ TARAMA — ${o.ok ? 'SORUN YOK ✓' : 'DİKKAT ⚠'}\n• Modüller: ${MODS.length + CENSUS.length - o.mods.length}/${MODS.length + CENSUS.length} yüklü${o.scripts ? ` (${o.scripts} dosya)` : ''}${o.mods.length ? ' — EKSİK: ' + o.mods.join(', ') : ''}\n• Komut yönlendirme: ${ROUTES.filter(r => r[1]).length - o.route.length}/${ROUTES.filter(r => r[1]).length} doğru${o.route.length ? '\n  ✗ ' + o.route.join('\n  ✗ ') : ''}\n• Çalışma hataları (3 gün): ${o.errs.length ? '\n  ✗ ' + o.errs.slice(0, 6).join('\n  ✗ ') : 'yok'}\n• Araç: ${o.tools} · sesli istem: ${o.live ?? '—'}/46000 · depolama: ${Math.round(o.ls / 1024)} KB\n• Kapalı özellikler: ${o.dormant?.length ? o.dormant.join(', ') + ' (“sistemi aktif et” açar)' : 'yok — hepsi aktif ✓'}${o.warn.length ? '\n⚠ ' + o.warn.join('\n⚠ ') : ''}\n• Arka plan işleri (son çalışma):\n${o.bg.map(b => `  ${b.t ? '✓' : '○'} ${b.ad}: ${ago(b.t)}`).join('\n')}${o.bg.some(b => !b.t) ? '\n  (○ = henüz koşulu oluşmadı: boşta kalma, veri ya da ilgi alanı/hedef gerekir; “sistemi aktif et” güvenli olanları hemen başlatır)' : ''}`;
+  const safeText=o=>`🩺 GÜVENLİ TARAMA — ${o.ok?'Gözlenen yerel kapsamda kayıtlı sorun yok':'DİKKAT: eksik veya sorunlu gözlem'}\n• Modül varlığı: ${MODS.length+CENSUS.length-o.mods.length}/${MODS.length+CENSUS.length} kontrol noktası yüklü${o.mods.length?' — EKSİK: '+o.mods.join(', '):''}\n• Betikler: ${o.scriptsObserved?`${o.scripts} etiket · ${o.missingScripts.length} kayıtlı HTTP hata yanıtı`:'ölçüm yok'}\n• Komut yönlendirme: ${o.routeChecked}/${o.routePending} çalıştırıldı; ${o.routePending} ayrı yalıtılmış regresyon testine bırakıldı. Pasif tarama komut çalıştırmaz.\n• Bekçi çalışma hataları (3 gün): ${o.errorsObserved?(o.errs.length?'\n  ✗ '+o.errs.slice(0,6).join('\n  ✗ '):'bu kayıtta yok'):'kayıt okunamadı'}\n• Araç tanımı: ${o.tools} · sesli istem: ölçülmedi · depolama: ${o.ls==null?'ölçülmedi':Math.round(o.ls/1024)+' KB'}\n• Kapalı ayarlar: ${o.dormant.length?o.dormant.join(', '):'okunan ayarlarda yok'}\n• Varsayılanı bilinmeyen ayarlar: ${o.flagsUnknown.length?o.flagsUnknown.join(', '):'yok'}${o.warn.length?'\n⚠ '+o.warn.join('\n⚠ '):''}\n• Arka plan zaman işaretleri (başarı kanıtı değil):\n${o.bg.map(b=>'  '+(b.t?'◐':'○')+' '+b.ad+': '+ago(b.t)).join('\n')}\nFiziksel cihaz, gerçek teslim ve 24/72 saatlik süre doğrulanmadı.`;
 
-  let running = false;
-  async function fullScan(onStep) {
-    if (running) throw Error('Tarama zaten sürüyor');
-    running = true; const t0 = Date.now(), P = [];
-    try {
-      const safe = safeScan();
-      window.__sinama = (window.__sinama || 0) + 1; /* 52.10: test paketlerinin yan etkisi olan uyarı/balonlar (ör. sınama verisi “ACİL mesaj — Mehmet: Düştüm”) Beyhan'ın sohbetine düşmesin */
-      try {
-      for (const [ad, fn] of PACKS) {
-        onStep?.(ad);
-        try { const r = await Promise.race([fn(), new Promise((_, j) => setTimeout(() => j(Error('zaman aşımı (100 sn)')), 100000))]); P.push({ ad, ok: r.ok, n: r.n, bad: (r.R || []).map(x => Array.isArray(x) ? { ad: x[0], ok: x[1], k: x[2] } : x).filter(x => !x.ok).map(x => `${x.no ?? ''} ${x.ad || ''}${x.k ? ' — ' + short(x.k, 110) : ''}`.trim()) }); }
-        catch (e) { P.push({ ad, ok: 0, n: 1, bad: ['paket çalışmadı: ' + e.message] }); }
+  let running=false;
+  function packResult(ad,r){
+    if(!r||!Number.isSafeInteger(r.n)||!Number.isSafeInteger(r.ok)||r.n<1||r.ok<0||r.ok>r.n||r.R!==undefined&&!Array.isArray(r.R))return {ad,ok:0,n:1,bad:['Paket sonucu geçersiz veya boş'],pending:0};
+    const rows=(r.R||[]).map(x=>Array.isArray(x)?{ad:x[0],ok:x[1],k:x[2]}:x);
+    let pending=0;const bad=[];
+    for(const x of rows){
+      if(x?.ok===true)continue;
+      if(['hazir','kurulum','bekliyor'].includes(x?.durum)){pending++;continue}
+      bad.push(`${x?.no??''} ${x?.ad||'Test'}${x?.k?' — '+short(x.k,110):''}`.trim());
+    }
+    const failed=r.n-r.ok;
+    if(pending+bad.length>failed)return {ad,ok:0,n:1,bad:['Paket sonuç sayacı tutarsız'],pending:0};
+    if(failed>pending+bad.length)bad.push((failed-pending-bad.length)+' başarısız ölçüt; ayrıntı sağlanmadı');
+    return {ad,ok:r.ok,n:r.n,bad,pending};
+  }
+  async function fullScan(onStep){
+    if(running)throw Error('Tarama zaten sürüyor veya önceki paket henüz durmadı');
+    running=true;const t0=Date.now(),P=[];let deferred=null,marked=false;
+    const release=()=>{if(marked){window.__sinama=Math.max(0,(window.__sinama||0)-1);marked=false}running=false};
+    try{
+      const safe=safeScan();window.__sinama=(window.__sinama||0)+1;marked=true;
+      for(const [ad,fn] of PACKS){
+        onStep?.(ad);let timer,timeout=false;
+        const task=Promise.resolve().then(fn);
+        try{
+          const r=await Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>{timeout=true;reject(Error('zaman aşımı (100 sn)'))},100000)})]);
+          P.push(packResult(ad,r));
+        }catch(e){
+          P.push({ad,ok:0,n:1,bad:[timeout?'Paket zaman aşımına uğradı; işlem hâlâ sürebilir.':'Paket çalışmadı: '+short(e?.message||'yanıt yok',100)],pending:0});
+          // A Promise timeout cannot cancel its underlying work. Do not start another package
+          // or release the test marker until the previous task has actually settled.
+          if(timeout){deferred=task;break}
+        }finally{clearTimeout(timer)}
       }
-      } finally { window.__sinama--; }
-      const net = b => /internet|fetch|kamera yok|CDN|ağ|NetworkError|network|yüklenemedi/i.test(b);
-      const real = P.flatMap(p => p.bad.filter(b => !net(b)).map(b => `${p.ad}: ${b}`)), env = P.flatMap(p => p.bad.filter(net).map(b => `${p.ad}: ${short(b, 80)}`));
-      const tot = P.reduce((s, p) => s + p.n, 0), okc = P.reduce((s, p) => s + p.ok, 0);
-      const R = { t: Date.now(), tot, okc, real: real.length, env: env.length, ms: Date.now() - t0 }; S.set('tam', R);
-      const H = S.get('gecmis', []); H.push(R); S.set('gecmis', H.slice(-20));
-      return { P, safe, real, env, R, text: `🔬 TAM SİSTEM TARAMASI — ${okc}/${tot} kontrol geçti · ${P.length} paket · ${Math.round(R.ms / 1000)} sn\n${P.map(p => `${p.ok === p.n ? '✓' : '✗'} ${p.ad} ${p.ok}/${p.n}`).join(' · ')}\n${real.length ? `\n🐞 AYIKLANAN GERÇEK HATALAR (${real.length}):\n${real.slice(0, 12).map(x => '• ' + x).join('\n')}` : '\n🐞 Gerçek (kod) hatası: YOK ✓'}${env.length ? `\n🌐 Ortam kaynaklı (internet/kamera/izin — hata değil): ${env.length}\n${env.slice(0, 5).map(x => '• ' + x).join('\n')}` : ''}\n\n${safeText(safe)}` };
-    } finally { running = false; }
+      const net=b=>/internet|fetch|kamera yok|CDN|ağ|NetworkError|network|yüklenemedi/i.test(b);
+      const real=P.flatMap(p=>p.bad.filter(b=>!net(b)).map(b=>p.ad+': '+b)),env=P.flatMap(p=>p.bad.filter(net).map(b=>p.ad+': '+short(b,80)));
+      const tot=P.reduce((s,p)=>s+p.n,0),okc=P.reduce((s,p)=>s+p.ok,0),pending=P.reduce((s,p)=>s+p.pending,0),notRun=PACKS.length-P.length;
+      const R={t:Date.now(),tot,okc,real:real.length,env:env.length,pending,notRun,timeout:!!deferred,ms:Date.now()-t0};S.set('tam',R);
+      const H=S.get('gecmis',[]);H.push(R);S.set('gecmis',H.slice(-20));
+      return {P,safe,real,env,R,text:`🔬 TAM SİSTEM TARAMASI — ${okc}/${tot} paket ölçütü geçti · ${P.length}/${PACKS.length} paket işlendi · ${pending} doğrulanmamış ölçüt · ${notRun} paket denenmedi · ${Math.round(R.ms/1000)} sn\n${P.map(p=>`${p.ok===p.n?'✓':p.pending&&!p.bad.length?'◐':'✗'} ${p.ad} ${p.ok}/${p.n}`).join(' · ')}\n${real.length?'🐞 Başarısız/ayrıntısı eksik ölçütler:\n'+real.slice(0,12).map(x=>'• '+x).join('\n'):'Bu çalışan paketlerin bildirilen kapsamında başka hata kaydı yok.'}${env.length?'\n🌐 Ağ/cihaz/ortam belirtisi (neden veya teslim doğrulanmadı): '+env.length+'\n'+env.slice(0,5).map(x=>'• '+x).join('\n'):''}${deferred?'\n⚠ Önceki paket hâlâ sürebilir; başka paket başlatılmadı. Kesintisiz tamamlandı sayılmaz.':''}\nPaket öz-testleri gerçek cihaz, dış teslim veya 24/72 saat kanıtı değildir.\n\n${safeText(safe)}`};
+    }finally{if(deferred)deferred.then(release,release);else release()}
   }
 
   function activate() {
@@ -90,7 +121,7 @@
   setInterval(() => { try { const s = S.get('son', null); if (guest() || document.hidden || (s && Date.now() - s.t < DAY) || Date.now() - (window.__lastUserMsg || 0) < 10 * 60000) return; const o = safeScan(); if (!o.ok) note('🩺 Günlük güvenli tarama bir sorun buldu (“güvenli tarama”).'); } catch {} }, 60 * 60000);
 
   Object.assign(TOOLS, {
-    derin_tarama: { d: 'derin_tarama — DERİN tarama: 24 iç test paketinin hepsi + komut çakışmaları + çalışma hataları (bekçinin “sistemi tara” veri kaynağı taramasından ayrı)', run: async () => (await fullScan()).text },
+    derin_tarama: { d: 'derin_tarama — DERİN tarama: 24 iç test paketinin hepsi + pasif envanter + çalışma hataları (komut regresyonu ayrı yalıtılmış test) (bekçinin “sistemi tara” veri kaynağı taramasından ayrı)', run: async () => (await fullScan()).text },
     sistemi_aktif_et: { d: 'sistemi_aktif_et — arka plan özelliklerini açar ve ilk işleri başlatır', run: async () => activate() }
   });
   TOOL_GROUPS.push([/derin tara|tüm testler|aktif et|hata ayıkla|ayıkla/i, /^(derin_tarama|sistemi_aktif_et)$/]);

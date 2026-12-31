@@ -75,7 +75,7 @@ const {open,BR}=require('./ortak.cjs'),a=require('node:assert/strict');
       return JSON.parse(await file.text());
     }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click}
   });
-  a.equal(evidence.version,'58.0.15');a.equal(evidence.reached24h,false);a.equal(evidence.reached72h,false);a.ok(evidence.rows.length>0);
+  a.equal(evidence.version,'58.0.16');a.equal(evidence.reached24h,false);a.equal(evidence.reached72h,false);a.ok(evidence.rows.length>0);
   a.ok(evidence.rows.every(x=>x.length===2&&x.every(Number.isFinite)));
   a.deepEqual(Object.keys(evidence).sort(),['columns','consistent','current','gapsBeforeSegment','reached24h','reached72h','release','rows','scope','seconds','version']);
   a.match(evidence.release,/^[a-f0-9]{64}$/);

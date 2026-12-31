@@ -28,7 +28,14 @@ const DURUM = [
   ok('hafıza kayıtları gerçekten kaydedildi', hafiza.includes('Annem İstanbul’da yaşıyor') && hafiza.includes('adım Beyhan'), JSON.stringify(hafiza));
   const gorev = await p.evaluate(() => items.filter(i => i.kind === 'task' && i.due).map(i => i.text));
   ok('hatırlatmalar görev listesine tarihli kaydedildi', gorev.includes('toplantı') && gorev.includes('ilacımı'), JSON.stringify(gorev));
-  const tarama = await p.evaluate(() => window.jarvisTarama.safeScan().dormant);
+  const taramaProof = await p.evaluate(() => {
+    store.set('finans.oto','0');window.jarvisCurText='PASIF TARAMA BAGLAM KANITI';
+    const before={market:store.get('finans.oto',null),context:window.jarvisCurText};
+    const report=window.jarvisTarama.safeScan();
+    return {before,after:{market:store.get('finans.oto',null),context:window.jarvisCurText},routeChecked:report.routeChecked,routePending:report.routePending,dormant:report.dormant};
+  });
+  ok('pasif tarama piyasa ayarını ve komut bağlamını değiştirmedi',taramaProof.before.market===taramaProof.after.market&&taramaProof.before.context===taramaProof.after.context&&taramaProof.routeChecked===0&&taramaProof.routePending>0,JSON.stringify(taramaProof));
+  const tarama=taramaProof.dormant;
   ok('tarama, varsayılan açık olan “kalıcı öğrenme”yi kapalı göstermiyor', !tarama.includes('kalıcı bilgileri öğrenme'), JSON.stringify(tarama));
   ok('sayfa hatası yok', !H.errs.length, H.errs.join(' | '));
   await H.b?.close?.(); process.exit(F ? 1 : 0);

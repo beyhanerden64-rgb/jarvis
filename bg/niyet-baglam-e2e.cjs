@@ -4,7 +4,7 @@
 const { open, BR } = require('./ortak.cjs');
 const {readTurnProof}=require('./turn-proof.cjs');
 const runLocal=require('node:child_process').execFileSync,path=require('node:path');
-runLocal(process.execPath,['--test',path.join(__dirname,'turn-proof-test.cjs'),path.join(__dirname,'cihaz-kanit-test.cjs'),path.join(__dirname,'gec-konum-local.cjs'),path.join(__dirname,'coklu-teslim-local.cjs'),path.join(__dirname,'dogal-coklu-teslim-local.cjs'),path.join(__dirname,'guncelleme-sure-local.cjs'),path.join(__dirname,'cihaz-durum-local.cjs'),path.join(__dirname,'elsiz-durum-local.cjs')],{stdio:'inherit'});
+runLocal(process.execPath,['--test',path.join(__dirname,'turn-proof-test.cjs'),path.join(__dirname,'cihaz-kanit-test.cjs'),path.join(__dirname,'gec-konum-local.cjs'),path.join(__dirname,'coklu-teslim-local.cjs'),path.join(__dirname,'dogal-coklu-teslim-local.cjs'),path.join(__dirname,'guncelleme-sure-local.cjs'),path.join(__dirname,'cihaz-durum-local.cjs'),path.join(__dirname,'elsiz-durum-local.cjs'),path.join(__dirname,'pasif-tarama-local.cjs')],{stdio:'inherit'});
 if(BR==='chromium')runLocal(process.execPath,[path.join(__dirname,'cihaz-panel-e2e.cjs')],{stdio:'inherit'});
 let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' → ' + String(x).slice(0, 500))); };
 (async () => {
