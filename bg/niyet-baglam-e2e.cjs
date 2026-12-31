@@ -13,7 +13,7 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
     setup: async (ctx, p) => { await ctx.route('**/*', r => { const u = r.request().url(); if (/^https?:\/\/(localhost|127\.0\.0\.1)/.test(u) || /generativelanguage/.test(u)) return r.fallback(); return r.fulfill({ status: 503, body: 'taklit: dış ağ kapalı' }); });
       await ctx.addInitScript(() => { window.__opens = []; window.open = u => { window.__opens.push(String(u)); return null; }; window.confirm = () => false; }); } });
   const p = H.p; const popups = []; p.context().on('page', x => popups.push(x.url()));
-  const say = async (t, ms = 2200, priorTicket = null) => {
+  const say = async (t, ms = 2200, priorTicket = null, compound = null) => {
     const y0=H.asked.length;
     const ev=await p.evaluate(([text,prior])=>{
       const feed=document.getElementById('feed');
@@ -24,7 +24,7 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
       return start;
     },[t,priorTicket]);
     await p.waitForTimeout(ms);
-    const result=await p.evaluate(readTurnProof,{ev});
+    const result=await p.evaluate(readTurnProof,{ev,compound});
     return {...result,yz:H.asked.length-y0,metin:result.ai.join(' || ')};
   };
   const camDurum = () => p.evaluate(async () => { const v = document.querySelector('#eylemCam video'); if (!v) return { var: false }; const t0 = v.currentTime; await new Promise(r => setTimeout(r, 700)); let kare = null; try { const c = document.createElement('canvas'); c.width = 32; c.height = 24; const g = c.getContext('2d'); g.drawImage(v, 0, 0, 32, 24); const d = g.getImageData(0, 0, 32, 24).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; kare = s; } catch {} return { var: true, w: v.videoWidth, ilerledi: v.currentTime > t0, kare, gorunur: !!v.getBoundingClientRect().width }; });
@@ -69,7 +69,7 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   r = await say('ikincisini aç', 1200);
   ok('“ikincisini aç” → İKİNCİ bağlantı açıldı', /İkinci bağlantı/.test(r.metin) && (await p.evaluate(() => window.__opens.at(-1))) === 'https://example.org/2', JSON.stringify({ m: r.metin, o: await p.evaluate(() => window.__opens.slice(-1)) }));
   // 5) bağlı komut sırası
-  r = await say("youtube'u aç ve son videolarımı göster", 3500);
+  r = await say("youtube'u aç ve son videolarımı göster", 3500, null, {root:"youtube'u aç ve son videolarımı göster",parts:["youtube'u aç","son videolarımı göster"]});
   ok('bağlı komut: iki iş de yerel komut olarak, doğru sırayla başladı; ikinci kısım yapay zekâya düşmedi', /1\. youtube'u aç[\s\S]*2\. son videolarımı göster/.test(r.metin) && /YouTube ön ekranda/.test(r.metin) && /Kanal verisi/.test(r.metin) && r.yz === 0, JSON.stringify({ m: r.metin.slice(0, 400), yz: r.yz }));
   // 6) model kayıtta olmayan aracı çalıştıramaz
   const u = await p.evaluate(async () => { try { const x = await window.jarvisRunTools(['uydurma_islev|deneme'], { say: false }); return String(x?.text || x); } catch (e) { return 'HATA ' + e.message; } });
