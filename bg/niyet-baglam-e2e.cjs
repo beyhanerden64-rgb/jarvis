@@ -2,6 +2,10 @@
 // yarım cümle / sohbet cümlesi emir sayılmaz, “az önceki X’i getir” DOĞRU sonucu öne getirir, “onu aç” son cevaptaki öğeyi açar / tek soru sorar,
 // bağlı komut sırayla işlenir, model kayıtta olmayan bir aracı çalıştıramaz. SAHTE kamera/tanıma/sağlayıcı: gerçek cihaz testi DEĞİLDİR.
 const { open, BR } = require('./ortak.cjs');
+const {readTurnProof}=require('./turn-proof.cjs');
+const runLocal=require('node:child_process').execFileSync,path=require('node:path');
+runLocal(process.execPath,['--test',path.join(__dirname,'turn-proof-test.cjs'),path.join(__dirname,'cihaz-kanit-test.cjs')],{stdio:'inherit'});
+if(BR==='chromium')runLocal(process.execPath,[path.join(__dirname,'cihaz-panel-e2e.cjs')],{stdio:'inherit'});
 let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' → ' + String(x).slice(0, 500))); };
 (async () => {
   const cam = BR === 'chromium';
@@ -9,9 +13,20 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
     setup: async (ctx, p) => { await ctx.route('**/*', r => { const u = r.request().url(); if (/^https?:\/\/(localhost|127\.0\.0\.1)/.test(u) || /generativelanguage/.test(u)) return r.fallback(); return r.fulfill({ status: 503, body: 'taklit: dış ağ kapalı' }); });
       await ctx.addInitScript(() => { window.__opens = []; window.open = u => { window.__opens.push(String(u)); return null; }; window.confirm = () => false; }); } });
   const p = H.p; const popups = []; p.context().on('page', x => popups.push(x.url()));
-  const say = async (t, ms = 2200) => { const o = await p.evaluate(() => ({ ai: document.querySelectorAll('#feed .msg.ai').length, ev: window.jarvisSesAgi.T.ev.length })); const y0 = H.asked.length;
-    await p.evaluate(t => { typedTurn(t, false).catch(() => {}); }, t); await p.waitForTimeout(ms);
-    return p.evaluate(([o, y]) => ({ ai: [...document.querySelectorAll('#feed .msg.ai')].slice(o.ai).map(b => { const c = b.cloneNode(true); c.querySelectorAll('.who, button').forEach(x => x.remove()); return (c.innerText || c.textContent).replace(/(Kopyala|Not olarak kaydet).*$/s, '').trim(); }), k: window.jarvisSesAgi.T.ev.slice(o.ev).filter(e => e.k === 'karar'), y }), [o, y0]).then(r => ({ ...r, yz: H.asked.length - r.y, metin: r.ai.join(' || ') })); };
+  const say = async (t, ms = 2200, priorTicket = null) => {
+    const y0=H.asked.length;
+    const ev=await p.evaluate(([text,prior])=>{
+      const feed=document.getElementById('feed');
+      window.__niyetProofBefore=new Set(feed.children);
+      const start=window.jarvisSesAgi.T.ev.length;
+      typedTurn(text,false).catch(()=>{});
+      if(prior){window.jarvisGec.bas(prior);bubble('ai','YALITILMIŞ ESKİ İŞİN SONUCU');}
+      return start;
+    },[t,priorTicket]);
+    await p.waitForTimeout(ms);
+    const result=await p.evaluate(readTurnProof,{ev});
+    return {...result,yz:H.asked.length-y0,metin:result.ai.join(' || ')};
+  };
   const camDurum = () => p.evaluate(async () => { const v = document.querySelector('#eylemCam video'); if (!v) return { var: false }; const t0 = v.currentTime; await new Promise(r => setTimeout(r, 700)); let kare = null; try { const c = document.createElement('canvas'); c.width = 32; c.height = 24; const g = c.getContext('2d'); g.drawImage(v, 0, 0, 32, 24); const d = g.getImageData(0, 0, 32, 24).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; kare = s; } catch {} return { var: true, w: v.videoWidth, ilerledi: v.currentTime > t0, kare, gorunur: !!v.getBoundingClientRect().width }; });
 
   // 1) eş anlamlılar → aynı niyet + gerçek kare
@@ -47,7 +62,9 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   ok('“takvimi aç” (+ araya giren haber kartı) sonra “onu aç” → TAKVİM açıldı, haber değil (yeni pencere isteği)', /Takvim/.test(r.metin) && /açıldı/.test(r.metin) && p1 > p0 && !(await p.evaluate(() => window.__opens.some(u => /haber/.test(u)))), JSON.stringify({ m: r.metin, popups: popups.slice(-2), opens: await p.evaluate(() => window.__opens.slice(-2)) }));
   // birden çok öğe → tek kısa soru → “ikincisini aç”
   await p.evaluate(() => { window.__turAktif = true; bubble('ai', 'Seçenekler:'); window.__turAktif = false; }); /* bir emrin sonucu gibi */ await p.evaluate(() => { const b = bubble('ai', 'KENDİLİĞİNDEN GELEN KART'); const x = document.createElement('a'); x.href = 'https://example.org/kart'; x.textContent = 'Kartı aç'; b.el.append(x); }); await p.evaluate(() => { const b = [...document.querySelectorAll('#feed .msg.ai')].find(x => /Seçenekler:/.test(x.textContent)); for (const [t, u] of [['Birinci bağlantı', 'https://example.org/1'], ['İkinci bağlantı', 'https://example.org/2']]) { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.textContent = t; a.onclick = e => { e.preventDefault(); window.open(u); }; b.append(a); } });
-  r = await say('onu aç', 1200);
+  const priorTicket=await p.evaluate(()=>window.jarvisGec.al());
+  r = await say('onu aç', 1200, priorTicket);
+  ok('önceki komut gecikmeli tamamlandı: eski sonuç doğru konumda, yeni yanıta karışmadı',r.oldProof&&!r.metin.includes('YALITILMIŞ ESKİ İŞİN SONUCU'),r.metin);
   ok('iki öğe varken “onu aç” → tek kısa soru (hangisi)', /^Hangisini açayım\? 1\) Birinci bağlantı · 2\) İkinci bağlantı/.test(r.metin), r.metin);
   r = await say('ikincisini aç', 1200);
   ok('“ikincisini aç” → İKİNCİ bağlantı açıldı', /İkinci bağlantı/.test(r.metin) && (await p.evaluate(() => window.__opens.at(-1))) === 'https://example.org/2', JSON.stringify({ m: r.metin, o: await p.evaluate(() => window.__opens.slice(-1)) }));

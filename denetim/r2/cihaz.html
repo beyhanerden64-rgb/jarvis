@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<link rel="icon" href="../../icon-192.png">
+<link rel="stylesheet" href="panel.css">
+<title>Satürn • Cihaz ve görünür sekme kanıtı</title>
+<script defer src="cihaz-kanit.js"></script>
+<script defer src="cihaz-panel.js"></script>
+</head>
+<body>
+<header><div class="layout top"><a class="brand" href="../../"><img width="38" height="38" src="../../icon-192.png" alt="">SATÜRN</a><a class="back" href="../">Çekirdek denetimine dön</a></div></header>
+<main class="layout">
+<div class="intro"><p class="version">Satürn 58.0.12</p><h1>Cihaz ve görünür sekme kanıtı</h1><p>Var olan anonim ölçüm kayıtlarını ayrı ayrı denetle. Ölçüm başlatılmaz; dosyalar tarayıcıdan dışarı gönderilmez.</p></div>
+<noscript>Dosya kontrolü için JavaScript gerekiyor.</noscript>
+<div class="grid">
+<section>
+<div><h2>Windows yardımcı ölçümü</h2><p>Yardımcı paketindeki <code>sonuclar/olcum-…jsonl</code> dosyası. Prova veya sanal cihazın Windows yazması fiziksel ofis bilgisayarını kanıtlamaz.</p></div>
+<div class="action"><input id="winFile" type="file" accept=".jsonl,application/x-ndjson,text/plain"><label for="winFile" class="button primary">Windows kaydını seç</label><button class="link" id="winClear" hidden>Sonucu kaldır</button></div>
+<div id="winResult" role="status" aria-live="polite"><p>Dosya seçilmedi. Kanıt yok.</p></div>
+</section>
+<section>
+<div><h2>Görünür sekme ölçümü</h2><p>Çalışma masasından dışa aktarılmış <code>Saturn-Sure-…json</code> dosyası. Açık ölçümü yeniden başlatmana gerek yok.</p></div>
+<div class="action"><input id="tabFile" type="file" accept=".json,application/json"><label for="tabFile" class="button primary">Sekme kaydını seç</label><button class="link" id="tabClear" hidden>Sonucu kaldır</button></div>
+<div id="tabResult" role="status" aria-live="polite"><p>Dosya seçilmedi. Kanıt yok.</p></div>
+</section>
+</div>
+<section><div><h2>Ayrı kanıtların zaman aralığı</h2><p id="overlap">İki farklı türde geçerli kayıt seçildiğinde zamanların örtüşmesi hesaplanır. Süreler toplanmaz.</p></div></section>
+<details class="notes"><summary>Bu kayıtlar neyi kanıtlar?</summary><p>Windows kaydı yerel sohbet, yardımcı ve üç kaynak ölçümüyle sınırlıdır. Görünür sekme kaydı yalnız kesintisiz görünür süreyi gösterir. Gerçek iPhone, mikrofon, hoparlör, ofis bilgisayarı kimliği ve arka plan çalışması ayrı fiziksel doğrulama gerektirir.</p><p>24 saat için en az 1.441, 72 saat için 4.321 örnek ve gerçek süre gerekir. Windows 72 saatlik dosyasında END işareti aranır; kaynak uyarıları ayrıca gösterilir. Kayıtların iç tutarlılığı incelenir, özgünlüğü veya fiziksel cihaz kimliği kanıtlanmaz.</p><p>Güncel olmayan, yarım veya farklı sürümdeki kayıtlar çalışıyor ya da başarılı sayılmaz. Verilerin hiçbir kopyası kaydedilmez.</p></details>
+</main>
+</body>
+</html>

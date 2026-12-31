@@ -7,7 +7,7 @@ async function open({ reply, kod, viewport = { width: 1440, height: 900 }, extra
   const b = await pw[BR].launch(BR === 'chromium' ? { args: ['--use-gl=swiftshader', '--enable-webgl', ...args] } : {});
   const ctx = await b.newContext({ ...(DEV ? pw.devices[DEV] : { viewport }), ...(perms && BR === 'chromium' ? { permissions: perms } : {}), timezoneId: 'Europe/Istanbul', locale: 'tr-TR', ...(BR === 'webkit' ? { serviceWorkers: 'block' } : {}) /* WebKit'te servis çalışanı üzerinden giden istekler sahte sunucuya yakalanmıyor → gerçek ağa çıkıyordu */, ...(ctxOpts || {}) }); /* kullanıcının saat dilimi: CI çalıştırıcısı UTC'de */ const p = await ctx.newPage();
   const errs = [], asked = [];
-  p.on('pageerror', e => errs.push(e.message));
+  p.on('pageerror', e => { errs.push(e.message); console.error('PAGEERROR TRACE', e.stack || e.message); });
   await ctx.route('https://generativelanguage.googleapis.com/**', async r => {
     if (r.request().url().includes('models?')) return r.fulfill({ status: 200, contentType: 'application/json', body: '{"models":[]}' });
     if (!r.request().postData()) { if (/generateContent/.test(r.request().url())) { asked.push('(gövde okunamadı — WebKit)'); return r.fulfill({ status: 200, contentType: 'text/event-stream', body: sse(reply ? reply('', {}) : 'Tamam.') }); } return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); } /* WebKit akış isteğinde gövdeyi vermeyebilir: istek yine sayılır */
