@@ -1,0 +1,11 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),{analyze,summarize}=require('../denetim/r2/bulut.js');
+let now=Date.parse('2026-12-31T09:00:00Z');
+const run=(props={})=>({id:1,event:'schedule',head_branch:'jarvis-gemini',created_at:'2026-12-31T08:55:00Z',head_sha:'a'.repeat(40),status:'completed',conclusion:'success',...props});
+const job=(conclusion)=>({name:'Kişisel bulut görevleri',status:'completed',conclusion});
+test('genel başarı kişisel görev başarısı değildir',()=>assert.equal(analyze(run(),[{name:'watch',steps:[{name:'Bulut görevleri (şifreli, yalnız okuma + bildirim)',status:'completed',conclusion:'skipped'}]}],now).state,'atlanmış'));
+test('kişisel iş hatası ayrı',()=>assert.equal(analyze(run(),[job('failure')],now).state,'başarısız'));
+test('kişisel iş başarısı çalışmayı kanıtlar',()=>assert.equal(analyze(run(),[job('success')],now).state,'iş tamamlandı'));
+test('bekleyen ve eksik iş ayrı',()=>{assert.equal(analyze(run(),[],now).state,'kanıt yok');assert.equal(analyze(run(),[{...job(null),status:'in_progress'}],now).state,'bekliyor')});
+test('yanlış dal, tetik veya gelecek tarih reddedilir',()=>{for(const x of [{head_branch:'other'},{event:'push'},{created_at:'2027-01-01T00:00:00Z'}])assert.throws(()=>analyze(run(x),[],now))});
+test('5 saatlik zamanlama boşluğu ve son başarılı iş',()=>{const latest=analyze(run({created_at:'2026-12-31T08:00:00Z'}),[job('skipped')],now),prev=analyze(run({id:2,created_at:'2026-12-31T03:00:00Z'}),[job('success')],now);const s=summarize([prev,latest],now);assert.equal(s.maxGap,5*3600000);assert.equal(s.success.id,2);assert(latest.stale)});

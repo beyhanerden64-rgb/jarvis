@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<link rel="icon" href="../../icon-192.png">
+<link rel="stylesheet" href="panel.css">
+<title>Satürn • Bulut görevi denetimi</title>
+<script defer src="bulut.js"></script>
+</head>
+<body>
+<header><div class="layout top"><a class="brand" href="../../"><img width="38" height="38" src="../../icon-192.png" alt="">SATÜRN</a><a class="back" href="../">Çekirdek denetimine dön</a></div></header>
+<main class="layout">
+<div class="intro"><p class="version">Satürn 58.0.12</p><h1>Bulut görevi denetimi</h1><p>Son zamanlanmış GitHub işlerini ve kişisel görev adımlarını ayrı kontrol et.</p></div>
+<section>
+<div><button class="button primary" id="refresh">Son çalışmaları denetle</button><p role="status" id="status">Henüz güncel kayıt istenmedi.</p></div>
+<div id="summary" hidden><h2>Son çalışma</h2><dl id="stats"></dl></div>
+</section>
+<div class="grid" id="runs" hidden></div>
+<details class="notes"><summary>Sonuçlar neyi kanıtlar?</summary><p>Başarılı iş, görev listesi okunmuş ve çalışmanın hata vermeden bitmiş olduğunu gösterir. Gönderilecek görev olmayabilir. Telefon bildiriminin teslim edildiği, cihaz bağlantısı veya 72 saatlik kesintisizlik bu kayıtlarla kanıtlanamaz.</p><p>Yalnız herkese açık GitHub iş ve adım özetleri okunur. Şifre, görev başlığı, hasta kaydı ve anahtar istenmez. Bir işlem başlatılmaz. Çalışmalar arası 20 dakikadan fazla boşluk uyarı olarak gösterilir.</p></details>
+</main>
+</body></html>
