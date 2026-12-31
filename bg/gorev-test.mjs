@@ -74,3 +74,11 @@ test('hava geçerli gün ve değer',async()=>{const f=await fixture([g({tur:'hav
 test('hava dünkü veri reddi',async()=>{const f=await fixture([g({tur:'hava',sehir:'cizre'})],{provider:()=>json({daily:{...forecast,time:['2026-12-30']}})});assert.equal((await f.run()).failed,1)});
 test('piyasa geçersiz fiyat reddi',async()=>{const f=await fixture([g({tur:'kur'})],{provider:u=>{const sym=new URL(u).searchParams.get('symbol');return json({symbol:sym,price:sym==='PAXGUSDT'?'NaN':'100'})}});assert.equal((await f.run()).failed,1);assert.equal(f.posts.length,0)});
 test('piyasa birimlerini doğru ayır',async()=>{const f=await fixture([g({tur:'kur'})],{provider:u=>{const sym=new URL(u).searchParams.get('symbol');return json(sym?{symbol:sym,price:'100'}:{date:'2026-12-30',rates:{TRY:60}})}});assert.equal((await f.run()).sent.length,1);assert.match(f.posts[0].message,/USDT\/TRY/);assert.match(f.posts[0].message,/BTC.*USDT/)});
+
+test('eksik ayarlar adlarıyla bildirilir, değerler yazılmaz',async()=>{
+ const output=[];
+ const result=await runTasks({pass,gist:' ',topic:'',log:s=>output.push(s),f:()=>assert.fail('network')});
+ assert.ok(result.skipped);
+ assert.match(output.join(''),/SATURN_GIST_ID, SATURN_NTFY/);
+ assert.ok(!output.join('').includes(pass));
+});
