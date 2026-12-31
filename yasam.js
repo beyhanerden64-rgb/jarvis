@@ -40,18 +40,32 @@
 
   /* ================= 1: TEK KOMUTLA ÇOKLU İŞ ================= */
   function splitJobs(s) { return String(s).split(/\s*(?:;|\n|,?\s+(?:sonra|ardından|daha sonra|en son|ve sonra|ayrıca)\s+|\s+ve\s+(?=[a-zçğıöşü]+(?:\s+\S+){0,6}\s*(?:yap|ekle|aç|göster|hazırla|gönder|söyle|kaydet|planla|çıkar|ver|oku|kur|sil)\b))\s*/i).map(x => x.trim().replace(/^(ve|sonra)\s+/i, '')).filter(x => x.length > 1).slice(0, 25); }
+  // A textual reply is not evidence that an external action has been delivered.
+  // Keep absence, blocked states, progress and returned replies separate.
+  function multiDurum(value) {
+    if (typeof value !== 'string' || !value.trim()) return 'yanit_yok';
+    const first=value.trim().split('\n')[0];
+    if (/^(?:⚠|❌|✗|hata(?:\s*:|\s+oluştu|\s+alındı|\s+verdi)|başarısız(?:\s*:|\s+oldu))|\b(?:başarısız oldu|erişilemedi|bağlı değil|uygulanmadı|gerçekleşmedi|bulamadım|yetkim yok)\b/i.test(first)) return 'engel';
+    if (/\b(?:onay gerekiyor|onayını bekliyor|onay bekliyor|onaylıyor musun)\b/i.test(first)) return 'onay';
+    if (/\b(?:hangisini açayım|hangisini seçeyim|hangi videoyu açayım|hangi şarkıyı açayım)\b/i.test(first)) return 'girdi';
+    if (/(?:…|\.\.\.)\s*$|\b(?:başlatılıyor|alınıyor|hazırlanıyor|işleniyor|bekleniyor|yürütülüyor|aranıyor)\b/i.test(first)) return 'bekliyor';
+    return 'yanit';
+  }
   async function multi(s) {
     const J = splitJobs(s); if (J.length < 2) throw Error('En az iki iş yaz: “şunları yap: yarınki randevuları göster; sonra kasa özetini çıkar”');
     const R = [];
     for (const [i, j] of J.entries()) {
       let r = null, yol = 'yerel';
-      try { r = localCommand(j); if (r && typeof r.then === 'function') r = await r; if (r == null || r === '') { yol = 'yapay zekâ'; r = await think(j); } }
+      try { r = localCommand(j); if (r && typeof r.then === 'function') r = await r; if (r == null || r === '') { yol = 'yeniden yönlendirme'; r = await think(j); } }
       catch (e) { r = '⚠ ' + e.message; }
-      const txt = String(r ?? ''), ok = !/^⚠|başarısız|hata/i.test(txt);
-      R.push({ i: i + 1, j, yol, ok, txt });
+      const durum = multiDurum(r), txt = typeof r==='string' && r.trim() ? r : 'Yanıt alınamadı.';
+      R.push({ i: i + 1, j, yol, ok: false, teslim: false, durum, txt });
     }
-    const L = S.get('coklu', []); L.push({ t: Date.now(), n: R.length, ok: R.filter(x => x.ok).length }); S.set('coklu', L.slice(-30));
-    return { R, text: `🧾 ÇOKLU İŞ RAPORU — ${R.length} iş · ${R.filter(x => x.ok).length} tamam\n${R.map(x => `${x.ok ? '✓' : '✗'} ${x.i}. ${x.j} [${x.yol}]\n   → ${short(x.txt.replace(/\s+/g, ' '), 160)}`).join('\n')}` };
+    const count=d=>R.filter(x=>x.durum===d).length;
+    const counts={yanit:count('yanit'),bekliyor:count('bekliyor'),onay:count('onay'),girdi:count('girdi'),engel:count('engel'),yanit_yok:count('yanit_yok')};
+    const L = S.get('coklu', []); L.push({ t: Date.now(), n: R.length, ok: 0, teslim: 0, ...counts }); S.set('coklu', L.slice(-30));
+    const labels={yanit:'YANIT',bekliyor:'BEKLİYOR',onay:'ONAY GEREKİYOR',girdi:'AÇIKLAMA GEREKİYOR',engel:'ENGEL/HATA',yanit_yok:'YANIT YOK'};
+    return { R, text: `🧾 ÇOKLU İŞ RAPORU — ${R.length} iş · ${counts.yanit} yanıt · ${counts.bekliyor} bekliyor · ${counts.onay} onay · ${counts.girdi} açıklama · ${counts.engel} engel · ${counts.yanit_yok} yanıtsız\nTeslim doğrulaması: bu özet dış işlemin tamamlandığını kanıtlamaz.\n${R.map(x => `[${labels[x.durum]}] ${x.i}. ${x.j} [${x.yol}]\n   → ${short(x.txt.replace(/\s+/g, ' '), 160)}`).join('\n')}` };
   }
 
   /* ================= 2 + 13: SEKRETER, ÖZEL GÜNLER, AİLE ================= */
@@ -323,5 +337,5 @@
     try { if (fromUser) remember(raw, r != null && r !== ''); } catch {}
     return r;
   };
-  window.jarvisYasam = { splitJobs, multi, agenda, agendaText, addSpecial, famText, prio, filterDecide, filterText, triage, inboxText, contentQC, radar, radarText, parseProducts, compare, cardAdd, nextCard, answerCard, pace, lessonGen, classify, docsText, savings, intent, buildFlow, dryRun, flowCreate, flowRun, goalText, testAll };
+  window.jarvisYasam = { splitJobs, multi, multiDurum, agenda, agendaText, addSpecial, famText, prio, filterDecide, filterText, triage, inboxText, contentQC, radar, radarText, parseProducts, compare, cardAdd, nextCard, answerCard, pace, lessonGen, classify, docsText, savings, intent, buildFlow, dryRun, flowCreate, flowRun, goalText, testAll };
 })();

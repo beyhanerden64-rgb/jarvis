@@ -217,8 +217,9 @@ async function checkUpdate(manual = false) {
     if (!APP_V || !v) { if (manual) note('Satürn sürümü doğrulanamadı.'); return false; }
     if (v === APP_V) { if (manual) note('SATÜRN güncel: ' + APP_V); return false; }
     const busy = (typeof answering !== 'undefined' && answering) || window.jarvisLive?.active?.() || window.jarvisUltron?.running?.();
-    if (!manual && (busy || sessionStorage.getItem('jarvis.upd') === v)) { // konuşma sürerken yenileme yapma; düğme göster
-      const n = bubble('note', `Yeni sürüm hazır: ${v} (şu an ${APP_V}).`); n.el.append(el('button', { type: 'button', class: 'undo', onclick: () => hardUpdate(v) }, 'Şimdi güncelle'));
+    const measuring = window.SaturnDesk?.durationActive?.() === true;
+    if (!manual && (busy || measuring || sessionStorage.getItem('jarvis.upd') === v)) { // açık ölçüm veya konuşma sürerken yenileme yapma
+      const n = bubble('note', `Yeni sürüm hazır: ${v} (şu an ${APP_V}).` + (measuring ? ' Görünür süre kaydı korunuyor; güncelleme bu kaydı keser.' : '')); n.el.append(el('button', { type: 'button', class: 'undo', onclick: () => hardUpdate(v) }, 'Şimdi güncelle'));
       return true;
     }
     await hardUpdate(v); return true;
@@ -258,7 +259,7 @@ window.jarvisAvatarSpeech = () => {};
 /* ================= feed ================= */
 /* bakım 2026-12-17 — GEÇ SONUÇ: her kullanıcı emri bir sıra numarası (ep) artırır. Arka plan işi (modüllerdeki later()) başladığı andaki ep'i taşır;
  * sonucu geldiğinde araya YENİ bir emir girmişse sonuç en alta (yeni ekranın üstüne) değil, kendi komutunun arkasına, yeni emrin ÖNÜNE konur ve işaretlenir. */
-window.jarvisGec = (() => { let ep = 0, aktif = null; return { yeni() { ep++; }, al() { return { ep, n: document.getElementById('feed')?.children.length || 0, tur: !!window.__turAktif, ses: !!window.__turSes, t: Date.now() }; }, bas(k) { aktif = k || null; }, /* hemen ardından gelen TEK ai balonu tüketir */ al1() { const k = aktif; aktif = null; return k; }, aktif: () => aktif, ep: () => ep, say: 0 }; })();
+window.jarvisGec = (() => { let ep = 0, aktif = null, me = 0; return { kullanici(d) { d.dataset.gecMe = String(++me); }, hedef(k, L) { if (!Number.isSafeInteger(k?.me) || k.me < 0) return null; return L.find(x => x.classList.contains('me') && Number.isSafeInteger(Number(x.dataset.gecMe)) && Number(x.dataset.gecMe) > k.me) || null; }, yeni() { ep++; }, al() { return { ep, n: document.getElementById('feed')?.children.length || 0, me, tur: !!window.__turAktif, ses: !!window.__turSes, t: Date.now() }; }, bas(k) { aktif = k || null; }, /* hemen ardından gelen TEK ai balonu tüketir */ al1() { const k = aktif; aktif = null; return k; }, aktif: () => aktif, ep: () => ep, say: 0 }; })();
 /* 55.9.4 SESLİ SONUÇ: sesle sorulan komut önce “bakılıyor…” der, asıl sonuç saniyeler sonra balona düşerdi ve HİÇ okunmazdı. Sonuç gelince kısa hâli bir kez okunur. */
 let sonSozler = []; addEventListener('jarvis-speech', e => { sonSozler.push({ t: Date.now(), s: String(e.detail) }); if (sonSozler.length > 12) sonSozler.shift(); });
 /* cevap “…bakılıyor…” diye bitti ve sonucu henüz okunmadı; kendiliğinden gelen kartlar/notlar sonuç sayılmaz */
@@ -279,6 +280,7 @@ function bubble(kind, text, opts = {}) {
   $('empty')?.remove();
   const d = document.createElement('div');
   d.className = 'msg ' + kind;
+  if (kind === 'me') window.jarvisGec.kullanici(d);
   if (kind === 'me' || kind === 'ai') { const w = document.createElement('span'); w.className = 'who'; w.textContent = kind === 'me' ? 'BEYHAN' : 'SATÜRN'; d.append(w); }
   if (opts.image) { const im = document.createElement('img'); im.src = opts.image; im.alt = 'Eklenen görsel'; d.append(im); }
   if (kind === 'ai' && typeof text === 'string' && /^\s*⚠/.test(text) && /(Failed to fetch|NetworkError|Load failed|HTTP 5\d\d|ERR_[A-Z_]+|fetch dynamically imported module)/.test(text) && !/bağlantı sorunu/.test(text)) { /* bakım 2026-12-17: hangi bağlantı koptu, açıkça */
@@ -286,7 +288,7 @@ function bubble(kind, text, opts = {}) {
   const body = document.createElement('span'); body.textContent = text; d.append(body);
   const gk = kind === 'ai' ? window.jarvisGec.al1() : null;
   if (kind === 'ai') d.dataset.tur = (gk ? gk.tur : !!window.__turAktif) ? '1' : '0'; /* 1 = kullanıcı emrinin sonucu · 0 = kendiliğinden gelen kart/bildirim */
-  if (gk && gk.ep < window.jarvisGec.ep()) { const L = [...$('feed').children], sonraki = L.slice(gk.n).find(x => x.classList.contains('me')); if (sonraki) { d.classList.add('gec'); d.title = 'Önceki komutun geç gelen sonucu'; body.textContent = '⏱ (önceki komutun sonucu) ' + text; $('feed').insertBefore(d, sonraki); window.jarvisGec.say++; return { el: d, body }; } }
+  if (gk && gk.ep < window.jarvisGec.ep()) { const L = [...$('feed').children], sonraki = window.jarvisGec.hedef(gk, L); d.classList.add('gec'); d.title = 'Önceki komutun geç gelen sonucu'; body.textContent = '⏱ (önceki komutun sonucu) ' + text; if (sonraki) $('feed').insertBefore(d, sonraki); else $('feed').append(d); window.jarvisGec.say++; return { el: d, body }; }
   $('feed').append(d); $('feed').scrollTop = $('feed').scrollHeight;
   if (kind === 'ai' && typeof text === 'string') { const s = window.__turSes, uygun = gk ? gk.ses && Date.now() - gk.t < 120000 : s && s.ep === window.jarvisGec.ep() && s.yerel && Date.now() - s.t < 20000 && /^\s*(?:⚡|✓|✅|⚠|💰|🩺|📞|⏰)/.test(text) && text !== s.yerel || (!gk && s && bekleyen(s, text)); if (uygun) { if (s) s.okundu = true; sonucuOku(text); } }
   /* 55.9.5: bazı komutların asıl sonucu küçük nota düşer (“Şu an yeni öneri yok”, “Köprü kurulu değil”); sesle sorulduysa kısa süre balon beklenir, gelmezse not okunur */

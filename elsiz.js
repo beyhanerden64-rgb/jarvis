@@ -200,12 +200,29 @@
   const fz = s => fold(String(s)).replace(/['’]/g, '').replace(/[?!.]+$/, '').trim();
   function segs(raw) { return raw.replace(/^(jarvis|satürn|saturn)\s*[,:!–-]?\s+/i, '').split(/\s*[,;]\s*(?:ve\s+|sonra\s+)?|\s+ve\s+(?=\S+\s*\S*\s*\S*)|\s+sonra\s+|\s+ardından\s+/i).map(s => s.trim()).filter(Boolean); }
   async function runJobs(J, _lc) {
-    const one = async (j, i) => { const f = fz(j); let q = j; for (const [re, to] of SYN) if (re.test(f)) q = to; if (vagueVideo(f)) { S.set('bekleyenVideo', NOW()); return { i: i + 1, j, ok: true, txt: '🎬 Hangi videoyu açayım? Adını söyle (ör. “Tarkan Kuzu Kuzu”).' }; } let r = null; try { r = _lc(q); if (r && typeof r.then === 'function') r = await r; } catch (e) { r = '⚠ ' + e.message; } if (r == null) return { i: i + 1, j, ai: true }; return { i: i + 1, j, ok: !/^⚠/.test(String(r)), txt: String(r) }; };
-    /* yerel işler AYNI ANDA başlar; yapay zekâ gerektirenler ardından sırayla (sohbet hattı tek) */
+    const state = value => typeof window.jarvisYasam?.multiDurum === 'function'
+      ? window.jarvisYasam.multiDurum(value)
+      : (typeof value !== 'string' || !value.trim() ? 'yanit_yok' : /^(?:⚠|❌|✗)/.test(value) ? 'engel' : 'yanit');
+    const result = (x, value, forced) => {
+      x.durum = forced || state(value);
+      x.txt = typeof value === 'string' && value.trim() ? value : 'Yanıt alınamadı.';
+      x.ok = false; x.teslim = false; return x;
+    };
+    const one = async (j, i) => {
+      const f = fz(j); let q = j; for (const [re, to] of SYN) if (re.test(f)) q = to;
+      const x = { i: i + 1, j, ai: false };
+      if (vagueVideo(f)) { S.set('bekleyenVideo', NOW()); return result(x, '🎬 Hangi videoyu açayım? Adını söyle.', 'girdi'); }
+      let r = null; try { r = _lc(q); if (r && typeof r.then === 'function') r = await r; } catch (e) { r = '⚠ ' + e.message; }
+      if (r == null) { x.ai = true; return x; } return result(x, r);
+    };
+    /* yerel işler AYNI ANDA başlar; eski yerel zincirde bulunamayanlar güncel düşünme zincirine sırayla yönlendirilir. */
     const R = await Promise.all(J.map((j, i) => one(j, i)));
-    for (const x of R.filter(x => x.ai)) { let r; try { r = await think(x.j); } catch (e) { r = '⚠ ' + e.message; } x.txt = String(r || ''); x.ok = !!x.txt && !/^⚠/.test(x.txt); }
-    const L = S.get('isler', []); L.push({ t: NOW(), n: R.length, ok: R.filter(x => x.ok).length }); S.set('isler', L.slice(-30)); inc('cokluIs'); inc('altGorev', R.length);
-    return `🧵 ${R.length} İŞ AYNI ANDA BAŞLATILDI — ${R.filter(x => x.ok).length} başladı/tamam${R.some(x => !x.ok) ? ` · ${R.filter(x => !x.ok).length} başarısız (aşağıda)` : ''}\n${R.map(x => `${x.ok ? '✓' : '✗'} ${x.i}. ${short(x.j, 50)}${x.ai ? ' [yapay zekâ]' : ''}\n   → ${short(x.txt.replace(/\s+/g, ' '), 170)}`).join('\n')}\nUzun süren işlerin sonuçları hazır oldukça ayrı mesaj olarak gelir; bu sırada konuşmaya devam edebilirsin.`;
+    for (const x of R.filter(x => x.ai)) { let r; try { r = await think(x.j); } catch (e) { r = '⚠ ' + e.message; } result(x, r); }
+    const count=d=>R.filter(x=>x.durum===d).length;
+    const counts={yanit:count('yanit'),bekliyor:count('bekliyor'),onay:count('onay'),girdi:count('girdi'),engel:count('engel'),yanit_yok:count('yanit_yok')};
+    const L = S.get('isler', []); L.push({ t: NOW(), n: R.length, ok: 0, teslim: 0, ...counts }); S.set('isler', L.slice(-30)); inc('cokluIs'); inc('altGorev', R.length);
+    const labels={yanit:'YANIT',bekliyor:'BEKLİYOR',onay:'ONAY GEREKİYOR',girdi:'AÇIKLAMA GEREKİYOR',engel:'ENGEL/HATA',yanit_yok:'YANIT YOK'};
+    return `🧵 ${R.length} İŞ YANIT RAPORU — ${counts.yanit} yanıt · ${counts.bekliyor} bekliyor · ${counts.onay} onay · ${counts.girdi} açıklama · ${counts.engel} engel · ${counts.yanit_yok} yanıtsız\n${R.map(x => `[${labels[x.durum]}] ${x.i}. ${short(x.j, 50)}${x.ai ? ' [yeniden yönlendirildi]' : ''}\n   → ${short(x.txt.replace(/\s+/g, ' '), 170)}`).join('\n')}\nBu özet dış işlemin tamamlandığını kanıtlamaz. Uzun süren işlerin sonucu geldiğinde ayrıca gösterilir.`;
   }
 
   /* ================= 24 maddelik durum + ölçüm ================= */

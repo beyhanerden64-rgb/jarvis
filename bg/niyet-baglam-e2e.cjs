@@ -4,7 +4,7 @@
 const { open, BR } = require('./ortak.cjs');
 const {readTurnProof}=require('./turn-proof.cjs');
 const runLocal=require('node:child_process').execFileSync,path=require('node:path');
-runLocal(process.execPath,['--test',path.join(__dirname,'turn-proof-test.cjs'),path.join(__dirname,'cihaz-kanit-test.cjs')],{stdio:'inherit'});
+runLocal(process.execPath,['--test',path.join(__dirname,'turn-proof-test.cjs'),path.join(__dirname,'cihaz-kanit-test.cjs'),path.join(__dirname,'gec-konum-local.cjs'),path.join(__dirname,'coklu-teslim-local.cjs'),path.join(__dirname,'dogal-coklu-teslim-local.cjs'),path.join(__dirname,'guncelleme-sure-local.cjs')],{stdio:'inherit'});
 if(BR==='chromium')runLocal(process.execPath,[path.join(__dirname,'cihaz-panel-e2e.cjs')],{stdio:'inherit'});
 let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' → ' + String(x).slice(0, 500))); };
 (async () => {
@@ -71,11 +71,21 @@ let F = 0; const ok = (n, c, x = '') => { if (!c) F++; console.log((c ? 'PASS ' 
   // 5) bağlı komut sırası
   r = await say("youtube'u aç ve son videolarımı göster", 3500, null, {root:"youtube'u aç ve son videolarımı göster",parts:["youtube'u aç","son videolarımı göster"]});
   ok('bağlı komut: iki iş de yerel komut olarak, doğru sırayla başladı; ikinci kısım yapay zekâya düşmedi', /1\. youtube'u aç[\s\S]*2\. son videolarımı göster/.test(r.metin) && /YouTube ön ekranda/.test(r.metin) && /Kanal verisi/.test(r.metin) && r.yz === 0, JSON.stringify({ m: r.metin.slice(0, 400), yz: r.yz }));
+  const report=await p.evaluate(()=>{const x=store.get('elsiz.isler',[]).at(-1);return x?{n:x.n,ok:x.ok,teslim:x.teslim,yanit:x.yanit,bekliyor:x.bekliyor,onay:x.onay,girdi:x.girdi,engel:x.engel,yanit_yok:x.yanit_yok}:null;});
+  ok('bağlı işte başlama/yanıt teslim sayılmadı', /İŞ YANIT RAPORU/.test(r.metin) && /dış işlemin tamamlandığını kanıtlamaz/.test(r.metin) && report?.n===2 && report.ok===0 && report.teslim===0 && report.bekliyor>=1 && ['yanit','bekliyor','onay','girdi','engel','yanit_yok'].reduce((n,k)=>n+report[k],0)===2,JSON.stringify({m:r.metin.slice(0,400),report}));
   // 6) model kayıtta olmayan aracı çalıştıramaz
   const u = await p.evaluate(async () => { try { const x = await window.jarvisRunTools(['uydurma_islev|deneme'], { say: false }); return String(x?.text || x); } catch (e) { return 'HATA ' + e.message; } });
   ok('kayıtta olmayan araç (uydurma_islev) ÇALIŞMADI, başarı denmedi', !/BAŞARILI/.test(u) && /(bilinmeyen|yok|tanımsız|BAŞARISIZ|HATA|unknown)/i.test(u), u);
   { const b = await p.evaluate(() => [bubble('ai', '⚠ HTTP 503').body.textContent, bubble('ai', '⚠ Failed to fetch dynamically imported module: https://cdn.jsdelivr.net/npm/x.js').body.textContent]);
     ok('bağlantı hatasında HANGİ bağlantının koptuğu yazıyor', /bağlantı sorunu: sunucu yanıt vermedi — servis geçici/.test(b[0]) && /bağlantı sorunu: cdn\.jsdelivr\.net yanıt vermedi/.test(b[1]), JSON.stringify(b)); }
+  // Test the deployed bubble function as well as the extracted unit fixture.
+  const stable=await p.evaluate(()=>{
+    const G=window.jarvisGec,feed=document.getElementById('feed'),start=t=>{G.yeni();const m=bubble('me',t).el;bubble('ai',t+' başladı');return m;},late=(k,t)=>{G.bas(k);return bubble('ai',t).el;};
+    const a=start('YALITILMIŞ A'),t1=G.al(),b=start('YALITILMIŞ B'),t2=G.al(),c=start('YALITILMIŞ C');
+    const r1=late(t1,'YALITILMIŞ A1'),r2=late(t1,'YALITILMIŞ A2'),r3=late(t2,'YALITILMIŞ B1'),L=[...feed.children],idx=x=>L.indexOf(x);
+    return idx(a)<idx(r1)&&idx(r1)<idx(r2)&&idx(r2)<idx(b)&&idx(b)<idx(r3)&&idx(r3)<idx(c)&&[r1,r2,r3].every(x=>x.classList.contains('gec'));
+  });
+  ok('üç eski sonuçta gerçek tarayıcı kullanıcı kimliği ve sırası doğru',stable);
   ok('sayfa hatası yok', !H.errs.length, H.errs.join(' | '));
   console.log('SONUÇ', F ? `${F} HATA` : 'HEPSİ GEÇTİ'); await H.b.close(); process.exit(F ? 1 : 0);
 })().catch(e => { console.error('ÇÖKTÜ', e.message); process.exit(1); });
