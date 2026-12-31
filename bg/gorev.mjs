@@ -131,7 +131,9 @@ async function siteHash(f, raw){
 
 export async function runTasks({ f: request = fetch, pass, gist, topic, now = Date.now(), log = console.log, dry = false } = {}) {
   if(![pass,gist,topic].every(x=>typeof x==='string'&&x.trim())){
-    log('::error::Bulut görevleri çalışmadı. Eşitleme veya bildirim yapılandırması eksik.');
+    const missing=Object.entries({SATURN_SYNC_PASS:pass,SATURN_GIST_ID:gist,SATURN_NTFY:topic})
+      .filter(([,v])=>typeof v!=='string'||!v.trim()).map(([key])=>key);
+    log('::error::Bulut görevleri çalışmadı. Eksik GitHub Actions ayarları — '+missing.join(', '));
     return {sent:[],skipped:'eksik yapılandırma'};
   }
   if(!/^[a-f0-9]{5,64}$/i.test(gist)||!/^[a-z0-9_-]{1,64}$/i.test(topic))throw Error('Yapılandırma geçersiz.');

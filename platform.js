@@ -93,7 +93,7 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
     if (!saat || +saat.slice(0, 2) > 23 || +saat.slice(3) > 59) return null;
     return { tip, saat, tarih };
   }
-  function kindOf(t) { const f = fold(t); return /\bhava\b/.test(f) ? 'hava' : /(dolar|euro|kur|altin|bitcoin|btc|doviz)/.test(f) ? 'kur' : /(site|sayfa)\S* (degisirse|degistiginde|izle)|https?:\/\//.test(f) ? 'site' : 'hatirlat'; }
+  function kindOf(t) { const f = fold(t); return /https?:\/\//.test(f) ? 'site' : /\bhava\b/.test(f) ? 'hava' : /\b(dolar|euro|kur|altin|bitcoin|btc|doviz)(?:u|i|un|in|lari|leri|unu|ini)?\b/.test(f) ? 'kur' : /(site|sayfa)\S* (degisirse|degistiginde|izle)|https?:\/\//.test(f) ? 'site' : 'hatirlat'; }
   function cloudTask(text) {
     const z = parseWhen(text); const tur = kindOf(text);
     if (!z && tur !== 'site') throw Error('Saat anlaşılamadı: “her sabah 08:00 …”, “akşam 7’de …”, “yarın 14:30 …”');
@@ -101,25 +101,86 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
     const metin = String(text).replace(/^(bulut gorevi|bulut görevi|bulutta)\s*:?\s*/i, '').replace(/https?:\/\/\S+/, '').trim();
     return { id: rnd(8), tur, zaman: z || { tip: 'surekli' }, metin: short(metin, 200), url, sehir: (fold(text).match(/\b([a-z]+)(?:'?(?:da|de|ta|te)) hava/) || [])[1] || 'cizre', t: Date.now() };
   }
-  async function pushCloud() { const G = S.get('bulut', []); if (!syncOn() || typeof sync === 'undefined') return false; await sync.writeFile('bulut-gorev.enc', await sync.encrypt({ gorevler: G, t: Date.now(), tz: 'Europe/Istanbul' })); S.set('bulutT', Date.now()); return true; }
-  async function addCloud(text) { const g = cloudTask(text), G = S.get('bulut', []); G.push(g); if(G.length>40)throw Error('40 görev sınırı dolu.'); S.set('bulut', G);if(!S.get('bulut',[]).some(x=>x.id===g.id))throw Error('Görev kaydedilemedi.'); let ok = false; try { ok = await pushCloud(); } catch {} return { g, ok }; }
+  // Apply just the requested change. Never replace other devices' tasks with a local snapshot.
+  let cloudQueue = Promise.resolve();
+  function pushCloud(task, remove = false) {
+    if (!syncOn() || typeof sync === 'undefined' || !task?.id) return Promise.resolve(false);
+    const gist = sync.gistId, file = 'bulut-gorev.enc';
+    const stable = () => syncOn() && sync.gistId === gist;
+    const update = async () => {
+      if (!stable()) return false;
+      const raw = await sync.readFile(file, gist);
+      const record = raw === '' ? {gorevler:[]} : await sync.decrypt(raw);
+      const list = record?.gorevler;
+      if (!Array.isArray(list) || list.length > 40 ||
+          list.some(x => typeof x?.id !== 'string' || !/^[a-z0-9-]{1,64}$/i.test(x.id)) ||
+          new Set(list.map(x=>x.id)).size !== list.length) return false;
+      const existing = list.find(x => x.id === task.id);
+      if (!stable() || (existing && JSON.stringify(existing) !== JSON.stringify(task))) return false;
+      if (remove ? !existing : existing) return true;
+      if (!remove && list.length >= 40) return false;
+      const items = remove ? list.filter(x=>x.id!==task.id) : [...list,task];
+      const encrypted = await sync.encrypt({...record,gorevler:items,t:Date.now(),tz:'Europe/Istanbul'});
+      if (!stable() || await sync.readFile(file,gist) !== raw || !stable()) return false;
+      await sync.writeFile(file,encrypted);
+      if (!stable() || await sync.readFile(file,gist) !== encrypted || !stable()) return false;
+      S.set('bulutT',Date.now());
+      return true;
+    };
+    const run = () => typeof navigator !== 'undefined' && navigator.locks?.request ?
+      navigator.locks.request('saturn-cloud-tasks',update) : update();
+    cloudQueue = cloudQueue.then(run,run).catch(()=>false);
+    return cloudQueue;
+  }
+  async function addCloud(text) {
+    const g=cloudTask(text), G=S.get('bulut',[]);
+    if(G.length>=40)throw Error('40 görev sınırı dolu.');
+    S.set('bulut',[...G,g]);
+    if(!S.get('bulut',[]).some(x=>x.id===g.id))throw Error('Görev kaydedilemedi.');
+    return {g,ok:await pushCloud(g)};
+  }
+  async function removeCloud(task) {
+    const online=syncOn();
+    if(online && !await pushCloud(task,true))return 'Bulut silme doğrulanamadı. Yerel kayıt korundu.';
+    S.set('bulut',S.get('bulut',[]).filter(x=>x.id!==task.id));
+    if(S.get('bulut',[]).some(x=>x.id===task.id))return 'Yerel silme kaydedilemedi.';
+    return online?'Görev bu cihazdan silindi ve bulut listesinde bulunmadığı doğrulandı.':'Yalnızca yerel kayıt silindi. Eşitleme kapalı, bulut görevi devam edebilir.';
+  }
   const whenTxt = z => z.tip === 'surekli' ? '30 dakikalık dönemlerde' : `${{ gunluk: 'her gün', hafta_ici: 'hafta içi her gün', hafta_sonu: 'hafta sonları', tek: z.tarih }[z.tip]} ${z.saat}`;
   async function cloudStatus() {
+    const api='https://api.github.com/repos/beyhanerden64-rgb/jarvis/actions/';
+    const request=async path=>{
+      const r=await fetch(api+path,{cache:'no-store',signal:AbortSignal.timeout(5000)});
+      if(!r.ok)throw Error();
+      return r.json();
+    };
     try{
-      const r=await fetch('https://api.github.com/repos/beyhanerden64-rgb/jarvis/actions/workflows/saturn-watch.yml/runs?event=schedule&per_page=10',{cache:'no-store'});
-      if(!r.ok)return null;
-      const x=(await r.json()).workflow_runs?.find(v=>v.event==='schedule'&&v.path==='.github/workflows/saturn-watch.yml');
-      if(!x||!Number.isFinite(Date.parse(x.updated_at)))return null;
-      const state=x.status!=='completed'?'sürüyor':x.conclusion==='success'?'iş akışı tamamlandı':'başarı doğrulanamadı';
-      return {t:Date.parse(x.updated_at),state};
+      const data=await request('workflows/saturn-watch.yml/runs?event=schedule&per_page=10');
+      const x=data.workflow_runs?.find(v=>v.event==='schedule'&&v.path==='.github/workflows/saturn-watch.yml'&&v.head_branch==='jarvis-gemini');
+      if(!Number.isSafeInteger(x?.id)||!Number.isFinite(Date.parse(x.updated_at)))return null;
+      const t=Date.parse(x.updated_at);
+      if(x.status!=='completed')return {t,state:'iş akışı sürüyor, bulut adımı doğrulanmadı'};
+      const jobs=await request('runs/'+x.id+'/jobs');
+      const step=jobs.jobs?.find(j=>j.name==='watch'&&j.run_id===x.id)?.steps?.find(s=>s.name.startsWith('Bulut görevleri ('));
+      const state=step?.conclusion==='success'?'bulut adımı tamamlandı':
+        step?.conclusion==='skipped'?'bu çalışmada bulut adımı atlandı':
+        step?.conclusion==='failure'?'bulut adımı başarısız. “Bulut kurulumu” ile ayarları kontrol et':'bulut adımı doğrulanamadı';
+      return {t,state};
     }catch{return null;}
   }
   async function cloudText() {
     const G = S.get('bulut', []), st = await cloudStatus();
-    return `☁ BULUT GÖREVLERİ · bu cihazdaki listede ${G.length} görev\n${G.map((g, i) => `${i + 1}. [${g.tur}] ${whenTxt(g.zaman)} — ${g.metin || g.url}`).join('\n') || '• Henüz görev yok — “bulut görevi: her sabah 08:00 ilaçlarımı hatırlat”'}\nGitHub zamanlayıcısı: ${st ? `son çalışma ${new Date(st.t).toLocaleString('tr-TR')} ${st.state}` : 'durum alınamadı'}\nKişisel görevin yürütülmesi ve telefona teslimi doğrulanmadı.\nŞifreli listenin son yüklemesi: ${syncOn() ? (S.get('bulutT', 0) ? new Date(S.get('bulutT', 0)).toLocaleString('tr-TR') + ' tarihinde kabul edildi' : 'henüz gönderilmedi') : '✗ eşitleme kapalı (Ayarlar → Bağlantı: GitHub anahtarı + eşitleme şifresi)'}\nBir kez kurulum: “bulut kurulumu”. Sil: “bulut görevini sil: 1”.`;
+    return `☁ BULUT GÖREVLERİ · bu cihazdaki listede ${G.length} görev\n${G.map((g, i) => `${i + 1}. [${g.tur}] ${whenTxt(g.zaman)} — ${g.metin || g.url}`).join('\n') || '• Henüz görev yok — “bulut görevi: her sabah 08:00 ilaçlarımı hatırlat”'}\nGitHub zamanlayıcısı: ${st ? `son çalışma ${new Date(st.t).toLocaleString('tr-TR')} ${st.state}` : 'durum alınamadı'}\nKişisel görevin yürütülmesi ve telefona teslimi doğrulanmadı.\nŞifreli listenin son yüklemesi: ${syncOn() ? (S.get('bulutT', 0) ? new Date(S.get('bulutT', 0)).toLocaleString('tr-TR') + ' tarihinde kabul edildi' : 'henüz gönderilmedi') : '✗ eşitleme kapalı (Ayarlar → Bağlantı: GitHub anahtarı + eşitleme şifresi)'}\nBir kez kurulum: “bulut kurulumu”. Tekrar yüklemek için “bulut görevini yükle 1”, silmek için “bulut görevini sil 1”.`;
   }
-  const cloudSetup = () => `☁ BULUT KURULUMU (bir kez, 3 dk — anahtarları SEN girersin)\n1. GitHub → beyhanerden64-rgb/jarvis → Settings → Secrets and variables → Actions → New repository secret:\n   • SATURN_SYNC_PASS = Satürn’deki eşitleme şifren (Ayarlar → Bağlantı)\n   • SATURN_GIST_ID = ${store.get('gistId', '') || '(eşitleme açılınca burada görünür)'}\n   • SATURN_NTFY = Ayarlar → Telefon bildirimi → “Bildirim kanalı” kutusundaki ad\n2. Telefona ntfy uygulamasını kur ve aynı kanala abone ol (zaten kuruluysa geç).\nBundan sonra bulut her 10 dakikada şifreli listeyi açar, zamanı gelen görevi yapar ve sana bildirir. Görev listesi ve bildirimler şifre/kanal olmadan okunamaz.`;
-
+  const cloudSetup = () => `☁ BULUT KURULUMU
+Bu cihazda eşitleme ${syncOn()?'açık':'kapalı'}, bildirim kanalı ${store.get('set.ntfyTopic','')?'kayıtlı':'eksik'}. GitHub ayarları burada okunamaz.
+https://github.com/beyhanerden64-rgb/jarvis/settings/secrets/actions
+Yalnız yetkili iş akışlarına erişim vermek istiyorsan mevcut değerleri GitHub Actions gizli ayarlarına gir.
+• SATURN_SYNC_PASS — mevcut eşitleme parolası
+• SATURN_GIST_ID — şifreli görev listesinin Gist kimliği
+• SATURN_NTFY — telefonda abone olduğun ntfy kanalı
+Değerleri sohbete yazma. Kanalı bilenler bildirimleri okuyabilir. Özel bilgi gönderme.
+“Bulut görevleri” ile son zamanlayıcı adımını kontrol et. Çalışma saati ve teslim garanti edilmez.`;
   /* ================= 6, 12: WEB SİTESİ VE UYGULAMA AÇMA ================= */
   const SITES = { sahibinden: 'sahibinden.com', trendyol: 'trendyol.com', hepsiburada: 'hepsiburada.com', n11: 'n11.com', amazon: 'amazon.com.tr', 'e-devlet': 'turkiye.gov.tr', edevlet: 'turkiye.gov.tr', mhrs: 'mhrs.gov.tr', 'e-nabiz': 'enabiz.gov.tr', enabiz: 'enabiz.gov.tr', sgk: 'sgk.gov.tr', ziraat: 'ziraatbank.com.tr', google: 'google.com', gmail: 'mail.google.com', vikipedi: 'tr.wikipedia.org', wikipedia: 'tr.wikipedia.org', haberturk: 'haberturk.com', hurriyet: 'hurriyet.com.tr', ntv: 'ntv.com.tr', trt: 'trthaber.com', pubmed: 'pubmed.ncbi.nlm.nih.gov', chatgpt: 'chatgpt.com', claude: 'claude.ai', github: 'github.com', yemeksepeti: 'yemeksepeti.com', getir: 'getir.com', thy: 'turkishairlines.com', obilet: 'obilet.com', booking: 'booking.com',
     /* 52.64: adresi bilinen siteler genişletildi (bilinmeyen site arama sayfasına düşüyordu) */
@@ -225,7 +286,11 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
   async function schedule(t) {
     const z = parseWhen(t); const tur = kindOf(t); const cmd = t.replace(/^(her\s+)?(sabah(?:ları|lari)?|öğlen?|ogle(?:n)?|akşam(?:ları|lari)?|aksam(?:lari)?|gece|gün|gun|hafta içi)\s*/i, '').replace(/^(saat\s*)?\d{1,2}([:.]\d{2})?\s*['’]?(?:de|da|te|ta)?\s*/i, '').trim();
     const out = [], cloudable = tur !== 'site' && /hatirlat|hava|dolar|euro|kur|altin|bitcoin|soyle|bildir/.test(fold(t));
-    if (cloudable && syncOn()) { try { const { g, ok } = await addCloud(t); if (ok) { out.push(`☁ Şifreli liste yüklendi. ${whenTxt(g.zaman)} [${g.tur}] “${g.metin}” · Çalışma ve teslim doğrulanmadı.`); return out.join('\n'); } } catch (e) { out.push('☁ Bulut: ' + e.message); } }
+    if (cloudable && syncOn()) { try { const { g, ok } = await addCloud(t); if (ok) { out.push(`☁ Şifreli liste yüklendi. ${whenTxt(g.zaman)} [${g.tur}] “${g.metin}” · Çalışma ve teslim doğrulanmadı.`); return out.join('\n'); } return '☁ Görev bu cihazda kayıtlı. Bulut yüklemesi doğrulanamadı. Çift bildirim oluşmaması için ayrıca otomasyon kurulmadı. “Bulut görevleri” ile kontrol et.'; } catch (e) { out.push('☁ Bulut: ' + e.message); } }
+    if(!z||!['gunluk','hafta_ici'].includes(z.tip)) {
+      out.push('İstenen zamanlama yerel otomasyonda desteklenmiyor. Günlük tekrara çevrilmedi.');
+      return out.join('\n');
+    }
     if (TOOLS.otomasyon) { const r = await window.jarvisRunTools([`otomasyon|ekle|${z.tip === 'hafta_ici' ? 'hafta içi' : 'her gün'} ${z.saat} ${cmd}`], {}); out.push(`📅 ${/BAŞARILI/.test(r?.text||'')?'Kuruldu':'Kurulum doğrulanamadı'} · ${z.tip === 'hafta_ici' ? 'hafta içi' : 'her gün'} ${z.saat} “${cmd}” (${/BAŞARILI/.test(r?.text || '') ? 'uygulamada' : short(r?.text, 120)})`); }
     if (cloudable && !syncOn()) out.push('ℹ Uygulama kapalıyken de çalışması için eşitlemeyi aç ve “bulut kurulumu” yap.');
     return out.join('\n');
@@ -296,9 +361,12 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
     if (/^(arka plan durumu|arka plan|hey jarvis|uyandirma durumu|windows durumu|tepsi durumu)$/.test(f)) return later(() => bgText(), '🌙 Kontrol ediliyor…');
     if (/^(bulut gorevleri|bulut zekasi|7\/24 bulut)$/.test(f)) return later(() => cloudText(), '☁ Bulut kontrol ediliyor…');
     if (/^bulut kurulumu$/.test(f)) return cloudSetup();
-    if ((m = f.match(/^bulut gorevini sil\s*:?\s*(\d+)$/))) { const G = S.get('bulut', []), x = G.splice(+m[1] - 1, 1)[0]; if (!x) return 'Böyle bir bulut görevi yok.'; if(+m[1]<1)return 'Geçersiz sıra.'; S.set('bulut', G);
-      if(S.get('bulut',[]).some(i=>i.id===x.id))return 'Yerel silme kaydedilemedi.';
-      return later(async()=>await pushCloud().catch(()=>false)?'Yerel kayıt silindi ve liste yüklendi.':'Yerel kayıt silindi. Bulut silme doğrulanamadı.', 'Liste güncelleniyor…'); }
+    if ((m = f.match(/^bulut gorevini (sil|yukle)\s*:?\s*(\d+)$/))) {
+      const task=S.get('bulut',[])[Number(m[2])-1];
+      if (!task) return 'Böyle bir bulut görevi yok.';
+      if (m[1]==='sil') return later(()=>removeCloud(task),'Liste güncelleniyor…');
+      return later(async()=>await pushCloud(task)?'Görev şifreli listede doğrulandı. Teslim doğrulanmadı.':'Yükleme doğrulanamadı. Yerel kayıt korundu.','Görev kontrol ediliyor…');
+    }
     if (/^(baglanti durumu|baglanti kurtarma)$/.test(f)) return netText();
     if ((m = raw.match(/^rehbere ekle\s*:\s*(.+?)\s+(\+?[\d][\d\s()-]{8,})$/i))) { const R = S.get('rehber', []); R.push({ ad: m[1].trim(), tel: m[2].trim() }); S.set('rehber', R.slice(-300)); return `📇 ${m[1].trim()} rehbere eklendi.`; }
     if (/^(devam et|devam|kaldigin yerden devam et|kaldigin yerden devam|okumaya devam et)$/.test(f) && resumable()) return resume();
