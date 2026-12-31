@@ -8,16 +8,20 @@ require('node:child_process').execFileSync(process.execPath,['--input-type=modul
   const trial=(mode,override={})=>runTasks({now,pass,gist,topic,log:s=>logs.push(s),...override,f:async(u,o)=>{
     calls++;
     if(u.includes('github.com'))return Response.json(mode==='missing'?{}:{files:{'bulut-gorev.enc':{content:raw}}},{status:mode==='auth'?403:200});
-    if(o?.method!=='POST')return new Response(mode==='invalid'?'bad':mode==='repeat'?JSON.stringify({id:'a',event:'message',tags:['k_demo_202612271200']}):'',{status:mode==='history'?503:200});
+    if(o?.method!=='POST'){
+      const receipt={id:'a',event:'message',topic,time:Math.floor(now/1000),tags:['k_demo_202612271200']};
+      const value=mode==='invalid'?'bad':mode==='repeat'?JSON.stringify(receipt):mode==='missing-topic'?JSON.stringify({...receipt,topic:undefined}):mode==='missing-time'?JSON.stringify({...receipt,time:undefined}):mode==='wrong-topic'?JSON.stringify({...receipt,topic:'other'}):'';
+      return new Response(value,{status:mode==='history'?503:200});
+    }
     posts++;return Response.json(mode==='empty'?{}:{id:'a',topic,event:'message',tags:JSON.parse(o.body).tags},{status:mode==='reject'?429:200});
   }});
   assert.ok((await trial('',{pass:''})).skipped);assert.equal(calls,0);
-  for(const mode of ['auth','missing','history','invalid'])await assert.rejects(trial(mode));
+  for(const mode of ['auth','missing','history','invalid','missing-topic','missing-time','wrong-topic'])await assert.rejects(trial(mode));
   assert.equal((await trial('repeat')).sent.length,0);
   const dry=await trial('',{dry:true});assert.equal(dry.preview.length,1);assert.equal(dry.sent.length,0);assert.equal(posts,0);
   for(const mode of ['reject','empty']){const result=await trial(mode);assert.equal(result.failed,1);assert.equal(result.sent.length,0);}
   assert.equal((await trial('ok')).sent.length,1);assert.equal(posts,3);assert.ok(!logs.join('').includes('ornek_metin'));
-  console.log('PASS Bulut görevleri · 10 çevrimdışı senaryo, gerçek gönderim yok');
+  console.log('PASS Bulut görevleri · 13 çevrimdışı senaryo, gerçek gönderim yok');
 `],{stdio:'inherit',cwd:__dirname});
 // CI (55.8.0): HATIRLATMA TARİHİ + DÜZ CÜMLE. Saat sabit: 27 Aralık 2026 Pazar 12:00 (İstanbul). Söylenen gün/saat ile KAYDEDİLEN gün/saat aynı olmalı; sohbet cümlesi iş kurmamalı/komut çalıştırmamalı. Dış ağ yok.
 const { open } = require('./ortak.cjs');
