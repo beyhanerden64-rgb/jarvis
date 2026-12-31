@@ -227,42 +227,51 @@
 
   /* ================= 24 maddelik durum + ölçüm ================= */
   function status() {
-    const V = verified(), m = M(), P = profile(), sync = !!window.jarvisSync?.enabled?.(), pc = typeof pcLocal !== 'undefined' && !!pcLocal, F = (k, ok) => ok ? (V[k] ? `✓ bu cihazda doğrulandı (${new Date(V[k]).toLocaleDateString('tr-TR')})` : '◐ kurulu — bu cihazda henüz gerçek kullanımla doğrulanmadı') : '✗ kapalı';
-    const L = [
-      ['Her zaman açık çekirdek', `✓ çevrimdışı çalışma + bulut bekçisi (GitHub) + bilgisayar yardımcısı ${pc ? 'bağlı' : 'bağlı değil'} + kendini onarma`],
-      ['Alkışla aktivasyon', S.get('alkis', false) ? F('alkis', true) + ` · ritim ${S.get('ritim', null) ? 'öğrenilmiş' : 'çift alkış'}` : '✗ kapalı — “alkışla uyan”'],
-      ['El hareketi', gs.on ? F('hareket', true) : `${V.hareket ? '✓ doğrulandı, şu an kapalı' : '✗ kapalı'} — “el hareketiyle kontrolü aç”`],
-      ['Sesle uyandırma', `✓ “Hey Satürn” (uygulama ekrandayken) · iPhone kilitliyken: “Hey Siri, Satürn” kestirmesi (“siri kurulumu”)`],
-      ['Konuşmacı tanıma', P ? `✓ ses imzası kayıtlı · kilit ${S.get('kilit', false) ? 'AÇIK' : 'kapalı'}${V.kilit ? ' · gerçek komutta doğrulandı' : ''}` : '✗ ses imzası yok — “sesimi öğren” (3 kez)'],
-      ['Hedef konuşmacıya odak', P && S.get('kilit', false) ? '◐ süzme: senin imzana uymayan sesli komut uygulanmaz (sesleri birbirinden AYIRMAZ — tarayıcıda gerçek ses ayrıştırma yok)' : '◐ konuşmacı kilidi açılınca devreye girer: imzana uymayan sesli komut süzülür (sesleri birbirinden AYIRMAZ — tarayıcıda gerçek ses ayrıştırma yok)'],
-      ['Gürültü bastırma', `✓ tarayıcı gürültü/yankı bastırma + uyarlanır eşik · şu anki ortam: ${noiseText()}`],
-      ['Çift yönlü konuşma', '✓ SATÜRN konuşurken sözünü kesince susar ve dinler (CANLI modda kesintisiz)'],
-      ['Arka planda ses', isIOS ? '⛔ iPhone: web uygulaması arka plana geçince iOS mikrofonu kapatır (Apple kuralı). Yol: Siri kestirmesi' : `◐ Bilgisayar: uygulama penceresi açıkken başka programdayken de alkış dinlenir${V.arkaPlanAlkis ? ' · ✓ doğrulandı' : ' (henüz doğrulanmadı)'}`],
-      ['Kalıcı oturum', `✓ sohbet bağlamı saklı · mikrofon kesilince otomatik yeniden bağlanma (${m.kurtarma || 0} kez)`],
-      ['Tarayıcı ajanı', `✓ web araştırma/karşılaştırma${pc ? ' + bilgisayarda tarayıcı kontrolü' : ' (bilgisayar yardımcısı açıkken bilgisayardaki tarayıcı da)'}`],
-      ['YouTube', '✓ bul, aç, oynat, durdur, özetle (“YouTube’da … aç”)'],
-      ['Instagram', '◐ içerik araştırma + paylaşım TASLAĞI; otomatik yayın yok (Instagram API’si senin kararınla devre dışı)'],
-      ['WhatsApp', '◐ mesaj hazırlar ve WhatsApp’ta açar, sen gönder’e basarsın; gelen mesajları OKUYAMAZ (kişisel hesaplar için resmî erişim yok)'],
-      ['E-posta', `◐ okuma: bilgisayardaki Outlook üzerinden (yardımcı ${pc ? 'bağlı' : 'bağlı değil'}) · taslak hazırlar, gönderimi sen onaylarsın`],
-      ['Doğal dil ile yürütme', `✓ tek cümlede birden çok iş (${m.cokluIs || 0} kez kullanıldı)`],
-      ['Paralel görev', '✓ işler aynı anda başlar + uzun görev motoru (“görevlerim”)'],
-      ['Cihazlar arası eşitleme', sync ? '✓ şifreli eşitleme açık (iPhone ↔ Windows)' : '✗ eşitleme kapalı — Ayarlar → Bağlantı → Eşitleme'],
-      ['Düşük gecikme', '✓ ölçülüyor — “ses gecikmesi”'],
-      ['Otomatik kurtarma', `✓ mikrofon/bağlantı/yapay zekâ/görev hataları izlenir ve onarılır`],
-      ['Cihaz içi uyandırma', '✓ alkış ve el hareketi tamamen cihazda · ⚠ “Hey Satürn” tarayıcının konuşma tanımasını kullanır (Chrome sesi Google’a gönderir)'],
-      ['Gizlilik kalkanı', `✓ algılayıcı açıkken ekranda rozet · ses/görüntü kaydedilmez · kritik işlemde onay şart`],
-      ['Evrensel eylem motoru', '✓ tek komutla birden çok araç (“tek komutla: …”, çoklu iş)'],
-      ['Doğrulanmış yürütme', '✓ her işlem başarılı/başarısız kaydedilir (“işlem defteri”); başarısız iş açıkça bildirilir'],
+    const V=verified(),m=M(),P=profile(),sync=!!window.jarvisSync?.enabled?.(),pc=typeof pcLocal!=='undefined'&&!!pcLocal;
+    // Stored event flags (including historic/synced data) do not identify physical hardware
+    // or prove that this version delivered an action, that an endpoint is alive, or 72h uptime.
+    const event=k=>{
+      const t=V?.[k];return Number.isSafeInteger(t)&&t>0&&t<=NOW()?' · yerel geçmiş olay kaydı: '+new Date(t).toLocaleDateString('tr-TR'):' · geçmiş olay kaydı yok';
+    };
+    const counter=k=>Number.isSafeInteger(m?.[k])&&m[k]>=0?m[k]:0;
+    const pcFlag=pc?'yardımcı bağlantı bayrağı açık; güncel okuma için “cihaz testi”':'yardımcı bağlantı bayrağı kapalı';
+    const L=[
+      ['Her zaman açık çekirdek','◐ çevrimdışı çekirdek ve bulut bekçisi kodu var; '+pcFlag+' · 24/72 saatlik gerçek kesintisiz çalışma bu raporda doğrulanmadı'],
+      ['Alkışla aktivasyon',S.get('alkis',false)?'◐ ayar açık; mikrofon '+(st.mic?'etkin görünüyor':'etkin değil')+event('alkis')+' · ritim '+(S.get('ritim',null)?'öğrenilmiş':'çift alkış'):'✗ ayar kapalı'+event('alkis')],
+      ['El hareketi',gs.on?'◐ algılama etkin görünüyor'+event('hareket')+' · fiziksel hareket sonucu ayrıca gözlenmeli':'✗ algılama kapalı'+event('hareket')],
+      ['Sesle uyandırma','◐ “Hey Satürn” komut yolu tanımlı; gerçek uyandırma denenmedi. iPhone kilitliyken Siri kestirmesi gerekir; kestirme teslimi doğrulanmadı'],
+      ['Konuşmacı tanıma',P?'◐ ses imzası kaydı mevcut · kilit ayarı '+(S.get('kilit',false)?'açık':'kapalı')+event('kilit')+' · gerçek kimlik tanıma kanıtı değildir':'✗ ses imzası kaydı yok'],
+      ['Hedef konuşmacıya odak',P&&S.get('kilit',false)?'◐ ses imzasına dayalı süzme ayarı açık; gerçek kimlik doğrulanmadı; sesleri birbirinden ayırmaz':'◐ imzaya dayalı süzme ayarı etkin değil; gerçek ses ayrıştırma yok'],
+      ['Gürültü bastırma','◐ tarayıcı ayarı ve uyarlanır eşik kodu; ortam: '+noiseText()+' · bastırmanın gerçek başarısı ayrıca ölçülmeli'],
+      ['Çift yönlü konuşma','◐ araya girme ve canlı konuşma kodu var; gerçek cihazda çift yönlü ses ve süreklilik doğrulanmadı'],
+      ['Arka planda ses',isIOS?'⛔ iPhone web uygulaması arka plana geçtiğinde mikrofon sürekliliği garanti değil; Siri kestirmesi ayrı yol':'◐ bilgisayarda pencere açıkken algılama kodu var'+event('arkaPlanAlkis')+' · arka plan sürekliliği doğrulanmadı'],
+      ['Kalıcı oturum','◐ yerel geçmiş ve kurtarma kodu; kurtarma sayacı '+counter('kurtarma')+' · kesintisiz oturum veya kayıt bütünlüğü kanıtı değildir'],
+      ['Tarayıcı ajanı','◐ web araştırma/karşılaştırma ve yardımcı komutları tanımlı; '+pcFlag+' · gerçek ekranda teslim ayrı'],
+      ['YouTube','◐ arama, açma, oynatıcı ve özet komut yolları tanımlı; açılma, oynatma ve içerik yanıtı bu raporda denenmedi'],
+      ['Instagram','◐ içerik araştırma ve paylaşım taslağı; otomatik yayın kapalı; teslim denenmedi'],
+      ['WhatsApp','◐ mesaj taslağı/bağlantı hazırlar; gerçek gönderim, teslim ve gelen mesaj okuma bu raporda doğrulanmadı'],
+      ['E-posta','◐ Outlook okuma yolu ve taslak kodu; '+pcFlag+' · gönderim onayı ve teslim ayrı'],
+      ['Doğal dil ile yürütme','◐ çoklu komut raporu sayacı '+counter('cokluIs')+'; yanıt veya başlatma teslim kanıtı değildir'],
+      ['Paralel görev','◐ çoklu iş ve uzun görev motoru kodu var; yürütme/sonuç/teslim her görev için ayrıca doğrulanmalı'],
+      ['Cihazlar arası eşitleme',sync?'◐ şifreli eşitleme ayarı açık; aktarım ve diğer cihazda teslim doğrulanmadı':'✗ eşitleme ayarı kapalı'],
+      ['Düşük gecikme','◐ ayrı gecikme ölçümü komutu var (“ses gecikmesi”); burada hız başarısı ölçülmedi'],
+      ['Otomatik kurtarma','◐ hata izleme ve yeniden deneme kodu var; her hatanın onarıldığı veya dış işlemin tamamlandığı doğrulanmadı'],
+      ['Cihaz içi uyandırma','◐ alkış/el hareketi algılama kodu; tarayıcı konuşma tanıması ağ hizmeti kullanabilir. Gerçek algılama ve ağ davranışı ayrı denetlenmeli'],
+      ['Gizlilik kalkanı','◐ algılayıcı rozeti ve onay mekanizmaları tanımlı; bu rapor gerçek izin, kayıt veya mahremiyet denetimi değildir'],
+      ['Evrensel eylem motoru','◐ çoklu araç çağrı yolu var; her işlem kendi izin ve onay sınırına tabidir; teslim ayrı kanıtlanır'],
+      ['Doğrulanmış yürütme','◐ işlem defteri ve durum kayıtları var; başlatıldı, yanıt, onay, hata ve gerçek teslim birbirinden ayrılmalıdır']
     ];
-    return `🖐 ELLER SERBEST MOD — 24 sistem\n${L.map(([a, b], i) => `${i + 1}. ${a}: ${b}`).join('\n')}\nÖlçüm: “eller serbest ölçümü”.`;
-  }
-  const noiseText = () => { if (!st.mic) return 'ölçülmüyor (mikrofon kapalı)'; const db = 20 * Math.log10(st.noise + 1e-9); return `${Math.round(db)} dBFS — ${db < -55 ? 'sessiz' : db < -40 ? 'normal' : db < -28 ? 'gürültülü (eşikler yükseltildi)' : 'çok gürültülü — kulaklık öner'}`; };
-  function metrics() {
-    const m = M(), d = st.det?.stats, akt = m.aktivasyon || 0, dog = m.dogruAktivasyon || 0;
-    return `📈 ELLER SERBEST ÖLÇÜMÜ\n• Aktivasyon: ${akt} · gerçekten konuştuğun: ${dog}${akt ? ` (isabet %${Math.round(dog / akt * 100)})` : ''} · boşa: ${m.yanlisAktivasyon || 0}\n• Duyulan alkış: ${m.alkis || 0}${d ? ` · bu oturumda aday ${d.aday}, alkış ${d.alkis}, elenen: ${Object.entries(d.red).map(([k, v]) => `${k} ${v}`).join(', ') || '—'}` : ''}\n• El hareketi: ${m.hareket || 0}\n• Konuşmacı kilidi: kabul ${m.kilitKabul || 0} · ret ${m.kilitRed || 0}\n• Mikrofon kurtarma: ${m.kurtarma || 0}\n• Çoklu iş: ${m.cokluIs || 0} kez, ${m.altGorev || 0} alt iş\n• Ortam: ${noiseText()}`;
+    return `🖐 ELLER SERBEST MOD — 24 sistem · hazırlık ve geçmiş olay özeti\n${L.map(([a,b],i)=>`${i+1}. ${a}: ${b}`).join('\n')}\n◐ kod/ayar/olay kaydı, ✗ kapalı/eksik, ⛔ sınır. Bu özet fiziksel cihaz, 24/72 saat veya dış işlem teslim kanıtı değildir. Ölçüm: “eller serbest ölçümü”.`;
   }
 
-  /* ================= ÖZ-TEST: gerçek ses sinyalleriyle ================= */
+  const noiseText = () => { if (!st.mic) return 'ölçülmüyor (mikrofon kapalı)'; const db = 20 * Math.log10(st.noise + 1e-9); return `${Math.round(db)} dBFS — ${db < -55 ? 'sessiz' : db < -40 ? 'normal' : db < -28 ? 'gürültülü (eşikler yükseltildi)' : 'çok gürültülü — kulaklık öner'}`; };
+  function metrics() {
+    const m=M(),d=st.det?.stats,number=k=>Number.isSafeInteger(m?.[k])&&m[k]>=0?m[k]:0,akt=number('aktivasyon'),dog=number('dogruAktivasyon');
+    const ratio=akt&&dog<=akt?' (kayıt oranı %'+Math.round(dog/akt*100)+')':dog>akt?' (sayaçlar tutarsız; oran yok)':'';
+    return `📈 ELLER SERBEST ÖLÇÜMÜ · yerel sayaçlar\n• Aktivasyon: ${akt} · sesli turla eşleşen: ${dog}${ratio} · eşleşme beklerken süre dolan: ${number('yanlisAktivasyon')}\n• Duyulan alkış: ${number('alkis')}${d?` · bu oturumda aday ${d.aday}, alkış ${d.alkis}, elenen: ${Object.entries(d.red).map(([k,v])=>`${k} ${v}`).join(', ')||'—'}`:''}\n• El hareketi: ${number('hareket')}\n• Konuşmacı süzgeci: kabul ${number('kilitKabul')} · ret ${number('kilitRed')}\n• Mikrofon kurtarma sayacı: ${number('kurtarma')}\n• Çoklu iş: ${number('cokluIs')} kez, ${number('altGorev')} alt iş\n• Ortam: ${noiseText()}\nSayaç veya kayıt oranı; fiziksel kimlik, doğruluk oranı, gerçek teslim ya da kesintisiz süre kanıtı değildir.`;
+  }
+
+  /* ================= ÖZ-TEST: yapay ses sinyalleriyle ================= */
   function synth(rate, parts) { const n = Math.round(parts.reduce((a, p) => Math.max(a, p.at + p.dur), 0) * rate) + rate, x = new Float32Array(n); let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1; for (let i = 0; i < n; i++) x[i] = rnd() * 0.002; for (const p of parts) { const a = Math.round(p.at * rate), L = Math.round(p.dur * rate); for (let i = 0; i < L && a + i < n; i++) { const t = i / rate; let v = 0; if (p.k === 'alkis') v = rnd() * Math.exp(-t / 0.012) * (1 - Math.exp(-t / 0.0006)); else if (p.k === 'kapi') v = Math.sin(2 * Math.PI * 90 * t) * Math.exp(-t / 0.03); else if (p.k === 'ses') { for (let h = 1; h < 14; h++) { const fr = p.f0 * h, g = Math.exp(-((fr - p.F1) ** 2) / 2e5) + 0.7 * Math.exp(-((fr - p.F2) ** 2) / 4e5) + 0.4 * Math.exp(-((fr - (p.F3 || 2600)) ** 2) / 6e5); v += g * Math.sin(2 * Math.PI * fr * t * (1 + 0.01 * Math.sin(2 * Math.PI * 5 * t))) / h ** 0.3; } v *= 0.12 * (0.6 + 0.4 * Math.sin(2 * Math.PI * 3 * t) ** 2); } else if (p.k === 'tv') v = rnd() * 0.05 + 0.05 * Math.sin(2 * Math.PI * 220 * t); x[a + i] += v * (p.amp || 0.6); } } return x; }
   function runDet(x, rate, pattern) { const d = new ClapDetector({ rate, pattern }), ev = []; for (let o = 0; o < x.length; o += 4096) ev.push(...d.push(x.subarray(o, o + 4096))); ev.push(...d.push(new Float32Array(rate))); return { ritim: ev.filter(e => e.tip === 'ritim').length, alkis: ev.filter(e => e.tip === 'alkis').length, red: d.stats.red }; }
   async function selfTest() {
@@ -278,7 +287,7 @@
     await T('el hareketi kapısı: tutma + bekleme süresi', () => { const g = new GestureGate(); const out = []; for (let t = 0; t <= 1000; t += 100) out.push(g.push('Open_Palm', 0.9, t)); const once = out.filter(Boolean); const g2 = new GestureGate(); const flick = [g2.push('Closed_Fist', 0.9, 0), g2.push('None', 0, 100), g2.push('Closed_Fist', 0.9, 200)].filter(Boolean); const low = new GestureGate(); const lo = [0, 300, 700].map(t => low.push('Victory', 0.4, t)).filter(Boolean); return { ok: once.length === 1 && once[0] === 'dinle' && !flick.length && !lo.length, k: '0,6 sn tutulan avuç = 1 kez “dinle” · anlık/zayıf hareket yok sayılır' }; });
     await T('doğal çoklu iş: cümle işlere bölünür', () => { const s = segs("Jarvis, piyasaları araştır, e-postalarımı kontrol et ve YouTube'da istediğim videoyu aç"); return { ok: s.length === 3 && s.every(x => VERB.test(fz(x))) && vagueVideo(fz(s[2])), k: s.join(' | ') }; });
     const ok = R.filter(r => r.ok).length; S.set('sonTest', { t: NOW(), ok, n: R.length });
-    return { R, ok, n: R.length, text: `🖐 ELLER SERBEST TESTİ: ${ok}/${R.length}\n${R.map(r => `${r.ok ? '✓' : '✗'} ${r.ad} — ${r.k}`).join('\n')}\n(Gerçek sinyal işleme sınanır; cihazdaki gerçek alkış/el/ses doğrulaması ayrıca “eller serbest durumu”nda görünür.)` };
+    return { R, ok, n: R.length, text: `🖐 ELLER SERBEST TESTİ (SENTETİK): ${ok}/${R.length}\n${R.map(r => `${r.ok ? '✓' : '✗'} ${r.ad} — ${r.k}`).join('\n')}\n(Yapay ses ve hareket girdileriyle algoritma sınanır. Fiziksel mikrofon, kamera, konuşmacı kimliği, gerçek teslim ve kesintisiz süre doğrulanmadı.)` };
   }
 
   /* ================= komutlar ================= */
