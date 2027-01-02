@@ -38,6 +38,7 @@
       const t = atLocal(L.getUTCFullYear(), L.getUTCMonth(), L.getUTCDate() + add, h, m);
       if (t <= from) continue;
       if (j.kind === 'weekly' && local(t).getUTCDay() !== j.dow) continue;
+      if (j.kind === 'weekdays' && [0, 6].includes(local(t).getUTCDay())) continue;
       return t;
     }
     return from + DAY;
@@ -45,7 +46,7 @@
   const isReminder = c => /hatırlat|hatirlat/i.test(c) || /(^|\s)(iç|ye|uyu|dinlen|yürü|kalk|git|ilacını al|ilaç al|ilacı al|vitamin al)$/i.test(c); /* “her gün 9’da su iç” komut değil hatırlatmadır */
   const cleanCmd = c => c.replace(/^(?:bana\s+)?/i, '').replace(/\s+/g, ' ').trim();
   function describe(j) {
-    const when = j.kind === 'once' ? dateTR(j.at) : j.kind === 'daily' ? `her gün ${j.hm}` : j.kind === 'weekly' ? `her ${DOWN[j.dow]} ${j.hm}` : `her ${j.every >= HOUR ? j.every / HOUR + ' saatte' : j.every / MIN + ' dakikada'} bir`;
+    const when = j.kind === 'once' ? dateTR(j.at) : j.kind === 'daily' ? `her gün ${j.hm}` : j.kind === 'weekdays' ? `hafta içi ${j.hm}` : j.kind === 'weekly' ? `her ${DOWN[j.dow]} ${j.hm}` : `her ${j.every >= HOUR ? j.every / HOUR + ' saatte' : j.every / MIN + ' dakikada'} bir`;
     return `${when} → ${j.cmd.replace(/^hatırlat(?:ma)?\s+/i, '')}`;
   }
   function addJob(j) {
@@ -66,8 +67,12 @@
       const ms = num(m[1]) * UNIT(m[2]); if (!ms) return null;
       return { kind: 'once', at: Date.now() + ms, cmd: cleanCmd(m[3]) };
     }
-    if ((m = t.match(new RegExp('^her\\s+gün\\s+' + HM + '\\s+(.{3,})$')))) return { kind: 'daily', hm: `${String(ogle(+m[1], m[2], t)).padStart(2, '0')}:${m[2] || '00'}`, cmd: cleanCmd(m[3]) };
-    if ((m = t.match(new RegExp('^her\\s+(pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar)\\s+' + HM + '\\s+(.{3,})$')))) return { kind: 'weekly', dow: DOW[m[1]], hm: `${String(ogle(+m[2], m[3], t)).padStart(2, '0')}:${m[3] || '00'}`, cmd: cleanCmd(m[4]) };
+    if ((m = t.match(new RegExp('^(?:her\\s+)?hafta\\s+içi\\s+' + HM + '\\s+(.{3,})$')))) {
+      if (+m[1] > 23 || +(m[2] || 0) > 59) return null;
+      return { kind: 'weekdays', hm: `${String(ogle(+m[1], m[2], t)).padStart(2, '0')}:${m[2] || '00'}`, cmd: cleanCmd(m[3]) };
+    }
+    if ((m = t.match(new RegExp('^her\\s+gün\\s+' + HM + '\\s+(.{3,})$')))) return +m[1] > 23 || +(m[2] || 0) > 59 ? null : { kind: 'daily', hm: `${String(ogle(+m[1], m[2], t)).padStart(2, '0')}:${m[2] || '00'}`, cmd: cleanCmd(m[3]) };
+    if ((m = t.match(new RegExp('^her\\s+(pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar)\\s+' + HM + '\\s+(.{3,})$')))) return +m[2] > 23 || +(m[3] || 0) > 59 ? null : { kind: 'weekly', dow: DOW[m[1]], hm: `${String(ogle(+m[2], m[3], t)).padStart(2, '0')}:${m[3] || '00'}`, cmd: cleanCmd(m[4]) };
     if ((m = t.match(new RegExp('^her\\s+' + NUMRE + '?\\s*(dakika|dk|saat)(?:te|ta|de|da)?\\s+bir\\s+(.{3,})$')))) {
       const every = Math.max(15 * MIN, (num(m[1] || '1') || 1) * UNIT(m[2])); // kota için en az 15 dk
       return { kind: 'every', every, cmd: cleanCmd(m[3]) };
@@ -95,27 +100,45 @@
     }
     return null;
   }
+  const jobBusy = () => answering || phase === 'thinking' || window.__turAktif || !!document.querySelector('.confirmbar');
+  const jobBlocked = () => !!(window.SaturnCore?.restricted?.() || window.jarvisUltra?.guest?.() || document.getElementById('lock')?.hidden === false);
+  const waitIdle = async (max = 120000) => { const t0 = Date.now(); while (jobBusy() && Date.now() - t0 < max) await sleep(500); return !jobBusy(); };
   async function runJob(j, late) {
-    logOp('otomasyon', [j.cmd], 'başarılı', late ? 'geç çalıştı' : 'çalıştı');
-    if (j.tur === 'hatirlat') {
-      const what = j.cmd.replace(/^hatırlat(?:ma)?\s+/i, '').replace(/\s*(?:bana\s+)?(?:onu\s+)?hatırlat(?:ır mısın)?\s*$/i, '').replace(/(?:ı|i|u|ü|yı|yi|yu|yü|nı|ni)$/, '') || j.cmd;
-      bubble('alarm', '⏰ Hatırlatma: ' + j.cmd.replace(/^hatırlat(?:ma)?\s+/i, '')); beep(); setTimeout(beep, 700);
-      if (setting('speakOn') === '1' && !quiet()) window.jarvisDuyur('Beyhan, hatırlatma: ' + what);
-      return;
-    }
-    await waitIdle(); typedTurn(j.cmd, setting('speakOn') === '1' && !document.hidden && !quiet());
+    if (jobBlocked() || !(await waitIdle()) || jobBlocked()) return false;
+    if (!jobs.includes(j)) return false;
+    // Bir yanıt, dış işlemin teslim edildiği anlamına gelmez. Yalnız yerel uyarıyı doğrula.
+    const op = logOp('otomasyon', [j.cmd], 'beklemede', late ? 'Gecikmeli yürütme başladı' : 'Yürütme başladı');
+    try {
+      if (j.tur === 'hatirlat') {
+        const what = j.cmd.replace(/^hatırlat(?:ma)?\s+/i, '').replace(/\s*(?:bana\s+)?(?:onu\s+)?hatırlat(?:ır mısın)?\s*$/i, '').replace(/(?:ı|i|u|ü|yı|yi|yu|yü|nı|ni)$/, '') || j.cmd;
+        bubble('alarm', '⏰ Hatırlatma: ' + j.cmd.replace(/^hatırlat(?:ma)?\s+/i, '')); beep(); setTimeout(beep, 700);
+        updateOp(op, 'başarılı', 'Yerel hatırlatma gösterildi; ses ve cihaz teslimi doğrulanmadı.');
+        if (setting('speakOn') === '1' && !quiet()) window.jarvisDuyur('Beyhan, hatırlatma: ' + what);
+      } else {
+        const reply = await typedTurn(j.cmd, setting('speakOn') === '1' && !document.hidden && !quiet());
+        updateOp(op, 'beklemede', reply ? 'Yanıt alındı; dış işlemin sonucu doğrulanmadı.' : 'Yürütme sonucu doğrulanamadı; otomatik tekrar yapılmadı.');
+      }
+    } catch (e) { updateOp(op, 'başarısız', 'Yürütme tamamlanamadı; otomatik tekrar yapılmadı.'); }
+    return true;
   }
-  const waitIdle = async (max = 120000) => { const t0 = Date.now(); while ((answering || phase === 'thinking') && Date.now() - t0 < max) await sleep(500); };
+  let jobTickBusy = false;
   async function jobTick() {
-    const nowT = Date.now();
-    for (const j of [...jobs]) {
-      if (j.next > nowT) continue;
-      const late = nowT - j.next > 2 * MIN;
-      if (late && nowT - j.next > 2 * HOUR) { /* kapalıyken kaçan iş saatler sonra çalışmasın; hatırlatma zaten telefona gitti */ note('Kaçırılan zamanlanmış görev (uygulama kapalıydı): ' + describe(j)); }
-      else await runJob(j, late);
-      if (j.kind === 'once') jobs = jobs.filter(x => x.id !== j.id); else { j.last = nowT; j.next = nextRun(j, nowT); }
-      saveJobs();
-    }
+    if (jobTickBusy) return;
+    jobTickBusy = true;
+    try {
+      for (const j of [...jobs]) {
+        const nowT = Date.now();
+        if (!jobs.includes(j) || j.next > nowT) continue;
+        const late = nowT - j.next > 2 * MIN;
+        if (late && nowT - j.next > 2 * HOUR) {
+          logOp('otomasyon', [j.cmd], 'başarısız', 'Zamanı kaçırıldı; çalışma/teslim doğrulanmadı.');
+          note('Kaçırılan zamanlanmış görev: ' + describe(j));
+        } else if (!(await runJob(j, late))) continue;
+        if (!jobs.includes(j)) continue;
+        if (j.kind === 'once') jobs = jobs.filter(x => x.id !== j.id); else { j.last = Date.now(); j.next = nextRun(j, j.last); }
+        saveJobs();
+      }
+    } finally { jobTickBusy = false; }
   }
   setInterval(jobTick, 15000); setTimeout(jobTick, 4000);
 
@@ -187,11 +210,13 @@
   const pol = k => policy[k] || 'varsayilan';
   window.jarvisPolicy = k => pol(k); // denetim merkezî: plus.js jarvisRunTools her araçta bakar (sonradan eklenen/üzerine yazılan araçlar dahil)
   const _pcCall = pcCall;
-  pcCall = async (sub, args, onay) => {
+  pcCall = async (sub, args, onay, guard) => {
+    guard?.check();
     const k = 'pc:' + sub;
     if (pol(k) === 'engelle') throw Error(`Bilgisayarda “${sub}” Beyhan tarafından engellendi (Yetki kuralları).`);
     if (pol(k) === 'sor' && !onay) { if (!(await confirmAction(`Bilgisayarda “${sub}” ${short((args || []).join(' '), 100)}`))) throw Error('Beyhan onaylamadı.'); onay = true; }
-    return _pcCall(sub, args, onay);
+    guard?.check();
+    return _pcCall(sub, args, onay, guard);
   };
 
   /* ================= 5) HASSAS BİLGİ MASKELEME ================= */

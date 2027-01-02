@@ -325,7 +325,7 @@
   const cleanFill = s => String(s).replace(/(^|\s)(?:ı+h*|ee+|ıı+|mm+|hı+m*|şey(?:\s+yani)?|yani\s+şey|hani)(?=[\s,.]|$)/gi, ' ').replace(/\s{2,}/g, ' ').replace(/\s+([,.?!])/g, '$1').trim();
   window.jarvisCleanDictation = cleanFill;
   const _pc = pcCall;
-  pcCall = (sub, args, onay) => (sub === 'yaz' && document.body.classList.contains('dictating') ? _pc(sub, [cleanFill(args[0]) + ' '], onay) : _pc(sub, args, onay));
+  pcCall = (sub, args, onay, guard) => (sub === 'yaz' && document.body.classList.contains('dictating') ? _pc(sub, [cleanFill(args[0]) + ' '], onay, guard) : _pc(sub, args, onay, guard));
 
   /* ================= ARAÇLAR ================= */
   Object.assign(TOOLS, {

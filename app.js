@@ -1288,6 +1288,7 @@ async function typedTurn(text, voiceTurn = false) {
     if (!reply) { if (stream && benimMi()) { if (stream.received) stream.finish(); else voiceSession.stop('Durdurdum.'); } if (!stream && benimMi()) setPhase('idle', 'Durdurdum.'); return; }
     if (!benimMi()) return;
     if (stream) { if (!stream.received) stream.push(reply); stream.finish(); } else setPhase('idle', 'Hazırım.');
+    return reply;
   } catch (e) { if (stream && benimMi() && stream.received) { stream.finish(); return; } /* 55.1: yarıda kopan cevabın alınan kısmı sonuna kadar okunur */ const soz = stream && benimMi() ? arizaSozu(e) : null; if (soz) { stream.push(soz); stream.finish(); return; } if (stream && benimMi()) voiceSession.stop(); if (typedTurnSay !== benim) return; setPhase('error', e.status === 429 ? 'Kullanım sınırı; biraz bekle.' : 'Yanıt alınamadı. Bağlantını kontrol et.'); } finally { if (typedTurnSay === benim) window.__turAktif = false; }
 }
 
