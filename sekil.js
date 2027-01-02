@@ -93,6 +93,7 @@
   const css = document.createElement('style'); css.id = 'sekilCss';
   css.textContent = `
 #sekil { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .45s, visibility 0s .45s; }
+#sekil.kesik:not(.acik) { opacity: 0; visibility: hidden; transition: none; }
 #sekil.acik { opacity: 1; visibility: visible; transition: opacity .3s; }
 #sekil .perde { position: absolute; inset: 0; opacity: 0; transition: opacity .5s; background: radial-gradient(78% 58% at 50% 40%, rgb(2 6 12 / .93) 45%, rgb(2 6 12 / .6) 78%, transparent); }
 #sekil.sahne .perde { opacity: 1; }
@@ -139,6 +140,7 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
   const renkler = () => { const h = getComputedStyle(document.body).getPropertyValue('--holo').trim(), b = document.body.classList.contains('ultron') && !document.body.style.getPropertyValue('--holo') ? '#ff7a6b' : h || '#6ed7ff'; return [b, '#ffc45e', '#5affaa', b, '#ff5b4d']; };
   let RENK = null; const grupla = () => { const A = hedef.A; tz = E.map(c => { const L = []; for (let i = 0; i < A.length / 5; i++) if (A[i * 5 + 3] === c) L.push(i); return L; }); };
   function sekilGoster(k) {
+    kat.classList.remove('kesik');
     if (!S.get('on', true)) return; const id = JSON.stringify(k); if (id === kimlik && kat.classList.contains('sahne')) return; if (document.body.classList.contains('sekilSahne') === false) kat.classList.add('acik');
     const y = sekilYap(k), n = y.A.length / 5, once = hedef && kat.classList.contains('sahne') && hedef.A.length === y.A.length;
     A0 = new Float32Array(n * 3); for (let i = 0; i < n; i++) { if (once) { const e = ease(Math.min(1, morf)); for (let j = 0; j < 3; j++) A0[i * 3 + j] = A0eski(i, j, e); } else { const a = r() * TAU, z = r() * 2 - 1, s = Math.sqrt(1 - z * z), q = 0.25 + 0.2 * r(); A0[i * 3] = s * Math.cos(a) * q; A0[i * 3 + 1] = z * q; A0[i * 3 + 2] = s * Math.sin(a) * q; } }
@@ -210,7 +212,26 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
   }
   const basla = () => { if (!raf) { son = performance.now(); raf = requestAnimationFrame(dongu); } };
   function sahneSil() { hedef = null; kimlik = ''; bagKur(); kat.classList.remove('sahne'); document.body.classList.remove('sekilSahne'); }
-  function kapat() { cancelAnimationFrame(raf); raf = 0; bosta = 0; sabit = 0; soz = null; sahneSil(); ilk = true; onay = false; gorev = null; kat.classList.remove('acik', 'onay'); document.body.classList.remove('sekilSahne', 'sekilSoz'); setTimeout(() => { if (!raf) { sozEl.replaceChildren(); rakYaz(''); basEl.textContent = ''; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); } }, 460); }
+  function kapat(aninda = false) {
+    clearTimeout(sesKapanis); sesKapanis = 0;
+    cancelAnimationFrame(raf); raf = 0; bosta = 0; sabit = 0; soz = null; sahneSil(); ilk = true; onay = false; gorev = null;
+    kat.classList.toggle('kesik', aninda === true); kat.classList.remove('acik', 'onay'); document.body.classList.remove('sekilSahne', 'sekilSoz');
+    const temizle = () => { if (!raf) { sozEl.replaceChildren(); rakYaz(''); basEl.textContent = ''; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); } };
+    if (aninda === true) temizle(); else setTimeout(temizle, 460);
+  }
+  // Ses oturumunun durması, ekranın bir sonraki animasyon karesine bağımlı kalmasın.
+  let sesKapanis = 0;
+  function sesDurum(p, onceki, msg) {
+    if (p === 'speaking') { clearTimeout(sesKapanis); sesKapanis = 0; return; }
+    if (p !== 'idle' && onceki !== 'speaking') return;
+    const metin = soz;
+    const guvenli = () => !!metin && soz === metin && !onay && !gorev && sabit <= performance.now() && !document.querySelector('.confirmbar') && phase !== 'speaking';
+    if (!guvenli()) return;
+    clearTimeout(sesKapanis); sesKapanis = 0;
+    if (p === 'idle' && msg !== 'Yanıt tamamlandı.') { kapat(true); return; }
+    // Doğal bitişte kısa okuma süresi korunur; düşük FPS'de de kapanır.
+    sesKapanis = setTimeout(() => { sesKapanis = 0; if (guvenli()) kapat(true); }, 1800);
+  }
 
   let ilk = true, gorev = null, sonSesTuru = null;
   // Bir sonraki ilgisiz ses, önceki onay sorusunun yankı süresini uzatmamalı.
@@ -221,7 +242,7 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
     okumalar = okumalar.filter(x=>x.bitis>simdi);
     return okumalar.some(x=>x.soz.includes(' '+f+' '));
   }
-  function ekranAc() { const e = document.querySelector('.center > .caption'); if (S.get('soz', true) && !e?.querySelector('.src')) { document.body.classList.add('sekilSoz'); } if (!kat.classList.contains('acik')) { kat.classList.add('acik'); yerles(); } }
+  function ekranAc() { kat.classList.remove('kesik'); const e = document.querySelector('.center > .caption'); if (S.get('soz', true) && !e?.querySelector('.src')) { document.body.classList.add('sekilSoz'); } if (!kat.classList.contains('acik')) { kat.classList.add('acik'); yerles(); } }
   function konusma(metin, sure) {
     try {
       if (onay || document.querySelector('.confirmbar')) return; const F = document.getElementById('feed'), son1 = q => [...(F?.querySelectorAll(q) || [])].at(-1)?.querySelector('span:not(.who)')?.textContent || '';
@@ -311,5 +332,5 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
     if ((m = f.match(/^(?:konusma|kelime) altyazi(?:sini|si|yi)? (ac|kapat)$/))) { S.set('soz', m[1] === 'ac'); if (m[1] !== 'ac') { sozEl.replaceChildren(); document.body.classList.remove('sekilSoz'); } return m[1] === 'ac' ? '💬 Konuşma altyazısı açık: okuduğum kelime ekranda parlar.' : '💬 Konuşma altyazısı kapalı.'; }
     return _lc(t);
   };
-  window.jarvisSekil = { renkYenile: () => { if (hedef) RENK = renkler(); }, konu, rakamlar, konusma, canli, canliSon, sinir, kapat, durum: () => ({ evre: [typeof phase === 'string' ? phase : '', !!gorev?.acik, onay, sabit > performance.now()], acik: kat.classList.contains('acik'), sahne: kat.classList.contains('sahne') ? hedef?.ad : '', bas: basEl.textContent, renkler: RENK, adim: hedef?.ad === 'gorev' ? [...new Set(E.filter(c => c && tz[c].length))] : null, rakam: rakEl.dataset.v || '', bag: bag?.ad || '', soz: sozEl.textContent.trim(), simdi: sozEl.querySelector('.s')?.textContent || '', gercek: hedef?.gercek || null, kare, calisiyor: !!raf, kutu: { mx, my, R } }) };
+  window.jarvisSekil = { renkYenile: () => { if (hedef) RENK = renkler(); }, konu, rakamlar, konusma, canli, canliSon, sinir, kapat, sesDurum, durum: () => ({ evre: [typeof phase === 'string' ? phase : '', !!gorev?.acik, onay, sabit > performance.now()], acik: kat.classList.contains('acik'), sahne: kat.classList.contains('sahne') ? hedef?.ad : '', bas: basEl.textContent, renkler: RENK, adim: hedef?.ad === 'gorev' ? [...new Set(E.filter(c => c && tz[c].length))] : null, rakam: rakEl.dataset.v || '', bag: bag?.ad || '', soz: sozEl.textContent.trim(), simdi: sozEl.querySelector('.s')?.textContent || '', gercek: hedef?.gercek || null, kare, calisiyor: !!raf, kutu: { mx, my, R } }) };
 })();

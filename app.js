@@ -1140,7 +1140,7 @@ const voiceSession = new JarvisVoice({
     if (izin === 'granted') return kayit(); /* 55.3.1: mikrofon izni var, reddedilen yalnız tarayıcının tanıma hizmeti */
     note('Mikrofon izni verilmedi. Tarayıcı veya telefon ayarlarından bu siteye mikrofon izni ver.' + (server.stt ? ' Sorun sürerse Ayar → Mikrofon yöntemi → Ses kaydı seç.' : ''));
   },
-  onState: (p, msg) => { micOn = voiceSession.active && ['starting', 'listening'].includes(p); setPhase(p === 'idle' ? 'idle' : p, msg); },
+  onState: (p, msg) => { const onceki = phase; micOn = voiceSession.active && ['starting', 'listening'].includes(p); setPhase(p === 'idle' ? 'idle' : p, msg); try { window.jarvisSekil?.sesDurum?.(p, onceki, msg); } catch {} },
   onText: async (text, onDelta) => {
     if (JarvisHandsFree.hallucination(text)) return null;
     if (window.jarvisConfirmAnswer?.(text)) return 'Tamam.';
