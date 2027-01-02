@@ -3,7 +3,7 @@ from pathlib import Path
 import json, math, sys, time
 def check(ok,message):
     if not ok:raise ValueError(message)
-RELEASE='f7dff5db1865c06bec32b114ddca11f9f81a6bfd589256fab3dae44edaf1a5d3'
+RELEASE='84884e92d70d46fddc503b6b8742a5b0315ad8a7766a8b435a3800d25812d5b3'
 def unique(pairs):
     obj={}
     for key,value in pairs:

@@ -6,7 +6,7 @@ root=Path(__file__).resolve().parents[1]
 page=root/'index.html'
 raw=page.read_bytes().replace(b'\r\n',b'\n')
 sha=lambda b:hashlib.sha256(b).hexdigest()
-dst='34df45a62d14204032d8c17d43eb5fbf5d42727491e1930a32904b9b91ccdc25'
+dst='3182954dbbc1ae93345abf35e17d56b4cfd76696580958a35751e68defe627a0'
 if sha(raw)!=dst:
     raise SystemExit('58.0.21 kaynak sayfası değişti. Otomatik olarak üzerine yazılmadı.')
 if page.read_bytes()!=raw: page.write_bytes(raw)

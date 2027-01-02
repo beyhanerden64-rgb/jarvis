@@ -756,7 +756,7 @@ function applyActions(text) {
     if (kind === 'HAFIZA' && a) { const id = saveItem({ kind: 'memory', text: a, src: 'konuşmadan' }); if(!id)return false; note('Hafızaya eklendi: ' + a, () => removeItem(id)); }
     if (kind === 'GOREV' && a) { let due = /^\d{4}-\d{2}-\d{2}/.test(b) ? b : '', ek = ''; /* 55.9.3: tarihi bozuk/geçmiş görev sessizce “Tamam” denip kaybolmasın */
       if (!due && b) { try { const z = window.jarvisGunSaat?.(b + ' iş'); if (z?.at) due = isoLocal(z.at); } catch {} }
-      if (due.length > 10 && dueInstant(due) < Date.now() - 6e4) { note('Verilen saat geçmişte; görev kaydedilmedi. Yeni saat belirt.');return false; } else if (!due && b) {note('Zaman anlaşılamadı; görev kaydedilmedi. Yeni saat belirt.');return false;}
+      if (due.length > 10 && dueInstant(due) < Date.now() - 6e4) { note('Verilen saat geçmişte; görev kaydedilmedi. Yeni saat belirt.');return false; } else if (!due && b) ek = ' · ⚠ zamanı anlaşılamadı; tarihsiz kaydedildi. Bildirim kurulmadı. Yeni gün ve saat belirt.';
       const id = saveItem({ kind: 'task', text: a, due }); if(!id)return false; note('Görev: ' + a + (due ? ' · ' + dueText(due) : ek), () => removeItem(id)); }
     if (kind === 'NOT' && (a || b)) { const id = saveItem({ kind: 'note', title: a, text: b || a }); if(!id)return false; note('Not kaydedildi: ' + (a || b.slice(0, 40)), () => removeItem(id)); }
     if (kind === 'TAMAM') { const it = items.find(i => i.id === a && i.kind === 'task'); if (it) { if(!saveItem({ ...it, done: true }))return false; note('Tamamlandı: ' + it.text, () => saveItem({ ...it, done: false })); } }

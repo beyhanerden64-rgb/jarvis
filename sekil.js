@@ -290,8 +290,8 @@ body.sekilSahne .center > :not(.confirmbar) { opacity: 0 !important; }
   const _rt = window.jarvisRunTools;
   if (_rt) window.jarvisRunTools = async (calls, ctx) => {
     if (!(ctx?.voiceTurn || ctx?.canli) || !S.get('on', true) || gorev?.acik) return _rt(calls, ctx); const G = gorev = { n: calls.length, L: [], acik: true, z: Date.now(), goster: false, canli: !!ctx.canli };
-    const zm = setTimeout(() => { if (gorev === G && G.acik) { G.goster = true; gorevCiz(); basla(); } }, 380); /* çabuk biten araç ekranı yakıp söndürmesin */
-    let c; try { c = await _rt(calls, ctx); return c; } finally { clearTimeout(zm); if (gorev === G) { /* kayda hiç girmeyen araç (yok/engelli): sonucu cevaptan okunur, halka yarım kalmaz */ for (const x of calls) { const ad = String(x).split('|')[0].trim(); if (G.L.length < G.n && !G.L.some(o => duz(o.ad) === duz(ad) || duz(o.ad).startsWith(duz(ad) + ' '))) G.L.push({ ad, d: new RegExp('^' + ad.replace(/[^\\p{L}\\d_ ]/gu, '.') + ': (BAŞARISIZ|ENGELLENDİ|İPTAL)', 'm').test(c?.text || '') || !c ? 'bad' : 'ok' }); } try { gorevCiz(); } catch {} } G.acik = false; gorevSonu(G); }
+    const zm = setTimeout(() => { if (gorev === G && G.acik) { G.goster = true; gorevCiz(); basla(); } }, G.canli ? 150 : 380); /* çabuk biten araç ekranı yakıp söndürmesin */
+    let c; try { c = await _rt(calls, ctx); return c; } finally { clearTimeout(zm); if (gorev === G) { if(G.L.some(o=>o.d==='hazir')&&!G.goster){G.goster=true;basla();} /* kayda hiç girmeyen araç (yok/engelli): sonucu cevaptan okunur, halka yarım kalmaz */ for (const x of calls) { const ad = String(x).split('|')[0].trim(); if (G.L.length < G.n && !G.L.some(o => duz(o.ad) === duz(ad) || duz(o.ad).startsWith(duz(ad) + ' '))) G.L.push({ ad, d: new RegExp('^' + ad.replace(/[^\\p{L}\\d_ ]/gu, '.') + ': (BAŞARISIZ|ENGELLENDİ|İPTAL)', 'm').test(c?.text || '') || !c ? 'bad' : String(c.text||'').split('\n').some(l=>l.startsWith(ad+': BAŞARILI —'))?'ok':'hazir' }); } try { gorevCiz(); } catch {} } G.acik = false; gorevSonu(G); }
   };
 
   /* ---------- onay: “?” şekli, “ayrıntı”, sonuçta ✓ / ✕ ---------- */
