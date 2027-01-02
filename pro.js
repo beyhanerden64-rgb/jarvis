@@ -28,61 +28,86 @@
   const ogle = window.jarvisOgle = (h, dk, t) => h >= 1 && h <= 6 && !new RegExp('(^|\\D)0' + h + '[:.]').test(t) && !/sabah|gece|sahur|uyan|alarm|namaz|ezan|imsak/i.test(t) ? h + 12 : h;
 
   /* ================= 1) ZAMANLANMIŞ / TEKRARLAYAN KOMUTLAR ================= */
-  let jobs = store.get('jobs', []); { const n = jobs.length; jobs = jobs.filter(j => !(j.kind === 'once' && j.tur === 'komut' && window.jarvisDuzCumle?.('x ' + j.cmd))); if (jobs.length !== n) store.set('jobs', jobs); } /* 55.8.1: eski sürümde iş sanılmış anlatma cümleleri (“işe gidiyorum”) komut diye çalışmasın */
-  const saveJobs = () => { store.set('jobs', jobs); renderJobs(); };
+  // Kalıcı iş listesi tek kaynak. Başarısız yazma başarı sayılmaz; eski kayıtlar açılışta silinmez.
+  let jobs = store.get('jobs', []);
+  const refreshJobs = () => (jobs = store.get('jobs', []));
+  const jobError = msg => Object.assign(Error(msg), { scheduleError: true });
+  const saveJobs = next => {
+    if (!Array.isArray(next) || store.set('jobs', next) !== true || JSON.stringify(store.get('jobs', [])) !== JSON.stringify(next)) {
+      refreshJobs(); throw jobError('Görev kaydı doğrulanamadı; işlem yapılmadı. Depolamayı kontrol et.');
+    }
+    jobs = next; renderJobs(); return true;
+  };
+  function removeJobs(predicate) {
+    if(opt('dryRun')==='1')throw jobError('DENEME MODU — görev iptal edilmedi.');
+    const current=refreshJobs(), next=current.filter(j=>!predicate(j));
+    if (next.length!==current.length) saveJobs(next);
+    return current.length-next.length;
+  }
+  const explicitData = c => /^(?:(?:bunu|şunu|şöyle)\s+)?(?:not\s+(?:al|et|yaz|tut|düş|ekle)|görev\s+ekle|notlarıma\s+ekle|not defterime\s+yaz|kaydet)(?:[,:\s]|$)/iu.test(c);
   function nextRun(j, from = Date.now()) {
     if (j.kind === 'once') return j.at;
-    if (j.kind === 'every') return (j.last || from) + j.every;
+    if (j.kind === 'every') { const anchor=Number.isFinite(j.anchor)?j.anchor:(Number.isFinite(j.next)?j.next:from+j.every); return anchor>from?anchor:anchor+(Math.floor((from-anchor)/j.every)+1)*j.every; }
     const L = local(from); const [h, m] = j.hm.split(':').map(Number);
     for (let add = 0; add <= 7; add++) {
       const t = atLocal(L.getUTCFullYear(), L.getUTCMonth(), L.getUTCDate() + add, h, m);
       if (t <= from) continue;
       if (j.kind === 'weekly' && local(t).getUTCDay() !== j.dow) continue;
       if (j.kind === 'weekdays' && [0, 6].includes(local(t).getUTCDay())) continue;
+      if (j.kind === 'weekends' && ![0, 6].includes(local(t).getUTCDay())) continue;
       return t;
     }
     return from + DAY;
   }
-  const isReminder = c => /hatırlat|hatirlat/i.test(c) || /(^|\s)(iç|ye|uyu|dinlen|yürü|kalk|git|ilacını al|ilaç al|ilacı al|vitamin al)$/i.test(c); /* “her gün 9’da su iç” komut değil hatırlatmadır */
+  const isReminder = c => !explicitData(c) && (/^(?:bana\s+)?hatırlat(?:ma)?(?:[,:\s]|$)|\bhat[ıi]rlat(?:ır mısın)?[.!?]*$/iu.test(c) || /(^|\s)(iç|ye|uyu|dinlen|yürü|kalk|git|ilacını al|ilaç al|ilacı al|vitamin al)[.!?]*$/i.test(c)); /* “her gün 9’da su iç” komut değil hatırlatmadır */
   const cleanCmd = c => c.replace(/^(?:bana\s+)?/i, '').replace(/\s+/g, ' ').trim();
   function describe(j) {
-    const when = j.kind === 'once' ? dateTR(j.at) : j.kind === 'daily' ? `her gün ${j.hm}` : j.kind === 'weekdays' ? `hafta içi ${j.hm}` : j.kind === 'weekly' ? `her ${DOWN[j.dow]} ${j.hm}` : `her ${j.every >= HOUR ? j.every / HOUR + ' saatte' : j.every / MIN + ' dakikada'} bir`;
-    return `${when} → ${j.cmd.replace(/^hatırlat(?:ma)?\s+/i, '')}`;
+    const when = j.kind === 'once' ? dateTR(j.at) : j.kind === 'daily' ? `her gün ${j.hm}` : j.kind === 'weekdays' ? `hafta içi ${j.hm}` : j.kind === 'weekends' ? `hafta sonu ${j.hm}` : j.kind === 'weekly' ? `her ${DOWN[j.dow]} ${j.hm}` : `her ${j.every >= HOUR ? j.every / HOUR + ' saatte' : j.every / MIN + ' dakikada'} bir`;
+    return `${when} → ${j.cmd.replace(/^hatırlat(?:ma)?\s+/i, '')}${j.hold?' · '+j.hold:''}`;
   }
   function addJob(j) {
-    j.id = uid('j'); j.created = Date.now(); j.tur = isReminder(j.cmd) ? 'hatirlat' : 'komut'; j.next = nextRun(j);
-    jobs.push(j); saveJobs(); logOp('otomasyon', [describe(j)], 'başarılı', 'zamanlandı');
-    // uygulama kapalıyken de telefona ulaşsın (ntfy en fazla 3 gün ileri)
-    if (j.next - Date.now() < 3 * DAY - MIN && opt('ntfyOn') === '1') window.jarvisPushPhone?.((j.tur === 'hatirlat' ? '⏰ ' : '▶ Zamanlanmış görev: ') + j.cmd, { title: 'SATÜRN', at: new Date(j.next).toISOString(), tags: 'alarm_clock' }).then(() => { j.pushed = j.next; saveJobs(); }).catch(() => {});
+    if (opt('dryRun')==='1') throw jobError('DENEME MODU — görev kaydedilmedi.');
+    if (!j || typeof j.cmd!=='string' || !j.cmd.trim()) throw jobError('Görev metni geçersiz.');
+    j={...j,id:uid('j'),created:Date.now(),tur:isReminder(j.cmd)?'hatirlat':'komut'};
+    if(j.kind==='every')j.anchor=Date.now()+j.every;
+    j.next=nextRun(j);
+    if(!Number.isFinite(j.next)||j.next<=Date.now())throw jobError('Görev zamanı geçmiş veya geçersiz. Yeni saat belirt.');
+    saveJobs([...refreshJobs(),j]); logOp('otomasyon',[describe(j)],'başarılı','Kalıcı kayıt doğrulandı; yürütme henüz yapılmadı.');
+    // Yerel komut için bildirim zamanlamak, komutu yürütmez. Yalnız hatırlatma bildirimi gönderilir.
+    if (j.tur==='hatirlat' && j.next-Date.now()<3*DAY-MIN && opt('ntfyOn')==='1') window.jarvisPushPhone?.('⏰ '+j.cmd,{title:'SATÜRN',at:new Date(j.next).toISOString(),tags:'alarm_clock'}).then(()=>{const L=refreshJobs();if(L.some(x=>x.id===j.id))saveJobs(L.map(x=>x.id===j.id?{...x,pushed:j.next}:x));}).catch(()=>{});
     return j;
   }
   function parseJob(text) {
     if (!/^\s*her\s/i.test(String(text)) && /(?:^|\s)(sil|iptal et|kaldır|kaldir|vazgeç|sil[ae]?bilir misin)$/i.test(String(text).trim())) return null; /* “her pazartesi … sil” tekrarlayan iş olarak kalır */ /* 55.1: “saat 17:00 hatırlatmasını sil” yeni iş kuruyordu */
     if (/\?\s*$/.test(text) || /(?:^|\s)(m[ıiuü]|m[ıiuü]s[ıiuü]n|var m[ıi]|ne|neler|kim|kimler|nedir|nasıl)$/i.test(String(text).trim())) return null; /* 55.0: “saat 15:00 boş mu” soru, iş değil */
-    const t = text.toLocaleLowerCase('tr-TR').replace(/^\s*(?:hey\s+)?(?:jarvis|satürn|saturn)[,\s]+/, '').replace(/[.!?]+$/, '').trim();
-    if (!isReminder(t) && window.jarvisDuzCumle?.(t)) return null; /* 55.8: “yarın 9’da işe gidiyorum”, “salı 14:00 maç var” anlatmadır; komut diye zamanlanmasın */
+    const raw=String(text).replace(/^\s*(?:hey\s+)?(?:jarvis|satürn|saturn)[,\s]+/iu,'').trim();
+    const t=raw.toLocaleLowerCase('tr-TR').replace(/[.!?]+$/,'').trim();
+    // Eşleştirme küçük harfle, komutun içerik kısmı özgün harf ve noktalamayla.
+    const tail = part => { const stop=t.length-part.length; let n=0,i=0;for(const ch of raw){if(n>=stop)break;n+=ch.toLocaleLowerCase('tr-TR').length;i+=ch.length;}return cleanCmd(raw.slice(i)); };
+    if (!/\b(?:not\s+(?:al|et|yaz|tut|düş|ekle)|görev\s+ekle)(?:[,:\s]|$)/iu.test(t) && !isReminder(t) && window.jarvisDuzCumle?.(t)) return null; /* 55.8: “yarın 9’da işe gidiyorum”, “salı 14:00 maç var” anlatmadır; komut diye zamanlanmasın */
     let m;
     if ((m = t.match(new RegExp('^' + NUMRE + '\\s*(saniye|sn|dakika|dk|saat)\\s+sonra\\s+(.{3,})$')))) {
       if (/^(?:bir\s+)?(?:sayaç|zamanlayıcı|alarm|geri sayım)|^(?:bana\s+)?(?:haber ver|uyar|seslen)$/.test(m[3])) return null; // sayaç işi eski koda
       const ms = num(m[1]) * UNIT(m[2]); if (!ms) return null;
-      return { kind: 'once', at: Date.now() + ms, cmd: cleanCmd(m[3]) };
+      return { kind: 'once', at: Date.now() + ms, cmd: tail(m[3]) };
     }
-    if ((m = t.match(new RegExp('^(?:her\\s+)?hafta\\s+içi\\s+' + HM + '\\s+(.{3,})$')))) {
-      if (+m[1] > 23 || +(m[2] || 0) > 59) return null;
-      return { kind: 'weekdays', hm: `${String(ogle(+m[1], m[2], t)).padStart(2, '0')}:${m[2] || '00'}`, cmd: cleanCmd(m[3]) };
+    if ((m = t.match(new RegExp('^(?:her\\s+)?hafta\\s+(içi|sonu)\\s+' + HM + '\\s+(.{3,})$')))) {
+      if (+m[2] > 23 || +(m[3] || 0) > 59) return null;
+      return { kind: m[1]==='içi'?'weekdays':'weekends', hm: `${String(ogle(+m[2], m[3], t)).padStart(2, '0')}:${m[3] || '00'}`, cmd: tail(m[4]) };
     }
-    if ((m = t.match(new RegExp('^her\\s+gün\\s+' + HM + '\\s+(.{3,})$')))) return +m[1] > 23 || +(m[2] || 0) > 59 ? null : { kind: 'daily', hm: `${String(ogle(+m[1], m[2], t)).padStart(2, '0')}:${m[2] || '00'}`, cmd: cleanCmd(m[3]) };
-    if ((m = t.match(new RegExp('^her\\s+(pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar)\\s+' + HM + '\\s+(.{3,})$')))) return +m[2] > 23 || +(m[3] || 0) > 59 ? null : { kind: 'weekly', dow: DOW[m[1]], hm: `${String(ogle(+m[2], m[3], t)).padStart(2, '0')}:${m[3] || '00'}`, cmd: cleanCmd(m[4]) };
+    if ((m = t.match(new RegExp('^her\\s+gün\\s+' + HM + '\\s+(.{3,})$')))) return +m[1] > 23 || +(m[2] || 0) > 59 ? null : { kind: 'daily', hm: `${String(ogle(+m[1], m[2], t)).padStart(2, '0')}:${m[2] || '00'}`, cmd: tail(m[3]) };
+    if ((m = t.match(new RegExp('^her\\s+(pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar)\\s+' + HM + '\\s+(.{3,})$')))) return +m[2] > 23 || +(m[3] || 0) > 59 ? null : { kind: 'weekly', dow: DOW[m[1]], hm: `${String(ogle(+m[2], m[3], t)).padStart(2, '0')}:${m[3] || '00'}`, cmd: tail(m[4]) };
     if ((m = t.match(new RegExp('^her\\s+' + NUMRE + '?\\s*(dakika|dk|saat)(?:te|ta|de|da)?\\s+bir\\s+(.{3,})$')))) {
-      const every = Math.max(15 * MIN, (num(m[1] || '1') || 1) * UNIT(m[2])); // kota için en az 15 dk
-      return { kind: 'every', every, cmd: cleanCmd(m[3]) };
+      const every = num(m[1] || '1')*UNIT(m[2]); const min=isReminder(tail(m[3]))?MIN:15*MIN;
+      if(!Number.isFinite(every)||every<min)throw jobError('İstenen aralık desteklenmiyor: '+(min/MIN)+' dakika alt sınır. Görev farklı bir sıklığa çevrilmedi.');
+      return { kind: 'every', every, cmd: tail(m[3]) };
     }
     if ((m = t.match(new RegExp('^(yarın|bugün|bu akşam)?\\s*' + HM.replace('(?:saat\\s*)?', 'saat\\s*') + '\\s+(.{3,})$')))) {
       let h = Number(m[2]); const mi = Number(m[3] || 0); if (h > 23 || mi > 59) return null;
       if (m[1] === 'bu akşam' && h < 12) h += 12; else h = ogle(h, m[3], t);
       const L = local(Date.now()); let at = atLocal(L.getUTCFullYear(), L.getUTCMonth(), L.getUTCDate() + (m[1] === 'yarın' ? 1 : 0), h, mi);
-      if (at <= Date.now()) at += DAY;
-      return { kind: 'once', at, cmd: cleanCmd(m[4]) };
+      if (at <= Date.now()) { if(m[1])throw jobError('Belirttiğin saat geçti. Yeni gün veya saat söyle; görev kurulmadı.'); at+=DAY; }
+      return { kind: 'once', at, cmd: tail(m[4]) };
     }
     // “yarın 9da …”, “bu akşam 23:30 …”, “pazartesi 10:00 …”: saat açıkça yazılmalı (9da / 9:00) ya da komut “hatırlat” içermeli —
     // böylece “yarın 2 hasta gelecek” gibi cümleler yanlışlıkla görev olmaz.
@@ -95,50 +120,84 @@
       if (dw === 'yarın') add = 1;
       else if (wd in DOW) { const cur = L.getUTCDay(); add = (DOW[wd] - cur + 7) % 7; if (add === 0 && /önümüzdeki|gelecek/.test(dw)) add = 7; /* bugün o günse ve saat geçmediyse bugün */ }
       let at = atLocal(L.getUTCFullYear(), L.getUTCMonth(), L.getUTCDate() + add, h, mi);
-      if (at <= Date.now()) at += wd in DOW ? 7 * DAY : DAY;
-      return { kind: 'once', at, cmd: cleanCmd(rest) };
+      if (at <= Date.now()) { if(/^bugün|^bu /.test(dw))throw jobError('Belirttiğin saat geçti. Yeni gün veya saat söyle; görev kurulmadı.'); at+=wd in DOW?7*DAY:DAY; }
+      return { kind: 'once', at, cmd: tail(rest) };
     }
     return null;
   }
-  const jobBusy = () => answering || phase === 'thinking' || window.__turAktif || !!document.querySelector('.confirmbar');
-  const jobBlocked = () => !!(window.SaturnCore?.restricted?.() || window.jarvisUltra?.guest?.() || document.getElementById('lock')?.hidden === false);
-  const waitIdle = async (max = 120000) => { const t0 = Date.now(); while (jobBusy() && Date.now() - t0 < max) await sleep(500); return !jobBusy(); };
-  async function runJob(j, late) {
-    if (jobBlocked() || !(await waitIdle()) || jobBlocked()) return false;
-    if (!jobs.includes(j)) return false;
-    // Bir yanıt, dış işlemin teslim edildiği anlamına gelmez. Yalnız yerel uyarıyı doğrula.
-    const op = logOp('otomasyon', [j.cmd], 'beklemede', late ? 'Gecikmeli yürütme başladı' : 'Yürütme başladı');
-    try {
-      if (j.tur === 'hatirlat') {
-        const what = j.cmd.replace(/^hatırlat(?:ma)?\s+/i, '').replace(/\s*(?:bana\s+)?(?:onu\s+)?hatırlat(?:ır mısın)?\s*$/i, '').replace(/(?:ı|i|u|ü|yı|yi|yu|yü|nı|ni)$/, '') || j.cmd;
-        bubble('alarm', '⏰ Hatırlatma: ' + j.cmd.replace(/^hatırlat(?:ma)?\s+/i, '')); beep(); setTimeout(beep, 700);
-        updateOp(op, 'başarılı', 'Yerel hatırlatma gösterildi; ses ve cihaz teslimi doğrulanmadı.');
-        if (setting('speakOn') === '1' && !quiet()) window.jarvisDuyur('Beyhan, hatırlatma: ' + what);
-      } else {
-        const reply = await typedTurn(j.cmd, setting('speakOn') === '1' && !document.hidden && !quiet());
-        updateOp(op, 'beklemede', reply ? 'Yanıt alındı; dış işlemin sonucu doğrulanmadı.' : 'Yürütme sonucu doğrulanamadı; otomatik tekrar yapılmadı.');
-      }
-    } catch (e) { updateOp(op, 'başarısız', 'Yürütme tamamlanamadı; otomatik tekrar yapılmadı.'); }
-    return true;
+  const pendingQuestion = () => { const b=window.jarvisMerkez?.D?.bekle; return !!b && Date.now()-b.t<90000; };
+  const jobBusy = () => (typeof pendingImage!=='undefined'&&!!pendingImage) || answering || ['thinking','listening','speaking'].includes(phase) || window.__turAktif || pendingQuestion() || !!document.querySelector('.confirmbar') || !!document.body?.classList?.contains('dictating');
+  const jobBlocked = () => !!(window.SaturnCore?.restricted?.() || window.jarvisUltra?.guest?.() || document.getElementById('lock')?.hidden === false || opt('dryRun')==='1');
+  let executionEpoch=0, macroBusy=false;
+  const cancelExecution=()=>{executionEpoch++;};
+  const waitIdle = async (max=120000) => { const t0=Date.now(),ep=executionEpoch; while(jobBusy()&&Date.now()-t0<max&&ep===executionEpoch)await sleep(500);return ep===executionEpoch&&!jobBusy()&&!jobBlocked(); };
+  // Bir model yanıtı teslim makbuzu değildir. Yalnız ölçülebilen yerel veri sonucu kabul edilir.
+  const recordSnapshot=()=>new Set((store.get('items',[])||[]).map(x=>x.id));
+  function turnResult(reply, cmd='', before=null){
+    const t=String(reply?.text??reply??'').trim();
+    const r=window.jarvisExecOutcome?.(t);
+    if(r==='failure'||r==='cancelled')return 'failed';
+    if(before&&explicitData(cmd)&&/^Not aldım: /u.test(t)){
+      const body=t.slice('Not aldım: '.length).slice(0,4000);
+      if(store.get('items',[]).some(x=>!before.has(x.id)&&x.kind==='note'&&x.text===body))return 'verified';
+    }
+    if(/^🕐 Saat \d{1,2}:\d{2}\.?$|^📅 Bugün \d|^🧮 [^\n]+ = -?\d+(?:[.,]\d+)?$/u.test(t))return 'verified';
+    return 'unknown';
   }
-  let jobTickBusy = false;
-  async function jobTick() {
-    if (jobTickBusy) return;
-    jobTickBusy = true;
-    try {
-      for (const j of [...jobs]) {
-        const nowT = Date.now();
-        if (!jobs.includes(j) || j.next > nowT) continue;
-        const late = nowT - j.next > 2 * MIN;
-        if (late && nowT - j.next > 2 * HOUR) {
-          logOp('otomasyon', [j.cmd], 'başarısız', 'Zamanı kaçırıldı; çalışma/teslim doğrulanmadı.');
-          note('Kaçırılan zamanlanmış görev: ' + describe(j));
-        } else if (!(await runJob(j, late))) continue;
-        if (!jobs.includes(j)) continue;
-        if (j.kind === 'once') jobs = jobs.filter(x => x.id !== j.id); else { j.last = Date.now(); j.next = nextRun(j, j.last); }
-        saveJobs();
+  const bounded=async fn=>{let timer;try{return await Promise.race([Promise.resolve().then(fn),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Yürütme zaman aşımı; sonuç belirsiz.')),120000);})]);}finally{clearTimeout(timer);}};
+  function finishJob(id,due,attempt,state){
+    const L=refreshJobs(),j=L.find(x=>x.id===id&&x.next===due&&x.attempt?.id===attempt);
+    if(!j)return false; // kullanıcı silmiş veya başka sürüm düzeltmiş; geri getirme
+    let next;
+    if(j.kind==='once'&&state==='verified')next=L.filter(x=>x.id!==id);
+    else if(j.kind==='once')next=L.map(x=>x.id===id?{...x,attempt:{...x.attempt,state},hold:state==='failed'?'Başarısız — kontrol et':'Sonuç belirsiz — yeniden göndermeden kontrol et'}:x);
+    else next=L.map(x=>x.id===id?{...x,last:due,next:nextRun(x,Date.now()),lastOutcome:state,attempt:null}:x);
+    saveJobs(next);return true;
+  }
+  async function runJob(j,late){
+    const ep=executionEpoch,due=j.next;
+    if(jobBlocked()||jobBusy()||macroBusy)return false;
+    const L=refreshJobs(),fresh=L.find(x=>x.id===j.id&&x.next===due&&!x.hold&&!x.attempt);
+    if(!fresh)return false;
+    const attempt=uid('a');
+    // Aynı gerçekleşme, gönderilmeden önce kalıcı sahiplenilir; çökme sonrası tekrar edilmez.
+    saveJobs(L.map(x=>x.id===j.id?{...x,attempt:{id:attempt,due,state:'running',t:Date.now()}}:x));
+    const op=logOp('otomasyon',[j.cmd],'beklemede',late?'Gecikmeli yürütme başladı':'Yürütme başladı');let state='unknown';
+    try{
+      if(ep!==executionEpoch||jobBlocked()||jobBusy()||!refreshJobs().some(x=>x.id===j.id&&x.attempt?.id===attempt))state='failed';
+      else if(j.tur==='hatirlat'){
+        bubble('alarm','⏰ Hatırlatma: '+j.cmd.replace(/^hatırlat(?:ma)?\s+/i,''));state='verified';
+        try{beep();setTimeout(beep,700);if(setting('speakOn')==='1'&&!quiet())window.jarvisDuyur('Beyhan, hatırlatma: '+j.cmd);}catch{}
+      }else{
+        // Zamanlanmış metin ASLA ses/dikte komutu olarak çalıştırılmaz.
+        const before=recordSnapshot();const reply=await bounded(()=>typedTurn(j.cmd,false));state=ep===executionEpoch?turnResult(reply,j.cmd,before):'unknown';
       }
-    } finally { jobTickBusy = false; }
+    }catch(e){state=/zaman aşımı/.test(String(e.message))?'unknown':'failed';}
+    try{finishJob(j.id,due,attempt,state);}catch{state='unknown';}
+    updateOp(op,state==='verified'?'başarılı':state==='failed'?'başarısız':'beklemede',state==='verified'?'Yerel sonuç doğrulandı; dış cihaz teslimi ayrı.':state==='failed'?'Yürütme tamamlanamadı; otomatik tekrar yok.':'Sonuç doğrulanamadı; aynı gerçekleşme otomatik tekrar edilmeyecek.');return true;
+  }
+  let jobTickBusy=false, jobWarn=0;
+  async function jobTick(){
+    if(jobTickBusy||jobBlocked()||jobBusy()||macroBusy)return;
+    const locks=globalThis.navigator?.locks;
+    if(!locks?.request){if(Date.now()-jobWarn>3600000&&refreshJobs().some(j=>!j.hold&&j.next<=Date.now())){jobWarn=Date.now();note('Güvenli sekme kilidi yok; çift çalışmayı önlemek için otomatik görev bekletildi.');}return;}
+    jobTickBusy=true;
+    try{await locks.request('saturn-otomasyon-v1',{ifAvailable:true},async lock=>{
+      if(!lock||jobBlocked()||jobBusy()||macroBusy)return;
+      for(const j of [...refreshJobs()]){
+        const now=Date.now();if(j.hold||!Number.isFinite(j.next)||j.next>now)continue;
+        if(j.kind==='once'&&j.tur==='komut'&&!explicitData(j.cmd)&&window.jarvisDuzCumle?.('x '+j.cmd)){saveJobs(refreshJobs().map(x=>x.id===j.id?{...x,hold:'Komut belirsiz — kontrol et'}:x));continue;}
+        if(j.attempt){ // Önceki süreç kesildi; aynı gerçekleşmeyi asla otomatik tekrar gönderme.
+          finishJob(j.id,j.next,j.attempt.id,'unknown');continue;
+        }
+        if(now-j.next>2*HOUR){
+          const L=refreshJobs();saveJobs(L.map(x=>x.id!==j.id?x:x.kind==='once'?{...x,hold:'Zamanı kaçırıldı — kontrol et'}:{...x,last:j.next,next:nextRun(x,now),lastOutcome:'missed'}));
+          logOp('otomasyon',[j.cmd],'başarısız','Zamanı kaçırıldı; çalışma/teslim doğrulanmadı.');continue;
+        }
+        if(jobBusy()||jobBlocked()||macroBusy)break;
+        await runJob(j,now-j.next>2*MIN);
+      }
+    });}catch(e){if(Date.now()-jobWarn>60000){jobWarn=Date.now();note('Otomasyon: '+String(e.message||e));}}finally{jobTickBusy=false;}
   }
   setInterval(jobTick, 15000); setTimeout(jobTick, 4000);
 
@@ -168,12 +227,21 @@
 
   /* ================= 3) ÖĞRETİLEBİLİR BECERİLER (MAKROLAR) ================= */
   let macros = store.get('macros', {});
-  const saveMacros = () => { store.set('macros', macros); renderJobs(); };
+  const saveMacros = () => { if(opt('dryRun')==='1'||store.set('macros',macros)!==true||JSON.stringify(store.get('macros',{}))!==JSON.stringify(macros)){macros=store.get('macros',{});throw jobError('Beceri kaydı doğrulanmadı; işlem yapılmadı.');}renderJobs(); };
   const mkey = n => Object.keys(macros).find(k => fold(k) === fold(n).trim());
-  async function runMacro(name, voice) {
-    const steps = macros[name]; if (!steps) return;
-    logOp('beceri', [name], 'başarılı', steps.length + ' adım');
-    for (const s of steps) { await waitIdle(); const r = localCommand(s); if (r) { bubble('ai', r); if (voice && setting('speakOn') === '1') voiceSession.read(r); await sleep(1500); } else await typedTurn(s, voice); await sleep(400); }
+  async function runMacro(name,voice){
+    const steps=macros[name];if(!steps)return 'Beceri yok.';
+    if(macroBusy||jobBlocked())return 'Beceri bekletildi; çalışma koşulları hazır değil.';
+    macroBusy=true;const ep=executionEpoch,op=logOp('beceri',[name],'beklemede','Beceri başladı');let verified=0;
+    try{
+      for(const step of steps){
+        if(ep!==executionEpoch||!await waitIdle()||ep!==executionEpoch){updateOp(op,'beklemede','Beceri durdu; kalan adımlar gönderilmedi.');return 'Beceri durdu; kalan adımlar gönderilmedi.';}
+        const before=recordSnapshot();const reply=await bounded(()=>typedTurn(step,false));const state=turnResult(reply,step,before);
+        if(ep!==executionEpoch||state!=='verified'){updateOp(op,state==='failed'?'başarısız':'beklemede',`${verified}/${steps.length} doğrulandı; sonraki adımlar gönderilmedi.`);note('Beceri: önceki adım doğrulanamadı; kalan adımlar gönderilmedi.');return 'Beceri kesildi; önceki adım doğrulanamadı.';}
+        verified++;
+      }
+      updateOp(op,'başarılı',`${verified}/${steps.length} adım doğrulandı.`);return 'Beceri tamamlandı.';
+    }catch(e){updateOp(op,'beklemede',`${verified}/${steps.length} doğrulandı; sonuç belirsiz.`);return 'Beceri tamamlanamadı; kalan adımlar gönderilmedi.';}finally{macroBusy=false;}
   }
   function macroCmd(t, raw) {
     let m;
@@ -185,7 +253,7 @@
     if ((m = t.match(/^(.+?)\s+becerisini\s+(?:sil|unut)$/)) && mkey(m[1])) { delete macros[mkey(m[1])]; saveMacros(); return `“${m[1]}” becerisini sildim.`; }
     if (/^(?:becerilerim|beceri listesi|hangi becerileri biliyorsun)$/.test(t)) { const k = Object.keys(macros); return k.length ? 'Öğrettiğin beceriler: ' + k.map(x => `${x} (${macros[x].length} adım)`).join(', ') : 'Henüz bana beceri öğretmedin. Örnek: “yeni beceri kapanış: ışıkları kapat; yarınki randevuları oku”.'; }
     const key = mkey(t.replace(/\s+becerisini\s+(?:çalıştır|başlat)$/, ''));
-    if (key) { setTimeout(() => runMacro(key, true), 50); return `“${key}” becerisini çalıştırıyorum (${macros[key].length} adım).`; }
+    if (key) { const ep=executionEpoch;setTimeout(() => {if(ep===executionEpoch)runMacro(key,true);}, 50); return `“${key}” becerisini çalıştırıyorum (${macros[key].length} adım).`; }
     return null;
   }
 
@@ -197,10 +265,10 @@
       const mc = macroCmd(t, text); if (mc) return mc;
       const tc = timerCmd(t); if (tc) return tc;
       if (/^dikte(?:\s+modunu)?\s+(?:aç|başlat)$/.test(t)) { setDictation(true); return 'Dikte modu açık: söylediklerini bilgisayarda açık pencereye yazacağım. Bitirmek için “dikteyi kapat” de.'; }
-      if (/^(?:otomasyonlar[ıi]m|zamanlanm[ıi]ş görevler(?:im)?|planlı görevler(?:im)?)$/.test(t)) return jobs.length ? 'Zamanlanmış görevler: ' + jobs.map(describe).join(' · ') : 'Zamanlanmış görev yok.';
-      if (/^(?:tüm\s+)?otomasyonlar[ıi]\s+(?:sil|iptal et|kapat)$/.test(t)) { const n = jobs.length; jobs = []; saveJobs(); return n + ' zamanlanmış görev iptal edildi.'; }
+      if (/^(?:otomasyonlar[ıi]m|zamanlanm[ıi]ş görevler(?:im)?|planlı görevler(?:im)?)$/.test(t)) return refreshJobs().length ? 'Zamanlanmış görevler: ' + jobs.map(describe).join(' · ') : 'Zamanlanmış görev yok.';
+      if (/^(?:tüm\s+)?otomasyonlar[ıi]\s+(?:sil|iptal et|kapat)$/.test(t)) { const n=removeJobs(()=>true);return n+' zamanlanmış görev iptal edildi.'; }
       const j = parseJob(text); if (j) { const a = addJob(j); return `Tamam: ${describe(a)}.`; }
-    } catch (e) { onerr(e); }
+    } catch (e) { onerr(e); if(e.scheduleError)return '⚠ '+e.message; }
     return _lc(text);
   };
   const onerr = e => { try { logOp('pro', [], 'başarısız', e.message); } catch {} };
@@ -324,8 +392,8 @@
   Object.assign(TOOLS, {
     otomasyon: { d: 'otomasyon|ekle|Türkçe zaman ifadesi ve komut (ör. "her gün 09:00 hava durumunu söyle", "yarın 14:30 bana ilacı hatırlat", "30 dakika sonra kasa raporunu ver") · otomasyon|liste · otomasyon|sil|kimlik', run: ([op, ...a]) => {
       op = fold(op);
-      if (op === 'liste') return jobs.length ? jobs.map(j => `[${j.id}] ${describe(j)}`).join('\n') : 'Zamanlanmış görev yok.';
-      if (op === 'sil') { const n = jobs.length; jobs = jobs.filter(j => j.id !== a[0]); saveJobs(); return n !== jobs.length ? 'silindi' : 'bulunamadı'; }
+      if (op === 'liste') return refreshJobs().length ? jobs.map(j => `[${j.id}] ${describe(j)}`).join('\n') : 'Zamanlanmış görev yok.';
+      if (op === 'sil') { return removeJobs(j=>j.id===a[0])?'silindi':'bulunamadı'; }
       const j = parseJob(a.join(' ')); if (!j) throw Error('Zaman ifadesi anlaşılamadı. Örnek: "her gün 09:00 …", "yarın 14:30 …", "30 dakika sonra …", "her pazartesi 08:00 …", "her 2 saatte bir …"');
       return 'Zamanlandı: ' + describe(addJob(j));
     } },
@@ -333,7 +401,7 @@
       op = fold(op);
       if (op === 'liste') return Object.entries(macros).map(([k, v]) => `${k}: ${v.join(' ; ')}`).join('\n') || 'beceri yok';
       if (op === 'ekle') { const s = String(steps || '').split(';').map(x => x.trim()).filter(Boolean); if (!name || !s.length) throw Error('ad ve adımlar gerekli'); const o = mkey(name); if (o) delete macros[o]; macros[trLower(name).trim()] = s.slice(0, 10); saveMacros(); return `“${name}” becerisi kaydedildi (${s.length} adım)`; }
-      if (mkey(name || '')) { const k = mkey(name); setTimeout(() => runMacro(k, false), 100); return 'çalıştırılıyor'; }
+      if (mkey(name || '')) { const k = mkey(name); const ep=executionEpoch;setTimeout(() => {if(ep===executionEpoch)runMacro(k,false);}, 100); return 'çalıştırılıyor…'; }
       throw Error('böyle bir beceri yok');
     } }
   });
@@ -349,7 +417,7 @@
   const polBox = el('div', { class: 'polgrid', id: 'polGrid' });
   const p = el('div', { class: 'pane', id: 'p-auto', role: 'tabpanel' },
     el('h3', {}, 'ZAMANLANMIŞ GÖREVLER'),
-    el('form', { class: 'row', onsubmit: e => { e.preventDefault(); const j = parseJob(jobIn.value); if (!j) return note('Anlayamadım. Örnek: “her gün 09:00 hava durumunu söyle”, “yarın 14:30 ilacı hatırlat”, “30 dakika sonra kasa raporunu ver”, “her 2 saatte bir su içmeyi hatırlat”.'); addJob(j); jobIn.value = ''; } }, jobIn, el('button', { type: 'submit', class: 'btn' }, 'Ekle')),
+    el('form', { class: 'row', onsubmit: e => { e.preventDefault(); try{const j = parseJob(jobIn.value); if (!j) return note('Anlayamadım. Örnek: “her gün 09:00 hava durumunu söyle”, “yarın 14:30 ilacı hatırlat”, “30 dakika sonra kasa raporunu ver”, “her 2 saatte bir su içmeyi hatırlat”.'); addJob(j); jobIn.value = ''; }catch(err){note(err.message);} } }, jobIn, el('button', { type: 'submit', class: 'btn' }, 'Ekle')),
     el('ul', { class: 'list', id: 'jobList' }),
     el('p', { class: 'muted' }, 'Sesle de olur: “Jarvis, her pazartesi 8’de haftalık klinik raporunu ver”. Hatırlatmalar yapay zekâ kullanmaz; komutlar zamanı gelince SATÜRN’e sorulur. Uygulama kapalıysa telefona bildirim gider.'),
     el('h3', {}, 'BECERİLER'), el('ul', { class: 'list', id: 'macroList' }),
@@ -376,7 +444,7 @@
   document.querySelector('.dockbar').insertBefore(dk, document.querySelector('.dockbar [data-open="settings"]'));
   function renderJobs() {
     if (!$('jobList')) return;
-    $('jobList').replaceChildren(...(jobs.length ? [...jobs].sort((a, b) => a.next - b.next).map(j => el('li', { class: 'item' }, el('span', {}, j.tur === 'hatirlat' ? '⏰' : '▶'), el('div', {}, el('p', {}, j.cmd), el('small', {}, describe(j).split(' → ')[0] + ' · sıradaki: ' + dateTR(j.next))), el('button', { type: 'button', class: 'btn ghost', 'aria-label': 'Sil', onclick: () => { jobs = jobs.filter(x => x.id !== j.id); saveJobs(); } }, '×'))) : [el('li', { class: 'muted' }, 'Zamanlanmış görev yok.')]));
+    $('jobList').replaceChildren(...(jobs.length ? [...jobs].sort((a, b) => a.next - b.next).map(j => el('li', { class: 'item' }, el('span', {}, j.tur === 'hatirlat' ? '⏰' : '▶'), el('div', {}, el('p', {}, j.cmd), el('small', {}, describe(j).split(' → ')[0] + ' · '+(j.hold||('sıradaki: '+dateTR(j.next))))), el('button', { type: 'button', class: 'btn ghost', 'aria-label': 'Sil', onclick: () => { try{removeJobs(x=>x.id===j.id);}catch(e){note(e.message);} } }, '×'))) : [el('li', { class: 'muted' }, 'Zamanlanmış görev yok.')]));
     $('macroList').replaceChildren(...(Object.keys(macros).length ? Object.entries(macros).map(([k, v]) => el('li', { class: 'item' }, el('span', {}, '◆'), el('div', {}, el('p', {}, el('b', {}, k)), el('small', {}, v.join(' → '))), el('div', { class: 'nbbtns' }, el('button', { type: 'button', class: 'btn', onclick: () => { $('drawer').classList.remove('open'); runMacro(k, false); } }, 'Çalıştır'), el('button', { type: 'button', class: 'btn ghost', onclick: () => { delete macros[k]; saveMacros(); } }, 'Sil')))) : [el('li', { class: 'muted' }, 'Henüz beceri yok.')]));
   }
   const POL_PC = ['dosya_sil', 'dosya_tasi', 'surec_kapat', 'kapat', 'guc', 'kur', 'powershell', 'yaz', 'tikla', 'ac', 'ekran'];
@@ -385,5 +453,5 @@
     polBox.replaceChildren(...keys.map(k => { const s = el('select', { 'aria-label': k }); for (const [v, t] of [['varsayilan', 'Varsayılan'], ['sor', 'Her zaman sor'], ['engelle', 'Engelle']]) s.append(new Option(t, v)); s.value = pol(k); s.onchange = () => { if (s.value === 'varsayilan') delete policy[k]; else policy[k] = s.value; store.set('policy', policy); logOp('yetki kuralı', [k, s.value], 'başarılı'); }; return el('label', { class: 'polrow' }, el('span', {}, k.replace('pc:', 'bilgisayar · ')), s); }));
   }
   renderPolicy(); renderJobs();
-  window.jarvisPro = { parseJob, addJob, jobs: () => jobs, macros: () => macros, redact, dream, pulse, setDictation, runMacro };
+  window.jarvisPro = { parseJob, addJob, jobs: () => refreshJobs(), cancelExecution, macros: () => macros, redact, dream, pulse, setDictation, runMacro };
 })();

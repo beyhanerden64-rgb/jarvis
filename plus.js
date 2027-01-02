@@ -649,10 +649,20 @@ ${isIOS ? 'Beyhan şu an iPhone kullanıyor: uygulama açmak için ac veya kesti
 // Tools that change something (asked first when autonomy is "always ask"); read-only tools never ask.
 const WRITE_TOOLS = new Set(['pc', 'ev', 'hasta_ekle', 'seans_ekle', 'program_kaydet', 'kasa', 'envanter', 'portfoy', 'izle']);
 const PC_READONLY = new Set(['klasor_analiz', 'sistem', 'sistem_ozet', 'baslangic', 'dosya_ara', 'dosya_oku', 'gunluk', 'temizlik', 'yazici', 'monitor', 'pano_al', 'durum', 'ekran', 'pencereler', 'surecler', 'wifi', 'pil', 'klasor_listele', 'son_dosyalar', 'dosya_al', 'programlar', 'servisler', 'ag_bilgi', 'suruculer', 'posta_oku', 'uyandirma']);
-window.jarvisRunTools = async (calls, ctx) => {
+// Tek sonuç sınıflandırması: hata, kullanıcı adımı, belirsizlik ve doğrulama birbirinden ayrıdır.
+function execOutcome(value,pending=false){
+  const t=String(value??'').trim();
+  if(!t)return 'pending';
+  if(/^(?:İPTAL|ENGELLENDİ|DENEME MODU|BEKLETİLDİ)\b|(?:^|:\s*)(?:İPTAL|ENGELLENDİ|DENEME MODU|BEKLETİLDİ)\s*—/iu.test(t))return 'cancelled';
+  if(/^(?:⚠|❌|BAŞARISIZ|HATA\b|GEÇERSİZ GİRDİ|komut bulunamadı|böyle bir komut yok)|\b(?:bağlı değil|bağlantı kurulamadı|işlem başarısız|yanıt alınamadı|ulaşılamadı|açılamadı|gönderilemedi|kaydedilemedi|veri alınamadı)(?=$|[\s.,!;:])/iu.test(t))return 'failure';
+  if(pending||/(?:…|\.\.\.)$|doğrula(?:na)?madı|dokunman gerekiyor|onay gerekiyor|henüz (?:gerçekleştirilmedi|yapılmadı|gönderilmedi|eklenmedi)|(?:hazır|beklemede)\b.*(?:dokun|gönder|onay)|(?:çalıştırılıyor|gönderiliyor|başlatılıyor|hazırlanıyor|aranıyor)\b/iu.test(t))return 'pending';
+  return 'verified';
+}
+window.jarvisExecOutcome=execOutcome;
+window.jarvisRunTools = async (calls, ctx={}) => {
   // Aynı istekte tekrar edilen araç satırını bir kez çalıştır. Farklı turları birleştirme.
   const distinct = [...new Set(calls.map(v=>v.trim()))];
-  const results = await Promise.all(distinct.map(async raw => {
+  const execute = async raw => {
     const [name0, ...args] = raw.split('|').map(s => s.trim());
     const name = fold(name0);
     const tool = TOOLS[name];
@@ -662,8 +672,10 @@ window.jarvisRunTools = async (calls, ctx) => {
     if (fuse) return { text: `${name0}: BAŞARISIZ — ${fuse}` };
     const sub = name === 'pc' ? fold(args[0] || '').replace(/\s+/g, '_') : '';
     const op = logOp(name==='hesapla' && ctx?.ozTest===true && raw==='hesapla|2+3' ? '__oz_hesapla' : name === 'pc' ? 'pc · ' + sub : name, name === 'pc' ? args.slice(1) : args, 'beklemede');
+    let sent=false;
     try {
       const risky = (name === 'pc' && PC_RISKY.has(sub)) || tool.risky;
+      if(ctx?.signal?.aborted)throw new DOMException('İptal','AbortError');
       const writes = WRITE_TOOLS.has(name) && !(name === 'pc' && PC_READONLY.has(sub));
       const pv = name !== 'pc' ? window.jarvisPolicy?.(name) : null; // Yetki kuralları: sonradan eklenen araçlar dahil HER araçta geçerli
       if (pv === 'engelle') { updateOp(op, 'iptal', 'engellendi'); return { text: `${name0}: ENGELLENDİ — “${name}” aracı Beyhan tarafından engellendi (Yetki kuralları).` }; }
@@ -686,7 +698,8 @@ window.jarvisRunTools = async (calls, ctx) => {
           if (ctx?.signal?.aborted) throw Error('İşlem iptal edildi.');
           if (name === 'pc') {
             if (ctx?.folderCurrent && !ctx.folderCurrent()) throw new DOMException('Klasör isteği iptal edildi.','AbortError');
-            const d = await pcCall(sub, args.slice(1), onay); text = d.text || (d.image||d.file ? 'Dosya alındı.' : '');
+            const guard={check(){if(ctx?.signal?.aborted|| (ctx?.folderCurrent&&!ctx.folderCurrent()))throw new DOMException('İptal','AbortError');},sending(){this.check();sent=true;}};
+            guard.check();const d = await pcCall(sub,args.slice(1),onay,guard); text = d.text || (d.image||d.file ? 'Dosya alındı.' : '');
             if (sub==='klasor_ac' && /^~\/(?:Downloads|Desktop|Documents)$/.test(args[1])) {
               // Yardımcı yalnız açma isteğinin kabul edildiğini bildirebilir.
               const receipt=String(d.text||'').trim().match(/^Klasör açıldı: ([^\r\n]+)$/u);
@@ -726,21 +739,28 @@ window.jarvisRunTools = async (calls, ctx) => {
         return {text:name0+': GEÇERSİZ GİRDİ — '+reason+' İfadeyi düzeltmeden tekrar deneme.'};
       }
       if (!yanit && !tool.pending) throw Error('Araç boş yanıt verdi, sonuç doğrulanamadı.');
-      if (/^(?:❌|BAŞARISIZ|HATA\b|komut bulunamadı|böyle bir komut yok|işlem başarısız|yanıt alınamadı)/i.test(yanit)) throw Error(yanit.slice(0,300));
-      const bekliyor = tool.pending || /(?:…|\.\.\.)$|doğrula(?:na)?madı|dokunman gerekiyor|onay gerekiyor/i.test(yanit);
+      const outcome=execOutcome(yanit,tool.pending||name==='ev'||(name==='pc'&&!PC_READONLY.has(sub))); 
+      if(outcome==='failure')throw Error(yanit.slice(0,300));
+      if(outcome==='cancelled'){updateOp(op,'iptal',yanit);return {text:name0+': İPTAL — '+yanit};}
+      const bekliyor=outcome==='pending';
       updateOp(op, bekliyor ? 'beklemede' : 'başarılı', text);
       try { window.jarvisBreaker?.ok(name); } catch {}
       return { text: `${name0}: ${tool.pending ? 'HAZIR (Beyhan dokunmalı)' : bekliyor ? 'BEKLEMEDE' : 'BAŞARILI'} — ${String(text).slice(0, 7000)}`, image };
     } catch (e) {
-      if(ctx?.signal?.aborted||e.name==='AbortError'){updateOp(op,'iptal','Bekleme iptal edildi.');return {text:name0+': İPTAL — bitmiş işlemler geri alınmaz.'}}
+      if(ctx?.signal?.aborted||e.name==='AbortError'){updateOp(op,sent?'beklemede':'iptal',sent?'Gönderim başladı; cihaz sonucu belirsiz.':'Gönderim öncesi iptal edildi.');return {text:name0+(sent?': BEKLEMEDE — gönderim başlamıştı; cihazı kontrol et, otomatik tekrar yok.':': İPTAL — gönderilmedi.')}}
       updateOp(op, 'başarısız', e.message);
       let fz = ''; try { if (name !== 'pc') fz = window.jarvisBreaker?.fail(name, e, tool) || ''; } catch {}
       // Günlükte özgün hatayı koru. Durum başlığı sonuç satırında tek kez yer alsın.
       const detail = String(e.message || '').replace(/^(?:BAŞARISIZ\s*—\s*)+/u, '') || 'İşlem tamamlanamadı.';
       return { text: `${name0}: BAŞARISIZ — ${detail} (doğru kullanım: ${tool.d})${fz ? ' · ' + fz : ''}` };
     }
-  }));
-  return { text: results.map(r => r.text).join('\n'), image: results.find(r => r.image)?.image || null };
+  };
+  const results=[];
+  for(const raw of distinct){
+    if(results.length&& !/^[^:\n]+:\s*BAŞARILI\s*—/u.test(results.at(-1).text)){results.push({text:raw.split('|')[0]+': BEKLETİLDİ — önceki adım doğrulanmadı; gönderilmedi.'});continue;}
+    results.push(await execute(raw));
+  }
+  return {text:results.map(r=>r.text).join('\n'),image:results.find(r=>r.image)?.image||null};
 };
 
 /* ================= şifreli eşitleme (GitHub Gist, ücretsiz) ================= */

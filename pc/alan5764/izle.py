@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parent
 SHA='024ed621c0a3e59c2040a7dc0da230ac8650ca70924ea14a81f610afe8bbba16'
 DIGEST='076b7ac8c728e5ca6c9b4bd650533e73d2f581b31ef5f1af9962d1bf1098c9ea'
 CHAT='024ed621c0a3e59c2040a7dc0da230ac8650ca70924ea14a81f610afe8bbba16'
-RELEASE='1afe84de4f46f6cd1096a26bacccc3217217f308b07cf4c3b384f74fdeb24588'
+RELEASE='f7dff5db1865c06bec32b114ddca11f9f81a6bfd589256fab3dae44edaf1a5d3'
 GOAL=72*3600
 PERIOD=60
 def require(ok,label):

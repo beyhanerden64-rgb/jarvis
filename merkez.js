@@ -283,7 +283,7 @@
     if (f.split(' ').length > 14) return null; const s = sade(t);
     if (b.soru === 'arastir' || b.soru === 'rota') {
       if (/^(dur|sus|kes|iptal et|devam et|vazgectim|kapat|sil|geri al|yeter|bos ver)$/.test(f) ||
-          (/\b(ac|acar misin|oynat|baslat|kapat|gonder|sil|hatirlat|ekle|kaydet|iptal et|arastir|saat kac|hava nasil)$/.test(f) || /\b(bul|bulur musun|bulsana|buluver|ara|arar misin|listele|oner|onersene|tavsiye et)$/.test(f) || /^(not (al|tut|et|yaz|dus)|gorev ekle)(?:[,:\s]|$)/.test(f)) ||
+          (/\b(ac|acar misin|oynat|baslat|kapat|gonder|sil|hatirlat|ekle|kaydet|iptal et|arastir|saat kac|hava nasil)$/.test(f) || /\b(bul|bulur musun|bulsana|buluver|ara|arar misin|listele|oner|onersene|tavsiye et|hazirla|olustur|yaz|kontrol et|denetle|tara|hesapla|hatirla|raporla|calistir|uygula|tamamla)$/.test(f) || /^(not (al|tut|et|yaz|dus)|gorev ekle)(?:[,:\s]|$)/.test(f)) ||
           window.jarvisYurut?.plan?.(t) || window.jarvisIstek?.sec?.(t) || tam(t)) return null;
       if (b.soru === 'arastir' && (window.jarvisYurut?.hassas?.(s) || window.jarvisNet?.hastaVar?.(s))) return 'Kişisel bilgi içeren sorguyu dışarı göndermedim.';
     }

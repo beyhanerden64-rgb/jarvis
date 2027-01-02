@@ -67,13 +67,14 @@ Cevabı geciktirmeden ver; ama sonucu belirgin biçimde değiştirecek KRİTİK 
   /* ---------- devam önerileri → düğmeler ---------- */
   const _aa = applyActions;
   applyActions = full => {
-    _aa(full);
+    const result=_aa(full);if(result===false)return false;
     try {
-      const m = String(full || '').match(/⟦DEVAM\|([^⟧]*)⟧/); if (!m) return;
-      const opts = m[1].split('|').map(s => s.trim()).filter(s => s.length > 2 && s.length < 90).slice(0, 3); if (!opts.length) return;
-      const last = [...document.querySelectorAll('.msg.ai')].at(-1); if (!last || last.querySelector('.nextbar')) return;
+      const m = String(full || '').match(/⟦DEVAM\|([^⟧]*)⟧/); if (!m) return result;
+      const opts = m[1].split('|').map(s => s.trim()).filter(s => s.length > 2 && s.length < 90).slice(0, 3); if (!opts.length) return result;
+      const last = [...document.querySelectorAll('.msg.ai')].at(-1); if (!last || last.querySelector('.nextbar')) return result;
       last.append(el('div', { class: 'nextbar' }, ...opts.map(o => el('button', { type: 'button', class: 'chip', onclick: () => { window.jarvisUnlock?.(); typedTurn(o); } }, '➜ ' + o))));
     } catch {}
+    return result;
   };
 
   /* ---------- DERİN ANALİZ (soran → araştıran → analiz eden) ---------- */

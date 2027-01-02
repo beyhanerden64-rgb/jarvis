@@ -160,12 +160,12 @@
 
   /* ================= 6: DİJİTAL İŞLEM GARANTİSİ ================= */
   const TXRE = /gonder|mesaj|whatsapp|telegram|eposta|mail|sms|paylas|yayinla|odeme|hasta_ekle|seans_ekle|program_kaydet|kasa|envanter|portfoy|randevu|fatura|tahsilat|siparis/;
-  const isTx = n => !/^(pc|ev|izle)$/.test(n) && !!TOOLS[n] && (TXRE.test(n) || !!TOOLS[n]?.risky);
+  const isTx = n => !/^(pc|ev|izle)$/.test(n) && !!TOOLS[n] && !TOOLS[n].pending && (TXRE.test(n) || !!TOOLS[n]?.risky);
   const TX = () => S.get('tx', []);
   const txKey = c => hash(fold(String(c)).replace(/\s+/g, ' ').trim());
   function txDecide(Jr, k, now = Date.now(), win = 180e3) { for (let i = Jr.length - 1; i >= 0; i--) { const e = Jr[i]; if (e.k !== k) continue; if (now - e.t > win && e.durum === 'tamam') return 'izin'; if (e.durum === 'tamam') return 'cift'; if (e.durum === 'basladi' || e.durum === 'belirsiz') return now - e.t > DAY ? 'izin' : 'belirsiz'; return 'izin'; } return 'izin'; }
   const allow = new Set();
-  function txWrite(e) { const L = TX(), i = L.findIndex(x => x.id === e.id); if (i >= 0) L[i] = e; else L.push(e); S.set('tx', L.slice(-120)); }
+  function txWrite(e) { const L = TX(), i = L.findIndex(x => x.id === e.id); if (i >= 0) L[i] = e; else L.push(e); return S.set('tx', L.slice(-120))===true&&TX().some(x=>x.id===e.id&&x.durum===e.durum); }
   function recover() { const L = TX(); let n = 0; for (const e of L) if (e.durum === 'basladi' && Date.now() - e.t > 60e3) { e.durum = 'belirsiz'; n++; } if (n) S.set('tx', L); return L.filter(e => e.durum === 'belirsiz' && Date.now() - e.t < DAY); }
   const txText = () => { const L = TX(), B = L.filter(e => e.durum === 'belirsiz'); return `🧾 DİJİTAL İŞLEM GARANTİSİ — ${L.length} işlem günlükte · tamamlanan ${L.filter(e => e.durum === 'tamam').length} · engellenen çift işlem ${S.get('ciftN', 0)}\n${B.length ? '⚠ YARIDA KALAN (bağlantı/çökme): yapılıp yapılmadığı belirsiz — önce kontrol et:\n' + B.slice(-6).map(e => `  #${e.no} ${new Date(e.t).toLocaleString('tr-TR')} ${short(e.call, 90)} → “işlemi tekrarla: ${e.no}” ya da “işlemi kapat: ${e.no}”`).join('\n') : '✓ Yarıda kalan işlem yok'}\n${L.slice(-5).reverse().map(e => `• #${e.no} ${e.durum.toUpperCase()} ${short(e.call, 70)} (${ago(e.t)} önce)`).join('\n')}\nKural: gönderme/kayıt/ödeme türü her işlem çalışmadan ÖNCE kalıcı günlüğe yazılır; aynı işlem 3 dk içinde ikinci kez yapılmaz.`; };
 
@@ -210,8 +210,9 @@
 
   /* ================= RUNTOOLS SARMALAYICISI (6 + 7 + 4) ================= */
   const _rt = window.jarvisRunTools;
-  if (_rt) window.jarvisRunTools = async (calls, ctx) => {
-    if (guest() || !Array.isArray(calls)) return _rt(calls, ctx);
+  if (_rt) window.jarvisRunTools = async function txRun(calls,ctx) {
+    if (guest() || !Array.isArray(calls)) return _rt(calls,ctx);
+    if(calls.length>1){const lines=[];let image=null,blocked=false;for(const c of [...new Set(calls)]){if(blocked){lines.push(String(c).split('|')[0]+': BEKLETİLDİ — önceki adım doğrulanmadı; gönderilmedi.');continue;}const r=await txRun([c],ctx);lines.push(r?.text||'');image ||= r?.image||null;blocked=!/^[^:\n]+:\s*BAŞARILI\s*—/mu.test(r?.text||'');}return {text:lines.join('\n'),image};}
     const pre = [], batch = [], single = [], now = Date.now(), R = ROUTE();
     for (let c of calls) {
       const parts = String(c).split('|'), name = fold(parts[0].trim());
@@ -224,9 +225,9 @@
     const out = { text: '' }, lines = [...pre];
     if (batch.length) { const r = await _rt(batch, ctx); Object.assign(out, r); lines.push(r?.text || ''); }
     for (const x of single) {
-      const no = S.get('txNo', 0) + 1; S.set('txNo', no); const e = { id: x.k + '.' + no, no, k: x.k, call: short(x.c, 200), tool: x.tn, t: Date.now(), durum: 'basladi' }; txWrite(e);
+      const no = S.get('txNo', 0) + 1; S.set('txNo', no); const e = { id: x.k + '.' + no, no, k: x.k, call: short(x.c, 200), tool: x.tn, t: Date.now(), durum: 'basladi' }; if(!txWrite(e)){lines.push(x.tn+': BEKLETİLDİ — kalıcı işlem kaydı doğrulanamadı; gönderilmedi.');continue;}
       let r; try { r = await _rt([x.c], ctx); } catch (err) { e.durum = 'hata'; txWrite(e); throw err; }
-      const tx = String(r?.text || ''); e.durum = /İPTAL|onaylamadı|DENEME MODU|ENGELLENDİ|ÖNLENDİ/.test(tx) ? 'iptal' : /BAŞARISIZ|HATA/.test(tx) ? 'hata' : 'tamam'; e.bitis = Date.now(); txWrite(e);
+      const tx = String(r?.text || ''); e.durum = /İPTAL|onaylamadı|DENEME MODU|ENGELLENDİ|ÖNLENDİ/.test(tx) ? 'iptal' : /BAŞARISIZ|HATA|GEÇERSİZ GİRDİ/.test(tx) ? 'hata' : /^[^:\n]+:\s*BAŞARILI\s*—/m.test(tx) ? 'tamam' : 'belirsiz'; e.bitis = Date.now(); if(!txWrite(e)){lines.push(x.tn+': BEKLEMEDE — işlem sonucu kaydedilemedi; yeniden göndermeden kontrol et.');continue;}
       if (r?.image && !out.image) out.image = r.image; lines.push(tx);
     }
     out.text = lines.filter(Boolean).join('\n');
