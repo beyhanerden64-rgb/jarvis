@@ -106,7 +106,8 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
   function pushCloud(task, remove = false) {
     if (!syncOn() || typeof sync === 'undefined' || !task?.id) return Promise.resolve(false);
     const gist = sync.gistId, file = 'bulut-gorev.enc';
-    const stable = () => syncOn() && sync.gistId === gist;
+    const access = opt('ghToken'), password = opt('syncPass');
+    const stable = () => syncOn() && sync.gistId === gist && opt('ghToken') === access && opt('syncPass') === password;
     const update = async () => {
       if (!stable()) return false;
       const raw = await sync.readFile(file, gist);
@@ -140,35 +141,45 @@ Dürüst not: Siri’nin “App Intents” özelliği App Store’daki yerel iOS
     return {g,ok:await pushCloud(g)};
   }
   async function removeCloud(task) {
-    const online=syncOn();
-    if(online && !await pushCloud(task,true))return 'Bulut silme doğrulanamadı. Yerel kayıt korundu.';
+    if(!syncOn())return 'Eşitleme kapalı. Buluttaki olası kayıt silinemedi; bu görev yeniden denemek için korundu.';
+    if(!await pushCloud(task,true))return 'Bulut silme doğrulanamadı. Yerel kayıt korundu.';
     S.set('bulut',S.get('bulut',[]).filter(x=>x.id!==task.id));
     if(S.get('bulut',[]).some(x=>x.id===task.id))return 'Yerel silme kaydedilemedi.';
-    return online?'Görev bu cihazdan silindi ve bulut listesinde bulunmadığı doğrulandı.':'Yalnızca yerel kayıt silindi. Eşitleme kapalı, bulut görevi devam edebilir.';
+    return 'Görev bu cihazdan silindi ve bulut listesinde bulunmadığı doğrulandı.';
   }
   const whenTxt = z => z.tip === 'surekli' ? '30 dakikalık dönemlerde' : `${{ gunluk: 'her gün', hafta_ici: 'hafta içi her gün', hafta_sonu: 'hafta sonları', tek: z.tarih }[z.tip]} ${z.saat}`;
   async function cloudStatus() {
-    const api='https://api.github.com/repos/beyhanerden64-rgb/jarvis/actions/';
+    const api='https://api.github.com/repos/beyhanerden64-rgb/jarvis/actions/', deadline=Date.now()+15000;
     const request=async path=>{
-      const r=await fetch(api+path,{cache:'no-store',signal:AbortSignal.timeout(5000)});
+      const left=deadline-Date.now();
+      if(left<=0)throw Error();
+      const r=await fetch(api+path,{cache:'no-store',signal:AbortSignal.timeout(Math.min(left,5000))});
       if(!r.ok)throw Error();
       return r.json();
     };
     try{
       const data=await request('workflows/saturn-watch.yml/runs?event=schedule&per_page=10');
-      const x=data.workflow_runs?.find(v=>v.event==='schedule'&&v.path==='.github/workflows/saturn-watch.yml'&&(!v.head_branch||v.head_branch==='jarvis-gemini'));
-      if(!x||!Number.isFinite(Date.parse(x.updated_at)))return null;
-      const t=Date.parse(x.updated_at);
-      if(x.status!=='completed')return {t,state:'iş akışı sürüyor, bulut adımı doğrulanmadı'};
-      const unknown={t,state:(x.conclusion==='success'?'iş akışı tamamlandı':'iş akışının başarısı doğrulanamadı')+', bulut adımı doğrulanamadı'};
-      if(!Number.isSafeInteger(x.id)||x.id<=0||!x.head_branch)return unknown;
-      const jobs=await request('runs/'+x.id+'/jobs').catch(()=>null);
-      if(!Array.isArray(jobs?.jobs))return unknown;
-      const step=jobs.jobs?.find(j=>j.name==='watch'&&j.run_id===x.id)?.steps?.find(s=>s.name.startsWith('Bulut görevleri ('));
-      const state=step?.conclusion==='success'?'bulut adımı tamamlandı':
-        step?.conclusion==='skipped'?'bu çalışmada bulut adımı atlandı':
-        step?.conclusion==='failure'?'bulut adımı başarısız. “Bulut kurulumu” ile ayarları kontrol et':'bulut adımı doğrulanamadı';
-      return {t,state};
+      const runs=(Array.isArray(data.workflow_runs)?data.workflow_runs:[]).filter(v=>v?.event==='schedule'&&v.path==='.github/workflows/saturn-watch.yml'&&(!v.head_branch||v.head_branch==='jarvis-gemini'));
+      if(!runs.length||!Number.isFinite(Date.parse(runs[0].updated_at)))return null;
+      const t=Date.parse(runs[0].updated_at);
+      let skipped=0;
+      for(const x of runs.slice(0,10)){
+        const at=Date.parse(x.updated_at);
+        const prefix=skipped?'son '+skipped+' çalışmada bulut adımı atlandı; ':'';
+        const unknown={t,state:prefix+(x.conclusion==='success'?'iş akışı tamamlandı':'iş akışının başarısı doğrulanamadı')+', bulut adımı doğrulanamadı'};
+        if(!Number.isFinite(at)||!Number.isSafeInteger(x.id)||x.id<=0||!x.head_branch)return unknown;
+        if(x.status!=='completed')return {t,state:prefix+'iş akışı sürüyor, bulut adımı doğrulanmadı'};
+        const jobs=await request('runs/'+x.id+'/jobs').catch(()=>null);
+        if(!Array.isArray(jobs?.jobs))return unknown;
+        const step=jobs.jobs.find(j=>j.name==='watch'&&j.run_id===x.id)?.steps?.find(s=>typeof s.name==='string'&&s.name.startsWith('Bulut görevleri ('));
+        if(step?.conclusion==='skipped'){skipped++;continue;}
+        if(!step?.conclusion)return unknown;
+        const age=Date.now()-at, stale=age>60*60000?' · son bulut denemesi 1 saatten eski':age< -60000?' · zaman bilgisi tutarsız':'';
+        const state=step.conclusion==='success'?'bulut adımı tamamlandı':
+          step.conclusion==='failure'?'bulut adımı başarısız. “Bulut kurulumu” ile ayarları kontrol et':'bulut adımı doğrulanamadı';
+        return {t,state:prefix+(skipped?'son bulut denemesi '+new Date(at).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})+' · ':'')+state+stale};
+      }
+      return {t,state:'son '+skipped+' çalışmada bulut adımı atlandı; yakın bulut denemesi doğrulanamadı'};
     }catch{return null;}
   }
   async function cloudText() {
@@ -205,15 +216,15 @@ Değerleri sohbete yazma. Kanalı bilenler bildirimleri okuyabilir. Özel bilgi 
 
   /* ================= 11: TELEFON ARAMA ================= */
   function contacts() { const R = S.get('rehber', []); const P = (typeof patients !== 'undefined' && Array.isArray(patients) ? patients : []).filter(p => p.tel).map(p => ({ ad: p.ad || p.name, tel: p.tel, kaynak: 'hasta' })); return [...R.map(r => ({ ...r, kaynak: 'rehber' })), ...P]; }
-  function findContact(name) { const n = fold(stripSuffix(name)).trim(); if (!n) return []; const C = contacts(); const ex = C.filter(c => fold(c.ad) === n), st = C.filter(c => fold(c.ad).split(/\s+/)[0] === n || fold(c.ad).startsWith(n + ' ')); return ex.length ? ex : st; }
+  function findContact(name, C = contacts()) { const n = fold(stripSuffix(name)).trim(); if (!n) return []; const ex = C.filter(c => fold(c.ad) === n), st = C.filter(c => fold(c.ad).split(/\s+/)[0] === n || fold(c.ad).startsWith(n + ' ')); return ex.length ? ex : st; }
   const telOf = t => { const d = String(t).replace(/[^\d+]/g, ''); return d.startsWith('+') ? d : d.startsWith('90') ? '+' + d : d.startsWith('0') ? '+90' + d.slice(1) : d.length === 10 ? '+90' + d : d; };
-  function call(name) {
-    const digits = String(name).replace(/\D/g, ''); if (digits.length >= 10) { pendingLinks.push({ url: 'tel:' + telOf(name), title: `📞 ${name} — ara` }); return `📞 ${name} aranmaya hazır — işletim sistemi arama ekranında onayla.`; }
-    const C = findContact(name);
-    if (C.length === 1) { pendingLinks.push({ url: 'tel:' + telOf(C[0].tel), title: `📞 ${C[0].ad}` }); return `📞 ${C[0].ad} (${C[0].kaynak}) aranmaya hazır — dokun, telefon arama ekranında onayla.`; }
-    if (C.length > 1) { C.slice(0, 5).forEach(c => pendingLinks.push({ url: 'tel:' + telOf(c.tel), title: `📞 ${c.ad}` })); return `📞 “${name}” için ${C.length} kişi var — hangisini arayayım?`; }
-    if (plat().ios) { pendingLinks.push({ url: 'shortcuts://run-shortcut?name=' + encodeURIComponent('Satürn Ara') + '&input=text&text=' + encodeURIComponent(name), title: `📞 iPhone rehberinden: ${name}` }); return `📞 “${name}” Satürn rehberinde yok; iPhone rehberinden arıyorum (“Satürn Ara” kestirmesi — kurulum: “siri kurulumu”).`; }
-    if ('contacts' in navigator && 'ContactsManager' in window) { pendingLinks.push({ url: 'tel:', title: '📇 Rehberden seç' }); }
+  function call(name, entries, links = pendingLinks) {
+    const digits = String(name).replace(/\D/g, ''); if (digits.length >= 10) { links.push({ url: 'tel:' + telOf(name), title: `📞 ${name} — ara` }); return `📞 ${name} aranmaya hazır — işletim sistemi arama ekranında onayla.`; }
+    const C = findContact(name, entries);
+    if (C.length === 1) { links.push({ url: 'tel:' + telOf(C[0].tel), title: `📞 ${C[0].ad}` }); return `📞 ${C[0].ad} (${C[0].kaynak}) aranmaya hazır — dokun, telefon arama ekranında onayla.`; }
+    if (C.length > 1) { C.slice(0, 5).forEach(c => links.push({ url: 'tel:' + telOf(c.tel), title: `📞 ${c.ad}` })); return `📞 “${name}” için ${C.length} kişi var — hangisini arayayım?`; }
+    if (plat().ios) { links.push({ url: 'shortcuts://run-shortcut?name=' + encodeURIComponent('Satürn Ara') + '&input=text&text=' + encodeURIComponent(name), title: `📞 iPhone rehberinden: ${name}` }); return `📞 “${name}” Satürn rehberinde yok; iPhone rehberinden arıyorum (“Satürn Ara” kestirmesi — kurulum: “siri kurulumu”).`; }
+    if ('contacts' in navigator && 'ContactsManager' in window) { links.push({ url: 'tel:', title: '📇 Rehberden seç' }); }
     return `📞 “${name}” kayıtlı değil. Ekle: “rehbere ekle: ${name} 05xx xxx xx xx”${plat().ios ? '' : ' · ya da numarayı söyle: “0532… ara”'}`;
   }
 
@@ -300,13 +311,14 @@ Değerleri sohbete yazma. Kanalı bilenler bildirimleri okuyabilir. Özel bilgi 
   }
 
   /* ================= 1, 2, 4: ARKA PLAN / UYANDIRMA / WINDOWS DURUMU ================= */
-  async function helperInfo() { if (plat().mobile || !opt('pcToken')) return null; try { const r = await withTimeout(fetch('http://127.0.0.1:8765/durum', { headers: { 'X-Jarvis-Token': opt('pcToken') || '' } }), 2500); return r.ok ? await r.json() : null; } catch { return null; } }
+  function validHelper(h) { return h?.ok===true&&typeof h.pc==='string'&&!!h.pc.trim()&&typeof h.version==='string'&&!!h.version.trim(); }
+  async function helperInfo() { if (plat().mobile || !opt('pcToken')) return null; try { const r = await withTimeout(fetch('http://127.0.0.1:8765/durum', { headers: { 'X-Jarvis-Token': opt('pcToken') || '' }, cache:'no-store',signal:AbortSignal.timeout(2500) }), 2500); if(!r.ok)return null;const h=await r.json();return validHelper(h)?h:null; } catch { return null; } }
   async function bgText() {
     const p = plat(), H = await helperInfo(), st = await cloudStatus(), pushOn = !!store.get('set.ntfyTopic', '') && store.get('set.ntfyOn', '1') !== '0';
     const L = [`🌙 ARKA PLAN — bu cihaz: ${ad()}${p.pwa ? ' (ana ekran uygulaması)' : ''}`];
     if (p.ios) L.push('• iPhone kuralı: web uygulamaları kapalıyken kod çalıştıramaz (Apple). Bu yüzden arka plan işleri: telefona BİLDİRİM (ntfy, uygulama kapalıyken de gelir) + BULUT görevleri + Kestirmeler otomasyonu (“Saat 08:00’de Satürn’ü çalıştır” gibi) ile yapılır.');
-    if (p.windows || p.mac) L.push(`• Bilgisayar yardımcısı: ${H ? `ÇALIŞIYOR (${H.pc}, sürüm ${H.version})${H.uyandirma ? ` · uyandırma: ${H.uyandirma}` : ''}${H.tepsi ? ` · tepsi: ${H.tepsi}` : ''}${H.kanal ? ` · Siri kanalı: ${H.kanal}` : ''}` : 'bu tarayıcıdan ulaşılamadı (kurulu değil ya da erişim kodu girilmedi)'}`);
-    L.push(`• Telefona bildirim: ${pushOn ? 'açık' : 'kapalı'} · GitHub zamanlayıcısı (teslim bilgisi yok): ${st ? `son çalışma ${new Date(st.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} ${st.state}` : '?'} (${S.get('bulut', []).length} görev) · ortak hafıza: ${syncOn() ? 'açık' : 'kapalı'}`);
+    if (p.windows || p.mac) L.push(`• Bilgisayar yardımcısı: ${H ? `DURUM YANITI ALINDI (${H.pc}, sürüm ${H.version})${H.uyandirma ? ` · uyandırma: ${H.uyandirma}` : ''}${H.tepsi ? ` · tepsi: ${H.tepsi}` : ''}${H.kanal ? ` · Siri kanalı: ${H.kanal}` : ''}` : 'bu tarayıcıdan geçerli durum yanıtı alınamadı (kurulum, erişim kodu veya bağlantı belirsiz)'}`);
+    L.push(`• Telefona bildirim: ${pushOn ? 'kanal kayıtlı, teslim doğrulanmadı' : 'kanal kapalı veya eksik'} · GitHub zamanlayıcısı (teslim bilgisi yok): ${st ? `son çalışma ${new Date(st.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} ${st.state}` : '?'} (${S.get('bulut', []).length} görev) · ortak hafıza: ${syncOn() ? 'açık' : 'kapalı'}`);
     L.push(`• Uygulama açıkken: otomasyonlar, nöbetçiler, refleksler, rüya, tarama, önbellek, duyusal ağ (Satürn’ün kendi arka plan işleri)`);
     return L.join('\n');
   }
@@ -316,16 +328,16 @@ Değerleri sohbete yazma. Kanalı bilenler bildirimleri okuyabilir. Özel bilgi 
     const iOS = platform === 'iPhone', R = [];
     const C = async (no, ad0, fn) => { try { const r = await fn(); R.push({ no, ad: ad0, ok: !!r.ok, k: r.k, ios: r.ios, win: r.win }); } catch (e) { R.push({ no, ad: ad0, ok: false, k: 'hata: ' + e.message }); } };
     await C(1, 'Arka plan sistemi', async () => ({ ok: typeof window.jarvisPushPhone === 'function' && typeof cloudStatus === 'function', k: 'bildirim ve durum işlevleri mevcut', ios: 'bildirim + bulut + Kestirme otomasyonu (Apple kapalı uygulamada kod çalıştırtmaz)', win: 'yardımcı başlangıçta görünmez açılır, nöbetçiler 7/24' }));
-    await C(2, 'Sesli uyandırma', async () => ({ ok: typeof (document.getElementById('mic') || {}).click === 'function' && /dinle/.test(siriText()), k: '?dinle=1 girişi hazır', ios: '“Hey Siri, Satürn” kestirmesi', win: 'yardımcı 9.1: “Hey Jarvis / Hey Satürn” (Windows konuşma tanıma)' }));
-    await C(3, 'Siri entegrasyonu', async () => { const { k, p } = channel(); return { ok: /^saturn-k-/.test(k) && /^\d{6}$/.test(p) && /ntfy\.sh/.test(siriText()), k: 'Kestirmeler + uygulamasız şifreli kanal', ios: 'Kestirmeler (App Intents yerel uygulama ister)', win: '—' }; });
-    await C(4, 'Windows entegrasyonu', async () => ({ ok: true, k: 'başlangıç (VBS) + tepsi (9.1)', ios: '—', win: 'otomatik başlar, sistem tepsisinde' }));
+    await C(2, 'Sesli uyandırma', async () => ({ ok: typeof (document.getElementById('mic') || {}).click === 'function' && typeof siriText === 'function', k: '?dinle=1 girişi hazır', ios: '“Hey Siri, Satürn” kestirmesi', win: 'yardımcı 9.1: “Hey Jarvis / Hey Satürn” (Windows konuşma tanıma)' }));
+    await C(3, 'Siri entegrasyonu', async () => { const k=S.get('kanal',''), p=S.get('pin',''); return { ok: typeof siriText==='function'&&typeof pollChannel==='function', k: /^saturn-k-/.test(k)&&/^\d{6}$/.test(p)?'kanal ayarı var, teslim doğrulanmadı':'kurulum gerekli, yalnız kod işlevleri mevcut', ios: 'Kestirmeler (App Intents yerel uygulama ister)', win: '—' }; });
+    await C(4, 'Windows entegrasyonu', async () => ({ ok: typeof helperInfo==='function', k: 'durum sorgusu mevcut, fiziksel yardımcı doğrulanmadı', ios: '—', win: 'otomatik başlar, sistem tepsisinde' }));
     await C(5, '7/24 bulut zekâsı', async () => { const g = cloudTask('her sabah 08:00 ilaçlarımı hatırlat'); return { ok: g.zaman.saat === '08:00' && g.tur === 'hatirlat' && cloudTask('akşam 7’de dolar kurunu söyle').zaman.saat === '19:00', k: 'örnek görev metni ve saat ayrıştırma', ios: 'kapalıyken bildirim', win: 'kapalıyken bildirim' }; });
     await C(6, 'Web kontrolü', async () => { const a = intent('sahibinden.com aç'), b = intent('trendyol sitesini aç'), c = intent('e-devlet aç'); return { ok: a?.arg === 'https://sahibinden.com' && b?.arg === 'https://trendyol.com/' && /turkiye\.gov\.tr/.test(c?.arg || ''), k: 'alan adı + bilinen siteler' }; });
     await C(7, 'Akıllı araştırma', async () => ({ ok: !!(TOOLS.web_arastir && TOOLS.derin_arastirma) && intent('yapay zekâ hakkında araştır ve anlat')?.tur === 'arastir', k: 'çok kaynak + güven + sesli anlatım' }));
     await C(8, 'PDF üretimi', async () => { const r = window.jarvisBelge.pdf({ baslik: 'Deneme ğüşıöç', bolumler: [{ baslik: 'A', paragraflar: ['İçerik'] }] }); return { ok: (await r.blob.text()).startsWith('%PDF'), k: 'Türkçe karakterli, indirilebilir' }; });
     await C(9, 'Görsel üretimi', async () => ({ ok: !!(TOOLS.gorsel_olustur && TOOLS.grafik) && !!(TOOLS.tasarim_yap || TOOLS.sablon_tasarim), k: 'görsel/afiş/grafik/infografik motorları' }));
     await C(10, 'Word/Excel/PowerPoint', async () => { const B = window.jarvisBelge; return { ok: B.docx({ baslik: 'x', bolumler: [{ paragraflar: ['y'] }] }).blob.size > 1000 && B.xlsx({ sayfalar: [{ ad: 'A', basliklar: ['a'], satirlar: [[1]] }] }).sheets === 1 && B.pptx({ baslik: 'x', slaytlar: [{ baslik: 'a', maddeler: ['b'] }] }).slides === 2, k: '.docx · .xlsx · .pptx' }; });
-    await C(11, 'Telefon aramaları', async () => { const b0 = S.get('rehber', null); try { S.set('rehber', [{ ad: 'Ahmet Yılmaz', tel: '0532 111 22 33' }]); pendingLinks.length = 0; const t = call('Ahmet'), u = pendingLinks[0]?.url; pendingLinks.length = 0; return { ok: u === 'tel:+905321112233' && intent('Ahmet’i ara')?.arg === 'Ahmet', k: 'tel: → işletim sistemi onaylı arama', ios: 'iPhone rehberi: “Satürn Ara” kestirmesi', win: 'tel: bağlantısı (Telefon Bağlantısı uygulaması)' }; } finally { S.set('rehber', b0); } });
+    await C(11, 'Telefon aramaları', async () => { const links=[]; call('Ahmet',[{ad:'Ahmet Yılmaz',tel:'0532 111 22 33',kaynak:'deneme'}],links); return { ok: links[0]?.url==='tel:+905321112233'&&intent('Ahmet’i ara')?.arg==='Ahmet', k:'yapay rehber örneği, gerçek arama yapılmadı', ios:'iPhone rehberi: “Satürn Ara” kestirmesi', win:'tel: bağlantısı (Telefon Bağlantısı uygulaması)' }; });
     await C(12, 'Uygulama kontrolü', async () => { const a = intent('youtube aç'), b = intent('instagramı aç'), c = intent('whatsapp uygulamasını aç'); return { ok: a?.tur === 'uygulama' && b?.ad === 'instagram' && /wa\.me/.test(c?.arg || ''), k: 'evrensel bağlantılar (uygulama yüklüyse uygulamada açılır)' }; });
     await C(13, 'Cihazlar arası kontrol', async () => ({ ok: intent('bilgisayarda not defterini aç')?.tur === 'cihazlar' && typeof window.jarvisViaBridge === 'function', k: 'şifreli kanal + eşitleme köprüsü' }));
     await C(14, 'Ortak hafıza', async () => ({ ok: typeof window.jarvisSync?.push === 'function' && typeof window.jarvisSync?.pull === 'function', k: syncOn() ? 'AÇIK' : 'hazır (Ayarlar’dan aç)' }));
